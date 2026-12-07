@@ -1,0 +1,21 @@
+{
+	"modListVersion": 2,
+	"modList": [{
+		"modid": "${modId}",
+		"name": "${modName}",
+		"description": "Cleanroom implementation of Dynamic Surroundings, Coro's Weather, and Serene Seasons",
+		"version": "${modVersion}",
+		"mcversion": "${minecraftVersion}",
+		"url": "https://github.com/MrFuzzihead/FuzziWeatherPlus",
+		"updateUrl": "https://github.com/MrFuzzihead/FuzziWeatherPlus/releases/latest",
+		"authorList": ["MrFuzzihead"],
+		"credits": "",
+		"logoFile": "",
+		"screenshots": [],
+		"parent": "",
+		"requiredMods": [],
+		"dependencies": [],
+		"dependants": [],
+		"useDependencyInformation": false
+	}]
+}
