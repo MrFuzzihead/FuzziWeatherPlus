@@ -5,6 +5,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -23,7 +24,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.WeatherTruth;
  * block tick is running, the current object's position is on a thread-local stack, and
  * {@code World.isRaining()}/{@code getRainStrength()} answer from the local field at that position. Outside a
  * positioned tick they fall through to the global policy. When no local weather is active, nothing is pushed and
- * vanilla behaviour is untouched.
+ * vanilla behavior is untouched.
  * </p>
  */
 @Mixin(World.class)
@@ -101,7 +102,7 @@ public abstract class WorldMixin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;onUpdate()V"),
         require = 1)
     private void fuzziWeatherPlus$wrapWeatherEffectEntity(Entity entity, Operation<Void> original) {
-        runEntityTick(entity, original);
+        fuzziWeatherPlus$runEntityTick(entity, original);
     }
 
     @WrapOperation(
@@ -109,10 +110,11 @@ public abstract class WorldMixin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;onUpdate()V"),
         require = 1)
     private void fuzziWeatherPlus$wrapEntity(Entity entity, Operation<Void> original) {
-        runEntityTick(entity, original);
+        fuzziWeatherPlus$runEntityTick(entity, original);
     }
 
-    private static void runEntityTick(Entity entity, Operation<Void> original) {
+    @Unique
+    private static void fuzziWeatherPlus$runEntityTick(Entity entity, Operation<Void> original) {
         World world = entity.worldObj;
         if (world == null || !WeatherTruth.isActive(world)) {
             original.call(entity);

@@ -29,7 +29,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
  * This is not the production weather system. It exists to answer one question before the real simulation is
  * written: <b>if the server says "it is raining here but not there", what breaks?</b> It creates one or more
  * circular rain blobs, drives the vanilla {@code isRaining}/{@code rainingStrength} flags from them, and exposes
- * a command so the behaviour can be inspected in a normal world.
+ * a command so the behavior can be inspected in a normal world.
  * </p>
  *
  * <p>
@@ -44,7 +44,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
  *
  * <p>
  * The probe does not touch positional vanilla queries yet. That is intentional: the first run should show the
- * global-flag behaviour in isolation, then the positional patches can be added and compared.
+ * global-flag behavior in isolation, then the positional patches can be added and compared.
  * </p>
  */
 public final class DebugWeather {

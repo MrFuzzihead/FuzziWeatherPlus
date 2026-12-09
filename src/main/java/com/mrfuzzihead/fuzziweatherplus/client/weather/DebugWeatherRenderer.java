@@ -19,7 +19,7 @@ import cpw.mods.fml.relauncher.SideOnly;
  * Development renderer for the localized-weather probe.
  *
  * <p>
- * When a debug blob is active, {@code EntityRenderer.renderRainSnow} is cancelled by the mixin and this renderer
+ * When a debug blob is active, {@code EntityRenderer.renderRainSnow} is canceled by the mixin and this renderer
  * draws rain only in columns where the client mirror says precipitation exists. It also draws a boundary ring so
  * the edge of the blob can be found without guessing.
  * </p>

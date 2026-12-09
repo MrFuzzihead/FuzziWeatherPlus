@@ -14,7 +14,7 @@ import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
  *
  * <p>
  * The mixins in {@link Mixins} are intentionally always applied but no-op unless a debug localized-weather blob
- * is active. That keeps normal gameplay on vanilla behaviour while the probe is being developed. When the real
+ * is active. That keeps normal gameplay on vanilla behavior while the probe is being developed. When the real
  * weather field replaces the debug blob, it will expose the same {@code isActive}/{@code isPrecipitatingAt}
  * contract.
  * </p>

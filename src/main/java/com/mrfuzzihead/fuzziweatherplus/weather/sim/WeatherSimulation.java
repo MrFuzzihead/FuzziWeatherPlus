@@ -9,7 +9,7 @@ import java.util.List;
  *
  * <p>
  * This is the first simulation prototype: storms spawn, move with a supplied wind, grow through a three-stage
- * lifecycle, shrink and dissipate, and absorb compatible neighbours. It deliberately has no Minecraft imports;
+ * lifecycle, shrink and dissipate, and absorb compatible neighbors. It deliberately has no Minecraft imports;
  * the world adapter, persistence, networking and rendering come later.
  * </p>
  *
@@ -214,7 +214,7 @@ public final class WeatherSimulation {
             centerZ = observer.z;
         }
 
-        // Put the new cell upwind and outside the observer's current storm footprint. Otherwise every spawn
+        // Put the new cell upwind and outside the observer's current storm footprint. Otherwise, every spawn
         // appears on top of the player and the weather feels global even though the field is local.
         double windX = environment.windXMps(centerX, centerZ, timeSeconds);
         double windZ = environment.windZMps(centerX, centerZ, timeSeconds);

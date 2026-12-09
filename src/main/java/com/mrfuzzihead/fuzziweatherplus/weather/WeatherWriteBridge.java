@@ -60,7 +60,7 @@ public final class WeatherWriteBridge {
     }
 
     /**
-     * @return true when the raw {@link WorldInfo} write should be cancelled
+     * @return true when the raw {@link WorldInfo} write should be canceled
      */
     public static boolean handleSetRaining(WorldInfo info, boolean raining) {
         if (isInternal()) return false;
@@ -118,7 +118,7 @@ public final class WeatherWriteBridge {
     }
 
     /**
-     * @return true when the raw {@link WorldInfo} write should be cancelled
+     * @return true when the raw {@link WorldInfo} write should be canceled
      */
     public static boolean handleSetThundering(WorldInfo info, boolean thundering) {
         if (isInternal()) return false;

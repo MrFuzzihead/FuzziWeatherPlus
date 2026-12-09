@@ -7,6 +7,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -35,7 +36,7 @@ public abstract class WorldServerMixin {
         require = 1)
     private void fuzziWeatherPlus$wrapRandomBlockTick(Block block, World world, int x, int y, int z, Random random,
         Operation<Void> original) {
-        runBlockTick(block, world, x, y, z, random, original);
+        fuzziWeatherPlus$runBlockTick(block, world, x, y, z, random, original);
     }
 
     @WrapOperation(
@@ -46,7 +47,7 @@ public abstract class WorldServerMixin {
         require = 1)
     private void fuzziWeatherPlus$wrapScheduledBlockTick(Block block, World world, int x, int y, int z, Random random,
         Operation<Void> original) {
-        runBlockTick(block, world, x, y, z, random, original);
+        fuzziWeatherPlus$runBlockTick(block, world, x, y, z, random, original);
     }
 
     @WrapOperation(
@@ -57,10 +58,11 @@ public abstract class WorldServerMixin {
         require = 1)
     private void fuzziWeatherPlus$wrapImmediateBlockTick(Block block, World world, int x, int y, int z, Random random,
         Operation<Void> original) {
-        runBlockTick(block, world, x, y, z, random, original);
+        fuzziWeatherPlus$runBlockTick(block, world, x, y, z, random, original);
     }
 
-    private static void runBlockTick(Block block, World world, int x, int y, int z, Random random,
+    @Unique
+    private static void fuzziWeatherPlus$runBlockTick(Block block, World world, int x, int y, int z, Random random,
         Operation<Void> original) {
         if (world == null || !WeatherTruth.isActive(world)) {
             original.call(block, world, x, y, z, random);
