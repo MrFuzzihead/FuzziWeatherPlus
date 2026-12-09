@@ -10,7 +10,7 @@ This prototype answers the next architectural question after the compatibility p
 It deliberately has **no Minecraft imports**. The world adapter, persistence, networking and renderer come later.
 
 Meteorology tracking: `docs/meteorology/STATUS.md`; source notes: `docs/meteorology/lifecycle.md`,
-`merging.md`, `moisture.md`.
+`merging.md`, `moisture.md`. Every knob, default and tuning recipe is in `docs/CONFIGURATION.md`.
 
 ## Package
 

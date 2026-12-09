@@ -22,6 +22,8 @@ Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side con
 
 ## Interest management
 
+All runtime knobs and their effects are catalogued in `docs/CONFIGURATION.md`.
+
 `SimulationConfig` now has:
 
 - `simulationRadiusBlocks` (default 2048);

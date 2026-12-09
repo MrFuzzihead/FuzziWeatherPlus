@@ -3,6 +3,11 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 /**
  * Prototype tuning. Every value is a DESIGN choice unless it came straight from the lifecycle profiles; the
  * source-backed values live in {@link StormProfile} and {@code docs/meteorology/}.
+ *
+ * <p>
+ * These knobs are <b>not yet exposed in Forge config</b>; the human-readable catalogue, effects, units and tuning
+ * recipes live in {@code docs/CONFIGURATION.md}.
+ * </p>
  */
 public final class SimulationConfig {
 

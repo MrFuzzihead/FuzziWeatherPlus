@@ -12,6 +12,12 @@ import net.minecraftforge.common.config.Configuration;
  * The global rain/thunder state is a compatibility projection, not the weather simulation. The projection policy
  * below is a fallback for mods that cannot be made positional; tile/entity/block ticks get exact local weather from
  * the context layer.
+ *
+ * <p>
+ * This class contains the live Forge-facing knobs. The weather simulation's lifecycle/frequency/moisture/merge knobs
+ * are currently prototype values in {@link com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig}; see
+ * {@code docs/CONFIGURATION.md} for the human-readable catalogue and the live-vs-code-only distinction.
+ * </p>
  * </p>
  */
 public class Config {

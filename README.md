@@ -94,5 +94,10 @@ The `weather` config category contains:
 
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.
 
+Every current and planned weather knob — what it does, its default, its units and safe range — is catalogued in
+**[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**. Important distinction: the Forge config above is live now; the
+simulation lifecycle/frequency/moisture/merge knobs are still code-only prototype values and are not yet exposed in
+`config/fuzziweatherplus.cfg`.
+
 `docs/subsystems/debug-weather.md` has the manual checklist, bridge/sleep semantics, expected limitations, and the
 Forestry/Botania/IC2 runtime test pack.
