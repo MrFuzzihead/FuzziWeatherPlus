@@ -24,7 +24,7 @@ supercell source range is recorded for the later environment/mode prototype.
 | Lifecycle stages | forming → mature → dissipating | — | NWS Spotter Guide | yes (qualitative) |
 | Forming end | 0.20 of lifetime | fraction | DESIGN | no (ASSUMPTION) |
 | Mature end | 0.75 of lifetime | fraction | DESIGN | no (ASSUMPTION) |
-| Radius envelope | 400–800 m | metres | DESIGN | no (ASSUMPTION) |
+| Radius envelope | 120–300 m | metres | DESIGN | no (ASSUMPTION) |
 | Peak intensity | 0.45–0.80 | normalized | DESIGN | no (ASSUMPTION) |
 | Time scale | 0.05 simulated seconds per game tick (1:1 real time) | s/tick | DESIGN | no (ASSUMPTION) |
 | Motion | 1.5–3.0 blocks/s (wind × 0.15, capped) | blocks/s | DESIGN | no (ASSUMPTION) |
@@ -47,7 +47,7 @@ supercell source range is recorded for the later environment/mode prototype.
   `secondsPerTick` to compress storms.
 - Motion: environmental wind is multiplied by `SimulationConfig.motionScale` (0.15) and capped at 3.0 blocks per
   second. This is a playability scale, not physical advection; the real cell diameter is 10–15 km, while the
-  prototype uses 400–800 blocks.
+  prototype uses 120–300 blocks so a player can actually leave a storm.
 - Simplifications/lost: no CAPE, CIN, shear, parcel lifting, downdraft, cold pool or microphysics. Mode selection
   is a seeded roll, not environmental. These are deferred to the environment/diagnostics prototype.
 - Config knobs: `secondsPerTick`, `maxStorms`, `spawnIntervalSeconds`, `spawnRadiusBlocks`, `maxMotionBlocksPerSecond`.

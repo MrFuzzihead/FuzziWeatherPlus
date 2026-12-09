@@ -1773,6 +1773,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D41 | Frequency/lifecycle/size/moisture/movement/merging/interest/profile knobs are live Forge config categories; persistence and client sync remain open | Implemented (config) |
 | D42 | Per-dimension `WeatherSavedData` persists versioned `WeatherSnapshot` NBT; runtime saves every 200 ticks and on shutdown; corrupted/unknown saves fall back dry | Implemented (prototype) |
 | D43 | Compact 2 Hz `MessageWeatherSync` shape packet + `ClientWeatherState`/`WeatherRenderer` provide the first production-facing client view; interpolation/types/polish remain | Implemented (prototype) |
+| D44 | Prototype storms use a 120–300 block radius and spawn upwind at least `max(512, profile max radius + 128)` from the player, so teleporting out of a storm is possible and new storms do not appear on top of the player | Implemented (prototype) |
 
 ---
 

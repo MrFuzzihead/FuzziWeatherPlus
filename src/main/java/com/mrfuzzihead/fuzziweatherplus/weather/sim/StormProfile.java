@@ -7,7 +7,8 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
  * <p>
  * Source: ordinary single cells usually last 20-30 minutes (UIUC single-cell guide). Supercells (1-4 hours,
  * NWS Louisville) are deliberately not part of prototype 1 because rotation, deviant motion and hooks are absent.
- * See {@code docs/meteorology/lifecycle.md} and the tuning catalogue in {@code docs/CONFIGURATION.md}.
+ * Radius is compressed for Minecraft playability rather than claiming a 10-15 km real cell. See
+ * {@code docs/meteorology/lifecycle.md} and {@code docs/CONFIGURATION.md}.
  * </p>
  */
 public final class StormProfile {
@@ -17,8 +18,8 @@ public final class StormProfile {
         30.0D * 60.0D,
         0.20D,
         0.75D,
-        400.0D,
-        800.0D,
+        120.0D,
+        300.0D,
         0.45D,
         0.80D);
 

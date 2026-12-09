@@ -153,7 +153,7 @@ public final class SimulationConfig {
         private int maxStorms = 8;
         private double spawnIntervalSeconds = 300.0D;
         private double initialSpawnDelaySeconds = 0.0D;
-        private double spawnRadiusBlocks = 2048.0D;
+        private double spawnRadiusBlocks = 512.0D;
         private double spawnSeparationFactor = 0.8D;
         private double maxStepSeconds = SECONDS_PER_GAME_TICK;
         private boolean autoSpawn = true;

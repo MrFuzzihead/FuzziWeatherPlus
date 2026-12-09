@@ -213,10 +213,19 @@ public final class WeatherSimulation {
             centerX = observer.x;
             centerZ = observer.z;
         }
-        double radius = config.spawnRadiusBlocks();
+
+        // Put the new cell upwind and outside the observer's current storm footprint. Otherwise every spawn
+        // appears on top of the player and the weather feels global even though the field is local.
+        double windX = environment.windXMps(centerX, centerZ, timeSeconds);
+        double windZ = environment.windZMps(centerX, centerZ, timeSeconds);
+        double windLength = Math.sqrt(windX * windX + windZ * windZ);
+        double baseAngle = windLength > 1.0E-6D ? Math.atan2(windZ, windX) : spawnRandom.nextDouble() * Math.PI * 2.0D;
+        double lead = Math.max(config.spawnRadiusBlocks(), profile.maxRadiusMeters() + 128.0D);
+
         for (int attempt = 0; attempt < 12; attempt++) {
-            double x = centerX + spawnRandom.nextDouble(-radius, radius);
-            double z = centerZ + spawnRandom.nextDouble(-radius, radius);
+            double angle = attempt == 0 ? baseAngle : baseAngle + (spawnRandom.nextDouble() - 0.5D) * Math.PI / 2.0D;
+            double x = centerX - Math.cos(angle) * lead;
+            double z = centerZ - Math.sin(angle) * lead;
             if (!hasRoom(x, z, profile)) continue;
             spawnStorm(mode, x, z);
             return true;

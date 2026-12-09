@@ -105,7 +105,7 @@ That last observation is intentional: interest management belongs to the server 
 3. Should merges always strengthen initially, or should the first playable version include the weakening/outflow
    outcome?
 4. What storm cap/radius feels right around a GTNH player?
-5. Should formation be upwind of players from the start, or can the adapter spawn anywhere in the loaded region?
+5. Is the upwind lead distance (minimum 512 blocks, or profile max radius + 128) the right formation distance?
 
 ## Next prototype
 

@@ -15,6 +15,9 @@ There are currently **two layers of configuration**:
 The simulation settings only take effect when `Enable Simulation Runtime` is true. While it is false, the older
 debug probe remains the gameplay path and the simulation categories are inert.
 
+Existing config files keep their old values. If you are testing the localized radius change, either reset
+`config/fuzziweatherplus.cfg` to defaults or set the single-cell radius to 120/300 and spawn lead to 512.
+
 Source files:
 
 - `src/main/java/com/mrfuzzihead/fuzziweatherplus/Config.java`
@@ -94,7 +97,7 @@ Live under `weather.frequency` / `weather.interest`, mapped to `SimulationConfig
 | `Max Storms` (`maxStorms`) | `8` | count | Hard cap on active storms per simulation/dimension. | 1–64 config; start at 8. |
 | `Spawn Interval Seconds` (`spawnIntervalSeconds`) | `300` | simulated seconds | Time between automatic spawn attempts. At 1:1 this is 5 real minutes (6 in-game hours); lower means more storms. | 60–1200. |
 | `Initial Spawn Delay Seconds` (`initialSpawnDelaySeconds`) | `0` | simulated seconds | Quiet period before the first spawn attempt. | 0–3600. |
-| `Spawn Radius Blocks` (`spawnRadiusBlocks`) | `2048` | blocks | Horizontal spawn search radius around the selected observer (or origin in the headless lab). | 256–8192. |
+| `Spawn Radius Blocks` (`spawnRadiusBlocks`) | `512` | blocks | Minimum upwind lead distance from the selected observer. The actual lead is at least the profile max radius + 128 so a new storm does not spawn on top of the player. | 64–32768. |
 | `Spawn Separation Factor` (`spawnSeparationFactor`) | `0.8` | multiplier | Additional clearance beyond merge contact when choosing a spawn point. Higher = fewer close spawns. | 0–4. |
 | `Simulation Radius Blocks` (`simulationRadiusBlocks`) | `2048` | blocks | Storms within this distance of any observer tick; outside they pause. | 256–8192. |
 | `Despawn Radius Blocks` (`despawnRadiusBlocks`) | `4096` | blocks | Offscreen storms beyond this distance become eligible for removal. | ≥ simulation radius. |
@@ -139,8 +142,8 @@ Forge label with the internal profile field in parentheses.
 | `Max Lifetime Seconds` (`maxLifetimeSeconds`) | `1800` | seconds | Upper bound (30 min). |
 | `Forming End Fraction` (`formingEndFraction`) | `0.20` | fraction of lifetime | Forming stage ends here; intensity ramps up before this. |
 | `Mature End Fraction` (`matureEndFraction`) | `0.75` | fraction of lifetime | Mature stage ends here; dissipating stage follows. |
-| `Min Radius Meters` (`minRadiusMeters`) | `400` | blocks/meters | Lower bound of the random target radius. |
-| `Max Radius Meters` (`maxRadiusMeters`) | `800` | blocks/meters | Upper bound. |
+| `Min Radius Meters` (`minRadiusMeters`) | `120` | blocks/meters | Lower bound of the random target radius. |
+| `Max Radius Meters` (`maxRadiusMeters`) | `300` | blocks/meters | Upper bound. |
 | `Min Peak Intensity` (`minPeakIntensity`) | `0.45` | normalized 0–1 | Lower bound of the random peak intensity. |
 | `Max Peak Intensity` (`maxPeakIntensity`) | `0.80` | normalized 0–1 | Upper bound. |
 

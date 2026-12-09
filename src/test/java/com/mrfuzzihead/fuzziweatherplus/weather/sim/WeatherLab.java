@@ -30,7 +30,7 @@ public final class WeatherLab {
         SimulationConfig config = SimulationConfig.builder()
             .maxStorms(8)
             .spawnIntervalSeconds(300.0D)
-            .spawnRadiusBlocks(2048.0D)
+            .spawnRadiusBlocks(512.0D)
             .build();
         StormEnvironment environment = new GradientStormEnvironment(8.0D, 2.0D, 3.0D, 1200.0D, 600.0D, 0.75D, 0.15D);
         WeatherSimulation simulation = new WeatherSimulation(seed, config, environment);

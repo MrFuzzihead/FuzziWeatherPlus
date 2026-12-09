@@ -33,7 +33,10 @@ public class SimulationPerformanceTest {
                         .storms()
                         .get(i % 8)
                         .x(),
-                    0.0D);
+                    simulation.field()
+                        .storms()
+                        .get(i % 8)
+                        .z());
         }
         long sampleMillis = (System.nanoTime() - sampleStart) / 1_000_000L;
 

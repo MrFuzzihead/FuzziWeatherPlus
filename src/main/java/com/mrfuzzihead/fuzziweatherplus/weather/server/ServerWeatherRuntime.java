@@ -44,6 +44,7 @@ public final class ServerWeatherRuntime {
     private final List<WeatherObserver> observerBuffer = new ArrayList<WeatherObserver>();
     private int ticksSinceSave;
     private int ticksSinceSync;
+    private long lastTickNanos;
 
     public ServerWeatherRuntime(WorldServer world) {
         this(world, null);
@@ -73,11 +74,13 @@ public final class ServerWeatherRuntime {
 
     /** Test/manual entry point: run one server tick with explicit observer positions. */
     public void tick(List<WeatherObserver> observers) {
+        long tickStart = System.nanoTime();
         simulation.tick(1, observers);
         TruthMode mode = Config.isProjectionAnySystem() ? TruthMode.ANY_ACTIVE_SYSTEM
             : TruthMode.ANY_ACTIVE_NEAR_OBSERVER;
         TruthSnapshot truth = WeatherTruthProjection.project(simulation.field(), observers, mode);
         apply(truth);
+        lastTickNanos = System.nanoTime() - tickStart;
         if (savedData != null && (++ticksSinceSave & SAVE_INTERVAL_MASK) == 0) {
             save();
         }
@@ -159,6 +162,40 @@ public final class ServerWeatherRuntime {
     public boolean hasActiveWeather() {
         return !simulation.field()
             .isEmpty();
+    }
+
+    public String status() {
+        StringBuilder builder = new StringBuilder("simulation t=");
+        builder.append(Math.round(simulation.timeSeconds()))
+            .append("s storms=")
+            .append(
+                simulation.field()
+                    .size())
+            .append(" mode=")
+            .append(
+                simulation.config()
+                    .secondsPerTick())
+            .append("s/tick");
+        for (Storm storm : simulation.field()
+            .storms()) {
+            builder.append("\n  #")
+                .append(storm.id())
+                .append(" ")
+                .append(Math.round(storm.x()))
+                .append(",")
+                .append(Math.round(storm.z()))
+                .append(" r=")
+                .append(Math.round(storm.radiusMeters()))
+                .append(" i=")
+                .append(Math.round(storm.intensity() * 100.0D) / 100.0D)
+                .append(" ")
+                .append(storm.stage());
+        }
+        return builder.toString();
+    }
+
+    public String localStatus(double x, double z) {
+        return "local field at " + Math.round(x) + "," + Math.round(z) + " = " + intensityAt(x, z);
     }
 
     public float intensityAt(double x, double z) {

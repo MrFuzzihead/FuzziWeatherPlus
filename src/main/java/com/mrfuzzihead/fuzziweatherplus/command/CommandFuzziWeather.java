@@ -14,6 +14,8 @@ import net.minecraft.world.World;
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 
 /**
  * {@code /fw} debug commands. The first pass only exposes the localized-weather probe; the real
@@ -65,6 +67,18 @@ public class CommandFuzziWeather extends CommandBase {
                         + Config.writerMode));
             sender.addChatMessage(new ChatComponentText(WeatherWriteBridge.diagnostics()));
             sender.addChatMessage(new ChatComponentText(DebugWeather.status(world)));
+            if (Config.enableSimulationRuntime) {
+                ServerWeatherRuntime runtime = WeatherRuntimeManager.runtime(world);
+                if (runtime == null) {
+                    sender.addChatMessage(new ChatComponentText("Runtime: not created yet (wait for a world tick)."));
+                } else {
+                    sender.addChatMessage(new ChatComponentText("Runtime: " + runtime.status()));
+                    if (sender instanceof EntityPlayer) {
+                        EntityPlayer player = (EntityPlayer) sender;
+                        sender.addChatMessage(new ChatComponentText(runtime.localStatus(player.posX, player.posZ)));
+                    }
+                }
+            }
             return;
         }
 

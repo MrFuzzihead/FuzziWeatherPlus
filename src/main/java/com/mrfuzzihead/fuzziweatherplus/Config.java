@@ -65,7 +65,7 @@ public class Config {
     public static int simMaxStorms = 8;
     public static double simSpawnIntervalSeconds = 300.0D;
     public static double simInitialSpawnDelaySeconds = 0.0D;
-    public static double simSpawnRadiusBlocks = 2048.0D;
+    public static double simSpawnRadiusBlocks = 512.0D;
     public static double simSpawnSeparationFactor = 0.8D;
     public static double simSimulationRadiusBlocks = 2048.0D;
     public static double simDespawnRadiusBlocks = 4096.0D;
@@ -83,8 +83,8 @@ public class Config {
     public static double singleMaxLifetimeSeconds = 1800.0D;
     public static double singleFormingEndFraction = 0.20D;
     public static double singleMatureEndFraction = 0.75D;
-    public static double singleMinRadiusMeters = 400.0D;
-    public static double singleMaxRadiusMeters = 800.0D;
+    public static double singleMinRadiusMeters = 120.0D;
+    public static double singleMaxRadiusMeters = 300.0D;
     public static double singleMinPeakIntensity = 0.45D;
     public static double singleMaxPeakIntensity = 0.80D;
 
@@ -231,8 +231,8 @@ public class Config {
             (float) simSpawnRadiusBlocks,
             64.0F,
             32768.0F,
-            "Horizontal radius around an observer where new storms may form. Larger values start storms farther "
-                + "away; they still have to move in.");
+            "Minimum upwind lead distance from an observer where new storms may form. The actual lead is at least the "
+                + "profile max radius + 128, so a new storm does not appear on top of the player.");
 
         simSpawnSeparationFactor = configuration.getFloat(
             "Spawn Separation Factor",

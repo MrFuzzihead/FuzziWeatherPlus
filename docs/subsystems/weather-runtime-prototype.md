@@ -45,8 +45,9 @@ Rules:
 - If it is also beyond `despawnRadiusBlocks` and has been offscreen for `offscreenDespawnSeconds`,
   it is removed.
 - An empty observer list means no players: all storms pause and no new systems spawn.
-- Auto-spawn around the first/random observer when observers exist; the headless lab still passes `null` to
-  simulate the entire field.
+- Auto-spawn upwind of a random observer when observers exist. The storm lead is at least the profile max radius
+  + 128, so a new cell does not appear on top of the player. The headless lab still passes `null` to simulate the
+  entire field.
 
 This is a prototype policy; production may keep severe systems alive offscreen, fade them, or use a different
 budget.
@@ -120,6 +121,7 @@ false, the debug probe remains the gameplay path. See `docs/CONFIGURATION.md` fo
 - `WeatherInterestTest`: pause/resume, offscreen despawn, empty-observer pause/no-spawn.
 - `WeatherTruthProjectionTest`: near-observer vs any-system, empty observers.
 - `WeatherSnapshotTest`: exact future after restore; offscreen state round-trip.
+- `/fw status` prints the active runtime storms, positions, radii and the player-local field value.
 - `ServerRuntimeGameTests`: the real `WorldServer` adapter writes the global flag/strength, exposes a local sample,
   clears the flag on shutdown, round-trips a snapshot through NBT, restores the runtime, and measures 100 runtime ticks.
   The dev test reported `100 ticks = 2 ms` in the current tiny scenario; this is a smoke budget, not a production
