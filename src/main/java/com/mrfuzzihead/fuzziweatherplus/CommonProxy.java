@@ -4,6 +4,7 @@ import net.minecraft.world.World;
 
 import com.mrfuzzihead.fuzziweatherplus.command.CommandFuzziWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 
@@ -26,6 +27,7 @@ public class CommonProxy {
 
         NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel(FuzziWeatherPlus.MODID);
         NETWORK.registerMessage(MessageDebugWeather.Handler.class, MessageDebugWeather.class, 0, Side.CLIENT);
+        NETWORK.registerMessage(MessageWeatherSync.Handler.class, MessageWeatherSync.class, 1, Side.CLIENT);
 
         FuzziWeatherPlus.LOG.info(
             "FuzziWeatherPlus {} — localized={} runtime={} ownership={} projection={} writer={}",
@@ -66,6 +68,21 @@ public class CommonProxy {
      * message onto the client thread.
      */
     public void handleDebugWeather(MessageDebugWeather message) {}
+
+    /** Client-only production snapshot application. */
+    public void handleWeatherSync(MessageWeatherSync message) {}
+
+    public boolean isSimulatedWeatherActive(World world) {
+        return false;
+    }
+
+    public float getSimulatedWeatherIntensityAt(World world, double x, double z) {
+        return 0.0F;
+    }
+
+    public float getSimulatedWeatherThunderStrengthAt(World world, double x, double z) {
+        return 0.0F;
+    }
 
     public boolean isDebugWeatherActive(World world) {
         return DebugWeather.isActive(world);

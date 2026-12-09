@@ -4,13 +4,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.storage.WorldInfo;
 
+import com.mrfuzzihead.fuzziweatherplus.CommonProxy;
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.TruthMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.TruthSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherField;
@@ -24,19 +29,21 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherTruthProjection;
  * <p>
  * It reads real player positions, ticks the headless simulation with interest management, and projects the local
  * field onto the global vanilla rain state. It is gated by {@code Config.enableSimulationRuntime} while the older
- * debug probe remains available. Persistence and client sync are not part of this slice yet.
+ * debug probe remains available. Persistence and client sync are wired; the client sync is a compact snapshot packet.
  * </p>
  */
 public final class ServerWeatherRuntime {
 
     private static final int SAVE_INTERVAL_TICKS = 200;
     private static final int SAVE_INTERVAL_MASK = SAVE_INTERVAL_TICKS - 1;
+    private static final int SYNC_INTERVAL_TICKS = 10;
 
     private final WorldServer world;
     private final WeatherSimulation simulation;
     private final WeatherSavedData savedData;
     private final List<WeatherObserver> observerBuffer = new ArrayList<WeatherObserver>();
     private int ticksSinceSave;
+    private int ticksSinceSync;
 
     public ServerWeatherRuntime(WorldServer world) {
         this(world, null);
@@ -73,6 +80,46 @@ public final class ServerWeatherRuntime {
         apply(truth);
         if (savedData != null && (++ticksSinceSave & SAVE_INTERVAL_MASK) == 0) {
             save();
+        }
+        if (++ticksSinceSync >= SYNC_INTERVAL_TICKS) {
+            ticksSinceSync = 0;
+            syncClients();
+        }
+    }
+
+    private void syncClients() {
+        if (CommonProxy.NETWORK == null || world.playerEntities.isEmpty()) return;
+        List<SyncedStorm> storms = new ArrayList<SyncedStorm>();
+        for (Storm storm : simulation.field()
+            .storms()) {
+            if (!storm.active()) continue;
+            storms.add(
+                new SyncedStorm(storm.id(), storm.x(), storm.z(), storm.radiusMeters(), (float) storm.intensity()));
+        }
+        MessageWeatherSync message = new MessageWeatherSync(
+            MessageWeatherSync.SNAPSHOT,
+            world.provider.dimensionId,
+            (float) simulation.config()
+                .coreFraction(),
+            storms);
+        for (EntityPlayer player : world.playerEntities) {
+            if (player instanceof EntityPlayerMP) {
+                CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
+            }
+        }
+    }
+
+    private void clearClients() {
+        if (CommonProxy.NETWORK == null || world.playerEntities.isEmpty()) return;
+        MessageWeatherSync message = new MessageWeatherSync(
+            MessageWeatherSync.CLEAR,
+            world.provider.dimensionId,
+            0.0F,
+            new ArrayList<SyncedStorm>());
+        for (EntityPlayer player : world.playerEntities) {
+            if (player instanceof EntityPlayerMP) {
+                CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
+            }
         }
     }
 
@@ -129,6 +176,7 @@ public final class ServerWeatherRuntime {
     /** Saves and stops the prototype runtime, leaving the world dry. */
     public void shutdown() {
         save();
+        clearClients();
         simulation.clear();
         apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
     }

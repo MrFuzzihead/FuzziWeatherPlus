@@ -46,6 +46,7 @@ public final class DebugWeatherRenderer {
         WorldClient world = mc.theWorld;
         if (world == null || mc.thePlayer == null || mc.renderViewEntity == null) return;
         if (!ClientDebugWeather.isActive(world)) return;
+        if (ClientWeatherState.isActive(world)) return;
 
         EntityLivingBase view = mc.renderViewEntity;
         double viewX = view.lastTickPosX + (view.posX - view.lastTickPosX) * event.partialTicks;

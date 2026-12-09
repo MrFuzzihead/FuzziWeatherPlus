@@ -23,6 +23,7 @@ public final class WeatherTruth {
 
     public static boolean isActive(World world) {
         if (WeatherRuntimeManager.isActive(world)) return true;
+        if (FuzziWeatherPlus.proxy != null && FuzziWeatherPlus.proxy.isSimulatedWeatherActive(world)) return true;
         return Config.isLocalizedWeatherEnabled() && FuzziWeatherPlus.proxy != null
             && FuzziWeatherPlus.proxy.isDebugWeatherActive(world);
     }
@@ -37,6 +38,9 @@ public final class WeatherTruth {
         }
         if (WeatherRuntimeManager.isActive(world)) {
             return WeatherRuntimeManager.intensityAt(world, x, z);
+        }
+        if (FuzziWeatherPlus.proxy != null && FuzziWeatherPlus.proxy.isSimulatedWeatherActive(world)) {
+            return FuzziWeatherPlus.proxy.getSimulatedWeatherIntensityAt(world, x, z);
         }
         return FuzziWeatherPlus.proxy == null ? 0.0F : FuzziWeatherPlus.proxy.getDebugWeatherIntensityAt(world, x, z);
     }
@@ -55,6 +59,9 @@ public final class WeatherTruth {
         }
         if (WeatherRuntimeManager.isActive(world)) {
             return 0.0F;
+        }
+        if (FuzziWeatherPlus.proxy != null && FuzziWeatherPlus.proxy.isSimulatedWeatherActive(world)) {
+            return FuzziWeatherPlus.proxy.getSimulatedWeatherThunderStrengthAt(world, x, z);
         }
         return FuzziWeatherPlus.proxy == null ? 0.0F
             : FuzziWeatherPlus.proxy.getDebugWeatherThunderStrengthAt(world, x, z);

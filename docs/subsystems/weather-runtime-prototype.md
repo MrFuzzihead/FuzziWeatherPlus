@@ -1,7 +1,7 @@
 # Weather runtime prototype 2
 
-Status: headless interest/projection/snapshot slice plus a gated `WorldServer` adapter and NBT persistence. Client
-sync and production rendering are still absent.
+Status: headless interest/projection/snapshot slice plus a gated `WorldServer` adapter, NBT persistence, compact
+client shape sync, and a first production-facing rain renderer. Visual/type/atmosphere polish is still absent.
 
 Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side contracts that production weather needs:
 
@@ -24,6 +24,9 @@ Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side con
 | `WorldStormEnvironment` | temporary MC environment adapter (oscillating wind + biome rainfall) |
 | `WeatherRuntimeManager` | owns one runtime per dimension, gated by `Enable Simulation Runtime`, exposes the field to `WeatherTruth` |
 | `WeatherSavedData` | versioned NBT persistence for one dimension's `WeatherSnapshot` |
+| `MessageWeatherSync` | compact S2C storm-shape snapshot (dimension, core fraction, storm id/position/radius/intensity) |
+| `ClientWeatherState` / `SyncedWeatherField` | client-thread mirror and smooth field sampling |
+| `WeatherRenderer` | first production-facing rain-column renderer fed by the synced field |
 
 ## Interest management
 
@@ -63,6 +66,19 @@ budget.
   the debug mirror path.
 - `WorldStormEnvironment` is deliberately temporary: wind is a deterministic oscillation and moisture is biome
   rainfall. It is not the final climate/wind adapter.
+
+## Client sync and rendering
+
+`ServerWeatherRuntime` sends a `MessageWeatherSync` every 10 ticks (2 Hz) to players in its dimension. The packet is
+small and contains only the client-relevant shape: dimension, core fraction, and each storm's id, x/z, radius and
+intensity. It is not a full simulation snapshot.
+
+`ClientWeatherState` applies packets on the client thread. `SyncedWeatherField` mirrors the server core/fade math for
+local sampling. `WeatherRenderer` draws cheap crossed rain quads around the player where that field is wet. Vanilla
+rain cancellation already goes through `WeatherTruth.isActive`, which now includes the client production field.
+
+Limits: no interpolation/delta compression, no snow/type split, no splash particles, no sound/fog, and no wind slant
+yet. A 10-tick sync cadence may visibly pop at storm edges; this needs a client trial before polish.
 
 ## Persistence
 
@@ -109,6 +125,9 @@ false, the debug probe remains the gameplay path. See `docs/CONFIGURATION.md` fo
   The dev test reported `100 ticks = 2 ms` in the current tiny scenario; this is a smoke budget, not a production
   benchmark.
 - `WeatherSavedDataTest`: NBT round-trip, unknown version and empty compound fallback.
+- `MessageWeatherSyncTest`: codec round-trip, empty snapshot, clear packet.
+- `ClientWeatherStateTest`: client mirror activation, local field, dimension filtering and clear.
+- `SyncedWeatherFieldTest`: client shape math, overlap maximum and clear.
 
 Run:
 
@@ -126,5 +145,5 @@ Run:
 
 ## Next
 
-Extend the game test to two real players/two storms and a full world restart, then move on to client snapshots and
-production rendering. Persistence is already wired through `WeatherSavedData`.
+Add client interpolation/delta compression if the 2 Hz sync pops visibly, extend the game test to two real players/two
+storms and a full world restart, then move on to weather types, snow/splash/fog/sound and production polish.

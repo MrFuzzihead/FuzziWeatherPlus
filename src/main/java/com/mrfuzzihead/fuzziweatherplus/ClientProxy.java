@@ -5,8 +5,11 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.DebugWeatherRenderer;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherRenderer;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -19,6 +22,7 @@ public class ClientProxy extends CommonProxy {
     public void init(FMLInitializationEvent event) {
         super.init(event);
         MinecraftForge.EVENT_BUS.register(DebugWeatherRenderer.INSTANCE);
+        MinecraftForge.EVENT_BUS.register(WeatherRenderer.INSTANCE);
     }
 
     @Override
@@ -49,6 +53,34 @@ public class ClientProxy extends CommonProxy {
     @Override
     public boolean isDebugWeatherSuppressed(World world) {
         return false;
+    }
+
+    @Override
+    public boolean isSimulatedWeatherActive(World world) {
+        return ClientWeatherState.isActive(world);
+    }
+
+    @Override
+    public float getSimulatedWeatherIntensityAt(World world, double x, double z) {
+        return ClientWeatherState.intensityAt(world, x, z);
+    }
+
+    @Override
+    public float getSimulatedWeatherThunderStrengthAt(World world, double x, double z) {
+        return 0.0F;
+    }
+
+    @Override
+    public void handleWeatherSync(final MessageWeatherSync message) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) return;
+        mc.func_152344_a(new Runnable() {
+
+            @Override
+            public void run() {
+                ClientWeatherState.handle(message);
+            }
+        });
     }
 
     @Override

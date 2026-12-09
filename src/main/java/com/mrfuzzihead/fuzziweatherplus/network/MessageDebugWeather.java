@@ -8,8 +8,8 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
 /**
- * Debug localized-weather blob sync. This is a development-only packet; the production weather system will use
- * typed snapshots with versioning and delta compression.
+ * Debug localized-weather blob sync. This is a development-only packet; the production-facing snapshot packet is
+ * {@link MessageWeatherSync}.
  *
  * <p>
  * The codec is deliberately plain and side-neutral so it can be unit-tested without Minecraft. The client
