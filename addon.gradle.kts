@@ -118,6 +118,14 @@ tasks.named("check").configure {
     dependsOn(tasks.named("jacocoTestCoverageVerification"))
 }
 
+val weatherLab = tasks.register<JavaExec>("weatherLab") {
+    group = "verification"
+    description = "Runs the headless multi-storm field/lifecycle trace lab"
+    dependsOn(tasks.named("testClasses"))
+    classpath = project.extensions.getByType(SourceSetContainer::class.java).getByName("test").runtimeClasspath
+    mainClass.set("com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherLab")
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // In-game test mod (never shipped)
 // ---------------------------------------------------------------------------------------------------------

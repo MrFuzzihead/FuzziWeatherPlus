@@ -1765,6 +1765,8 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D33 | Global `/weather clear <seconds>` records the requested clear-until window (default `writerDurationTicks`) so localized systems do not instantly re-form; an explicit later write overrides it | Implemented |
 | D34 | Botania TeruTeruBozu is covered as a real positioned weather writer through the bridge, alongside `IGNORE` mode | Implemented |
 | D35 | Performance automation: 96-entity server-tick stress in `gameTestServer` with p50/p95/max budget, plus a pure context push/pop smoke test | Implemented |
+| D36 | Prototype 1: pure-Java multi-storm field/lifecycle lab with smooth falloff, max-combine precipitation, deterministic SplitMix64, 1:1 real-time single-cell lifecycle, playable motion scale and merge-on-contact | Implemented (prototype) |
+| D37 | Prototype 1 defers CAPE/CIN/shear, environment-selected modes, merger weakening outcomes, interest management, persistence, networking and rendering to later prototypes | Accepted |
 
 ---
 

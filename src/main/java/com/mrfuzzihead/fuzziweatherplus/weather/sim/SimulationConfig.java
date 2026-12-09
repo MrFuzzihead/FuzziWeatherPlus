@@ -1,0 +1,228 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.sim;
+
+/**
+ * Prototype tuning. Every value is a DESIGN choice unless it came straight from the lifecycle profiles; the
+ * source-backed values live in {@link StormProfile} and {@code docs/meteorology/}.
+ */
+public final class SimulationConfig {
+
+    /** Platform cadence: one 20 TPS game tick is 0.05 real seconds. */
+    public static final double SECONDS_PER_GAME_TICK = 1.0D / 20.0D;
+
+    private final double secondsPerTick;
+    private final double motionScale;
+    private final double maxMotionBlocksPerSecond;
+    private final double moistureRelaxationSeconds;
+    private final double moistureConsumptionFactor;
+    private final double coreFraction;
+    private final double mergeContactFraction;
+    private final int maxStorms;
+    private final double spawnIntervalSeconds;
+    private final double initialSpawnDelaySeconds;
+    private final double spawnRadiusBlocks;
+    private final double spawnSeparationFactor;
+    private final double maxStepSeconds;
+    private final boolean autoSpawn;
+
+    private SimulationConfig(Builder builder) {
+        this.secondsPerTick = builder.secondsPerTick;
+        this.motionScale = builder.motionScale;
+        this.maxMotionBlocksPerSecond = builder.maxMotionBlocksPerSecond;
+        this.moistureRelaxationSeconds = builder.moistureRelaxationSeconds;
+        this.moistureConsumptionFactor = builder.moistureConsumptionFactor;
+        this.coreFraction = builder.coreFraction;
+        this.mergeContactFraction = builder.mergeContactFraction;
+        this.maxStorms = builder.maxStorms;
+        this.spawnIntervalSeconds = builder.spawnIntervalSeconds;
+        this.initialSpawnDelaySeconds = builder.initialSpawnDelaySeconds;
+        this.spawnRadiusBlocks = builder.spawnRadiusBlocks;
+        this.spawnSeparationFactor = builder.spawnSeparationFactor;
+        this.maxStepSeconds = builder.maxStepSeconds;
+        this.autoSpawn = builder.autoSpawn;
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public static SimulationConfig defaults() {
+        return builder().build();
+    }
+
+    public double secondsPerTick() {
+        return secondsPerTick;
+    }
+
+    public double motionScale() {
+        return motionScale;
+    }
+
+    public double maxMotionBlocksPerSecond() {
+        return maxMotionBlocksPerSecond;
+    }
+
+    public double moistureRelaxationSeconds() {
+        return moistureRelaxationSeconds;
+    }
+
+    public double moistureConsumptionFactor() {
+        return moistureConsumptionFactor;
+    }
+
+    public double coreFraction() {
+        return coreFraction;
+    }
+
+    public double mergeContactFraction() {
+        return mergeContactFraction;
+    }
+
+    public int maxStorms() {
+        return maxStorms;
+    }
+
+    public double spawnIntervalSeconds() {
+        return spawnIntervalSeconds;
+    }
+
+    public double initialSpawnDelaySeconds() {
+        return initialSpawnDelaySeconds;
+    }
+
+    public double spawnRadiusBlocks() {
+        return spawnRadiusBlocks;
+    }
+
+    public double spawnSeparationFactor() {
+        return spawnSeparationFactor;
+    }
+
+    public double maxStepSeconds() {
+        return maxStepSeconds;
+    }
+
+    public boolean autoSpawn() {
+        return autoSpawn;
+    }
+
+    public static final class Builder {
+
+        private double secondsPerTick = SECONDS_PER_GAME_TICK;
+        private double motionScale = 0.15D;
+        private double maxMotionBlocksPerSecond = 3.0D;
+        private double moistureRelaxationSeconds = 600.0D;
+        private double moistureConsumptionFactor = 0.8D;
+        private double coreFraction = 0.55D;
+        private double mergeContactFraction = 0.5D;
+        private int maxStorms = 8;
+        private double spawnIntervalSeconds = 300.0D;
+        private double initialSpawnDelaySeconds = 0.0D;
+        private double spawnRadiusBlocks = 2048.0D;
+        private double spawnSeparationFactor = 0.8D;
+        private double maxStepSeconds = SECONDS_PER_GAME_TICK;
+        private boolean autoSpawn = true;
+
+        private Builder() {}
+
+        public Builder secondsPerTick(double value) {
+            this.secondsPerTick = value;
+            return this;
+        }
+
+        public Builder motionScale(double value) {
+            this.motionScale = value;
+            return this;
+        }
+
+        public Builder maxMotionBlocksPerSecond(double value) {
+            this.maxMotionBlocksPerSecond = value;
+            return this;
+        }
+
+        public Builder moistureRelaxationSeconds(double value) {
+            this.moistureRelaxationSeconds = value;
+            return this;
+        }
+
+        public Builder moistureConsumptionFactor(double value) {
+            this.moistureConsumptionFactor = value;
+            return this;
+        }
+
+        public Builder coreFraction(double value) {
+            this.coreFraction = value;
+            return this;
+        }
+
+        public Builder mergeContactFraction(double value) {
+            this.mergeContactFraction = value;
+            return this;
+        }
+
+        public Builder maxStorms(int value) {
+            this.maxStorms = value;
+            return this;
+        }
+
+        public Builder spawnIntervalSeconds(double value) {
+            this.spawnIntervalSeconds = value;
+            return this;
+        }
+
+        public Builder initialSpawnDelaySeconds(double value) {
+            this.initialSpawnDelaySeconds = value;
+            return this;
+        }
+
+        public Builder spawnRadiusBlocks(double value) {
+            this.spawnRadiusBlocks = value;
+            return this;
+        }
+
+        public Builder spawnSeparationFactor(double value) {
+            this.spawnSeparationFactor = value;
+            return this;
+        }
+
+        public Builder maxStepSeconds(double value) {
+            this.maxStepSeconds = value;
+            return this;
+        }
+
+        public Builder autoSpawn(boolean value) {
+            this.autoSpawn = value;
+            return this;
+        }
+
+        public SimulationConfig build() {
+            validatePositive("secondsPerTick", secondsPerTick);
+            validatePositive("motionScale", motionScale);
+            validatePositive("maxMotionBlocksPerSecond", maxMotionBlocksPerSecond);
+            validatePositive("moistureRelaxationSeconds", moistureRelaxationSeconds);
+            validateRange("moistureConsumptionFactor", moistureConsumptionFactor, 0.0D, 10.0D);
+            validateRange("coreFraction", coreFraction, 0.05D, 0.95D);
+            validateRange("mergeContactFraction", mergeContactFraction, 0.05D, 1.0D);
+            if (maxStorms < 1) throw new IllegalArgumentException("maxStorms must be at least 1");
+            validatePositive("spawnIntervalSeconds", spawnIntervalSeconds);
+            if (initialSpawnDelaySeconds < 0.0D) {
+                throw new IllegalArgumentException("initialSpawnDelaySeconds must not be negative");
+            }
+            validatePositive("spawnRadiusBlocks", spawnRadiusBlocks);
+            validateRange("spawnSeparationFactor", spawnSeparationFactor, 0.0D, 4.0D);
+            validatePositive("maxStepSeconds", maxStepSeconds);
+            return new SimulationConfig(this);
+        }
+
+        private static void validatePositive(String name, double value) {
+            if (!(value > 0.0D) || Double.isInfinite(value) || Double.isNaN(value)) {
+                throw new IllegalArgumentException(name + " must be finite and positive");
+            }
+        }
+
+        private static void validateRange(String name, double value, double min, double max) {
+            if (!Double.isFinite(value) || value < min || value > max) {
+                throw new IllegalArgumentException(name + " must be finite and between " + min + " and " + max);
+            }
+        }
+    }
+}

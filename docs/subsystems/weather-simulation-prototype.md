@@ -1,0 +1,119 @@
+# Weather simulation prototype 1
+
+Status: headless field/lifecycle lab, not integrated with Minecraft.
+
+This prototype answers the next architectural question after the compatibility probe:
+
+> Can a small set of smooth, moving storm objects produce believable growth, lifecycle, motion, overlapping
+> precipitation and mergers without a per-block simulation?
+
+It deliberately has **no Minecraft imports**. The world adapter, persistence, networking and renderer come later.
+
+Meteorology tracking: `docs/meteorology/STATUS.md`; source notes: `docs/meteorology/lifecycle.md`,
+`merging.md`, `moisture.md`.
+
+## Package
+
+`com.mrfuzzihead.fuzziweatherplus.weather.sim`
+
+| Class | Responsibility |
+|---|---|
+| `WeatherSimulation` | deterministic spawn, tick, merge, despawn and event log |
+| `Storm` | position, motion, radius, intensity, moisture and three-stage lifecycle |
+| `WeatherField` | smooth point sampling over active storms |
+| `FieldSample` | immutable sample: precipitation intensity, cloud cover, steering vector, dominant storm |
+| `StormProfile` | real-world lifetime and DESIGN radius/intensity envelopes |
+| `StormEnvironment` | wind and moisture inputs (no world/biome knowledge) |
+| `SimulationConfig` | time scale, motion scale, merge threshold, caps and spawn cadence |
+| `SeededRandom` | SplitMix64 deterministic random stream |
+
+## What it proves
+
+- Multiple storms coexist and sample without summing precipitation past 1.0.
+- Storms have a forming → mature → dissipating lifecycle with real-world duration envelopes.
+- Mature storms visibly grow and shrink.
+- Storms move with an environmental wind, with a playable speed cap.
+- Overlapping storms merge into one mass-weighted object and log the event.
+- Same seed and same call sequence produce identical state.
+- Field sampling and lifecycle updates stay inside a loose headless budget.
+
+## What it does not prove
+
+- CAPE, CIN, shear, helicity, cold pools, downdrafts or microphysics.
+- Environment-selected storm modes, multicells and supercells. Prototype 1 uses ordinary single cells only.
+- Upwind formation relative to players.
+- Offscreen interest management, chunk unload, persistence or multiplayer sync.
+- Client rendering, interpolation or visual smoothness.
+- Merger outcomes that weaken a storm. The prototype only combines.
+- Radar/reflectivity, hooks, rotation, hail, lightning or tornadoes.
+
+These are the explicit hand-offs to prototypes 2 and 3.
+
+## Time and space scaling
+
+`StormProfile` stores the real-world envelope: ordinary single cells 20–30 minutes. Supercells are recorded in the
+meteorology notes but deliberately excluded from prototype 1.
+
+`SimulationConfig.secondsPerTick` converts game ticks to simulated seconds. Default is **0.05 simulated seconds per
+game tick (1:1 real time)**:
+
+- 25-minute single cell → 1,500 simulated seconds → 25 real minutes → 30,000 game ticks.
+
+A pack can raise `secondsPerTick` to compress storms. This is a DESIGN choice; the owner should confirm the default.
+
+Motion uses `motionScale = 0.15` and a `3.0` blocks/second cap. A 10 m/s wind becomes 1.5 blocks/s. This is
+deliberately slower than physical advection so a storm does not outrun a player, and it gives a 25-minute cell
+roughly 2.25–4.5 km of travel.
+
+## How to run
+
+Unit tests:
+
+```text
+./gradlew test --tests 'com.mrfuzzihead.fuzziweatherplus.weather.sim.*'
+```
+
+Trace lab:
+
+```text
+./gradlew weatherLab --args="--minutes=120 --seed=42"
+```
+
+Options: `--minutes`, `--step`, `--extent`, `--seed`. The lab prints storm counts, an ASCII field and merge/despawn
+events. It uses a spatially varying wind (`GradientStormEnvironment`) so storms in different places can converge;
+this is a lab aid, not a climate model. It is diagnostic only; it is not a renderer.
+
+## Observed in the first lab runs
+
+With default settings, seed 42, eight-storm cap, 5-minute spawn cadence:
+
+- the first storms arrive within the first few simulated minutes;
+- single cells grow and dissipate inside their ~20–30 minute windows;
+- mature radius pulses are visible in the trace;
+- mergers are uncommon but do occur when systems drift into contact; over a 180-minute seed-42 run the lab
+  produced two mergers;
+- dry storms can trigger a shorter dissipation tail than wet storms;
+- storms can drift beyond a fixed ASCII extent because the prototype has no world bounds or player interest model.
+
+That last observation is intentional: interest management belongs to the server adapter, not this lab.
+
+## Open questions
+
+1. Is 1:1 real time (0.05 simulated seconds per game tick) the right lifecycle default, or should we ship a
+   compressed `secondsPerTick`?
+2. Should the next slice include multicell/squall-line modes, or only ordinary single cells?
+3. Should merges always strengthen initially, or should the first playable version include the weakening/outflow
+   outcome?
+4. What storm cap/radius feels right around a GTNH player?
+5. Should formation be upwind of players from the start, or can the adapter spawn anywhere in the loaded region?
+
+## Next prototype
+
+Prototype 2 should wire this field into one server dimension and prove:
+
+- player-relative truth/projection with multiple storms and players;
+- interest management/offscreen pause or despawn;
+- persistence and deterministic resume;
+- weather tick and field-sampling budgets with a realistic storm cap.
+
+Prototype 3 then proves the client snapshot/interpolation/column-render contract.

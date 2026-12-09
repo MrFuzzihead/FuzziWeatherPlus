@@ -1,0 +1,316 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.sim;
+
+/**
+ * One convective cell with a smooth, moving influence field.
+ *
+ * <p>
+ * This is a prototype state machine, not a full cloud model. Lifecycle duration comes from the profile; growth,
+ * shrink and intensity pulses are DESIGN curves chosen to exercise the field and merge contracts. CAPE, shear,
+ * cold pools and microphysics are deliberately absent until the field shape is proven.
+ * </p>
+ */
+public final class Storm {
+
+    private final long id;
+    private final StormProfile profile;
+    private final double phaseOffset;
+    private final double coreFraction;
+
+    private double x;
+    private double z;
+    private double vxBlocksPerSecond;
+    private double vzBlocksPerSecond;
+    private double windXMps;
+    private double windZMps;
+    private double ageSeconds;
+    private double lifetimeSeconds;
+    private double targetRadiusMeters;
+    private double peakIntensity;
+    private double radiusMeters;
+    private double intensity;
+    private double moisture;
+    private LifecycleStage stage;
+    private int mergeCount;
+    private boolean active = true;
+    private long mergedIntoId = -1L;
+    private double lowMoistureSeconds;
+    private boolean dryDissipationStarted;
+
+    Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
+        double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction) {
+        this.id = id;
+        this.profile = profile;
+        this.x = x;
+        this.z = z;
+        this.lifetimeSeconds = lifetimeSeconds;
+        this.peakIntensity = peakIntensity;
+        this.targetRadiusMeters = targetRadiusMeters;
+        this.moisture = clamp(moisture);
+        this.phaseOffset = phaseOffset;
+        this.coreFraction = coreFraction;
+        this.stage = LifecycleStage.FORMING;
+        updateAppearance();
+    }
+
+    /** Advances one integration step. The simulation supplies small steps so large tick batches remain stable. */
+    void tick(double dtSeconds, StormEnvironment environment, SimulationConfig config) {
+        if (!active || dtSeconds <= 0.0D) return;
+
+        ageSeconds += dtSeconds;
+        if (ageSeconds >= lifetimeSeconds) {
+            active = false;
+            stage = LifecycleStage.DISSIPATING;
+            intensity = 0.0D;
+            radiusMeters = 0.0D;
+            return;
+        }
+
+        windXMps = environment.windXMps(x, z, ageSeconds);
+        windZMps = environment.windZMps(x, z, ageSeconds);
+        double targetVx = windXMps * config.motionScale();
+        double targetVz = windZMps * config.motionScale();
+        double targetSpeed = Math.hypot(targetVx, targetVz);
+        if (targetSpeed > config.maxMotionBlocksPerSecond()) {
+            double scale = config.maxMotionBlocksPerSecond() / targetSpeed;
+            targetVx *= scale;
+            targetVz *= scale;
+        }
+        vxBlocksPerSecond = targetVx;
+        vzBlocksPerSecond = targetVz;
+        x += vxBlocksPerSecond * dtSeconds;
+        z += vzBlocksPerSecond * dtSeconds;
+
+        double supply = environment.moistureSupplyAt(x, z, ageSeconds);
+        double netMoisture = supply - config.moistureConsumptionFactor() * intensity;
+        moisture = clamp(moisture + netMoisture * dtSeconds / config.moistureRelaxationSeconds());
+
+        // ASSUMPTION: a storm that stays below the moisture floor for 60 s collapses its remaining lifetime
+        // into a short dissipation tail. This gives moisture a real termination role instead of only scaling size.
+        if (stage != LifecycleStage.FORMING && moisture < 0.15D) {
+            lowMoistureSeconds += dtSeconds;
+            if (lowMoistureSeconds >= 60.0D && !dryDissipationStarted) {
+                dryDissipationStarted = true;
+                lifetimeSeconds = Math.min(lifetimeSeconds, ageSeconds + 120.0D);
+            }
+        } else {
+            lowMoistureSeconds = 0.0D;
+        }
+
+        updateAppearance();
+    }
+
+    /** Absorbs another active storm, weighted by current influence mass. */
+    void absorb(Storm other, SimulationConfig config) {
+        if (!other.active || other == this) return;
+
+        double massThis = Math.max(1.0E-6D, radiusMeters * radiusMeters * intensity);
+        double massOther = Math.max(1.0E-6D, other.radiusMeters * other.radiusMeters * other.intensity);
+        double totalMass = massThis + massOther;
+
+        x = (x * massThis + other.x * massOther) / totalMass;
+        z = (z * massThis + other.z * massOther) / totalMass;
+        vxBlocksPerSecond = (vxBlocksPerSecond * massThis + other.vxBlocksPerSecond * massOther) / totalMass;
+        vzBlocksPerSecond = (vzBlocksPerSecond * massThis + other.vzBlocksPerSecond * massOther) / totalMass;
+        windXMps = (windXMps * massThis + other.windXMps * massOther) / totalMass;
+        windZMps = (windZMps * massThis + other.windZMps * massOther) / totalMass;
+
+        // Keep the merged system at the more advanced phase. A dissipating storm must not absorb a young cell
+        // and jump back to a mature stage (which would look like an intensity/reset pop in the field).
+        double phaseThis = phase();
+        double phaseOther = other.phase();
+        double mergedPhase = Math.max(phaseThis, phaseOther);
+        if (mergedPhase > 1.0E-6D) {
+            lifetimeSeconds = Math.max(lifetimeSeconds, Math.max(ageSeconds + 1.0D, ageSeconds / mergedPhase));
+        }
+
+        targetRadiusMeters = Math.min(
+            profile.maxRadiusMeters() * 1.15D,
+            Math.sqrt(targetRadiusMeters * targetRadiusMeters + other.targetRadiusMeters * other.targetRadiusMeters));
+        peakIntensity = clamp(
+            Math.max(peakIntensity, other.peakIntensity) + 0.05D * Math.min(peakIntensity, other.peakIntensity));
+        radiusMeters = Math.min(
+            profile.maxRadiusMeters() * 1.15D,
+            Math.sqrt(radiusMeters * radiusMeters + other.radiusMeters * other.radiusMeters));
+        intensity = clamp(Math.max(intensity, other.intensity) + 0.05D * Math.min(intensity, other.intensity));
+        moisture = clamp((moisture * massThis + other.moisture * massOther) / totalMass);
+        mergeCount += other.mergeCount + 1;
+        other.deactivate(id);
+    }
+
+    private void updateAppearance() {
+        double phase = phase();
+        double formingEnd = profile.formingEndFraction();
+        double matureEnd = Math.min(0.98D, profile.matureEndFraction());
+
+        if (phase < formingEnd) {
+            stage = LifecycleStage.FORMING;
+        } else if (phase < matureEnd) {
+            stage = LifecycleStage.MATURE;
+        } else {
+            stage = LifecycleStage.DISSIPATING;
+        }
+
+        double moistureFactor = 0.55D + 0.45D * moisture;
+        double radiusBase;
+        double intensityBase;
+        if (stage == LifecycleStage.FORMING) {
+            double u = phase / formingEnd;
+            radiusBase = targetRadiusMeters * (0.25D + 0.75D * smoothstep(u));
+            intensityBase = peakIntensity * smoothstep(u);
+        } else if (stage == LifecycleStage.MATURE) {
+            double u = (phase - formingEnd) / Math.max(1.0E-6D, matureEnd - formingEnd);
+            double radiusPulse = Math.sin(2.0D * Math.PI * 2.0D * u + phaseOffset);
+            double intensityPulse = Math.sin(2.0D * Math.PI * 3.0D * u + phaseOffset * 1.7D);
+            radiusBase = targetRadiusMeters * (1.0D + 0.10D * radiusPulse);
+            intensityBase = peakIntensity * (0.90D + 0.10D * intensityPulse);
+        } else {
+            double u = (phase - matureEnd) / Math.max(1.0E-6D, 1.0D - matureEnd);
+            radiusBase = targetRadiusMeters * (1.0D - smoothstep(u));
+            intensityBase = peakIntensity * (1.0D - smoothstep(u));
+        }
+
+        radiusMeters = clampRange(radiusBase * moistureFactor, 0.0D, profile.maxRadiusMeters() * 1.25D);
+        intensity = clamp(intensityBase * moistureFactor);
+    }
+
+    private static double smoothstep(double value) {
+        double t = clamp(value);
+        return t * t * (3.0D - 2.0D * t);
+    }
+
+    private static double clamp(double value) {
+        if (value < 0.0D) return 0.0D;
+        if (value > 1.0D) return 1.0D;
+        return value;
+    }
+
+    private static double clampRange(double value, double min, double max) {
+        if (value < min) return min;
+        if (value > max) return max;
+        return value;
+    }
+
+    void deactivate(long mergedIntoId) {
+        this.active = false;
+        this.intensity = 0.0D;
+        this.radiusMeters = 0.0D;
+        this.mergedIntoId = mergedIntoId;
+    }
+
+    public long id() {
+        return id;
+    }
+
+    public StormMode mode() {
+        return profile.mode();
+    }
+
+    public StormProfile profile() {
+        return profile;
+    }
+
+    public double x() {
+        return x;
+    }
+
+    public double z() {
+        return z;
+    }
+
+    public double vxBlocksPerSecond() {
+        return vxBlocksPerSecond;
+    }
+
+    public double vzBlocksPerSecond() {
+        return vzBlocksPerSecond;
+    }
+
+    public double windXMps() {
+        return windXMps;
+    }
+
+    public double windZMps() {
+        return windZMps;
+    }
+
+    public double ageSeconds() {
+        return ageSeconds;
+    }
+
+    public double lifetimeSeconds() {
+        return lifetimeSeconds;
+    }
+
+    public double phase() {
+        if (lifetimeSeconds <= 0.0D) return 1.0D;
+        return clamp(ageSeconds / lifetimeSeconds);
+    }
+
+    public double remainingSeconds() {
+        return Math.max(0.0D, lifetimeSeconds - ageSeconds);
+    }
+
+    public double radiusMeters() {
+        return radiusMeters;
+    }
+
+    public double targetRadiusMeters() {
+        return targetRadiusMeters;
+    }
+
+    public double peakIntensity() {
+        return peakIntensity;
+    }
+
+    public double intensity() {
+        return intensity;
+    }
+
+    public double moisture() {
+        return moisture;
+    }
+
+    public LifecycleStage stage() {
+        return stage;
+    }
+
+    public int mergeCount() {
+        return mergeCount;
+    }
+
+    public boolean active() {
+        return active;
+    }
+
+    public long mergedIntoId() {
+        return mergedIntoId;
+    }
+
+    @Override
+    public String toString() {
+        return "Storm{id=" + id
+            + ", mode="
+            + mode()
+            + ", stage="
+            + stage
+            + ", pos=("
+            + round(x)
+            + ","
+            + round(z)
+            + "), radius="
+            + round(radiusMeters)
+            + ", intensity="
+            + round(intensity)
+            + ", moisture="
+            + round(moisture)
+            + ", age="
+            + round(ageSeconds)
+            + "/"
+            + round(lifetimeSeconds)
+            + "}";
+    }
+
+    private static double round(double value) {
+        return Math.round(value * 100.0D) / 100.0D;
+    }
+}

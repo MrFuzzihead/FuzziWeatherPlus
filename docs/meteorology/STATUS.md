@@ -1,0 +1,98 @@
+# Weather mod: meteorology status log
+
+Prototype 1 scope: a headless multi-storm field/lifecycle lab. This table tracks the checklist IDs touched by
+that prototype. Rows marked `todo` are intentionally not part of this prototype; they are not claims that the
+science is complete.
+
+Status values: `todo`, `simplified`, `done`, `skipped`.
+
+| ID | Status | Real-world rule (source) | Minecraft implementation (class/file) | Deviation and reason |
+|----|--------|--------------------------|----------------------------------------|----------------------|
+| A1 | simplified | Moisture has sources and sinks (S5, S7) | `Storm.moisture`, `StormEnvironment.moistureSupplyAt`, `Storm.updateAppearance` | Normalised 0..1 budget, not dewpoint/mixing ratio. |
+| A2 | todo | Temperature/stability layers (S7) | — | No vertical profile yet. |
+| A3 | todo | CAPE-like instability (S7, R1) | — | Deferred until the field contract is proven. |
+| A4 | todo | Cap/CIN suppresses initiation (S6, S7) | — | No cap. |
+| A5 | todo | Lift mechanisms/fronts/drylines (S5, S7) | — | Spawner is seeded random, not lift-based. |
+| A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment` | Constant/point wind only; no shear or hodograph. |
+| A7 | todo | Diurnal cycle (S6) | — | No time-of-day input. |
+| A8 | todo | Air masses/boundaries (S5) | — | No fronts. |
+| A9 | todo | DESIGN: grid/vertical layers/wind storage | — | Prototype uses storm objects, not a grid. |
+| B1 | simplified | Initiation needs moisture + instability + lift (S5) | `WeatherSimulation.maybeSpawn`, `trySpawn` | Seeded timer + moisture; no CAPE/CIN/lift. |
+| B2 | simplified | Towering cumulus forming stage (S5, S6) | `Storm`, `LifecycleStage.FORMING` | Visual state only; no cloud microphysics. |
+| B3 | simplified | Mature updraft/downdraft/precipitation (S5, S6) | `Storm`, `LifecycleStage.MATURE` | Intensity/radius curves; no downdraft. |
+| B4 | simplified | Downdraft cuts inflow and dissipates (S5, S6) | `Storm`, `LifecycleStage.DISSIPATING` | Age/moisture curve, not cold-pool physics. |
+| B5 | todo | Precipitation loading/evaporative cooling/cold pool (S6, S7) | — | Deferred. |
+| B6 | simplified | Ordinary cells ~20-30 min; supercells 1-4 h (S1, S2) | `StormProfile.SINGLE_CELL` | Prototype 1 uses ordinary cells only; supercell range is future work. |
+| B7 | done | Time-compression factor (DESIGN) | `SimulationConfig.secondsPerTick` | Default 0.05 simulated seconds per game tick (1:1 real time); configurable for pack compression. |
+| C1 | todo | Mode chosen by environment, not random (S8) | `WeatherSimulation.trySpawn` | Prototype 1 has only single cells; no mode selection yet. |
+| C2 | simplified | Single-cell/pulse storms (S1) | `StormProfile.SINGLE_CELL` | One profile; no pulse splitting. |
+| C3 | todo | Multicell clusters/gust front (S1, S10) | — | Deferred. |
+| C4 | todo | Squall line/bow echo (S1, S10) | — | Deferred. |
+| C5 | todo | Supercell subtypes (S4) | — | No supercells in prototype 1. |
+| C6 | todo | MCS (S1) | — | Deferred. |
+| C7 | todo | SCP/STP sanity scores (S9, R1) | — | Deferred. |
+| D1 | todo | Sustained rotating updraft (S2) | — | No mesocyclone. |
+| D2 | todo | FFD/RFD/inflow (S2, S3) | — | No downdrafts. |
+| D3 | todo | WER/BWER (S2) | — | No radar/reflectivity field. |
+| D4 | todo | Hook emerges from precipitation (S2, S3) | — | No hook; explicitly not painted. |
+| D5 | todo | Hook is not a tornado guarantee (S2, S15) | — | Deferred. |
+| D6 | todo | Kidney-bean supercells (S3) | — | Deferred. |
+| D7 | todo | HP/LP storm types (S4) | — | Deferred. |
+| D8 | todo | Storm motion deviates from mean wind (S7, R1) | — | Storms follow scaled wind only. |
+| D9 | todo | Storm splitting/cyclic mesocyclone (S1) | — | Deferred. |
+| E1 | todo | Tornadogenesis tied to low-level mesocyclone/RFD (S1, S2) | — | No tornadoes. |
+| E2 | todo | Tornado lifecycle/vortex (F18) | — | Deferred. |
+| E3 | todo | EF scale (S12) | — | Deferred. |
+| E4 | todo | Hail size/updraft (S15, F20) | — | Deferred. |
+| E5 | todo | Downbursts/straight-line wind (S1) | — | Deferred. |
+| E6 | todo | Lightning (S5) | — | Deferred. |
+| E7 | todo | Flash flooding (S1) | — | Deferred. |
+| F1 | simplified | Mergers can strengthen or weaken (S11) | `WeatherSimulation.mergeOverlappingStorms`, `Storm.absorb` | Object absorption only, always combines; outcome geometry deferred. |
+| F2 | todo | Outflow cuts inflow and dissipates older cell (S11) | — | No cold pool/outflow. |
+| F3 | todo | New updrafts in merger bridge (S11) | — | Deferred. |
+| F4 | todo | Merger duration/timing matters (S11) | — | Deferred. |
+| F5 | todo | Outflow boundary collisions trigger cells (S10, S11) | — | Deferred. |
+| F6 | todo | Boundary crossing can intensify/dissipate (S11) | — | Deferred. |
+| F7 | todo | Inflow competition weakens neighbours (S11) | — | Deferred. |
+| F8 | todo | RKW cold-pool/shear balance (S10, F16) | — | Deferred. |
+| F9 | todo | Merger outcome spread is probabilistic (S11) | — | Prototype has one deterministic outcome. |
+| G1 | todo | Cold pool/stable air decay (S6, S10) | — | Deferred. |
+| G2 | simplified | Storm consumes moisture; environment recovers slowly (S7) | `Storm.moisture` | Local budget only; no environment recovery field. |
+| G3 | todo | Rain-cooled stabilization (S7) | — | Deferred. |
+| H1 | todo | Reflectivity-derived hook/BWER/bow (S2, S3) | — | No radar yet. |
+| H2 | todo | Velocity/rotation view (S2) | — | Deferred. |
+| H3 | todo | State-driven clouds (S14) | — | No cloud rendering. |
+| H4 | todo | Particle budget (DESIGN) | — | Deferred. |
+| I1 | done | Tick budget and storm cap (DESIGN) | `SimulationConfig.maxStorms` | Cap exists; budget measured in unit perf test only. |
+| I2 | simplified | Spatial resolution: per chunk vs per storm | `Storm`, `WeatherField` | Storm objects with analytic falloff; no chunk grid. |
+| I3 | done | Deterministic seeding (DESIGN) | `SeededRandom`, `WeatherSimulation` | SplitMix64 seed + storm id. |
+| I4 | todo | Multiplayer sync/bandwidth | — | Prototype 2/3. |
+| I5 | todo | Chunk unload behavior | — | Prototype 2/3. |
+| I6 | simplified | Config knobs (DESIGN) | `SimulationConfig`, `StormProfile` | Only prototype knobs. |
+| I7 | todo | 1.7.10 / Forge limits | — | No adapter yet. |
+| J1 | done | Every rule cites a source | `docs/meteorology/*.md` | Prototype scope only. |
+| J2 | simplified | Golden numeric tests | `docs/meteorology/merging.md` | No MetPy/CAPE tests yet. |
+| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest` | Field/lifecycle/merge scenarios only. |
+| J4 | todo | Final review of simplified/skipped items | — | Prototype 1 review still open. |
+
+## Assumptions
+
+- `ASSUMPTION` — time mapping: 1 game tick advances 0.05 simulated seconds (1:1 real time) by default. A pack can
+  raise `SimulationConfig.secondsPerTick` to compress storms; owner should confirm the default.
+- `ASSUMPTION` — motion mapping: environmental wind is multiplied by `0.15` and capped at `3.0` blocks per
+  simulated second so storms cross a region at a playable speed instead of the physical 10 m/s.
+- `ASSUMPTION` — lifecycle stage ends (forming 20%, mature 75% of lifetime) and radius/intensity curves are design
+  values, not observations.
+- `ASSUMPTION` — prototype 1 has one storm mode because CAPE/shear are not simulated yet.
+- `ASSUMPTION` — moisture is a normalised 0..1 budget, not a mixing ratio; source/sink rates are design values.
+- `ASSUMPTION` — overlapping storms merge into one object with mass-weighted position/velocity and a strengthening
+  intensity; real merger outcomes vary and can weaken a storm.
+
+## Open questions for the owner
+
+- Should single-cell lifetimes keep the real-world 20–30 min envelope, or should gameplay use a different
+  compressed scale?
+- How many simultaneous storms and what maximum radius feel right in a typical GTNH world?
+- Should merges always strengthen in the first playable version, or should we implement the weakening/outflow
+  outcome immediately?
+- Do we need multicell/squall-line modes in the first weather slice, or only single cells?
