@@ -33,6 +33,65 @@ public class ClientWeatherStateTest {
     }
 
     @Test
+    public void shapesInterpolateBetweenSnapshots() {
+        ClientWeatherState.clear();
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                0,
+                0.55F,
+                Collections.singletonList(new SyncedStorm(1L, 0.0D, 0.0D, 300.0D, 0.8F))));
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                0,
+                0.55F,
+                Collections.singletonList(new SyncedStorm(1L, 100.0D, 0.0D, 300.0D, 0.8F))));
+
+        ClientWeatherState.tick();
+        ClientWeatherState.tick();
+        ClientWeatherState.tick();
+        ClientWeatherState.tick();
+        ClientWeatherState.tick();
+
+        SyncedStorm mid = ClientWeatherState.field()
+            .storms()
+            .get(0);
+        assertTrue(mid.x > 0.0D && mid.x < 100.0D);
+
+        for (int i = 0; i < 5; i++) ClientWeatherState.tick();
+        SyncedStorm end = ClientWeatherState.field()
+            .storms()
+            .get(0);
+        assertTrue(Math.abs(end.x - 100.0D) < 1.0E-6D);
+        ClientWeatherState.clear();
+    }
+
+    @Test
+    public void removedStormFadesOutBeforeDisappearing() {
+        ClientWeatherState.clear();
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                0,
+                0.55F,
+                Collections.singletonList(new SyncedStorm(1L, 0.0D, 0.0D, 300.0D, 0.8F))));
+        ClientWeatherState.handle(
+            new MessageWeatherSync(MessageWeatherSync.SNAPSHOT, 0, 0.55F, Collections.<SyncedStorm>emptyList()));
+
+        ClientWeatherState.tick();
+        assertTrue(ClientWeatherState.isActive(0));
+        assertTrue(
+            ClientWeatherState.field()
+                .storms()
+                .get(0).intensity > 0.0F);
+
+        for (int i = 0; i < 10; i++) ClientWeatherState.tick();
+        assertFalse(ClientWeatherState.isActive(0));
+        ClientWeatherState.clear();
+    }
+
+    @Test
     public void syncForAnotherDimensionIsNotActiveHere() {
         ClientWeatherState.clear();
         ClientWeatherState.handle(

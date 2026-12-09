@@ -74,12 +74,14 @@ budget.
 small and contains only the client-relevant shape: dimension, core fraction, and each storm's id, x/z, radius and
 intensity. It is not a full simulation snapshot.
 
-`ClientWeatherState` applies packets on the client thread. `SyncedWeatherField` mirrors the server core/fade math for
-local sampling. `WeatherRenderer` draws cheap crossed rain quads around the player where that field is wet. Vanilla
-rain cancellation already goes through `WeatherTruth.isActive`, which now includes the client production field.
+`ClientWeatherState` applies packets on the client thread. It keeps current/target shapes and interpolates
+position/radius/intensity over the 10-tick sync window. New storms fade in from zero intensity; removed storms fade
+out. `SyncedWeatherField` mirrors the server core/fade math for local sampling. `WeatherRenderer` draws cheap crossed
+rain quads around the player where that field is wet. Vanilla rain cancellation already goes through
+`WeatherTruth.isActive`, which now includes the client production field.
 
-Limits: no interpolation/delta compression, no snow/type split, no splash particles, no sound/fog, and no wind slant
-yet. A 10-tick sync cadence may visibly pop at storm edges; this needs a client trial before polish.
+Limits: no delta compression, no snow/type split, no splash particles, no sound/fog, and no wind slant yet.
+Interpolation is a fixed 10-tick window matching the current 2 Hz sync; packet loss still causes visible catch-up.
 
 ## Persistence
 
@@ -131,7 +133,8 @@ knob. Existing config files retain their previous value; reset the config to ado
   benchmark.
 - `WeatherSavedDataTest`: NBT round-trip, unknown version and empty compound fallback.
 - `MessageWeatherSyncTest`: codec round-trip, empty snapshot, clear packet.
-- `ClientWeatherStateTest`: client mirror activation, local field, dimension filtering and clear.
+- `ClientWeatherStateTest`: client mirror activation, local field, dimension filtering, clear, interpolation and
+  fade-out.
 - `SyncedWeatherFieldTest`: client shape math, overlap maximum and clear.
 
 Run:

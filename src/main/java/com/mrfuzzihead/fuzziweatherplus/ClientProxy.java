@@ -11,6 +11,7 @@ import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherRenderer;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -23,6 +24,9 @@ public class ClientProxy extends CommonProxy {
         super.init(event);
         MinecraftForge.EVENT_BUS.register(DebugWeatherRenderer.INSTANCE);
         MinecraftForge.EVENT_BUS.register(WeatherRenderer.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(ClientWeatherState.INSTANCE);
     }
 
     @Override
