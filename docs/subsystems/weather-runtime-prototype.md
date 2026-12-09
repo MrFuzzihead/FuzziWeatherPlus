@@ -75,8 +75,8 @@ small and contains only the client-relevant shape: dimension, core fraction, and
 intensity and precipitation type. It is not a full simulation snapshot.
 
 Storm precipitation type is selected at spawn from `StormEnvironment.temperatureAt`: the Minecraft adapter currently
-uses `BiomeGenBase.temperature`; the rain/snow threshold is `0.25`. The client renderer tints snow columns differently
-from rain. There is no separate snow particle or microphysics model yet.
+uses `BiomeGenBase.temperature`; the rain/snow threshold is `0.25`. The client renderer uses separate rain and snow
+textures; there is no separate snow particle or microphysics model yet.
 
 `ClientWeatherState` applies packets on the client thread. It keeps current/target shapes and interpolates
 position/radius/intensity over the 10-tick sync window. New storms fade in from zero intensity; removed storms fade

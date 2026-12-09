@@ -13,6 +13,7 @@ import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
@@ -198,6 +199,8 @@ public final class ServerWeatherRuntime {
                 .append(" i=")
                 .append(Math.round(storm.intensity() * 100.0D) / 100.0D)
                 .append(" ")
+                .append(storm.precipitationType())
+                .append(" ")
                 .append(storm.stage());
         }
         return builder.toString();
@@ -210,6 +213,12 @@ public final class ServerWeatherRuntime {
     public float intensityAt(double x, double z) {
         return (float) simulation.field()
             .intensityAt(x, z);
+    }
+
+    public PrecipitationType precipitationTypeAt(double x, double z) {
+        PrecipitationType type = simulation.field()
+            .sample(x, z).precipitationType;
+        return type == null ? PrecipitationType.RAIN : type;
     }
 
     /** Saves the current snapshot. The NBT write is deferred to the normal MapStorage/world save. */

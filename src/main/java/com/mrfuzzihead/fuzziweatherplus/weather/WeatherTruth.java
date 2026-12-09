@@ -5,6 +5,7 @@ import net.minecraft.world.World;
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 
 /**
  * Side-neutral facade over the debug weather field.
@@ -30,6 +31,20 @@ public final class WeatherTruth {
 
     public static boolean isPrecipitatingAt(World world, double x, double z) {
         return getIntensityAt(world, x, z) >= PRECIPITATION_THRESHOLD;
+    }
+
+    public static PrecipitationType getPrecipitationTypeAt(World world, double x, double z) {
+        if (WeatherRuntimeManager.isActive(world)) {
+            return WeatherRuntimeManager.precipitationTypeAt(world, x, z);
+        }
+        if (FuzziWeatherPlus.proxy != null && FuzziWeatherPlus.proxy.isSimulatedWeatherActive(world)) {
+            return FuzziWeatherPlus.proxy.getSimulatedWeatherTypeAt(world, x, z);
+        }
+        return PrecipitationType.RAIN;
+    }
+
+    public static boolean isSnowingAt(World world, double x, double z) {
+        return getPrecipitationTypeAt(world, x, z) == PrecipitationType.SNOW && isPrecipitatingAt(world, x, z);
     }
 
     public static float getIntensityAt(World world, double x, double z) {

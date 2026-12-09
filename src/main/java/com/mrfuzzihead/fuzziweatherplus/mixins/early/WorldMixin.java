@@ -75,7 +75,9 @@ public abstract class WorldMixin {
         CallbackInfoReturnable<Boolean> cir) {
         World world = (World) (Object) this;
         if (!WeatherTruth.isActive(world)) return;
-        if (!WeatherTruth.isPrecipitatingAt(world, x, z)) cir.setReturnValue(false);
+        if (!WeatherTruth.isPrecipitatingAt(world, x, z) || !WeatherTruth.isSnowingAt(world, x, z)) {
+            cir.setReturnValue(false);
+        }
     }
 
     @WrapOperation(

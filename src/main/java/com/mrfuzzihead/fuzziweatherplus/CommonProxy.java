@@ -7,6 +7,7 @@ import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -82,6 +83,10 @@ public class CommonProxy {
 
     public float getSimulatedWeatherThunderStrengthAt(World world, double x, double z) {
         return 0.0F;
+    }
+
+    public PrecipitationType getSimulatedWeatherTypeAt(World world, double x, double z) {
+        return PrecipitationType.RAIN;
     }
 
     public boolean isDebugWeatherActive(World world) {

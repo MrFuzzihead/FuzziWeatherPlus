@@ -19,8 +19,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * First production-facing precipitation renderer. It uses the synced smooth field, not the debug blob mirror, and
- * draws cheap crossed rain quads around the player. This is intentionally still a prototype (no snow/type split,
- * splash particles, sound or wind slant yet).
+ * draws cheap crossed rain/snow quads around the player. This is intentionally still a prototype (no splash
+ * particles, sound or wind slant yet).
  */
 @SideOnly(Side.CLIENT)
 public final class WeatherRenderer {
@@ -28,6 +28,7 @@ public final class WeatherRenderer {
     public static final WeatherRenderer INSTANCE = new WeatherRenderer();
 
     private static final ResourceLocation RAIN_TEXTURE = new ResourceLocation("textures/environment/rain.png");
+    private static final ResourceLocation SNOW_TEXTURE = new ResourceLocation("textures/environment/snow.png");
     private static final int RAIN_RADIUS = 12;
 
     private WeatherRenderer() {}
@@ -55,8 +56,18 @@ public final class WeatherRenderer {
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glDepthMask(false);
+
+        renderPass(mc, world, viewX, viewY, viewZ, playerX, playerZ, PrecipitationType.RAIN);
+        renderPass(mc, world, viewX, viewY, viewZ, playerX, playerZ, PrecipitationType.SNOW);
+
+        GL11.glDepthMask(true);
+        GL11.glPopAttrib();
+    }
+
+    private void renderPass(Minecraft mc, WorldClient world, double viewX, double viewY, double viewZ, int playerX,
+        int playerZ, PrecipitationType wantedType) {
         mc.getTextureManager()
-            .bindTexture(RAIN_TEXTURE);
+            .bindTexture(wantedType == PrecipitationType.SNOW ? SNOW_TEXTURE : RAIN_TEXTURE);
 
         Tessellator tessellator = Tessellator.instance;
         tessellator.startDrawingQuads();
@@ -69,9 +80,11 @@ public final class WeatherRenderer {
 
         for (int x = playerX - RAIN_RADIUS; x <= playerX + RAIN_RADIUS; x++) {
             for (int z = playerZ - RAIN_RADIUS; z <= playerZ + RAIN_RADIUS; z++) {
-                float intensity = ClientWeatherState.intensityAt(world, x + 0.5D, z + 0.5D);
+                double sampleX = x + 0.5D;
+                double sampleZ = z + 0.5D;
+                float intensity = ClientWeatherState.intensityAt(world, sampleX, sampleZ);
                 if (intensity <= 0.05F) continue;
-                PrecipitationType type = ClientWeatherState.typeAt(world, x + 0.5D, z + 0.5D);
+                if (ClientWeatherState.typeAt(world, sampleX, sampleZ) != wantedType) continue;
 
                 int ground = world.getPrecipitationHeight(x, z);
                 float top = Math.max(ground + 8.0F, (float) viewY + 4.0F);
@@ -79,12 +92,7 @@ public final class WeatherRenderer {
                 float cx = x + 0.5F;
                 float cz = z + 0.5F;
 
-                if (type == PrecipitationType.SNOW) {
-                    tessellator.setColorRGBA_F(0.85F, 0.92F, 1.0F, alpha);
-                } else {
-                    tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
-                }
-
+                tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
                 tessellator.addVertexWithUV(cx - 0.4F, ground, cz, 0.0D, v0);
                 tessellator.addVertexWithUV(cx + 0.4F, ground, cz, 1.0D, v0);
                 tessellator.addVertexWithUV(cx + 0.4F, top, cz, 1.0D, v1);
@@ -99,9 +107,6 @@ public final class WeatherRenderer {
 
         tessellator.setTranslation(0.0D, 0.0D, 0.0D);
         tessellator.draw();
-
-        GL11.glDepthMask(true);
-        GL11.glPopAttrib();
     }
 
     @SubscribeEvent

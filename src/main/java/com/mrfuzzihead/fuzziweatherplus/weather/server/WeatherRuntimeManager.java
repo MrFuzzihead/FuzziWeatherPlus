@@ -8,6 +8,7 @@ import net.minecraft.world.WorldServer;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -80,6 +81,11 @@ public final class WeatherRuntimeManager {
     public static float intensityAt(World world, double x, double z) {
         ServerWeatherRuntime runtime = runtime(world);
         return runtime == null ? 0.0F : runtime.intensityAt(x, z);
+    }
+
+    public static PrecipitationType precipitationTypeAt(World world, double x, double z) {
+        ServerWeatherRuntime runtime = runtime(world);
+        return runtime == null ? PrecipitationType.RAIN : runtime.precipitationTypeAt(x, z);
     }
 
     public static void stopAll() {

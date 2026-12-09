@@ -10,6 +10,7 @@ import com.mrfuzzihead.fuzziweatherplus.client.weather.DebugWeatherRenderer;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherRenderer;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -72,6 +73,11 @@ public class ClientProxy extends CommonProxy {
     @Override
     public float getSimulatedWeatherThunderStrengthAt(World world, double x, double z) {
         return 0.0F;
+    }
+
+    @Override
+    public PrecipitationType getSimulatedWeatherTypeAt(World world, double x, double z) {
+        return ClientWeatherState.typeAt(world, x, z);
     }
 
     @Override
