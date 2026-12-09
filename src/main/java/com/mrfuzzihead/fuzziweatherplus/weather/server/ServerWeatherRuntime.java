@@ -175,7 +175,9 @@ public final class ServerWeatherRuntime {
             .append(
                 simulation.config()
                     .secondsPerTick())
-            .append("s/tick");
+            .append("s/tick last=")
+            .append(lastTickNanos / 1_000_000.0D)
+            .append("ms");
         for (Storm storm : simulation.field()
             .storms()) {
             builder.append("\n  #")
