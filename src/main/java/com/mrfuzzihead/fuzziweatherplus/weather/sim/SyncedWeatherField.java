@@ -53,8 +53,32 @@ public final class SyncedWeatherField {
         return max;
     }
 
+    public PrecipitationType typeAt(double x, double z) {
+        double max = 0.0D;
+        PrecipitationType type = PrecipitationType.RAIN;
+        for (SyncedStorm storm : storms) {
+            double influence = influenceAt(storm, x, z);
+            if (influence > max) {
+                max = influence;
+                type = storm.precipitationType;
+            }
+        }
+        return type;
+    }
+
     public boolean isActive() {
         return !storms.isEmpty();
+    }
+
+    private double influenceAt(SyncedStorm storm, double x, double z) {
+        double dx = x - storm.x;
+        double dz = z - storm.z;
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        if (distance >= storm.radius || storm.radius <= 0.0D) return 0.0D;
+        double coreRadius = storm.radius * coreFraction;
+        if (distance <= coreRadius) return storm.intensity;
+        double t = (storm.radius - distance) / Math.max(1.0E-6D, storm.radius - coreRadius);
+        return storm.intensity * t * t * (3.0D - 2.0D * t);
     }
 
     private static double clamp(double value, double min, double max) {

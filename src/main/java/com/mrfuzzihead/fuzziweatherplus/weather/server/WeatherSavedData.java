@@ -9,6 +9,7 @@ import net.minecraft.world.WorldSavedData;
 
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSnapshot;
@@ -96,6 +97,8 @@ public final class WeatherSavedData extends WorldSavedData {
             tag.getDouble("intensity"),
             tag.getDouble("moisture"),
             tag.getDouble("phaseOffset"),
+            tag.hasKey("precipitationType") ? PrecipitationType.valueOf(tag.getString("precipitationType"))
+                : PrecipitationType.RAIN,
             LifecycleStage.valueOf(tag.getString("stage")),
             tag.getInteger("mergeCount"),
             tag.getBoolean("active"),
@@ -123,6 +126,7 @@ public final class WeatherSavedData extends WorldSavedData {
         tag.setDouble("intensity", storm.intensity);
         tag.setDouble("moisture", storm.moisture);
         tag.setDouble("phaseOffset", storm.phaseOffset);
+        tag.setString("precipitationType", storm.precipitationType.name());
         tag.setString("stage", storm.stage.name());
         tag.setInteger("mergeCount", storm.mergeCount);
         tag.setBoolean("active", storm.active);

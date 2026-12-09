@@ -24,7 +24,7 @@ Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side con
 | `WorldStormEnvironment` | temporary MC environment adapter (oscillating wind + biome rainfall) |
 | `WeatherRuntimeManager` | owns one runtime per dimension, gated by `Enable Simulation Runtime`, exposes the field to `WeatherTruth` |
 | `WeatherSavedData` | versioned NBT persistence for one dimension's `WeatherSnapshot` |
-| `MessageWeatherSync` | compact S2C storm-shape snapshot (dimension, core fraction, storm id/position/radius/intensity) |
+| `MessageWeatherSync` | compact S2C storm-shape snapshot (dimension, core fraction, storm id/position/radius/intensity/type) |
 | `ClientWeatherState` / `SyncedWeatherField` | client-thread mirror and smooth field sampling |
 | `WeatherRenderer` | first production-facing rain-column renderer fed by the synced field |
 
@@ -71,8 +71,12 @@ budget.
 ## Client sync and rendering
 
 `ServerWeatherRuntime` sends a `MessageWeatherSync` every 10 ticks (2 Hz) to players in its dimension. The packet is
-small and contains only the client-relevant shape: dimension, core fraction, and each storm's id, x/z, radius and
-intensity. It is not a full simulation snapshot.
+small and contains only the client-relevant shape: dimension, core fraction, and each storm's id, x/z, radius,
+intensity and precipitation type. It is not a full simulation snapshot.
+
+Storm precipitation type is selected at spawn from `StormEnvironment.temperatureAt`: the Minecraft adapter currently
+uses `BiomeGenBase.temperature`; the rain/snow threshold is `0.25`. The client renderer tints snow columns differently
+from rain. There is no separate snow particle or microphysics model yet.
 
 `ClientWeatherState` applies packets on the client thread. It keeps current/target shapes and interpolates
 position/radius/intensity over the 10-tick sync window. New storms fade in from zero intensity; removed storms fade
@@ -80,7 +84,7 @@ out. `SyncedWeatherField` mirrors the server core/fade math for local sampling. 
 rain quads around the player where that field is wet. Vanilla rain cancellation already goes through
 `WeatherTruth.isActive`, which now includes the client production field.
 
-Limits: no delta compression, no snow/type split, no splash particles, no sound/fog, and no wind slant yet.
+Limits: no delta compression, no snow-specific particles, no splash particles, no sound/fog, and no wind slant yet.
 Interpolation is a fixed 10-tick window matching the current 2 Hz sync; packet loss still causes visible catch-up.
 
 ## Persistence
@@ -131,7 +135,8 @@ knob. Existing config files retain their previous value; reset the config to ado
   clears the flag on shutdown, round-trips a snapshot through NBT, restores the runtime, and measures 100 runtime ticks.
   The dev test reported `100 ticks = 2 ms` in the current tiny scenario; this is a smoke budget, not a production
   benchmark.
-- `WeatherSavedDataTest`: NBT round-trip, unknown version and empty compound fallback.
+- `WeatherSavedDataTest`: NBT round-trip, unknown version, empty compound fallback and precipitation type.
+- `PrecipitationTypeTest`: cold biome temperature spawns snow, warm spawns rain.
 - `MessageWeatherSyncTest`: codec round-trip, empty snapshot, clear packet.
 - `ClientWeatherStateTest`: client mirror activation, local field, dimension filtering, clear, interpolation and
   fade-out.
@@ -153,5 +158,5 @@ Run:
 
 ## Next
 
-Add client interpolation/delta compression if the 2 Hz sync pops visibly, extend the game test to two real players/two
-storms and a full world restart, then move on to weather types, snow/splash/fog/sound and production polish.
+Extend the game test to two real players/two storms and a full world restart, add time-of-day/humidity climate input,
+then move on to splash/fog/sound, storm modes and production polish.

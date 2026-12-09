@@ -266,6 +266,8 @@ public final class WeatherSimulation {
         double targetRadius = random.nextDouble(profile.minRadiusMeters(), profile.maxRadiusMeters());
         double moisture = 0.55D + 0.40D * random.nextDouble();
         double phaseOffset = random.nextDouble() * Math.PI * 2.0D;
+        PrecipitationType precipitationType = PrecipitationType
+            .fromTemperature(environment.temperatureAt(x, z, timeSeconds));
 
         Storm storm = new Storm(
             id,
@@ -277,7 +279,8 @@ public final class WeatherSimulation {
             targetRadius,
             moisture,
             phaseOffset,
-            config.coreFraction());
+            config.coreFraction(),
+            precipitationType);
         field.add(storm);
         log(
             new SimulationEvent(

@@ -13,9 +13,24 @@ public final class GradientStormEnvironment implements StormEnvironment {
     private final double windTimeScale;
     private final double baseMoisture;
     private final double moistureAmplitude;
+    private final double temperature;
 
     public GradientStormEnvironment(double baseWindXMps, double baseWindZMps, double windAmplitudeMps,
         double windLengthScale, double windTimeScale, double baseMoisture, double moistureAmplitude) {
+        this(
+            baseWindXMps,
+            baseWindZMps,
+            windAmplitudeMps,
+            windLengthScale,
+            windTimeScale,
+            baseMoisture,
+            moistureAmplitude,
+            0.5D);
+    }
+
+    public GradientStormEnvironment(double baseWindXMps, double baseWindZMps, double windAmplitudeMps,
+        double windLengthScale, double windTimeScale, double baseMoisture, double moistureAmplitude,
+        double temperature) {
         this.baseWindXMps = baseWindXMps;
         this.baseWindZMps = baseWindZMps;
         this.windAmplitudeMps = windAmplitudeMps;
@@ -23,6 +38,7 @@ public final class GradientStormEnvironment implements StormEnvironment {
         this.windTimeScale = Math.max(1.0D, windTimeScale);
         this.baseMoisture = clamp(baseMoisture);
         this.moistureAmplitude = Math.max(0.0D, moistureAmplitude);
+        this.temperature = clamp(temperature);
     }
 
     @Override
@@ -39,6 +55,11 @@ public final class GradientStormEnvironment implements StormEnvironment {
     @Override
     public double moistureSupplyAt(double x, double z, double timeSeconds) {
         return clamp(baseMoisture + moistureAmplitude * Math.sin((x - z) / (windLengthScale * 1.3D)));
+    }
+
+    @Override
+    public double temperatureAt(double x, double z, double timeSeconds) {
+        return temperature;
     }
 
     private static double clamp(double value) {

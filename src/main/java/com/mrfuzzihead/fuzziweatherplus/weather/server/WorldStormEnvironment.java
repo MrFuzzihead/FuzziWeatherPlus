@@ -34,4 +34,10 @@ public final class WorldStormEnvironment implements StormEnvironment {
         double rainfall = biome == null ? 0.5D : biome.rainfall;
         return Math.max(0.0D, Math.min(1.0D, 0.15D + rainfall * 0.8D));
     }
+
+    @Override
+    public double temperatureAt(double x, double z, double timeSeconds) {
+        BiomeGenBase biome = world.getBiomeGenForCoords(MathHelper.floor_double(x), MathHelper.floor_double(z));
+        return biome == null ? 0.5D : biome.temperature;
+    }
 }

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -41,8 +42,13 @@ public class MessageWeatherSync implements IMessage {
         if (count > MAX_STORMS) throw new IllegalArgumentException("too many synced storms: " + count);
         storms = new ArrayList<SyncedStorm>(count);
         for (int i = 0; i < count; i++) {
-            storms.add(
-                new SyncedStorm(buf.readLong(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readFloat()));
+            long id = buf.readLong();
+            double x = buf.readDouble();
+            double z = buf.readDouble();
+            double radius = buf.readDouble();
+            float intensity = buf.readFloat();
+            PrecipitationType type = PrecipitationType.values()[buf.readUnsignedByte()];
+            storms.add(new SyncedStorm(id, x, z, radius, intensity, type));
         }
     }
 
@@ -60,6 +66,7 @@ public class MessageWeatherSync implements IMessage {
             buf.writeDouble(storm.z);
             buf.writeDouble(storm.radius);
             buf.writeFloat(storm.intensity);
+            buf.writeByte(storm.precipitationType.ordinal());
         }
     }
 

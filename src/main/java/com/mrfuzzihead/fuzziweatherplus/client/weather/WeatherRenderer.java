@@ -11,6 +11,8 @@ import net.minecraftforge.event.world.WorldEvent;
 
 import org.lwjgl.opengl.GL11;
 
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -69,6 +71,7 @@ public final class WeatherRenderer {
             for (int z = playerZ - RAIN_RADIUS; z <= playerZ + RAIN_RADIUS; z++) {
                 float intensity = ClientWeatherState.intensityAt(world, x + 0.5D, z + 0.5D);
                 if (intensity <= 0.05F) continue;
+                PrecipitationType type = ClientWeatherState.typeAt(world, x + 0.5D, z + 0.5D);
 
                 int ground = world.getPrecipitationHeight(x, z);
                 float top = Math.max(ground + 8.0F, (float) viewY + 4.0F);
@@ -76,7 +79,11 @@ public final class WeatherRenderer {
                 float cx = x + 0.5F;
                 float cz = z + 0.5F;
 
-                tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
+                if (type == PrecipitationType.SNOW) {
+                    tessellator.setColorRGBA_F(0.85F, 0.92F, 1.0F, alpha);
+                } else {
+                    tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
+                }
 
                 tessellator.addVertexWithUV(cx - 0.4F, ground, cz, 0.0D, v0);
                 tessellator.addVertexWithUV(cx + 0.4F, ground, cz, 1.0D, v0);

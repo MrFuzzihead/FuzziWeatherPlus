@@ -1776,6 +1776,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D44 | Prototype storms use a 120–300 block radius and spawn upwind at least `max(512, profile max radius + 128)` from the player, so teleporting out of a storm is possible and new storms do not appear on top of the player | Implemented (prototype) |
 | D45 | Simulation runtime is the default weather path (`Enable Simulation Runtime=true`); debug probe remains available as a diagnostic fallback; `/fw weather status|spawn|clear` and readable `/fw status` added | Implemented (prototype) |
 | D46 | Client shape sync interpolates current/target position, radius and intensity over the 10-tick sync window; new storms fade in and removed storms fade out | Implemented (prototype) |
+| D47 | Storms select RAIN/SNOW at spawn from a normalised biome temperature (current threshold 0.25); type persists through snapshots, sync and rendering | Implemented (prototype) |
 
 ---
 

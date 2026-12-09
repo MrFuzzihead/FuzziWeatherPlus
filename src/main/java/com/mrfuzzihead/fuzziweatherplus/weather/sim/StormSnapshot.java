@@ -19,6 +19,7 @@ public final class StormSnapshot {
     public final double intensity;
     public final double moisture;
     public final double phaseOffset;
+    public final PrecipitationType precipitationType;
     public final LifecycleStage stage;
     public final int mergeCount;
     public final boolean active;
@@ -32,6 +33,38 @@ public final class StormSnapshot {
         double targetRadiusMeters, double peakIntensity, double radiusMeters, double intensity, double moisture,
         double phaseOffset, LifecycleStage stage, int mergeCount, boolean active, long mergedIntoId,
         double lowMoistureSeconds, boolean dryDissipationStarted, double offscreenSeconds) {
+        this(
+            id,
+            mode,
+            x,
+            z,
+            vxBlocksPerSecond,
+            vzBlocksPerSecond,
+            windXMps,
+            windZMps,
+            ageSeconds,
+            lifetimeSeconds,
+            targetRadiusMeters,
+            peakIntensity,
+            radiusMeters,
+            intensity,
+            moisture,
+            phaseOffset,
+            PrecipitationType.RAIN,
+            stage,
+            mergeCount,
+            active,
+            mergedIntoId,
+            lowMoistureSeconds,
+            dryDissipationStarted,
+            offscreenSeconds);
+    }
+
+    public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
+        double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
+        double targetRadiusMeters, double peakIntensity, double radiusMeters, double intensity, double moisture,
+        double phaseOffset, PrecipitationType precipitationType, LifecycleStage stage, int mergeCount, boolean active,
+        long mergedIntoId, double lowMoistureSeconds, boolean dryDissipationStarted, double offscreenSeconds) {
         this.id = id;
         this.mode = mode;
         this.x = x;
@@ -48,6 +81,7 @@ public final class StormSnapshot {
         this.intensity = intensity;
         this.moisture = moisture;
         this.phaseOffset = phaseOffset;
+        this.precipitationType = precipitationType;
         this.stage = stage;
         this.mergeCount = mergeCount;
         this.active = active;

@@ -15,6 +15,7 @@ public final class Storm {
     private final StormProfile profile;
     private final double phaseOffset;
     private final double coreFraction;
+    private final PrecipitationType precipitationType;
 
     private double x;
     private double z;
@@ -39,6 +40,23 @@ public final class Storm {
 
     Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
         double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction) {
+        this(
+            id,
+            profile,
+            x,
+            z,
+            lifetimeSeconds,
+            peakIntensity,
+            targetRadiusMeters,
+            moisture,
+            phaseOffset,
+            coreFraction,
+            PrecipitationType.RAIN);
+    }
+
+    Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
+        double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction,
+        PrecipitationType precipitationType) {
         this.id = id;
         this.profile = profile;
         this.x = x;
@@ -49,6 +67,7 @@ public final class Storm {
         this.moisture = clamp(moisture);
         this.phaseOffset = phaseOffset;
         this.coreFraction = coreFraction;
+        this.precipitationType = precipitationType == null ? PrecipitationType.RAIN : precipitationType;
         this.stage = LifecycleStage.FORMING;
         updateAppearance();
     }
@@ -197,6 +216,7 @@ public final class Storm {
             intensity,
             moisture,
             phaseOffset,
+            precipitationType,
             stage,
             mergeCount,
             active,
@@ -217,7 +237,8 @@ public final class Storm {
             snapshot.targetRadiusMeters,
             snapshot.moisture,
             snapshot.phaseOffset,
-            config.coreFraction());
+            config.coreFraction(),
+            snapshot.precipitationType);
         storm.vxBlocksPerSecond = snapshot.vxBlocksPerSecond;
         storm.vzBlocksPerSecond = snapshot.vzBlocksPerSecond;
         storm.windXMps = snapshot.windXMps;
@@ -340,6 +361,10 @@ public final class Storm {
 
     public double intensity() {
         return intensity;
+    }
+
+    public PrecipitationType precipitationType() {
+        return precipitationType;
     }
 
     public double moisture() {

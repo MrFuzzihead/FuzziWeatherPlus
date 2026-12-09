@@ -184,6 +184,8 @@ These are in code and will need promotion to config or profiles before a pack ca
 | Merge phase rule | `max(phase₁, phase₂)` | `Storm.absorb` | Prevents stage regression. |
 | Offscreen event cap | `4096` | `WeatherSimulation` | Event log memory bound. |
 | Persistence snapshot interval | `200 ticks` | `ServerWeatherRuntime` | How often the live runtime marks a snapshot dirty; NBT is written by normal MapStorage save. |
+| Snow temperature threshold | `0.25` | `PrecipitationType.fromTemperature` | Normalised biome temperature at or below this spawns a snow storm. |
+| Storm type selection | At spawn | `WeatherSimulation.spawnStorm` | Type is fixed for the storm lifetime in the current prototype. |
 
 ---
 

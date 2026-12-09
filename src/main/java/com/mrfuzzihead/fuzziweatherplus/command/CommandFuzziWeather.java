@@ -120,7 +120,13 @@ public class CommandFuzziWeather extends CommandBase {
             }
             Storm storm = runtime.spawnTestStorm(StormMode.SINGLE_CELL, x, z);
             if (storm == null) {
-                throw new CommandException("Storm cap reached; clear a storm first.");
+                // The auto-spawner may already have filled the cap. For a debug spawn, replace the current
+                // field with the requested test storm instead of failing the command.
+                runtime.clearWeather();
+                storm = runtime.spawnTestStorm(StormMode.SINGLE_CELL, x, z);
+            }
+            if (storm == null) {
+                throw new CommandException("Could not spawn a test storm (storm cap/config).");
             }
             sender.addChatMessage(
                 new ChatComponentText(

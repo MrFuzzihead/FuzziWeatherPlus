@@ -11,7 +11,7 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
  */
 public final class FieldSample {
 
-    public static final FieldSample EMPTY = new FieldSample(0.0D, 0.0D, 0.0D, 0.0D, -1L, null);
+    public static final FieldSample EMPTY = new FieldSample(0.0D, 0.0D, 0.0D, 0.0D, -1L, null, null);
 
     public final double intensity;
     public final double cloudCover;
@@ -19,15 +19,22 @@ public final class FieldSample {
     public final double steeringZMps;
     public final long dominantStormId;
     public final StormMode dominantMode;
+    public final PrecipitationType precipitationType;
 
     public FieldSample(double intensity, double cloudCover, double steeringXMps, double steeringZMps,
         long dominantStormId, StormMode dominantMode) {
+        this(intensity, cloudCover, steeringXMps, steeringZMps, dominantStormId, dominantMode, PrecipitationType.RAIN);
+    }
+
+    public FieldSample(double intensity, double cloudCover, double steeringXMps, double steeringZMps,
+        long dominantStormId, StormMode dominantMode, PrecipitationType precipitationType) {
         this.intensity = clamp(intensity);
         this.cloudCover = clamp(cloudCover);
         this.steeringXMps = steeringXMps;
         this.steeringZMps = steeringZMps;
         this.dominantStormId = dominantStormId;
         this.dominantMode = dominantMode;
+        this.precipitationType = precipitationType;
     }
 
     public boolean precipitating() {

@@ -7,6 +7,7 @@ import java.util.Map;
 import net.minecraft.world.World;
 
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedWeatherField;
 
@@ -78,7 +79,9 @@ public final class ClientWeatherState {
         // Keep the current shape for a new id so it fades in instead of popping.
         for (SyncedStorm target : nextTargets.values()) {
             if (!CURRENT.containsKey(target.id)) {
-                CURRENT.put(target.id, new SyncedStorm(target.id, target.x, target.z, target.radius, 0.0F));
+                CURRENT.put(
+                    target.id,
+                    new SyncedStorm(target.id, target.x, target.z, target.radius, 0.0F, target.precipitationType));
             }
         }
         TARGET.clear();
@@ -95,14 +98,16 @@ public final class ClientWeatherState {
         Map<Long, SyncedStorm> next = new LinkedHashMap<Long, SyncedStorm>();
         for (SyncedStorm target : TARGET.values()) {
             SyncedStorm old = CURRENT.get(target.id);
-            if (old == null) old = new SyncedStorm(target.id, target.x, target.z, target.radius, 0.0F);
+            if (old == null) {
+                old = new SyncedStorm(target.id, target.x, target.z, target.radius, 0.0F, target.precipitationType);
+            }
             next.put(target.id, lerp(old, target, alpha));
         }
         for (SyncedStorm old : CURRENT.values()) {
             if (TARGET.containsKey(old.id)) continue;
             float faded = (float) (old.intensity * (1.0D - alpha));
             if (faded > 0.001F) {
-                next.put(old.id, new SyncedStorm(old.id, old.x, old.z, old.radius, faded));
+                next.put(old.id, new SyncedStorm(old.id, old.x, old.z, old.radius, faded, old.precipitationType));
             }
         }
 
@@ -145,6 +150,15 @@ public final class ClientWeatherState {
         return FIELD;
     }
 
+    static PrecipitationType typeAt(int dimensionId, double x, double z) {
+        if (!isActive(dimensionId)) return PrecipitationType.RAIN;
+        return FIELD.typeAt(x, z);
+    }
+
+    public static PrecipitationType typeAt(World world, double x, double z) {
+        return world == null ? PrecipitationType.RAIN : typeAt(world.provider.dimensionId, x, z);
+    }
+
     private static SyncedStorm lerp(SyncedStorm from, SyncedStorm to, double alpha) {
         double t = Math.max(0.0D, Math.min(1.0D, alpha));
         return new SyncedStorm(
@@ -152,6 +166,7 @@ public final class ClientWeatherState {
             from.x + (to.x - from.x) * t,
             from.z + (to.z - from.z) * t,
             from.radius + (to.radius - from.radius) * t,
-            (float) (from.intensity + (to.intensity - from.intensity) * t));
+            (float) (from.intensity + (to.intensity - from.intensity) * t),
+            to.precipitationType);
     }
 }

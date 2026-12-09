@@ -8,12 +8,19 @@ public final class SyncedStorm {
     public final double z;
     public final double radius;
     public final float intensity;
+    public final PrecipitationType precipitationType;
 
     public SyncedStorm(long id, double x, double z, double radius, float intensity) {
+        this(id, x, z, radius, intensity, PrecipitationType.RAIN);
+    }
+
+    public SyncedStorm(long id, double x, double z, double radius, float intensity,
+        PrecipitationType precipitationType) {
         this.id = id;
         this.x = x;
         this.z = z;
         this.radius = radius;
         this.intensity = intensity;
+        this.precipitationType = precipitationType == null ? PrecipitationType.RAIN : precipitationType;
     }
 }

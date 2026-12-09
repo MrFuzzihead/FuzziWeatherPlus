@@ -98,7 +98,13 @@ public final class ServerWeatherRuntime {
             .storms()) {
             if (!storm.active()) continue;
             storms.add(
-                new SyncedStorm(storm.id(), storm.x(), storm.z(), storm.radiusMeters(), (float) storm.intensity()));
+                new SyncedStorm(
+                    storm.id(),
+                    storm.x(),
+                    storm.z(),
+                    storm.radiusMeters(),
+                    (float) storm.intensity(),
+                    storm.precipitationType()));
         }
         MessageWeatherSync message = new MessageWeatherSync(
             MessageWeatherSync.SNAPSHOT,

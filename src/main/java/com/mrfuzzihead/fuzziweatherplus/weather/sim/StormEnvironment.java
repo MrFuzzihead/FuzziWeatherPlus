@@ -14,4 +14,7 @@ public interface StormEnvironment {
 
     /** Normalised moisture supply at a position, 0..1. */
     double moistureSupplyAt(double x, double z, double timeSeconds);
+
+    /** Normalised biome/surface temperature at a position, 0..1 in the current adapter. */
+    double temperatureAt(double x, double z, double timeSeconds);
 }

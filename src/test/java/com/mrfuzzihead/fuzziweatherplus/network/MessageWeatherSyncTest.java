@@ -7,6 +7,7 @@ import java.util.Arrays;
 
 import org.junit.Test;
 
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 import io.netty.buffer.ByteBuf;
@@ -21,8 +22,8 @@ public class MessageWeatherSyncTest {
             7,
             0.55F,
             Arrays.asList(
-                new SyncedStorm(1L, 12.5D, -4.0D, 400.0D, 0.8F),
-                new SyncedStorm(2L, -100.0D, 3.0D, 250.0D, 0.4F)));
+                new SyncedStorm(1L, 12.5D, -4.0D, 400.0D, 0.8F, PrecipitationType.SNOW),
+                new SyncedStorm(2L, -100.0D, 3.0D, 250.0D, 0.4F, PrecipitationType.RAIN)));
 
         ByteBuf buffer = Unpooled.buffer();
         original.toBytes(buffer);
@@ -37,6 +38,8 @@ public class MessageWeatherSyncTest {
         assertEquals(12.5D, decoded.storms.get(0).x, 0.0D);
         assertEquals(400.0D, decoded.storms.get(0).radius, 0.0D);
         assertEquals(0.8F, decoded.storms.get(0).intensity, 0.0F);
+        assertEquals(PrecipitationType.SNOW, decoded.storms.get(0).precipitationType);
+        assertEquals(PrecipitationType.RAIN, decoded.storms.get(1).precipitationType);
         assertEquals(2L, decoded.storms.get(1).id);
     }
 

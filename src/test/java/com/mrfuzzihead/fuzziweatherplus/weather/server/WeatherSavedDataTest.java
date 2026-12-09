@@ -58,6 +58,7 @@ public class WeatherSavedDataTest {
             assertEquals(a.intensity, b.intensity, 0.0D);
             assertEquals(a.moisture, b.moisture, 0.0D);
             assertEquals(a.stage, b.stage);
+            assertEquals(a.precipitationType, b.precipitationType);
             assertEquals(a.offscreenSeconds, b.offscreenSeconds, 0.0D);
         }
     }

@@ -54,6 +54,7 @@ public final class WeatherField {
         double maxIntensity = 0.0D;
         long dominantId = -1L;
         StormMode dominantMode = null;
+        PrecipitationType dominantType = null;
         double weightedWindX = 0.0D;
         double weightedWindZ = 0.0D;
         double windWeight = 0.0D;
@@ -67,6 +68,7 @@ public final class WeatherField {
                 maxIntensity = influence;
                 dominantId = storm.id();
                 dominantMode = storm.mode();
+                dominantType = storm.precipitationType();
             }
             weightedWindX += storm.windXMps() * influence;
             weightedWindZ += storm.windZMps() * influence;
@@ -80,7 +82,8 @@ public final class WeatherField {
             weightedWindX / windWeight,
             weightedWindZ / windWeight,
             dominantId,
-            dominantMode);
+            dominantMode,
+            dominantType);
     }
 
     /** Allocation-free scalar sampling for the per-player/server projection hot path. */
