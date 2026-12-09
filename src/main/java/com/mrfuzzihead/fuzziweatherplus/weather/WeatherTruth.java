@@ -4,6 +4,7 @@ import net.minecraft.world.World;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 
 /**
  * Side-neutral facade over the debug weather field.
@@ -21,6 +22,7 @@ public final class WeatherTruth {
     private WeatherTruth() {}
 
     public static boolean isActive(World world) {
+        if (WeatherRuntimeManager.isActive(world)) return true;
         return Config.isLocalizedWeatherEnabled() && FuzziWeatherPlus.proxy != null
             && FuzziWeatherPlus.proxy.isDebugWeatherActive(world);
     }
@@ -32,6 +34,9 @@ public final class WeatherTruth {
     public static float getIntensityAt(World world, double x, double z) {
         if (!Config.isLocalizedWeatherEnabled()) {
             return world == null ? 0.0F : world.rainingStrength;
+        }
+        if (WeatherRuntimeManager.isActive(world)) {
+            return WeatherRuntimeManager.intensityAt(world, x, z);
         }
         return FuzziWeatherPlus.proxy == null ? 0.0F : FuzziWeatherPlus.proxy.getDebugWeatherIntensityAt(world, x, z);
     }
@@ -47,6 +52,9 @@ public final class WeatherTruth {
     public static float getThunderStrengthAt(World world, double x, double z) {
         if (!Config.isLocalizedWeatherEnabled()) {
             return world == null ? 0.0F : world.thunderingStrength;
+        }
+        if (WeatherRuntimeManager.isActive(world)) {
+            return 0.0F;
         }
         return FuzziWeatherPlus.proxy == null ? 0.0F
             : FuzziWeatherPlus.proxy.getDebugWeatherThunderStrengthAt(world, x, z);

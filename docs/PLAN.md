@@ -1769,6 +1769,8 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D37 | Prototype 1 defers CAPE/CIN/shear, environment-selected modes, merger weakening outcomes, interest management, persistence, networking and rendering to later prototypes | Accepted |
 | D38 | Prototype 2 adds observer interest management (pause/far despawn), pure `ANY_ACTIVE_NEAR_OBSERVER`/`ANY_ACTIVE_SYSTEM` truth projection and deterministic snapshot/restore | Implemented (headless) |
 | D39 | Prototype 2 is not yet wired to `WorldServer`, `WorldSavedData` or the `WeatherTruth` facade; thunder is represented but disabled | Accepted |
+| D40 | Simulation runtime is wired to `WorldServer` through `ServerWeatherRuntime`/`WeatherRuntimeManager`, gated by `Enable Simulation Runtime`; `WeatherTruth` prefers it when active | Implemented (prototype) |
+| D41 | Frequency/lifecycle/size/moisture/movement/merging/interest/profile knobs are live Forge config categories; persistence and client sync remain open | Implemented (config) |
 
 ---
 

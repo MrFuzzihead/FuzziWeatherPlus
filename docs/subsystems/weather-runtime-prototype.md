@@ -1,6 +1,7 @@
 # Weather runtime prototype 2
 
-Status: headless interest/projection/persistence slice. Not yet wired to a Minecraft `WorldServer`.
+Status: headless interest/projection/snapshot slice plus a gated `WorldServer` adapter. Persistence and client sync
+are still absent.
 
 Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side contracts that production weather needs:
 
@@ -19,6 +20,9 @@ Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side con
 | `TruthSnapshot` | global rain/thunder result and dominant storm |
 | `WeatherSnapshot` | per-dimension save state: time, next id, spawn timer, spawn RNG, storms |
 | `StormSnapshot` | complete storm state for resume |
+| `ServerWeatherRuntime` | one `WorldServer`/dimension adapter; ticks the simulation, projects truth, applies vanilla flags |
+| `WorldStormEnvironment` | temporary MC environment adapter (oscillating wind + biome rainfall) |
+| `WeatherRuntimeManager` | owns one runtime per dimension, gated by `Enable Simulation Runtime`, exposes the field to `WeatherTruth` |
 
 ## Interest management
 
@@ -43,7 +47,7 @@ Rules:
 This is a prototype policy; production may keep severe systems alive offscreen, fade them, or use a different
 budget.
 
-## Truth projection
+## Truth projection and world wiring
 
 `WeatherTruthProjection.project(field, observers, mode)` is deliberately separate from the field.
 
@@ -52,6 +56,12 @@ budget.
 - `ANY_ACTIVE_SYSTEM`: reports any active storm in the field, even with no observers.
 - `thundering` is represented but remains false until the storm model has explicit lightning/thunder state.
 - No smoothing or ramp is applied yet; that belongs to the adapter/projection cache.
+- `ServerWeatherRuntime` applies the projection to `WorldInfo` rain/thunder state under
+  `WeatherWriteBridge.beginInternal()`.
+- `WeatherTruth` prefers the runtime field when the runtime is enabled and no debug probe is active; otherwise it keeps
+  the debug mirror path.
+- `WorldStormEnvironment` is deliberately temporary: wind is a deterministic oscillation and moisture is biome
+  rainfall. It is not the final climate/wind adapter.
 
 ## Snapshots
 
@@ -67,11 +77,24 @@ required. Tests continue both original and restored simulations and compare stat
 
 This is not yet NBT; the Minecraft adapter will write `WeatherSnapshot` into `WorldSavedData`.
 
+## Runtime switch
+
+The adapter is live but **off by default**:
+
+```text
+Enable Simulation Runtime = false
+```
+
+Turn it on (restart required) to make the simulation categories in `config/fuzziweatherplus.cfg` active. While it is
+false, the debug probe remains the gameplay path. See `docs/CONFIGURATION.md` for every knob.
+
 ## Tests
 
 - `WeatherInterestTest`: pause/resume, offscreen despawn, empty-observer pause/no-spawn.
 - `WeatherTruthProjectionTest`: near-observer vs any-system, empty observers.
 - `WeatherSnapshotTest`: exact future after restore; offscreen state round-trip.
+- `ServerRuntimeGameTests`: the real `WorldServer` adapter writes the global flag/strength, exposes a local sample,
+  and clears the flag on shutdown.
 
 Run:
 
@@ -89,10 +112,5 @@ Run:
 
 ## Next
 
-Wire this runtime to one `WorldServer` and the existing `WeatherTruth` facade, then prove it with a game test:
-
-- one field per dimension;
-- observer list from real players;
-- snapshot into `WorldSavedData` on save and restore on load;
-- global flag projection under two players and two storms;
-- tick budget with the production storm cap.
+Add `WeatherSavedData` using the existing `WeatherSnapshot`/NBT fields, restore each dimension on load, and extend the
+game test to two players/two storms plus save/reload. Then move on to client snapshots and production rendering.

@@ -448,6 +448,10 @@ public final class ServerGameTests {
         totals[0] += botania[0];
         totals[1] += botania[1];
 
+        int[] runtime = ServerRuntimeGameTests.run(world);
+        totals[0] += runtime[0];
+        totals[1] += runtime[1];
+
         // Sleep must advance time but not clear localized weather.
         DebugWeather.start(world, 0.0D, 0.0D, 64.0D, 1.0F, true, true);
         boolean sleepStorm = waitFor(

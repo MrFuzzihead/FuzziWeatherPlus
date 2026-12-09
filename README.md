@@ -15,9 +15,10 @@ The full analysis, architecture, feature design, compatibility strategy, and roa
 
 ## Status
 
-Early planning / foundation. The test harness and the debug localized-weather probe (server truth, client sync, and a
-temporary localized rain renderer) are running; the production season/climate, weather simulation, and wind layers are
-not implemented yet. See the roadmap in the plan for milestones M0–M8.
+Early planning / foundation. The test harness, debug localized-weather probe (server truth, client sync, and a
+temporary localized rain renderer), and a gated headless multi-storm runtime prototype are running. The production
+season/climate, final weather simulation and wind layers are not implemented yet. See the roadmap in the plan for
+milestones M0–M8.
 
 ## Design in one paragraph
 
@@ -86,18 +87,30 @@ the weather state machine while localized weather is enabled, and sleep no longe
 The `weather` config category contains:
 
 - `Enable Localized Weather` — master switch; false restores vanilla weather behavior.
+- `Enable Simulation Runtime` — prototype switch for the new multi-storm runtime; default false while the debug
+  probe remains the default path.
 - `Weather Ownership` — `OUR_SYSTEM`, `DEFER`, or `VANILLA`.
 - `Global Rain Projection` — `ANY_ACTIVE_NEAR_PLAYER` (default fallback) or `ANY_ACTIVE_SYSTEM`.
 - `Weather Writer Mode` — `BRIDGE` (default) or `IGNORE`.
 - `Clear Storms on Sleep` — default false.
 - Writer radius/duration and global writer radius.
 
+The simulation tuning categories are also live in Forge config:
+
+- `weather.frequency` — cap, spawn cadence, spawn radius/separation.
+- `weather.lifecycle` — time scale and fixed integration step.
+- `weather.size` — field core fraction.
+- `weather.moisture` — moisture relaxation and consumption.
+- `weather.movement` — motion scale and speed cap.
+- `weather.merging` — merge contact fraction.
+- `weather.interest` — simulation radius, despawn radius, offscreen timeout.
+- `weather.profile.single_cell` — lifetime, radius, intensity and stage envelope.
+
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.
 
 Every current and planned weather knob — what it does, its default, its units and safe range — is catalogued in
-**[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**. Important distinction: the Forge config above is live now; the
-simulation lifecycle/frequency/moisture/merge knobs are still code-only prototype values and are not yet exposed in
-`config/fuzziweatherplus.cfg`.
+**[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**. The simulation settings are editable now, but only take effect
+when `Enable Simulation Runtime` is true.
 
 `docs/subsystems/debug-weather.md` has the manual checklist, bridge/sleep semantics, expected limitations, and the
 Forestry/Botania/IC2 runtime test pack.

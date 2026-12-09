@@ -205,7 +205,7 @@ public final class WeatherSimulation {
     private boolean trySpawn(List<WeatherObserver> observers) {
         // ASSUMPTION: prototype 1 has no CAPE/shear diagnostics, so formation has a single mode.
         StormMode mode = StormMode.SINGLE_CELL;
-        StormProfile profile = StormProfile.forMode(mode);
+        StormProfile profile = config.profileForMode(mode);
         double centerX = 0.0D;
         double centerZ = 0.0D;
         if (observers != null && !observers.isEmpty()) {
@@ -251,7 +251,7 @@ public final class WeatherSimulation {
 
         long id = nextStormId++;
         SeededRandom random = new SeededRandom(SeededRandom.mix(seed, id));
-        StormProfile profile = StormProfile.forMode(mode);
+        StormProfile profile = config.profileForMode(mode);
         double lifetime = random.nextDouble(profile.minLifetimeSeconds(), profile.maxLifetimeSeconds());
         double peakIntensity = random.nextDouble(profile.minPeakIntensity(), profile.maxPeakIntensity());
         double targetRadius = random.nextDouble(profile.minRadiusMeters(), profile.maxRadiusMeters());

@@ -68,7 +68,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | I3 | done | Deterministic seeding (DESIGN) | `SeededRandom`, `WeatherSimulation` | SplitMix64 seed + storm id. |
 | I4 | simplified | Multiplayer sync/bandwidth | `WeatherObserver`, `WeatherTruthProjection` | Headless observer/truth model; no packets or real players yet. |
 | I5 | simplified | Chunk unload behavior | `WeatherSimulation` interest pause/despawn | Headless offscreen policy; no chunk/world adapter. |
-| I6 | simplified | Config knobs (DESIGN) | `SimulationConfig`, `StormProfile` | Only prototype knobs. |
+| I6 | done | Config knobs (DESIGN) | `Config` simulation categories, `SimulationConfig`, `StormProfile` | Frequency/lifecycle/size/moisture/movement/merging/interest/profile are live Forge config; runtime gated. |
 | I7 | todo | 1.7.10 / Forge limits | — | No adapter yet. |
 | J1 | done | Every rule cites a source | `docs/meteorology/*.md` | Prototype scope only. |
 | J2 | simplified | Golden numeric tests | `docs/meteorology/merging.md` | No MetPy/CAPE tests yet. |

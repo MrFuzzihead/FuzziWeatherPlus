@@ -3,13 +3,17 @@
 This is the human-readable catalogue of every weather knob. It exists so a future pack author or developer can answer
 "which number do I turn?" without reading the simulation classes.
 
-There are currently **two different kinds of configuration**, and they are not the same thing:
+There are currently **two layers of configuration**:
 
-1. **Forge config** in `Config.java` — real user-facing settings written to `config/fuzziweatherplus.cfg`.
-2. **Prototype simulation config** in `SimulationConfig.java` — code-only builder values used by the headless lab and
-   tests. Most of the weather simulation is **not exposed in Forge config yet**.
+1. **Forge config** in `Config.java` — real user-facing settings written to `config/fuzziweatherplus.cfg`. This now
+   includes the simulation categories (`weather.frequency`, `weather.lifecycle`, `weather.size`,
+   `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, and
+   `weather.profile.single_cell`).
+2. **SimulationConfig builder** — the typed object those values map into, also used directly by the headless tests
+   and trace lab. The defaults are the same as the Forge defaults.
 
-Do not assume a number in this guide is already editable in a pack. The tables mark which ones are live.
+The simulation settings only take effect when `Enable Simulation Runtime` is true. While it is false, the older
+debug probe remains the gameplay path and the simulation categories are inert.
 
 Source files:
 
@@ -23,11 +27,12 @@ Source files:
 
 ## 1. Live Forge config knobs
 
-These are in the `weather` / `debug` categories today.
+These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest` and `weather.profile.single_cell` sections.
 
 | Config name | Default | What it actually does | Safe range / notes |
 |---|---:|---|---|
 | `Enable Localized Weather` | `true` | Master switch. `false` leaves vanilla weather in charge. | Boolean; restart required. |
+| `Enable Simulation Runtime` | `false` | Starts the new multi-storm server runtime and makes the simulation categories active. When false, the debug probe remains the gameplay path. | Boolean; restart required. |
 | `Weather Ownership` | `OUR_SYSTEM` | `OUR_SYSTEM` runs our weather; `DEFER` and `VANILLA` disable the localized simulation and leave other systems alone. | `OUR_SYSTEM`, `DEFER`, `VANILLA`; restart required. |
 | `Global Rain Projection` | `ANY_ACTIVE_NEAR_PLAYER` | Compatibility fallback for mods that read the global rain flag without a position. `ANY_ACTIVE_SYSTEM` keeps the global flag on while any system exists. | `ANY_ACTIVE_NEAR_PLAYER`, `ANY_ACTIVE_SYSTEM`. |
 | `Weather Writer Mode` | `BRIDGE` | How `WorldInfo` rain/thunder writes are handled. `BRIDGE` turns them into local/global weather; `IGNORE` cancels them. | `BRIDGE`, `IGNORE`. |
@@ -37,17 +42,25 @@ These are in the `weather` / `debug` categories today.
 | `Global Writer Radius` | `8192` | Radius used for an unpositioned writer such as `/weather`; intentionally large so the projection covers the loaded area. | 512–30,000 blocks. |
 | `Debug Logging` | `false` | Logs bridge/projection/compatibility decisions. | Boolean; diagnostic only. |
 
-### What is *not* exposed yet
+### What is still code-only
 
-The following simulation knobs are currently only available through `SimulationConfig.builder()` in code. They are
-used by tests and `weatherLab`, not by the production server runtime. This is a known gap before the Minecraft
-wiring slice.
+These are not Forge config yet:
+
+- mature pulse amplitudes and frequencies;
+- moisture floor/dry-dissipation timings;
+- merge strength boost and phase policy;
+- precipitation/truth thresholds;
+- event-log cap;
+- thunder/lightning state (not modeled yet);
+- server persistence and client sync (not wired yet).
+
+They are listed in section 6 so they do not hide.
 
 ---
 
 ## 2. Quick tuning recipes
 
-These are for the prototype / future config mapping. They show which numbers create which behaviour.
+These work against the live simulation categories once `Enable Simulation Runtime` is true. They show which numbers create which behaviour.
 
 | Goal | Knobs to change | Effect |
 |---|---|---|
@@ -73,19 +86,19 @@ These are for the prototype / future config mapping. They show which numbers cre
 
 ## 3. Simulation knobs: spawn and cap
 
-Code-only, `SimulationConfig.Builder`:
+Live under `weather.frequency` / `weather.interest`, mapped to `SimulationConfig.Builder`. The code field is shown in parentheses:
 
 | Knob | Default | Units | What it does | Practical range |
 |---|---:|---|---|---|
-| `autoSpawn` | `true` | boolean | Enables automatic formation. Turn off for scripted/test scenarios. | — |
-| `maxStorms` | `8` | count | Hard cap on active storms per simulation/dimension. | 1–16 prototype; server load decides. |
-| `spawnIntervalSeconds` | `300` | simulated seconds | Time between automatic spawn attempts. At 1:1 this is 5 real minutes (6 in-game hours); lower means more storms. | 60–1200. |
-| `initialSpawnDelaySeconds` | `0` | simulated seconds | Quiet period before the first spawn attempt. | 0–3600. |
-| `spawnRadiusBlocks` | `2048` | blocks | Horizontal spawn search radius around the selected observer (or origin in the headless lab). | 256–8192. |
-| `spawnSeparationFactor` | `0.8` | multiplier | Additional clearance beyond merge contact when choosing a spawn point. Higher = fewer close spawns. | 0–4. |
-| `simulationRadiusBlocks` | `2048` | blocks | Storms within this distance of any observer tick; outside they pause. | 256–8192. |
-| `despawnRadiusBlocks` | `4096` | blocks | Offscreen storms beyond this distance become eligible for removal. | ≥ simulation radius. |
-| `offscreenDespawnSeconds` | `3600` | simulated seconds | Time an eligible offscreen storm is retained before removal. | 0–24,000. |
+| `Auto Spawn` (`autoSpawn`) | `true` | boolean | Enables automatic formation. Turn off for scripted/test scenarios. | — |
+| `Max Storms` (`maxStorms`) | `8` | count | Hard cap on active storms per simulation/dimension. | 1–64 config; start at 8. |
+| `Spawn Interval Seconds` (`spawnIntervalSeconds`) | `300` | simulated seconds | Time between automatic spawn attempts. At 1:1 this is 5 real minutes (6 in-game hours); lower means more storms. | 60–1200. |
+| `Initial Spawn Delay Seconds` (`initialSpawnDelaySeconds`) | `0` | simulated seconds | Quiet period before the first spawn attempt. | 0–3600. |
+| `Spawn Radius Blocks` (`spawnRadiusBlocks`) | `2048` | blocks | Horizontal spawn search radius around the selected observer (or origin in the headless lab). | 256–8192. |
+| `Spawn Separation Factor` (`spawnSeparationFactor`) | `0.8` | multiplier | Additional clearance beyond merge contact when choosing a spawn point. Higher = fewer close spawns. | 0–4. |
+| `Simulation Radius Blocks` (`simulationRadiusBlocks`) | `2048` | blocks | Storms within this distance of any observer tick; outside they pause. | 256–8192. |
+| `Despawn Radius Blocks` (`despawnRadiusBlocks`) | `4096` | blocks | Offscreen storms beyond this distance become eligible for removal. | ≥ simulation radius. |
+| `Offscreen Despawn Seconds` (`offscreenDespawnSeconds`) | `3600` | simulated seconds | Time an eligible offscreen storm is retained before removal. | 0–24,000. |
 
 ### Formation caveat
 
@@ -98,14 +111,14 @@ a seeded cadence around an observer; it is not yet an environmental opportunity 
 
 | Knob | Default | Units | What it does | Practical range |
 |---|---:|---|---|---|
-| `secondsPerTick` | `0.05` | simulated seconds per game tick | Converts game ticks to simulated weather time. `0.05` = 1:1 real time. `0.1` = 2× compression. | 0.05–1.0; above 1 is very fast. |
-| `maxStepSeconds` | `0.05` | seconds | Internal integration step. Keep at one game tick for fixed-step invariance. | 0.01–1.0. |
-| `motionScale` | `0.15` | blocks per simulated second per m/s | Converts environment wind (m/s) into storm drift. 10 m/s → 1.5 blocks/s. | 0.01–1.0. |
-| `maxMotionBlocksPerSecond` | `3.0` | blocks/s | Hard cap on storm drift; prevents storms outrunning players. | 0.5–10. |
-| `coreFraction` | `0.55` | fraction of radius | Inner fraction with full intensity; outside it a smoothstep fades to zero at the radius. | 0.05–0.95. |
-| `moistureRelaxationSeconds` | `600` | simulated seconds | Time scale for moisture source/sink changes. Larger = slower wetting/drying. | 60–3600. |
-| `moistureConsumptionFactor` | `0.8` | multiplier | How strongly storm intensity consumes moisture. Higher = faster drying/weakening. | 0–10. |
-| `mergeContactFraction` | `0.5` | multiplier | Merge when centre distance < fraction × (r₁ + r₂). Higher = more merging. | 0.05–1.0. |
+| `Seconds Per Tick` (`secondsPerTick`) | `0.05` | simulated seconds per game tick | Converts game ticks to simulated weather time. `0.05` = 1:1 real time. `0.1` = 2× compression. | 0.05–1.0; above 1 is very fast. |
+| `Max Integration Step Seconds` (`maxStepSeconds`) | `0.05` | seconds | Internal integration step. Keep at one game tick for fixed-step invariance. | 0.01–1.0. |
+| `Motion Scale` (`motionScale`) | `0.15` | blocks per simulated second per m/s | Converts environment wind (m/s) into storm drift. 10 m/s → 1.5 blocks/s. | 0.01–1.0. |
+| `Max Motion Blocks Per Second` (`maxMotionBlocksPerSecond`) | `3.0` | blocks/s | Hard cap on storm drift; prevents storms outrunning players. | 0.5–10. |
+| `Core Fraction` (`coreFraction`) | `0.55` | fraction of radius | Inner fraction with full intensity; outside it a smoothstep fades to zero at the radius. | 0.05–0.95. |
+| `Moisture Relaxation Seconds` (`moistureRelaxationSeconds`) | `600` | simulated seconds | Time scale for moisture source/sink changes. Larger = slower wetting/drying. | 60–3600. |
+| `Moisture Consumption Factor` (`moistureConsumptionFactor`) | `0.8` | multiplier | How strongly storm intensity consumes moisture. Higher = faster drying/weakening. | 0–10. |
+| `Merge Contact Fraction` (`mergeContactFraction`) | `0.5` | multiplier | Merge when centre distance < fraction × (r₁ + r₂). Higher = more merging. | 0.05–1.0. |
 
 ### Time-scale warning
 
@@ -117,19 +130,19 @@ storm lasts 25 real minutes. At `0.1` it lasts 12.5 real minutes.
 
 ## 5. Storm profile knobs
 
-`StormProfile.SINGLE_CELL` is currently a static profile, not a Forge config entry. A pack would eventually edit a
-profile or a JSON/preset that produces it.
+`StormProfile.SINGLE_CELL` is built from the live `weather.profile.single_cell` Forge category. The table uses the
+Forge label with the internal profile field in parentheses.
 
 | Knob | Default | Units | What it does |
 |---|---:|---|---|
-| `minLifetimeSeconds` | `1200` | seconds | Lower bound of the random storm lifetime (20 min). |
-| `maxLifetimeSeconds` | `1800` | seconds | Upper bound (30 min). |
-| `formingEndFraction` | `0.20` | fraction of lifetime | Forming stage ends here; intensity ramps up before this. |
-| `matureEndFraction` | `0.75` | fraction of lifetime | Mature stage ends here; dissipating stage follows. |
-| `minRadiusMeters` | `400` | blocks/meters | Lower bound of the random target radius. |
-| `maxRadiusMeters` | `800` | blocks/meters | Upper bound. |
-| `minPeakIntensity` | `0.45` | normalized 0–1 | Lower bound of the random peak intensity. |
-| `maxPeakIntensity` | `0.80` | normalized 0–1 | Upper bound. |
+| `Min Lifetime Seconds` (`minLifetimeSeconds`) | `1200` | seconds | Lower bound of the random storm lifetime (20 min). |
+| `Max Lifetime Seconds` (`maxLifetimeSeconds`) | `1800` | seconds | Upper bound (30 min). |
+| `Forming End Fraction` (`formingEndFraction`) | `0.20` | fraction of lifetime | Forming stage ends here; intensity ramps up before this. |
+| `Mature End Fraction` (`matureEndFraction`) | `0.75` | fraction of lifetime | Mature stage ends here; dissipating stage follows. |
+| `Min Radius Meters` (`minRadiusMeters`) | `400` | blocks/meters | Lower bound of the random target radius. |
+| `Max Radius Meters` (`maxRadiusMeters`) | `800` | blocks/meters | Upper bound. |
+| `Min Peak Intensity` (`minPeakIntensity`) | `0.45` | normalized 0–1 | Lower bound of the random peak intensity. |
+| `Max Peak Intensity` (`maxPeakIntensity`) | `0.80` | normalized 0–1 | Upper bound. |
 
 Per-storm random values are drawn deterministically from the world seed + storm id:
 
@@ -170,28 +183,29 @@ These are in code and will need promotion to config or profiles before a pack ca
 
 ---
 
-## 7. Planned modular config schema
+## 7. Current modular config schema
 
-When the server runtime is wired, expose the prototype knobs in coherent Forge categories rather than one flat list:
+These are the live Forge categories. Keep new knobs in the category that matches their physical concept, not in one flat list:
 
 ```text
 weather
-  general          enable, ownership, projection, writer mode, sleep
-  frequency        maxStorms, spawnInterval, initialDelay, spawnRadius, separation
-  lifecycle        secondsPerTick, lifetime min/max, forming/mature fractions
-  size             radius min/max, peak intensity min/max
-  moisture         relaxation, consumption factor
-  movement         motionScale, max speed
-  merging          contact fraction, strength boost, outcome policy
-  interest         simulation radius, despawn radius, offscreen timeout
-  profiles         single-cell / future multicell / future supercell
-  compatibility    writer radius/duration/global radius
+  general                  enable, runtime switch, ownership, projection, writer mode, sleep
+  frequency                maxStorms, spawnInterval, initialDelay, spawnRadius, separation
+  lifecycle                secondsPerTick, maxStep
+  size                      core fraction
+  moisture                  relaxation, consumption factor
+  movement                  motionScale, max speed
+  merging                   contact fraction
+  interest                  simulation radius, despawn radius, offscreen timeout
+  profile.single_cell       lifetime min/max, forming/mature end, radius min/max, peak min/max
+  compatibility             writer radius/duration/global radius
 debug
   logging, diagnostics, weather lab, seed controls
 ```
 
 The intended rule is: **one physical concept per category, with a default and a "why" comment**. A pack author should
-not have to know that `secondsPerTick` and `maxStepSeconds` are different things without reading code.
+not have to know that `secondsPerTick` and `maxStepSeconds` are different things without reading code. `weather.size`
+currently contains only `Core Fraction`; radius/intensity belong to the profile category because they are per-profile.
 
 ---
 

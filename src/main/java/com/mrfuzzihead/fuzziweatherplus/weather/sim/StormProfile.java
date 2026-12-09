@@ -12,16 +12,31 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
  */
 public final class StormProfile {
 
-    public static final StormProfile SINGLE_CELL = new StormProfile(
-        StormMode.SINGLE_CELL,
+    public static final StormProfile SINGLE_CELL = singleCell(
         20.0D * 60.0D,
         30.0D * 60.0D,
         0.20D,
-        0.55D,
+        0.75D,
         400.0D,
         800.0D,
         0.45D,
         0.80D);
+
+    /** Builds a configured ordinary single-cell profile. Values are validated by {@link SimulationConfig}. */
+    public static StormProfile singleCell(double minLifetimeSeconds, double maxLifetimeSeconds,
+        double formingEndFraction, double matureEndFraction, double minRadiusMeters, double maxRadiusMeters,
+        double minPeakIntensity, double maxPeakIntensity) {
+        return new StormProfile(
+            StormMode.SINGLE_CELL,
+            minLifetimeSeconds,
+            maxLifetimeSeconds,
+            formingEndFraction,
+            matureEndFraction,
+            minRadiusMeters,
+            maxRadiusMeters,
+            minPeakIntensity,
+            maxPeakIntensity);
+    }
 
     private final StormMode mode;
     private final double minLifetimeSeconds;

@@ -5,6 +5,7 @@ import net.minecraft.world.World;
 import com.mrfuzzihead.fuzziweatherplus.command.CommandFuzziWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -27,9 +28,10 @@ public class CommonProxy {
         NETWORK.registerMessage(MessageDebugWeather.Handler.class, MessageDebugWeather.class, 0, Side.CLIENT);
 
         FuzziWeatherPlus.LOG.info(
-            "FuzziWeatherPlus {} — localized={} ownership={} projection={} writer={}",
+            "FuzziWeatherPlus {} — localized={} runtime={} ownership={} projection={} writer={}",
             Tags.VERSION,
             Config.isLocalizedWeatherEnabled(),
+            Config.enableSimulationRuntime,
             Config.ownership,
             Config.globalProjection,
             Config.writerMode);
@@ -41,6 +43,9 @@ public class CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(DebugWeather.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(WeatherRuntimeManager.INSTANCE);
     }
 
     public void postInit(FMLPostInitializationEvent event) {}
@@ -53,6 +58,7 @@ public class CommonProxy {
         // Restore the vanilla weather state before the world saves, so stopping the server while the
         // debug probe is active cannot persist a fake storm.
         DebugWeather.stopAll();
+        WeatherRuntimeManager.stopAll();
     }
 
     /**

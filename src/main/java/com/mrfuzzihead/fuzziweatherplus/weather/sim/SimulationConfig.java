@@ -5,8 +5,10 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
  * source-backed values live in {@link StormProfile} and {@code docs/meteorology/}.
  *
  * <p>
- * These knobs are <b>not yet exposed in Forge config</b>; the human-readable catalogue, effects, units and tuning
- * recipes live in {@code docs/CONFIGURATION.md}.
+ * The production-facing values are mapped from Forge config by
+ * {@link com.mrfuzzihead.fuzziweatherplus.Config#simulationConfig()}. The builder is also used directly by the headless
+ * tests and trace lab. The human-readable catalogue, effects, units and tuning recipes live in
+ * {@code docs/CONFIGURATION.md}.
  * </p>
  */
 public final class SimulationConfig {
@@ -31,6 +33,7 @@ public final class SimulationConfig {
     private final double simulationRadiusBlocks;
     private final double despawnRadiusBlocks;
     private final double offscreenDespawnSeconds;
+    private final StormProfile singleCellProfile;
 
     private SimulationConfig(Builder builder) {
         this.secondsPerTick = builder.secondsPerTick;
@@ -50,6 +53,7 @@ public final class SimulationConfig {
         this.simulationRadiusBlocks = builder.simulationRadiusBlocks;
         this.despawnRadiusBlocks = builder.despawnRadiusBlocks;
         this.offscreenDespawnSeconds = builder.offscreenDespawnSeconds;
+        this.singleCellProfile = builder.singleCellProfile;
     }
 
     public static Builder builder() {
@@ -128,6 +132,15 @@ public final class SimulationConfig {
         return offscreenDespawnSeconds;
     }
 
+    public StormProfile singleCellProfile() {
+        return singleCellProfile;
+    }
+
+    public StormProfile profileForMode(StormMode mode) {
+        if (mode == StormMode.SINGLE_CELL) return singleCellProfile;
+        throw new IllegalArgumentException("mode not implemented: " + mode);
+    }
+
     public static final class Builder {
 
         private double secondsPerTick = SECONDS_PER_GAME_TICK;
@@ -147,6 +160,7 @@ public final class SimulationConfig {
         private double simulationRadiusBlocks = 2048.0D;
         private double despawnRadiusBlocks = 4096.0D;
         private double offscreenDespawnSeconds = 3600.0D;
+        private StormProfile singleCellProfile = StormProfile.SINGLE_CELL;
 
         private Builder() {}
 
@@ -235,6 +249,11 @@ public final class SimulationConfig {
             return this;
         }
 
+        public Builder singleCellProfile(StormProfile value) {
+            this.singleCellProfile = value;
+            return this;
+        }
+
         public SimulationConfig build() {
             validatePositive("secondsPerTick", secondsPerTick);
             validatePositive("motionScale", motionScale);
@@ -256,12 +275,37 @@ public final class SimulationConfig {
             if (offscreenDespawnSeconds < 0.0D || !Double.isFinite(offscreenDespawnSeconds)) {
                 throw new IllegalArgumentException("offscreenDespawnSeconds must be finite and non-negative");
             }
+            if (singleCellProfile == null) throw new IllegalArgumentException("singleCellProfile");
+            validateProfile(singleCellProfile);
             return new SimulationConfig(this);
         }
 
         private static void validatePositive(String name, double value) {
             if (!(value > 0.0D) || Double.isInfinite(value) || Double.isNaN(value)) {
                 throw new IllegalArgumentException(name + " must be finite and positive");
+            }
+        }
+
+        private static void validateProfile(StormProfile profile) {
+            validatePositive("profile.minLifetimeSeconds", profile.minLifetimeSeconds());
+            validatePositive("profile.maxLifetimeSeconds", profile.maxLifetimeSeconds());
+            if (profile.maxLifetimeSeconds() < profile.minLifetimeSeconds()) {
+                throw new IllegalArgumentException("profile lifetime range is inverted");
+            }
+            validateRange("profile.formingEndFraction", profile.formingEndFraction(), 0.01D, 0.98D);
+            validateRange("profile.matureEndFraction", profile.matureEndFraction(), 0.02D, 0.99D);
+            if (profile.matureEndFraction() <= profile.formingEndFraction()) {
+                throw new IllegalArgumentException("profile mature end must be after forming end");
+            }
+            validatePositive("profile.minRadiusMeters", profile.minRadiusMeters());
+            validatePositive("profile.maxRadiusMeters", profile.maxRadiusMeters());
+            if (profile.maxRadiusMeters() < profile.minRadiusMeters()) {
+                throw new IllegalArgumentException("profile radius range is inverted");
+            }
+            validateRange("profile.minPeakIntensity", profile.minPeakIntensity(), 0.0D, 1.0D);
+            validateRange("profile.maxPeakIntensity", profile.maxPeakIntensity(), 0.0D, 1.0D);
+            if (profile.maxPeakIntensity() < profile.minPeakIntensity()) {
+                throw new IllegalArgumentException("profile intensity range is inverted");
             }
         }
 
