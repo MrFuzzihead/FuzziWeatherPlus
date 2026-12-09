@@ -66,13 +66,13 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | I1 | done | Tick budget and storm cap (DESIGN) | `SimulationConfig.maxStorms` | Cap exists; budget measured in unit perf test only. |
 | I2 | simplified | Spatial resolution: per chunk vs per storm | `Storm`, `WeatherField` | Storm objects with analytic falloff; no chunk grid. |
 | I3 | done | Deterministic seeding (DESIGN) | `SeededRandom`, `WeatherSimulation` | SplitMix64 seed + storm id. |
-| I4 | todo | Multiplayer sync/bandwidth | — | Prototype 2/3. |
-| I5 | todo | Chunk unload behavior | — | Prototype 2/3. |
+| I4 | simplified | Multiplayer sync/bandwidth | `WeatherObserver`, `WeatherTruthProjection` | Headless observer/truth model; no packets or real players yet. |
+| I5 | simplified | Chunk unload behavior | `WeatherSimulation` interest pause/despawn | Headless offscreen policy; no chunk/world adapter. |
 | I6 | simplified | Config knobs (DESIGN) | `SimulationConfig`, `StormProfile` | Only prototype knobs. |
 | I7 | todo | 1.7.10 / Forge limits | — | No adapter yet. |
 | J1 | done | Every rule cites a source | `docs/meteorology/*.md` | Prototype scope only. |
 | J2 | simplified | Golden numeric tests | `docs/meteorology/merging.md` | No MetPy/CAPE tests yet. |
-| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest` | Field/lifecycle/merge scenarios only. |
+| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest` | Headless field/lifecycle/interest/projection/snapshot scenarios only. |
 | J4 | todo | Final review of simplified/skipped items | — | Prototype 1 review still open. |
 
 ## Assumptions

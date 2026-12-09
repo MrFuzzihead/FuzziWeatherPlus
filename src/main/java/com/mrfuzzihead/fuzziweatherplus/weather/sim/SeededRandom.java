@@ -18,6 +18,10 @@ public final class SeededRandom {
         this.state = seed;
     }
 
+    public long state() {
+        return state;
+    }
+
     public long nextLong() {
         state += GOLDEN_GAMMA;
         long z = state;

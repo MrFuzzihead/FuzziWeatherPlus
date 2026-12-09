@@ -109,11 +109,8 @@ That last observation is intentional: interest management belongs to the server 
 
 ## Next prototype
 
-Prototype 2 should wire this field into one server dimension and prove:
-
-- player-relative truth/projection with multiple storms and players;
-- interest management/offscreen pause or despawn;
-- persistence and deterministic resume;
-- weather tick and field-sampling budgets with a realistic storm cap.
+Prototype 2 now adds the headless runtime contracts in `docs/subsystems/weather-runtime-prototype.md`: observer
+interest, truth projection and deterministic snapshots. The remaining server work is to wire that runtime to a real
+`WorldServer`, `WorldSavedData` and the existing `WeatherTruth` facade, then prove it with a game test.
 
 Prototype 3 then proves the client snapshot/interpolation/column-render contract.

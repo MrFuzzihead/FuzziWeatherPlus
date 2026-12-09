@@ -23,6 +23,9 @@ public final class SimulationConfig {
     private final double spawnSeparationFactor;
     private final double maxStepSeconds;
     private final boolean autoSpawn;
+    private final double simulationRadiusBlocks;
+    private final double despawnRadiusBlocks;
+    private final double offscreenDespawnSeconds;
 
     private SimulationConfig(Builder builder) {
         this.secondsPerTick = builder.secondsPerTick;
@@ -39,6 +42,9 @@ public final class SimulationConfig {
         this.spawnSeparationFactor = builder.spawnSeparationFactor;
         this.maxStepSeconds = builder.maxStepSeconds;
         this.autoSpawn = builder.autoSpawn;
+        this.simulationRadiusBlocks = builder.simulationRadiusBlocks;
+        this.despawnRadiusBlocks = builder.despawnRadiusBlocks;
+        this.offscreenDespawnSeconds = builder.offscreenDespawnSeconds;
     }
 
     public static Builder builder() {
@@ -105,6 +111,18 @@ public final class SimulationConfig {
         return autoSpawn;
     }
 
+    public double simulationRadiusBlocks() {
+        return simulationRadiusBlocks;
+    }
+
+    public double despawnRadiusBlocks() {
+        return despawnRadiusBlocks;
+    }
+
+    public double offscreenDespawnSeconds() {
+        return offscreenDespawnSeconds;
+    }
+
     public static final class Builder {
 
         private double secondsPerTick = SECONDS_PER_GAME_TICK;
@@ -121,6 +139,9 @@ public final class SimulationConfig {
         private double spawnSeparationFactor = 0.8D;
         private double maxStepSeconds = SECONDS_PER_GAME_TICK;
         private boolean autoSpawn = true;
+        private double simulationRadiusBlocks = 2048.0D;
+        private double despawnRadiusBlocks = 4096.0D;
+        private double offscreenDespawnSeconds = 3600.0D;
 
         private Builder() {}
 
@@ -194,6 +215,21 @@ public final class SimulationConfig {
             return this;
         }
 
+        public Builder simulationRadiusBlocks(double value) {
+            this.simulationRadiusBlocks = value;
+            return this;
+        }
+
+        public Builder despawnRadiusBlocks(double value) {
+            this.despawnRadiusBlocks = value;
+            return this;
+        }
+
+        public Builder offscreenDespawnSeconds(double value) {
+            this.offscreenDespawnSeconds = value;
+            return this;
+        }
+
         public SimulationConfig build() {
             validatePositive("secondsPerTick", secondsPerTick);
             validatePositive("motionScale", motionScale);
@@ -210,6 +246,11 @@ public final class SimulationConfig {
             validatePositive("spawnRadiusBlocks", spawnRadiusBlocks);
             validateRange("spawnSeparationFactor", spawnSeparationFactor, 0.0D, 4.0D);
             validatePositive("maxStepSeconds", maxStepSeconds);
+            validatePositive("simulationRadiusBlocks", simulationRadiusBlocks);
+            validatePositive("despawnRadiusBlocks", despawnRadiusBlocks);
+            if (offscreenDespawnSeconds < 0.0D || !Double.isFinite(offscreenDespawnSeconds)) {
+                throw new IllegalArgumentException("offscreenDespawnSeconds must be finite and non-negative");
+            }
             return new SimulationConfig(this);
         }
 

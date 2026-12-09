@@ -46,14 +46,28 @@ public final class WeatherSimulation {
         this.secondsUntilSpawn = config.initialSpawnDelaySeconds();
     }
 
-    /** Advances a whole number of game ticks, converted through the configured time scale. */
+    /** Advances a whole number of game ticks without interest management. */
     public void tick(int ticks) {
-        if (ticks <= 0) return;
-        tickSeconds(ticks * config.secondsPerTick());
+        tick(ticks, null);
     }
 
-    /** Advances simulated seconds, splitting large batches into stable integration steps. */
+    /** Advances game ticks while only simulating storms near the supplied observers. */
+    public void tick(int ticks, List<WeatherObserver> observers) {
+        if (ticks <= 0) return;
+        tickSeconds(ticks * config.secondsPerTick(), observers);
+    }
+
+    /** Advances simulated seconds without interest management. */
     public void tickSeconds(double seconds) {
+        tickSeconds(seconds, null);
+    }
+
+    /**
+     * Advances simulated seconds with interest management. {@code observers == null} means "simulate the whole
+     * field" for the trace lab; an empty observer list means there are no players, so offscreen storms pause and
+     * no new storms spawn.
+     */
+    public void tickSeconds(double seconds, List<WeatherObserver> observers) {
         if (Double.isNaN(seconds) || Double.isInfinite(seconds)) {
             throw new IllegalArgumentException("seconds must be finite");
         }
@@ -63,22 +77,48 @@ public final class WeatherSimulation {
         // (0.05 s), so 600 x 1 s and 1,200 x 0.5 s produce the same sequence.
         double remaining = seconds;
         while (remaining + EPSILON >= config.maxStepSeconds()) {
-            stepSeconds(config.maxStepSeconds());
+            stepSeconds(config.maxStepSeconds(), observers);
             remaining -= config.maxStepSeconds();
         }
-        if (remaining > EPSILON) stepSeconds(remaining);
+        if (remaining > EPSILON) stepSeconds(remaining, observers);
     }
 
-    private void stepSeconds(double dtSeconds) {
+    private void stepSeconds(double dtSeconds, List<WeatherObserver> observers) {
         timeSeconds += dtSeconds;
 
         for (Storm storm : field.storms()) {
-            storm.tick(dtSeconds, environment, config);
+            if (shouldSimulate(storm, observers)) {
+                storm.markInInterest();
+                storm.tick(dtSeconds, environment, config);
+            } else {
+                storm.markOffscreen(dtSeconds);
+                if (distanceToNearestObserver(storm, observers) > config.despawnRadiusBlocks()
+                    && storm.offscreenSeconds() >= config.offscreenDespawnSeconds()) {
+                    storm.deactivate(-1L);
+                }
+            }
         }
 
         mergeOverlappingStorms();
         removeInactiveStorms();
-        maybeSpawn(dtSeconds);
+        maybeSpawn(dtSeconds, observers);
+    }
+
+    private boolean shouldSimulate(Storm storm, List<WeatherObserver> observers) {
+        if (observers == null) return true;
+        if (observers.isEmpty()) return false;
+        return distanceToNearestObserver(storm, observers) <= config.simulationRadiusBlocks();
+    }
+
+    private double distanceToNearestObserver(Storm storm, List<WeatherObserver> observers) {
+        if (observers == null || observers.isEmpty()) return Double.POSITIVE_INFINITY;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (WeatherObserver observer : observers) {
+            double dx = storm.x() - observer.x;
+            double dz = storm.z() - observer.z;
+            nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
+        }
+        return nearest;
     }
 
     private void mergeOverlappingStorms() {
@@ -146,11 +186,12 @@ public final class WeatherSimulation {
         }
     }
 
-    private void maybeSpawn(double dtSeconds) {
+    private void maybeSpawn(double dtSeconds, List<WeatherObserver> observers) {
         if (!config.autoSpawn()) return;
+        if (observers != null && observers.isEmpty()) return;
         secondsUntilSpawn -= dtSeconds;
         while (secondsUntilSpawn <= 0.0D && field.size() < config.maxStorms()) {
-            if (!trySpawn()) {
+            if (!trySpawn(observers)) {
                 secondsUntilSpawn = 1.0D;
                 return;
             }
@@ -161,14 +202,21 @@ public final class WeatherSimulation {
         }
     }
 
-    private boolean trySpawn() {
+    private boolean trySpawn(List<WeatherObserver> observers) {
         // ASSUMPTION: prototype 1 has no CAPE/shear diagnostics, so formation has a single mode.
         StormMode mode = StormMode.SINGLE_CELL;
         StormProfile profile = StormProfile.forMode(mode);
+        double centerX = 0.0D;
+        double centerZ = 0.0D;
+        if (observers != null && !observers.isEmpty()) {
+            WeatherObserver observer = observers.get(spawnRandom.nextInt(observers.size()));
+            centerX = observer.x;
+            centerZ = observer.z;
+        }
         double radius = config.spawnRadiusBlocks();
         for (int attempt = 0; attempt < 12; attempt++) {
-            double x = spawnRandom.nextDouble(-radius, radius);
-            double z = spawnRandom.nextDouble(-radius, radius);
+            double x = centerX + spawnRandom.nextDouble(-radius, radius);
+            double z = centerZ + spawnRandom.nextDouble(-radius, radius);
             if (!hasRoom(x, z, profile)) continue;
             spawnStorm(mode, x, z);
             return true;
@@ -232,6 +280,35 @@ public final class WeatherSimulation {
                 z,
                 mode.name() + " lifetime=" + round(lifetime) + "s radius=" + round(targetRadius)));
         return storm;
+    }
+
+    public WeatherSnapshot snapshot() {
+        List<StormSnapshot> stormSnapshots = new ArrayList<StormSnapshot>();
+        for (Storm storm : field.storms()) {
+            stormSnapshots.add(storm.snapshot());
+        }
+        return new WeatherSnapshot(
+            seed,
+            timeSeconds,
+            nextStormId,
+            secondsUntilSpawn,
+            spawnRandom.state(),
+            stormSnapshots);
+    }
+
+    /** Restores a snapshot produced by {@link #snapshot()}; the config and environment must be equivalent. */
+    public void restore(WeatherSnapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        if (snapshot.seed != seed) throw new IllegalArgumentException("snapshot seed does not match simulation");
+        field.clear();
+        events.clear();
+        timeSeconds = snapshot.timeSeconds;
+        nextStormId = snapshot.nextStormId;
+        secondsUntilSpawn = snapshot.secondsUntilSpawn;
+        spawnRandom = new SeededRandom(snapshot.spawnRandomState);
+        for (StormSnapshot storm : snapshot.storms) {
+            field.add(Storm.fromSnapshot(storm, config));
+        }
     }
 
     public void clear() {

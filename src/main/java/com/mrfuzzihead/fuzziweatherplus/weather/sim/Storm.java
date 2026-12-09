@@ -35,6 +35,7 @@ public final class Storm {
     private long mergedIntoId = -1L;
     private double lowMoistureSeconds;
     private boolean dryDissipationStarted;
+    private double offscreenSeconds;
 
     Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
         double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction) {
@@ -178,6 +179,63 @@ public final class Storm {
         return t * t * (3.0D - 2.0D * t);
     }
 
+    StormSnapshot snapshot() {
+        return new StormSnapshot(
+            id,
+            profile.mode(),
+            x,
+            z,
+            vxBlocksPerSecond,
+            vzBlocksPerSecond,
+            windXMps,
+            windZMps,
+            ageSeconds,
+            lifetimeSeconds,
+            targetRadiusMeters,
+            peakIntensity,
+            radiusMeters,
+            intensity,
+            moisture,
+            phaseOffset,
+            stage,
+            mergeCount,
+            active,
+            mergedIntoId,
+            lowMoistureSeconds,
+            dryDissipationStarted,
+            offscreenSeconds);
+    }
+
+    static Storm fromSnapshot(StormSnapshot snapshot, SimulationConfig config) {
+        Storm storm = new Storm(
+            snapshot.id,
+            StormProfile.forMode(snapshot.mode),
+            snapshot.x,
+            snapshot.z,
+            snapshot.lifetimeSeconds,
+            snapshot.peakIntensity,
+            snapshot.targetRadiusMeters,
+            snapshot.moisture,
+            snapshot.phaseOffset,
+            config.coreFraction());
+        storm.vxBlocksPerSecond = snapshot.vxBlocksPerSecond;
+        storm.vzBlocksPerSecond = snapshot.vzBlocksPerSecond;
+        storm.windXMps = snapshot.windXMps;
+        storm.windZMps = snapshot.windZMps;
+        storm.ageSeconds = snapshot.ageSeconds;
+        storm.radiusMeters = snapshot.radiusMeters;
+        storm.intensity = snapshot.intensity;
+        storm.moisture = snapshot.moisture;
+        storm.stage = snapshot.stage;
+        storm.mergeCount = snapshot.mergeCount;
+        storm.active = snapshot.active;
+        storm.mergedIntoId = snapshot.mergedIntoId;
+        storm.lowMoistureSeconds = snapshot.lowMoistureSeconds;
+        storm.dryDissipationStarted = snapshot.dryDissipationStarted;
+        storm.offscreenSeconds = snapshot.offscreenSeconds;
+        return storm;
+    }
+
     private static double clamp(double value) {
         if (value < 0.0D) return 0.0D;
         if (value > 1.0D) return 1.0D;
@@ -188,6 +246,18 @@ public final class Storm {
         if (value < min) return min;
         if (value > max) return max;
         return value;
+    }
+
+    void markInInterest() {
+        offscreenSeconds = 0.0D;
+    }
+
+    void markOffscreen(double dtSeconds) {
+        offscreenSeconds += dtSeconds;
+    }
+
+    double offscreenSeconds() {
+        return offscreenSeconds;
     }
 
     void deactivate(long mergedIntoId) {
