@@ -26,4 +26,12 @@ public abstract class EntityRendererMixin {
     private void fuzziWeatherPlus$renderRainSnow(float partialTicks, CallbackInfo ci) {
         if (WeatherTruth.isActive(Minecraft.getMinecraft().theWorld)) ci.cancel();
     }
+
+    /** Vanilla still spawns water-splash particles for rain even when our rain renderer is owned. */
+    @Inject(method = "addRainParticles", at = @At("HEAD"), cancellable = true, require = 1)
+    private void fuzziWeatherPlus$addRainParticles(CallbackInfo ci) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld == null || mc.thePlayer == null) return;
+        if (WeatherTruth.isSnowingAt(mc.theWorld, mc.thePlayer.posX, mc.thePlayer.posZ)) ci.cancel();
+    }
 }

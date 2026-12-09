@@ -15,7 +15,7 @@ public final class Storm {
     private final StormProfile profile;
     private final double phaseOffset;
     private final double coreFraction;
-    private final PrecipitationType precipitationType;
+    private PrecipitationType precipitationType;
 
     private double x;
     private double z;
@@ -103,6 +103,7 @@ public final class Storm {
         double supply = environment.moistureSupplyAt(x, z, ageSeconds);
         double netMoisture = supply - config.moistureConsumptionFactor() * intensity;
         moisture = clamp(moisture + netMoisture * dtSeconds / config.moistureRelaxationSeconds());
+        precipitationType = PrecipitationType.fromTemperature(environment.temperatureAt(x, z, ageSeconds));
 
         // ASSUMPTION: a storm that stays below the moisture floor for 60 s collapses its remaining lifetime
         // into a short dissipation tail. This gives moisture a real termination role instead of only scaling size.

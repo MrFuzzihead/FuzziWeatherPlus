@@ -77,6 +77,9 @@ public final class WeatherRenderer {
         float scroll = (world.getTotalWorldTime() % 40L) / 40.0F;
         float v0 = scroll;
         float v1 = scroll + 1.0F;
+        float yaw = mc.thePlayer.rotationYaw * (float) Math.PI / 180.0F;
+        float rightX = -MathHelper.cos(yaw);
+        float rightZ = -MathHelper.sin(yaw);
 
         for (int x = playerX - RAIN_RADIUS; x <= playerX + RAIN_RADIUS; x++) {
             for (int z = playerZ - RAIN_RADIUS; z <= playerZ + RAIN_RADIUS; z++) {
@@ -93,15 +96,23 @@ public final class WeatherRenderer {
                 float cz = z + 0.5F;
 
                 tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
-                tessellator.addVertexWithUV(cx - 0.4F, ground, cz, 0.0D, v0);
-                tessellator.addVertexWithUV(cx + 0.4F, ground, cz, 1.0D, v0);
-                tessellator.addVertexWithUV(cx + 0.4F, top, cz, 1.0D, v1);
-                tessellator.addVertexWithUV(cx - 0.4F, top, cz, 0.0D, v1);
+                if (wantedType == PrecipitationType.SNOW) {
+                    // One camera-facing billboard reads much better than two crossed planes for flakes.
+                    tessellator.addVertexWithUV(cx - rightX * 0.45F, ground, cz - rightZ * 0.45F, 0.0D, v0);
+                    tessellator.addVertexWithUV(cx + rightX * 0.45F, ground, cz + rightZ * 0.45F, 1.0D, v0);
+                    tessellator.addVertexWithUV(cx + rightX * 0.45F, top, cz + rightZ * 0.45F, 1.0D, v1);
+                    tessellator.addVertexWithUV(cx - rightX * 0.45F, top, cz - rightZ * 0.45F, 0.0D, v1);
+                } else {
+                    tessellator.addVertexWithUV(cx - 0.4F, ground, cz, 0.0D, v0);
+                    tessellator.addVertexWithUV(cx + 0.4F, ground, cz, 1.0D, v0);
+                    tessellator.addVertexWithUV(cx + 0.4F, top, cz, 1.0D, v1);
+                    tessellator.addVertexWithUV(cx - 0.4F, top, cz, 0.0D, v1);
 
-                tessellator.addVertexWithUV(cx, ground, cz - 0.4F, 0.0D, v0);
-                tessellator.addVertexWithUV(cx, ground, cz + 0.4F, 1.0D, v0);
-                tessellator.addVertexWithUV(cx, top, cz + 0.4F, 1.0D, v1);
-                tessellator.addVertexWithUV(cx, top, cz - 0.4F, 0.0D, v1);
+                    tessellator.addVertexWithUV(cx, ground, cz - 0.4F, 0.0D, v0);
+                    tessellator.addVertexWithUV(cx, ground, cz + 0.4F, 1.0D, v0);
+                    tessellator.addVertexWithUV(cx, top, cz + 0.4F, 1.0D, v1);
+                    tessellator.addVertexWithUV(cx, top, cz - 0.4F, 0.0D, v1);
+                }
             }
         }
 

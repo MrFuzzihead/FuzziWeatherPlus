@@ -74,9 +74,10 @@ budget.
 small and contains only the client-relevant shape: dimension, core fraction, and each storm's id, x/z, radius,
 intensity and precipitation type. It is not a full simulation snapshot.
 
-Storm precipitation type is selected at spawn from `StormEnvironment.temperatureAt`: the Minecraft adapter currently
-uses `BiomeGenBase.temperature`; the rain/snow threshold is `0.25`. The client renderer uses separate rain and snow
-textures; there is no separate snow particle or microphysics model yet.
+Storm precipitation type is recalculated while the storm moves from `StormEnvironment.temperatureAt`: the Minecraft
+adapter currently uses `BiomeGenBase.temperature`; the rain/snow threshold is `0.25`. A storm crossing the freezing
+line therefore changes texture and truth type. The client renderer uses separate rain and snow textures (snow uses a
+camera-facing billboard); there is still no separate snow microphysics or snowflake particle model.
 
 `ClientWeatherState` applies packets on the client thread. It keeps current/target shapes and interpolates
 position/radius/intensity over the 10-tick sync window. New storms fade in from zero intensity; removed storms fade
@@ -85,6 +86,7 @@ rain quads around the player where that field is wet. Vanilla rain cancellation 
 `WeatherTruth.isActive`, which now includes the client production field.
 
 Limits: no delta compression, no snow-specific particles, no splash particles, no sound/fog, and no wind slant yet.
+Vanilla water-splash particles and rain audio are cancelled while the player is in a local snow column.
 Interpolation is a fixed 10-tick window matching the current 2 Hz sync; packet loss still causes visible catch-up.
 
 ## Persistence
