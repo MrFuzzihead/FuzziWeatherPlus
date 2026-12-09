@@ -41,14 +41,11 @@ public final class WeatherTruthProjection {
         }
 
         double max = 0.0D;
-        long id = -1L;
         for (WeatherObserver observer : observers) {
-            FieldSample sample = field.sample(observer.x, observer.z);
-            if (sample.intensity > max) {
-                max = sample.intensity;
-                id = sample.dominantStormId;
-            }
+            double intensity = field.intensityAt(observer.x, observer.z);
+            if (intensity > max) max = intensity;
         }
-        return new TruthSnapshot(max >= rainThreshold, false, max, 0.0D, id);
+        // The dominant id is intentionally omitted in this allocation-free hot path; it is diagnostic only.
+        return new TruthSnapshot(max >= rainThreshold, false, max, 0.0D, -1L);
     }
 }

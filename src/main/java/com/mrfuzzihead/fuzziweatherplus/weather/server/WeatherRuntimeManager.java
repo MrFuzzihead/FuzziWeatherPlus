@@ -19,6 +19,9 @@ public final class WeatherRuntimeManager {
 
     private final Map<Integer, ServerWeatherRuntime> runtimes = new HashMap<Integer, ServerWeatherRuntime>();
 
+    /** Fast path for WeatherTruth: every entity/tile tick asks whether any local field is active. */
+    private volatile boolean anyActive;
+
     private WeatherRuntimeManager() {}
 
     @SubscribeEvent
@@ -30,14 +33,23 @@ public final class WeatherRuntimeManager {
         if (DebugWeather.isActive(world)) return;
 
         ServerWeatherRuntime runtime = runtimeFor((WorldServer) world);
-        if (runtime != null) runtime.tick();
+        if (runtime != null) {
+            runtime.tick();
+            anyActive = runtime.hasActiveWeather();
+        }
     }
 
     private ServerWeatherRuntime runtimeFor(WorldServer world) {
         Integer dimension = world.provider.dimensionId;
         ServerWeatherRuntime runtime = runtimes.get(dimension);
         if (runtime == null) {
-            runtime = new ServerWeatherRuntime(world);
+            String name = WeatherSavedData.nameForDimension(dimension);
+            WeatherSavedData data = (WeatherSavedData) world.mapStorage.loadData(WeatherSavedData.class, name);
+            if (data == null) {
+                data = new WeatherSavedData(name);
+                world.mapStorage.setData(name, data);
+            }
+            runtime = new ServerWeatherRuntime(world, data);
             runtimes.put(dimension, runtime);
         }
         return runtime;
@@ -50,6 +62,7 @@ public final class WeatherRuntimeManager {
 
     public static boolean isActive(World world) {
         if (!Config.enableSimulationRuntime || !Config.isLocalizedWeatherEnabled()) return false;
+        if (!INSTANCE.anyActive) return false;
         if (DebugWeather.isActive(world)) return false;
         ServerWeatherRuntime runtime = runtime(world);
         return runtime != null && runtime.hasActiveWeather();
@@ -65,5 +78,6 @@ public final class WeatherRuntimeManager {
             runtime.shutdown();
         }
         INSTANCE.runtimes.clear();
+        INSTANCE.anyActive = false;
     }
 }

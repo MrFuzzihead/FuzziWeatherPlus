@@ -72,7 +72,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | I7 | todo | 1.7.10 / Forge limits | — | No adapter yet. |
 | J1 | done | Every rule cites a source | `docs/meteorology/*.md` | Prototype scope only. |
 | J2 | simplified | Golden numeric tests | `docs/meteorology/merging.md` | No MetPy/CAPE tests yet. |
-| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest` | Headless field/lifecycle/interest/projection/snapshot scenarios only. |
+| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `ServerRuntimeGameTests` | Headless and gated `WorldServer` scenarios; no real restart/client sync yet. |
 | J4 | todo | Final review of simplified/skipped items | — | Prototype 1 review still open. |
 
 ## Assumptions

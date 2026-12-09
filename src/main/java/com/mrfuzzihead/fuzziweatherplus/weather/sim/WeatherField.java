@@ -83,6 +83,16 @@ public final class WeatherField {
             dominantMode);
     }
 
+    /** Allocation-free scalar sampling for the per-player/server projection hot path. */
+    public double intensityAt(double x, double z) {
+        double maxIntensity = 0.0D;
+        for (Storm storm : storms) {
+            double influence = influenceOf(storm, x, z);
+            if (influence > maxIntensity) maxIntensity = influence;
+        }
+        return maxIntensity;
+    }
+
     /** The smooth influence of one storm at a point, before combination with the rest of the field. */
     public double influenceOf(Storm storm, double x, double z) {
         if (!storm.active()) return 0.0D;

@@ -52,7 +52,7 @@ These are not Forge config yet:
 - precipitation/truth thresholds;
 - event-log cap;
 - thunder/lightning state (not modeled yet);
-- server persistence and client sync (not wired yet).
+- client sync/render path (not wired yet); server NBT persistence is wired.
 
 They are listed in section 6 so they do not hide.
 
@@ -180,6 +180,7 @@ These are in code and will need promotion to config or profiles before a pack ca
 | Merge radius | `√(r₁² + r₂²)` | `Storm.absorb` | Area-like combination, capped by profile. |
 | Merge phase rule | `max(phase₁, phase₂)` | `Storm.absorb` | Prevents stage regression. |
 | Offscreen event cap | `4096` | `WeatherSimulation` | Event log memory bound. |
+| Persistence snapshot interval | `200 ticks` | `ServerWeatherRuntime` | How often the live runtime marks a snapshot dirty; NBT is written by normal MapStorage save. |
 
 ---
 

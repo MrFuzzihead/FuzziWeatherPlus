@@ -8,6 +8,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.storage.WorldInfo;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.TruthMode;
@@ -28,14 +29,35 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherTruthProjection;
  */
 public final class ServerWeatherRuntime {
 
+    private static final int SAVE_INTERVAL_TICKS = 200;
+    private static final int SAVE_INTERVAL_MASK = SAVE_INTERVAL_TICKS - 1;
+
     private final WorldServer world;
     private final WeatherSimulation simulation;
+    private final WeatherSavedData savedData;
+    private final List<WeatherObserver> observerBuffer = new ArrayList<WeatherObserver>();
+    private int ticksSinceSave;
 
     public ServerWeatherRuntime(WorldServer world) {
+        this(world, null);
+    }
+
+    public ServerWeatherRuntime(WorldServer world, WeatherSavedData savedData) {
         this.world = world;
+        this.savedData = savedData;
         SimulationConfig config = Config.simulationConfig();
         long seed = world.getSeed() ^ (0x9E3779B97F4A7C15L * (world.provider.dimensionId + 1L));
         this.simulation = new WeatherSimulation(seed, config, new WorldStormEnvironment(world));
+        if (savedData != null && savedData.snapshot() != null) {
+            try {
+                simulation.restore(savedData.snapshot());
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn(
+                    "Could not restore weather runtime for dimension {}; starting dry",
+                    world.provider.dimensionId,
+                    e);
+            }
+        }
     }
 
     public void tick() {
@@ -49,14 +71,17 @@ public final class ServerWeatherRuntime {
             : TruthMode.ANY_ACTIVE_NEAR_OBSERVER;
         TruthSnapshot truth = WeatherTruthProjection.project(simulation.field(), observers, mode);
         apply(truth);
+        if (savedData != null && (++ticksSinceSave & SAVE_INTERVAL_MASK) == 0) {
+            save();
+        }
     }
 
     private List<WeatherObserver> observersFromPlayers() {
-        List<WeatherObserver> observers = new ArrayList<WeatherObserver>();
+        observerBuffer.clear();
         for (EntityPlayer player : world.playerEntities) {
-            observers.add(new WeatherObserver(player.posX, player.posZ));
+            observerBuffer.add(new WeatherObserver(player.posX, player.posZ));
         }
-        return observers;
+        return observerBuffer;
     }
 
     private void apply(TruthSnapshot truth) {
@@ -91,11 +116,19 @@ public final class ServerWeatherRuntime {
 
     public float intensityAt(double x, double z) {
         return (float) simulation.field()
-            .sample(x, z).intensity;
+            .intensityAt(x, z);
     }
 
-    /** Stops the prototype runtime and leaves the world dry. */
+    /** Saves the current snapshot. The NBT write is deferred to the normal MapStorage/world save. */
+    public void save() {
+        if (savedData != null) {
+            savedData.setSnapshot(simulation.snapshot());
+        }
+    }
+
+    /** Saves and stops the prototype runtime, leaving the world dry. */
     public void shutdown() {
+        save();
         simulation.clear();
         apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
     }

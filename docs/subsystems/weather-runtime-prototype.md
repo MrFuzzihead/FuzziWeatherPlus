@@ -1,7 +1,7 @@
 # Weather runtime prototype 2
 
-Status: headless interest/projection/snapshot slice plus a gated `WorldServer` adapter. Persistence and client sync
-are still absent.
+Status: headless interest/projection/snapshot slice plus a gated `WorldServer` adapter and NBT persistence. Client
+sync and production rendering are still absent.
 
 Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side contracts that production weather needs:
 
@@ -23,6 +23,7 @@ Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side con
 | `ServerWeatherRuntime` | one `WorldServer`/dimension adapter; ticks the simulation, projects truth, applies vanilla flags |
 | `WorldStormEnvironment` | temporary MC environment adapter (oscillating wind + biome rainfall) |
 | `WeatherRuntimeManager` | owns one runtime per dimension, gated by `Enable Simulation Runtime`, exposes the field to `WeatherTruth` |
+| `WeatherSavedData` | versioned NBT persistence for one dimension's `WeatherSnapshot` |
 
 ## Interest management
 
@@ -63,6 +64,16 @@ budget.
 - `WorldStormEnvironment` is deliberately temporary: wind is a deterministic oscillation and moisture is biome
   rainfall. It is not the final climate/wind adapter.
 
+## Persistence
+
+`WeatherRuntimeManager` loads `WeatherSavedData` from the dimension's `MapStorage` and restores its
+`WeatherSnapshot`. The runtime saves a snapshot every 200 ticks (10 seconds at 20 TPS) and on shutdown; NBT is written
+by the normal world/MapStorage save, not every tick.
+
+`WeatherSavedData` is versioned (`version=1`) and stores the simulation seed, time, next id, spawn timer, spawn RNG
+state, and every storm field. Unknown versions or corrupt compounds fall back to a dry start with a warning rather than
+crashing the world.
+
 ## Snapshots
 
 `WeatherSimulation.snapshot()` captures:
@@ -94,7 +105,10 @@ false, the debug probe remains the gameplay path. See `docs/CONFIGURATION.md` fo
 - `WeatherTruthProjectionTest`: near-observer vs any-system, empty observers.
 - `WeatherSnapshotTest`: exact future after restore; offscreen state round-trip.
 - `ServerRuntimeGameTests`: the real `WorldServer` adapter writes the global flag/strength, exposes a local sample,
-  and clears the flag on shutdown.
+  clears the flag on shutdown, round-trips a snapshot through NBT, restores the runtime, and measures 100 runtime ticks.
+  The dev test reported `100 ticks = 2 ms` in the current tiny scenario; this is a smoke budget, not a production
+  benchmark.
+- `WeatherSavedDataTest`: NBT round-trip, unknown version and empty compound fallback.
 
 Run:
 
@@ -112,5 +126,5 @@ Run:
 
 ## Next
 
-Add `WeatherSavedData` using the existing `WeatherSnapshot`/NBT fields, restore each dimension on load, and extend the
-game test to two players/two storms plus save/reload. Then move on to client snapshots and production rendering.
+Extend the game test to two real players/two storms and a full world restart, then move on to client snapshots and
+production rendering. Persistence is already wired through `WeatherSavedData`.
