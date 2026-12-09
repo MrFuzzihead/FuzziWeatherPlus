@@ -20,6 +20,19 @@ public class StormLifecycleTest {
     }
 
     @Test
+    public void radiusNeverExceedsTheConfiguredProfileMaximum() {
+        WeatherSimulation simulation = simulation(ENV, false);
+        Storm storm = simulation.spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+        double max = storm.profile()
+            .maxRadiusMeters();
+
+        while (storm.active()) {
+            simulation.tickSeconds(1.0D);
+            assertTrue(storm.radiusMeters() <= max + 1.0E-9D);
+        }
+    }
+
+    @Test
     public void stormExpiresAtItsLifetime() {
         WeatherSimulation simulation = simulation(ENV, false);
         Storm storm = simulation.spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);

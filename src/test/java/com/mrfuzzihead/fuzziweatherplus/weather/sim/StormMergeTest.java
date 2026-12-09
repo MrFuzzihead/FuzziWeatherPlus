@@ -114,7 +114,7 @@ public class StormMergeTest {
             z,
             profile.minLifetimeSeconds(),
             profile.maxPeakIntensity(),
-            profile.maxRadiusMeters(),
+            profile.maxRadiusMeters() * 0.7D,
             0.85D,
             0.0D,
             config.coreFraction());

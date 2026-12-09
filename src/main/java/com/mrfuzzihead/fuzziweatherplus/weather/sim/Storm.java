@@ -125,12 +125,12 @@ public final class Storm {
         }
 
         targetRadiusMeters = Math.min(
-            profile.maxRadiusMeters() * 1.15D,
+            profile.maxRadiusMeters(),
             Math.sqrt(targetRadiusMeters * targetRadiusMeters + other.targetRadiusMeters * other.targetRadiusMeters));
         peakIntensity = clamp(
             Math.max(peakIntensity, other.peakIntensity) + 0.05D * Math.min(peakIntensity, other.peakIntensity));
         radiusMeters = Math.min(
-            profile.maxRadiusMeters() * 1.15D,
+            profile.maxRadiusMeters(),
             Math.sqrt(radiusMeters * radiusMeters + other.radiusMeters * other.radiusMeters));
         intensity = clamp(Math.max(intensity, other.intensity) + 0.05D * Math.min(intensity, other.intensity));
         moisture = clamp((moisture * massThis + other.moisture * massOther) / totalMass);
@@ -170,7 +170,7 @@ public final class Storm {
             intensityBase = peakIntensity * (1.0D - smoothstep(u));
         }
 
-        radiusMeters = clampRange(radiusBase * moistureFactor, 0.0D, profile.maxRadiusMeters() * 1.25D);
+        radiusMeters = clampRange(radiusBase * moistureFactor, 0.0D, profile.maxRadiusMeters());
         intensity = clamp(intensityBase * moistureFactor);
     }
 
