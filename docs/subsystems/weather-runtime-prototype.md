@@ -107,21 +107,24 @@ This is not yet NBT; the Minecraft adapter will write `WeatherSnapshot` into `Wo
 
 ## Runtime switch
 
-The adapter is live but **off by default**:
+The adapter is live and **enabled by default**:
 
 ```text
-Enable Simulation Runtime = false
+Enable Simulation Runtime = true
 ```
 
-Turn it on (restart required) to make the simulation categories in `config/fuzziweatherplus.cfg` active. While it is
-false, the debug probe remains the gameplay path. See `docs/CONFIGURATION.md` for every knob.
+Set it false (restart required) to fall back to the legacy debug/vanilla path. See `docs/CONFIGURATION.md` for every
+knob. Existing config files retain their previous value; reset the config to adopt the new default.
 
 ## Tests
 
 - `WeatherInterestTest`: pause/resume, offscreen despawn, empty-observer pause/no-spawn.
 - `WeatherTruthProjectionTest`: near-observer vs any-system, empty observers.
+- `MultiplayerTruthTest`: two observers with independent wet/dry fields and an offscreen pause/resume case.
 - `WeatherSnapshotTest`: exact future after restore; offscreen state round-trip.
-- `/fw status` prints the active runtime storms, positions, radii and the player-local field value.
+- `/fw status` prints human-readable mode, runtime, storm, local-field and debug-probe lines.
+- `/fw weather status` prints the runtime details; `/fw weather spawn` creates a mature test storm at the player;
+  `/fw weather clear` removes runtime storms and sets the projection dry.
 - `ServerRuntimeGameTests`: the real `WorldServer` adapter writes the global flag/strength, exposes a local sample,
   clears the flag on shutdown, round-trips a snapshot through NBT, restores the runtime, and measures 100 runtime ticks.
   The dev test reported `100 ticks = 2 ms` in the current tiny scenario; this is a smoke budget, not a production

@@ -3,9 +3,12 @@ package com.mrfuzzihead.fuzziweatherplus.gametest;
 import java.util.Arrays;
 
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
 
+import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherSavedData;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherObserver;
@@ -70,6 +73,30 @@ public final class ServerRuntimeGameTests {
                 .isRaining(),
             totals);
         check("server runtime shutdown clears global strength", world.rainingStrength <= 0.0F, totals);
+
+        boolean oldRuntime = Config.enableSimulationRuntime;
+        Config.enableSimulationRuntime = true;
+        try {
+            MinecraftServer server = MinecraftServer.getServer();
+            if (server != null) {
+                server.getCommandManager()
+                    .executeCommand(server, "fw weather spawn");
+                ServerWeatherRuntime managed = WeatherRuntimeManager.runtime(world);
+                check(
+                    "fw weather spawn creates a managed runtime storm",
+                    managed != null && managed.intensityAt(0.0D, 0.0D) > 0.0F,
+                    totals);
+                server.getCommandManager()
+                    .executeCommand(server, "fw weather clear");
+                check(
+                    "fw weather clear removes the managed runtime field",
+                    managed == null || managed.intensityAt(0.0D, 0.0D) <= 0.0F,
+                    totals);
+            }
+        } finally {
+            Config.enableSimulationRuntime = oldRuntime;
+            WeatherRuntimeManager.stopAll();
+        }
         return totals;
     }
 

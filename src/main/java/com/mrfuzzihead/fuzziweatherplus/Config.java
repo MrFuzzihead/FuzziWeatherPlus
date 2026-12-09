@@ -50,7 +50,7 @@ public class Config {
     public static boolean debug = false;
 
     public static boolean enableLocalizedWeather = true;
-    public static boolean enableSimulationRuntime = false;
+    public static boolean enableSimulationRuntime = true;
     public static String ownership = OWNERSHIP_OUR_SYSTEM;
     public static String globalProjection = PROJECTION_NEAR_PLAYER;
     public static String writerMode = WRITER_BRIDGE;
@@ -110,9 +110,9 @@ public class Config {
             "Enable Simulation Runtime",
             CATEGORY_WEATHER,
             enableSimulationRuntime,
-            "Prototype switch for the new multi-storm simulation runtime. It consumes the weather.frequency/"
-                + "lifecycle/size/moisture/movement/merging/interest settings and writes the global projection. "
-                + "Leave false while the old debug probe is still the default. Restart required.");
+            "Runs the multi-storm simulation runtime. It consumes the weather.frequency/lifecycle/size/moisture/"
+                + "movement/merging/interest settings and writes the global projection. Set false to fall back to the "
+                + "legacy debug/vanilla path. Restart required.");
 
         ownership = normalize(
             configuration.getString(

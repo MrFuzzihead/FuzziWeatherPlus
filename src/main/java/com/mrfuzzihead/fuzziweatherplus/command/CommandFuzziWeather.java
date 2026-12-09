@@ -10,16 +10,23 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 
 /**
- * {@code /fw} debug commands. The first pass only exposes the localized-weather probe; the real
- * season/weather/wind commands will be added as those subsystems land.
+ * {@code /fw} diagnostics and prototype weather controls.
+ *
+ * <p>
+ * Status output is intentionally human-readable: mode, runtime storms, local field and debug-probe state are
+ * separate lines so a tester can tell what is actually raining without parsing a single blob.
+ * </p>
  */
 public class CommandFuzziWeather extends CommandBase {
 
@@ -30,7 +37,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | /fw debug rain start <radius> <intensity> [global] [thunder] | /fw debug rain stop | /fw debug rain status";
+        return "/fw status | /fw weather status|spawn|clear | /fw debug rain start|stop|status ...";
     }
 
     @Override
@@ -40,11 +47,22 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
-        if (args.length == 1) return getListOfStringsMatchingLastWord(args, "status", "debug");
-        if (args.length == 2) return getListOfStringsMatchingLastWord(args, "rain");
-        if (args.length == 3) return getListOfStringsMatchingLastWord(args, "start", "stop", "status");
-        if (args.length == 6) return getListOfStringsMatchingLastWord(args, "global");
-        if (args.length == 7) return getListOfStringsMatchingLastWord(args, "thunder");
+        if (args.length == 1) return getListOfStringsMatchingLastWord(args, "status", "weather", "debug");
+        if (args.length == 2) {
+            if ("weather".equalsIgnoreCase(args[0])) {
+                return getListOfStringsMatchingLastWord(args, "status", "spawn", "clear");
+            }
+            return getListOfStringsMatchingLastWord(args, "rain");
+        }
+        if (args.length == 3 && "debug".equalsIgnoreCase(args[0])) {
+            return getListOfStringsMatchingLastWord(args, "start", "stop", "status");
+        }
+        if (args.length == 6 && "debug".equalsIgnoreCase(args[0])) {
+            return getListOfStringsMatchingLastWord(args, "global");
+        }
+        if (args.length == 7 && "debug".equalsIgnoreCase(args[0])) {
+            return getListOfStringsMatchingLastWord(args, "thunder");
+        }
         return null;
     }
 
@@ -56,29 +74,12 @@ public class CommandFuzziWeather extends CommandBase {
         }
 
         if (args.length == 1 && "status".equalsIgnoreCase(args[0])) {
-            sender.addChatMessage(
-                new ChatComponentText(
-                    "FuzziWeatherPlus: localized=" + Config.isLocalizedWeatherEnabled()
-                        + " ownership="
-                        + Config.ownership
-                        + " projection="
-                        + Config.globalProjection
-                        + " writer="
-                        + Config.writerMode));
-            sender.addChatMessage(new ChatComponentText(WeatherWriteBridge.diagnostics()));
-            sender.addChatMessage(new ChatComponentText(DebugWeather.status(world)));
-            if (Config.enableSimulationRuntime) {
-                ServerWeatherRuntime runtime = WeatherRuntimeManager.runtime(world);
-                if (runtime == null) {
-                    sender.addChatMessage(new ChatComponentText("Runtime: not created yet (wait for a world tick)."));
-                } else {
-                    sender.addChatMessage(new ChatComponentText("Runtime: " + runtime.status()));
-                    if (sender instanceof EntityPlayer) {
-                        EntityPlayer player = (EntityPlayer) sender;
-                        sender.addChatMessage(new ChatComponentText(runtime.localStatus(player.posX, player.posZ)));
-                    }
-                }
-            }
+            sendStatus(sender, world);
+            return;
+        }
+
+        if (args.length >= 1 && "weather".equalsIgnoreCase(args[0])) {
+            processWeather(sender, world, args);
             return;
         }
 
@@ -86,6 +87,68 @@ public class CommandFuzziWeather extends CommandBase {
             throw new CommandException(getCommandUsage(sender));
         }
 
+        processDebugRain(sender, world, args);
+    }
+
+    private void processWeather(ICommandSender sender, World world, String[] args) {
+        if (!(world instanceof WorldServer)) {
+            throw new CommandException("Weather runtime is server-only.");
+        }
+        ServerWeatherRuntime runtime = WeatherRuntimeManager.ensureRuntime((WorldServer) world);
+        if (runtime == null) {
+            throw new CommandException(
+                "Simulation runtime is disabled or not ready. Set Enable Simulation Runtime=true and restart.");
+        }
+
+        String action = args.length >= 2 ? args[1] : "status";
+        if ("status".equalsIgnoreCase(action)) {
+            sendWeatherStatus(sender, runtime);
+            return;
+        }
+
+        if ("spawn".equalsIgnoreCase(action)) {
+            double x;
+            double z;
+            if (sender instanceof EntityPlayer) {
+                EntityPlayer player = (EntityPlayer) sender;
+                x = player.posX;
+                z = player.posZ;
+            } else {
+                ChunkCoordinates coordinates = sender.getPlayerCoordinates();
+                x = coordinates == null ? 0.0D : coordinates.posX;
+                z = coordinates == null ? 0.0D : coordinates.posZ;
+            }
+            Storm storm = runtime.spawnTestStorm(StormMode.SINGLE_CELL, x, z);
+            if (storm == null) {
+                throw new CommandException("Storm cap reached; clear a storm first.");
+            }
+            sender.addChatMessage(
+                new ChatComponentText(
+                    "Spawned mature storm #" + storm.id()
+                        + " at "
+                        + MathHelper.floor_double(storm.x())
+                        + ", "
+                        + MathHelper.floor_double(storm.z())
+                        + " radius="
+                        + Math.round(storm.radiusMeters())
+                        + " intensity="
+                        + Math.round(storm.intensity() * 100.0D)
+                        + "%"));
+            sendWeatherStatus(sender, runtime);
+            return;
+        }
+
+        if ("clear".equalsIgnoreCase(action) || "stop".equalsIgnoreCase(action)) {
+            runtime.clearWeather();
+            sender.addChatMessage(new ChatComponentText("Weather runtime cleared; global projection set dry."));
+            sendWeatherStatus(sender, runtime);
+            return;
+        }
+
+        throw new CommandException(getCommandUsage(sender));
+    }
+
+    private void processDebugRain(ICommandSender sender, World world, String[] args) {
         String action = args[2];
         if ("start".equalsIgnoreCase(action)) {
             if (!Config.isLocalizedWeatherEnabled()) {
@@ -126,28 +189,87 @@ public class CommandFuzziWeather extends CommandBase {
                         + " intensity="
                         + intensity
                         + (forceGlobal ? " (global)" : " (player-local)")));
-            sender.addChatMessage(new ChatComponentText(DebugWeather.status(world)));
+            sendStatus(sender, world);
             return;
         }
 
         if ("stop".equalsIgnoreCase(action)) {
             DebugWeather.stop(world);
-            sender.addChatMessage(new ChatComponentText("Debug rain stopped; vanilla weather restored."));
-            sender.addChatMessage(new ChatComponentText(DebugWeather.status(world)));
+            sender.addChatMessage(new ChatComponentText("Debug rain stopped; runtime/vanilla state restored."));
+            sendStatus(sender, world);
             return;
         }
 
         if ("status".equalsIgnoreCase(action)) {
-            sender.addChatMessage(new ChatComponentText(DebugWeather.status(world)));
-            if (sender instanceof EntityPlayer) {
-                EntityPlayer player = (EntityPlayer) sender;
-                float local = DebugWeather.intensityAt(world, player.posX, player.posZ);
-                sender.addChatMessage(new ChatComponentText("Local debug intensity at player: " + local));
-            }
+            sendStatus(sender, world);
             return;
         }
 
         throw new CommandException(getCommandUsage(sender));
+    }
+
+    private void sendStatus(ICommandSender sender, World world) {
+        String mode = Config.isLocalizedWeatherEnabled() ? "LOCALIZED" : "VANILLA/DEFERRED";
+        sender.addChatMessage(
+            new ChatComponentText(
+                "FuzziWeatherPlus | mode=" + mode
+                    + " | ownership="
+                    + Config.ownership
+                    + " | projection="
+                    + Config.globalProjection
+                    + " | writer="
+                    + Config.writerMode));
+        sender.addChatMessage(new ChatComponentText(WeatherWriteBridge.diagnostics()));
+
+        ServerWeatherRuntime runtime = WeatherRuntimeManager.runtime(world);
+        if (Config.enableSimulationRuntime) {
+            if (runtime == null) {
+                sender.addChatMessage(new ChatComponentText("Runtime: not created yet (wait for a world tick)."));
+            } else {
+                sender.addChatMessage(new ChatComponentText("Runtime:"));
+                for (String line : runtime.status()
+                    .split("\n")) {
+                    sender.addChatMessage(new ChatComponentText("  " + line));
+                }
+                if (sender instanceof EntityPlayer) {
+                    EntityPlayer player = (EntityPlayer) sender;
+                    float local = runtime.intensityAt(player.posX, player.posZ);
+                    sender.addChatMessage(
+                        new ChatComponentText(
+                            "  local at you: " + formatPercent(local)
+                                + " ("
+                                + (local >= 0.05F ? "raining" : "dry")
+                                + ")"));
+                }
+            }
+        } else {
+            sender.addChatMessage(new ChatComponentText("Runtime: disabled by config."));
+        }
+
+        if (DebugWeather.isActive(world)) {
+            sender.addChatMessage(new ChatComponentText("Debug probe: " + DebugWeather.status(world)));
+        } else {
+            sender.addChatMessage(new ChatComponentText("Debug probe: inactive."));
+        }
+    }
+
+    private void sendWeatherStatus(ICommandSender sender, ServerWeatherRuntime runtime) {
+        sender.addChatMessage(new ChatComponentText("Weather runtime:"));
+        for (String line : runtime.status()
+            .split("\n")) {
+            sender.addChatMessage(new ChatComponentText("  " + line));
+        }
+        if (sender instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer) sender;
+            float local = runtime.intensityAt(player.posX, player.posZ);
+            sender.addChatMessage(
+                new ChatComponentText(
+                    "  local at you: " + formatPercent(local) + " (" + (local >= 0.05F ? "raining" : "dry") + ")"));
+        }
+    }
+
+    private static String formatPercent(float value) {
+        return Math.round(value * 100.0F) + "%";
     }
 
     private static double parseDouble(String value, String label) {

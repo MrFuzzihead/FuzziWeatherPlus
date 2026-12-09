@@ -32,14 +32,22 @@ public final class WeatherRuntimeManager {
         if (world == null || world.isRemote || !(world instanceof WorldServer)) return;
         if (DebugWeather.isActive(world)) return;
 
-        ServerWeatherRuntime runtime = runtimeFor((WorldServer) world);
+        ServerWeatherRuntime runtime = ensureRuntime((WorldServer) world);
         if (runtime != null) {
             runtime.tick();
             anyActive = runtime.hasActiveWeather();
         }
     }
 
-    private ServerWeatherRuntime runtimeFor(WorldServer world) {
+    /** Creates or returns the runtime for a dimension. Used by the test commands. */
+    public static ServerWeatherRuntime ensureRuntime(WorldServer world) {
+        if (world == null || world.isRemote || !Config.enableSimulationRuntime || !Config.isLocalizedWeatherEnabled()) {
+            return null;
+        }
+        return INSTANCE.ensureRuntimeInternal(world);
+    }
+
+    private ServerWeatherRuntime ensureRuntimeInternal(WorldServer world) {
         Integer dimension = world.provider.dimensionId;
         ServerWeatherRuntime runtime = runtimes.get(dimension);
         if (runtime == null) {
@@ -51,6 +59,7 @@ public final class WeatherRuntimeManager {
             }
             runtime = new ServerWeatherRuntime(world, data);
             runtimes.put(dimension, runtime);
+            INSTANCE.anyActive = runtime.hasActiveWeather();
         }
         return runtime;
     }

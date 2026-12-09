@@ -12,8 +12,8 @@ There are currently **two layers of configuration**:
 2. **SimulationConfig builder** — the typed object those values map into, also used directly by the headless tests
    and trace lab. The defaults are the same as the Forge defaults.
 
-The simulation settings only take effect when `Enable Simulation Runtime` is true. While it is false, the older
-debug probe remains the gameplay path and the simulation categories are inert.
+The simulation settings only take effect when `Enable Simulation Runtime` is true (the default). Setting it false
+falls back to the legacy debug/vanilla path and makes the simulation categories inert.
 
 Existing config files keep their old values. If you are testing the localized radius change, either reset
 `config/fuzziweatherplus.cfg` to defaults or set the single-cell radius to 120/300 and spawn lead to 512.
@@ -35,7 +35,7 @@ These are in the `weather` / `debug` categories today, including the nested `wea
 | Config name | Default | What it actually does | Safe range / notes |
 |---|---:|---|---|
 | `Enable Localized Weather` | `true` | Master switch. `false` leaves vanilla weather in charge. | Boolean; restart required. |
-| `Enable Simulation Runtime` | `false` | Starts the new multi-storm server runtime and makes the simulation categories active. When false, the debug probe remains the gameplay path. | Boolean; restart required. |
+| `Enable Simulation Runtime` | `true` | Starts the multi-storm server runtime and makes the simulation categories active. Set false to fall back to the legacy debug/vanilla path. | Boolean; restart required. |
 | `Weather Ownership` | `OUR_SYSTEM` | `OUR_SYSTEM` runs our weather; `DEFER` and `VANILLA` disable the localized simulation and leave other systems alone. | `OUR_SYSTEM`, `DEFER`, `VANILLA`; restart required. |
 | `Global Rain Projection` | `ANY_ACTIVE_NEAR_PLAYER` | Compatibility fallback for mods that read the global rain flag without a position. `ANY_ACTIVE_SYSTEM` keeps the global flag on while any system exists. | `ANY_ACTIVE_NEAR_PLAYER`, `ANY_ACTIVE_SYSTEM`. |
 | `Weather Writer Mode` | `BRIDGE` | How `WorldInfo` rain/thunder writes are handled. `BRIDGE` turns them into local/global weather; `IGNORE` cancels them. | `BRIDGE`, `IGNORE`. |

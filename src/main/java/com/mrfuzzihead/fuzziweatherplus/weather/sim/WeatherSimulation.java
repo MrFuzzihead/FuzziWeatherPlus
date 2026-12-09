@@ -291,6 +291,13 @@ public final class WeatherSimulation {
         return storm;
     }
 
+    /** Debug/test helper: create a storm already in its mature stage at the requested position. */
+    public Storm spawnMatureStorm(StormMode mode, double x, double z) {
+        Storm storm = spawnStorm(mode, x, z);
+        if (storm != null) storm.forceMature();
+        return storm;
+    }
+
     public WeatherSnapshot snapshot() {
         List<StormSnapshot> stormSnapshots = new ArrayList<StormSnapshot>();
         for (Storm storm : field.storms()) {

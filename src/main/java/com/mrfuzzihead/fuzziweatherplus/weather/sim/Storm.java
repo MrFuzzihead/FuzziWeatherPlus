@@ -260,6 +260,12 @@ public final class Storm {
         return offscreenSeconds;
     }
 
+    /** Debug/test helper: jump to the mature part of the lifecycle without changing position. */
+    void forceMature() {
+        ageSeconds = lifetimeSeconds * 0.45D;
+        updateAppearance();
+    }
+
     void deactivate(long mergedIntoId) {
         this.active = false;
         this.intensity = 0.0D;

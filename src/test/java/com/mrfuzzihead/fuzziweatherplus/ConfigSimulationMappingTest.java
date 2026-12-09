@@ -9,6 +9,11 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 public class ConfigSimulationMappingTest {
 
     @Test
+    public void simulationRuntimeIsEnabledByDefault() {
+        org.junit.Assert.assertTrue(Config.enableSimulationRuntime);
+    }
+
+    @Test
     public void forgeValuesMapIntoSimulationConfig() {
         boolean oldAuto = Config.simAutoSpawn;
         int oldMax = Config.simMaxStorms;

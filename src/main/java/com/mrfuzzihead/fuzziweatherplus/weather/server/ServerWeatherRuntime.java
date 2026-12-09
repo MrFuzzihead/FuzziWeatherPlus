@@ -15,6 +15,7 @@ import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.TruthMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.TruthSnapshot;
@@ -206,6 +207,17 @@ public final class ServerWeatherRuntime {
     }
 
     /** Saves the current snapshot. The NBT write is deferred to the normal MapStorage/world save. */
+    /** Debug/test helper: create an immediately visible storm at a position. */
+    public Storm spawnTestStorm(StormMode mode, double x, double z) {
+        return simulation.spawnMatureStorm(mode, x, z);
+    }
+
+    public void clearWeather() {
+        simulation.clear();
+        clearClients();
+        apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
+    }
+
     public void save() {
         if (savedData != null) {
             savedData.setSnapshot(simulation.snapshot());

@@ -67,10 +67,16 @@ Stage 1 + Stage 2, the tick-position context, thunder context, and a temporary c
 
 ```text
 /fw status
+/fw weather status
+/fw weather spawn
+/fw weather clear
 /fw debug rain start <radius> <intensity> [global] [thunder]
 /fw debug rain stop
 /fw debug rain status
 ```
+
+`/fw weather spawn` creates a mature test storm at the player, `/fw weather clear` removes runtime storms, and
+`/fw status` prints separate human-readable runtime/debug/local-field lines.
 
 It drives the vanilla global rain/thunder flags from a circular local field, patches the main positional consumers
 (`canLightningStrikeAt`, `canSnowAtBody`, cauldron fill) through early mixins, and syncs the blob to a temporary
@@ -87,8 +93,8 @@ the weather state machine while localized weather is enabled, and sleep no longe
 The `weather` config category contains:
 
 - `Enable Localized Weather` — master switch; false restores vanilla weather behavior.
-- `Enable Simulation Runtime` — prototype switch for the new multi-storm runtime; default false while the debug
-  probe remains the default path.
+- `Enable Simulation Runtime` — starts the multi-storm runtime; default true. Set false for the legacy
+debug/vanilla path.
 - `Weather Ownership` — `OUR_SYSTEM`, `DEFER`, or `VANILLA`.
 - `Global Rain Projection` — `ANY_ACTIVE_NEAR_PLAYER` (default fallback) or `ANY_ACTIVE_SYSTEM`.
 - `Weather Writer Mode` — `BRIDGE` (default) or `IGNORE`.
@@ -109,8 +115,7 @@ The simulation tuning categories are also live in Forge config:
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.
 
 Every current and planned weather knob — what it does, its default, its units and safe range — is catalogued in
-**[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**. The simulation settings are editable now, but only take effect
-when `Enable Simulation Runtime` is true.
+**[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**. The simulation settings are live and enabled by default; set `Enable Simulation Runtime=false` to fall back.
 
 `docs/subsystems/debug-weather.md` has the manual checklist, bridge/sleep semantics, expected limitations, and the
 Forestry/Botania/IC2 runtime test pack.
