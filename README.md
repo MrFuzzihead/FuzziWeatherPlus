@@ -1,2 +1,98 @@
 # FuzziWeatherPlus
-Cleanroom implementation of Dynamic Surroundings, Coro's Weather, and Serene Seasons
+
+A unified seasons, localized-weather, and wind mod for Minecraft 1.7.10 (GTNH toolchain).
+
+The goal is not to be a drop-in replacement for any single mod, but to build one coherent system from the best ideas
+in:
+
+- **DynamicSurroundings-Legacy** — weather rendering, fog composition, renderer ownership, client atmosphere.
+- **Weather-Legacy** — server-authoritative storm simulation, storm lifecycle, localized precipitation.
+- **FuzziTweaks** — spatial wind simulation and bounded particle advection.
+- **SereneSeasons** — the season calendar, climate shifts, crop fertility, and seasonal aesthetics.
+
+The full analysis, architecture, feature design, compatibility strategy, and roadmap live in
+**[docs/PLAN.md](docs/PLAN.md)**.
+
+## Status
+
+Early planning / foundation. The test harness and the debug localized-weather probe (server truth, client sync, and a
+temporary localized rain renderer) are running; the production season/climate, weather simulation, and wind layers are
+not implemented yet. See the roadmap in the plan for milestones M0–M8.
+
+## Design in one paragraph
+
+Seasons drive a climate model; the climate drives deterministic, localized weather systems; the weather and climate
+drive a shared wind field; and the wind drives particles, precipitation, presentation, and an API for gameplay. The
+server owns the simulation, the client derives local detail, and a truth bridge keeps vanilla `isRaining`,
+`canLightningStrikeAt`, snow/ice, cauldrons, and crop checks coherent for other mods. Everything is configurable, and
+the defaults are "interesting but not obnoxious": no block grief, no crop death, no unavoidable damage.
+
+## Requirements
+
+- Minecraft 1.7.10, Forge 10.13.4.1614
+- GTNH buildscript / UniMixins (early mixins are used for the positional weather-truth seams)
+- Java 8 bytecode (the build uses Jabel)
+
+## License
+
+See `LICENSE`. Reference mods are used as behavioral references only; see the cleanroom and licensing section of the
+plan.
+
+## Testing
+
+The test harness is in place before the first gameplay subsystem, so the localized-weather truth bridge can be
+developed against a regression net.
+
+```bash
+./gradlew test                  # JUnit 4 + Mockito 4 unit tests (Java 8 launcher)
+./gradlew check                 # tests, Spotless/Checkstyle, JaCoCo floor, compile game tests
+./gradlew jacocoTestReport      # HTML/XML unit-test coverage
+
+./gradlew gameTestServer        # non-shipped in-game server assertions, exits with result
+./gradlew gameTestClient        # non-shipped in-game client startup assertions, exits with result
+./gradlew gameTestClientWorld   # integrated client world sync/render dry run, exits with result
+
+./gradlew runServer -PsmokeTest # production server boot, prints FUZZIWEATHERPLUS_SMOKE_TEST_OK
+./gradlew runClient -PsmokeTest # production client boot, prints FUZZIWEATHERPLUS_SMOKE_TEST_OK
+```
+
+The `src/gameTest` source set is never shipped. `gameTestServer` creates `run/server/eula.txt` automatically.
+Client game tests cover both main-menu startup and an integrated-world sync/render dry run. See `docs/PLAN.md` §3
+for the full harness notes and limitations.
+
+### Debug localized-weather probe
+
+Stage 1 + Stage 2, the tick-position context, thunder context, and a temporary client renderer are available in game:
+
+```text
+/fw status
+/fw debug rain start <radius> <intensity> [global] [thunder]
+/fw debug rain stop
+/fw debug rain status
+```
+
+It drives the vanilla global rain/thunder flags from a circular local field, patches the main positional consumers
+(`canLightningStrikeAt`, `canSnowAtBody`, cauldron fill) through early mixins, and syncs the blob to a temporary
+client renderer that shows rain only inside the field plus a boundary ring. A generic tick-position context makes
+plain `world.isRaining()` / `isThundering()` calls in tile/entity/block ticks local, so apiaries and IC2 solar panels
+behave positionally without per-mod mixins.
+
+Weather writes are bridged: `/weather` and `WorldInfo` writers become a temporary global field (unpositioned) or a
+local field (inside a tile/entity/block tick). The bridge has `BRIDGE` and `IGNORE` modes. Vanilla no longer drives
+the weather state machine while localized weather is enabled, and sleep no longer clears weather.
+
+### Config and API
+
+The `weather` config category contains:
+
+- `Enable Localized Weather` — master switch; false restores vanilla weather behavior.
+- `Weather Ownership` — `OUR_SYSTEM`, `DEFER`, or `VANILLA`.
+- `Global Rain Projection` — `ANY_ACTIVE_NEAR_PLAYER` (default fallback) or `ANY_ACTIVE_SYSTEM`.
+- `Weather Writer Mode` — `BRIDGE` (default) or `IGNORE`.
+- `Clear Storms on Sleep` — default false.
+- Writer radius/duration and global writer radius.
+
+The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.
+
+`docs/subsystems/debug-weather.md` has the manual checklist, bridge/sleep semantics, expected limitations, and the
+Forestry/Botania/IC2 runtime test pack.

@@ -1,0 +1,170 @@
+package com.mrfuzzihead.fuzziweatherplus.gametest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
+
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
+/**
+ * A real client-world dry run for the debug localized-weather path:
+ *
+ * <ol>
+ * <li>launch an integrated server world from the client;</li>
+ * <li>start a debug blob on the integrated server once the player exists;</li>
+ * <li>wait for the blob to sync to the client and the debug renderer to run for a few ticks;</li>
+ * <li>assert the client mirror is active and the local field is present;</li>
+ * <li>request a stop, wait for the clear packet, and exit.</li>
+ * </ol>
+ *
+ * <p>
+ * This exercises the network path, {@code ClientDebugWeather}, the debug renderer, and the vanilla-rain
+ * cancellation mixin. It is only enabled by {@code gameTestClientWorld}.
+ * </p>
+ */
+@SideOnly(Side.CLIENT)
+public final class ClientWorldGameTests {
+
+    private static final String FAIL = "[FWP-GAMETEST] FAIL ";
+    private static final String PASS = "[FWP-GAMETEST] ok   ";
+    private static final int ACTIVATION_TIMEOUT_TICKS = 600;
+    private static final int RENDER_WARMUP_TICKS = 40;
+    private static final int DRY_TIMEOUT_TICKS = 200;
+
+    private static boolean begun;
+    private static boolean debugStarted;
+    private static boolean startedOnce;
+    private static long stopAtTick;
+    private static volatile boolean stopRequested;
+    private static int ticks;
+    private static int activeTicks;
+    private static int dryTicks;
+    private static boolean checksRun;
+    private static int[] totals;
+
+    private ClientWorldGameTests() {}
+
+    public static void begin() {
+        if (begun) return;
+        begun = true;
+
+        Minecraft mc = Minecraft.getMinecraft();
+        WorldSettings settings = new WorldSettings(
+            12345L,
+            WorldSettings.GameType.CREATIVE,
+            true,
+            false,
+            WorldType.DEFAULT);
+        settings.enableCommands();
+        mc.launchIntegratedServer("fwp-gametest", "FWP Game Test", settings);
+
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new ServerDriver());
+    }
+
+    /**
+     * @return a result array when the test is finished, otherwise null
+     */
+    public static int[] tick() {
+        ticks++;
+        if (totals == null) totals = new int[] { 0, 0 };
+
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null || mc.thePlayer == null) {
+            if (ticks > ACTIVATION_TIMEOUT_TICKS && !checksRun) {
+                check("client world loaded", false, totals);
+                checksRun = true;
+                return totals;
+            }
+            return null;
+        }
+
+        if (!checksRun) {
+            if (!ClientDebugWeather.isActive(mc.theWorld)) {
+                if (ticks > ACTIVATION_TIMEOUT_TICKS) {
+                    check("debug blob synced to the client", false, totals);
+                    checksRun = true;
+                }
+                return null;
+            }
+
+            activeTicks++;
+            if (activeTicks < RENDER_WARMUP_TICKS) return null;
+
+            check("client world is loaded", true, totals);
+            check("client player is present", true, totals);
+            check("debug blob synced to the client", true, totals);
+            check(
+                "client local field is precipitating at the player",
+                ClientDebugWeather.intensityAt(mc.theWorld, mc.thePlayer.posX, mc.thePlayer.posZ) > 0.5F,
+                totals);
+            check("client world has a rain strength from the server", mc.theWorld.getRainStrength(1.0F) > 0.2F, totals);
+            checksRun = true;
+            stopRequested = true;
+            return null;
+        }
+
+        if (++dryTicks < DRY_TIMEOUT_TICKS && ClientDebugWeather.isActive(mc.theWorld)) return null;
+
+        check("debug blob cleared on the client after stop", !ClientDebugWeather.isActive(mc.theWorld), totals);
+        return totals;
+    }
+
+    private static void check(String description, boolean condition, int[] totals) {
+        totals[1]++;
+        if (condition) {
+            System.out.println(PASS + description);
+        } else {
+            totals[0]++;
+            System.out.println(FAIL + description);
+        }
+    }
+
+    /** Runs on the integrated server thread. */
+    public static final class ServerDriver {
+
+        public ServerDriver() {}
+
+        @SubscribeEvent
+        public void onServerTick(TickEvent.ServerTickEvent event) {
+            if (event.phase != TickEvent.Phase.END) return;
+            IntegratedServer server = Minecraft.getMinecraft()
+                .getIntegratedServer();
+            if (server == null) return;
+            WorldServer world = server.worldServerForDimension(0);
+            if (world == null) return;
+
+            if (!debugStarted) {
+                if (startedOnce || world.playerEntities.isEmpty()) return;
+                EntityPlayer player = world.playerEntities.get(0);
+                DebugWeather.start(world, player.posX, player.posZ, 64.0D, 1.0F, false);
+                debugStarted = true;
+                startedOnce = true;
+                stopAtTick = world.getTotalWorldTime() + 120L;
+                System.out.println("[FWP-GAMETEST] info server debug start at tick " + world.getTotalWorldTime());
+                return;
+            }
+
+            if (stopRequested || world.getTotalWorldTime() >= stopAtTick) {
+                System.out.println(
+                    "[FWP-GAMETEST] info server debug stop at tick " + world.getTotalWorldTime()
+                        + " requested="
+                        + stopRequested);
+                DebugWeather.stop(world);
+                debugStarted = false;
+                stopRequested = false;
+            }
+        }
+    }
+}

@@ -35,4 +35,31 @@
  */
 dependencies {
     //runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.7.69-GTNH:dev")
+
+    // Unit tests. JUnit 4 is the newest line that still runs on the Java 8 toolchain the mod targets.
+    // Mockito 4.11.0 is the newest Mockito that supports Java 8; mockito-inline lets us mock final
+    // Minecraft classes (ItemStack, World, etc.) without the Java 11 requirement of Mockito 5.x.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.mockito:mockito-core:4.11.0")
+    testImplementation("org.mockito:mockito-inline:4.11.0")
+
+    // Forestry is an optional compat target: the late Bee mixin filters its global rain error down to
+    // the local field. compileOnly is enough for the main jar; the runtime entry below loads it in dev.
+    compileOnly("com.github.GTNewHorizons:ForestryMC:4.12.2:dev")
+    // Forestry's TileApiary implements BuildCraft's ITriggerProvider; compile-time only.
+    compileOnly("com.github.GTNewHorizons:BuildCraft:7.1.63:api")
+    // IC2 solar generator is a tile-tick global-rain consumer used by the context prototype test.
+    compileOnly("net.industrial-craft:industrialcraft-2:2.2.828-experimental:dev")
+    // Botania TeruTeruBozu is a positioned weather *writer* used by the bridge test.
+    compileOnly("com.github.GTNewHorizons:Botania:1.14.2-GTNH:dev")
+
+    // Compatibility test pack. These are runtime-only and never published; they load into the dev
+    // client/server so the localized-weather probe can be exercised against real rain consumers.
+    // Keep the list small and focused; each entry can pull a large transitive pack.
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:ForestryMC:4.12.2:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Botania:1.14.2-GTNH:dev")
+    runtimeOnlyNonPublishable("net.industrial-craft:industrialcraft-2:2.2.828-experimental:dev")
+    // Additional candidates for later compatibility passes:
+    // runtimeOnlyNonPublishable("com.github.GTNewHorizons:AppleCore:3.3.13:dev")
+    // runtimeOnlyNonPublishable("com.github.GTNewHorizons:Railcraft:9.18.1:dev")
 }

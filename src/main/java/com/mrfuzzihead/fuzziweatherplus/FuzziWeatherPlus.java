@@ -6,9 +6,11 @@ import org.apache.logging.log4j.Logger;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 
 @Mod(
     modid = FuzziWeatherPlus.MODID,
@@ -21,8 +23,8 @@ public class FuzziWeatherPlus {
     public static final Logger LOG = LogManager.getLogger(MODID);
 
     @SidedProxy(
-        clientSide = "com.mrfuzzihead.FuzziWeatherPlus.ClientProxy",
-        serverSide = "com.mrfuzzihead.FuzziWeatherPlus.CommonProxy")
+        clientSide = "com.mrfuzzihead.fuzziweatherplus.ClientProxy",
+        serverSide = "com.mrfuzzihead.fuzziweatherplus.CommonProxy")
     public static CommonProxy proxy;
 
     @Mod.EventHandler
@@ -43,5 +45,16 @@ public class FuzziWeatherPlus {
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
         proxy.serverStarting(event);
+    }
+
+    @Mod.EventHandler
+    public void serverStopping(FMLServerStoppingEvent event) {
+        proxy.serverStopping(event);
+    }
+
+    @Mod.EventHandler
+    public void loadComplete(FMLLoadCompleteEvent event) {
+        // Dev/CI only: -PsmokeTest makes the game exit once the world is up. No-op otherwise.
+        SmokeTestHook.scheduleExitIfRequested();
     }
 }
