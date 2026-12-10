@@ -1,13 +1,17 @@
 package com.mrfuzzihead.fuzziweatherplus.client.weather;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import net.minecraft.world.World;
-import net.minecraft.world.biome.BiomeGenBase;
 
+import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateProvider;
+import com.mrfuzzihead.fuzziweatherplus.climate.SeasonClock;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WorldClimateSource;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedWeatherField;
@@ -35,7 +39,11 @@ public final class ClientWeatherState {
     private static final SyncedWeatherField FIELD = new SyncedWeatherField();
     private static final Map<Long, SyncedStorm> CURRENT = new LinkedHashMap<Long, SyncedStorm>();
     private static final Map<Long, SyncedStorm> TARGET = new LinkedHashMap<Long, SyncedStorm>();
+    private static final Map<Long, PrecipitationType> TYPE_CACHE = new HashMap<Long, PrecipitationType>();
 
+    private static World climateWorld;
+    private static ClimateProvider climateProvider;
+    private static int cacheTicks;
     private static int dimension = Integer.MIN_VALUE;
     private static double coreFraction = 0.55D;
     private static int interpolationTicks;
@@ -93,6 +101,10 @@ public final class ClientWeatherState {
     /** Advances interpolation. Called from the client tick; exposed for deterministic tests. */
     static void tick() {
         if (!hasSnapshot) return;
+        if (++cacheTicks >= 20) {
+            cacheTicks = 0;
+            TYPE_CACHE.clear();
+        }
         if (interpolationTicks < INTERPOLATION_TICKS) interpolationTicks++;
         double alpha = interpolationTicks / (double) INTERPOLATION_TICKS;
 
@@ -128,6 +140,10 @@ public final class ClientWeatherState {
         dimension = Integer.MIN_VALUE;
         interpolationTicks = 0;
         hasSnapshot = false;
+        climateWorld = null;
+        climateProvider = null;
+        TYPE_CACHE.clear();
+        cacheTicks = 0;
     }
 
     public static boolean isActive(World world) {
@@ -158,10 +174,21 @@ public final class ClientWeatherState {
 
     public static PrecipitationType typeAt(World world, double x, double z) {
         if (!isActive(world)) return PrecipitationType.RAIN;
-        // Use the local biome temperature for each column. The synced storm-level type is only a fallback
-        // for tests and diagnostics; a cold-biome edge of a warm storm should still snow.
-        BiomeGenBase biome = world.getBiomeGenForCoords((int) Math.floor(x), (int) Math.floor(z));
-        return biome == null ? PrecipitationType.RAIN : PrecipitationType.fromTemperature(biome.temperature);
+        if (climateWorld != world) {
+            climateWorld = world;
+            climateProvider = new ClimateProvider(
+                new WorldClimateSource(world),
+                Config.climateConfig(),
+                new SeasonClock(Config.climateDaysPerSeason));
+            TYPE_CACHE.clear();
+        }
+        long key = (((long) (int) Math.floor(x)) << 32) ^ (int) Math.floor(z);
+        PrecipitationType cached = TYPE_CACHE.get(key);
+        if (cached != null) return cached;
+        PrecipitationType type = PrecipitationType
+            .fromTemperature(climateProvider.sample(x, z, world.getTotalWorldTime()).normalizedTemperature);
+        if (TYPE_CACHE.size() < 8192) TYPE_CACHE.put(key, type);
+        return type;
     }
 
     private static SyncedStorm lerp(SyncedStorm from, SyncedStorm to, double alpha) {

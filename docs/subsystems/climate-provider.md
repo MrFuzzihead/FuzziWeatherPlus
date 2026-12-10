@@ -97,6 +97,9 @@ Invalid ranges fall back to `ClimateConfig.defaults()` with a warning.
 - `BiomeGenBase.rainfall` as the humidity proxy;
 - `World.getHeightValue(x, z)` as elevation.
 
+It is used by the server runtime and by the client's local Phase 1 climate approximation. The client caches
+per-column type results for 20 ticks to keep the render pass cheap.
+
 `ClimateStormEnvironment` adapts `ClimateProvider` to the existing `StormEnvironment` contract:
 
 - wind comes from `WindSource` (still sinusoidal);
@@ -114,7 +117,7 @@ Invalid ranges fall back to `ClimateConfig.defaults()` with a warning.
 
 ## What this phase does not change
 
-- Client-side type still uses the client biome temperature, not the full server climate sample.
+- Client-side type now builds the same Phase 1 climate approximation locally (biome/elevation/diurnal/season), with a small per-column cache. Server-only fronts/cold pools are not synced yet.
 - Season adaptation to SereneSeasons is not implemented.
 - No fronts, air masses, pressure systems, jet streams or storm cold pools.
 - No CAPE/CIN/shear.

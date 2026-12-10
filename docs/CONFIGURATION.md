@@ -169,8 +169,9 @@ These are live under `weather.climate`:
 | `Season Amplitude Celsius` | `0` | Seasonal swing; the season clock is a stub until adapted. |
 | `Days Per Season` | `7` | Days per season for the pure season-clock hook. |
 
-The server uses the climate sample for rain/snow type and truth. The client currently uses its local biome
-temperature for type; syncing the full climate sample/fronts/cold pools is a later phase. See
+The server uses the climate sample for rain/snow type and truth. The client builds the same Phase 1 climate
+approximation locally and caches per-column types for 20 ticks; syncing the full climate sample/fronts/cold pools is a
+later phase. See
 `docs/subsystems/climate-provider.md`.
 
 ### Profile caveats

@@ -162,5 +162,5 @@ Run:
 
 ## Next
 
-Extend the game test to two real players/two storms and a full world restart, add time-of-day/humidity climate input,
-then move on to splash/fog/sound, storm modes and production polish.
+Extend the game test to two real players/two storms and a full world restart, add explicit humidity and front/cold-pool
+climate input, then move on to splash/fog/sound, storm modes and production polish.
