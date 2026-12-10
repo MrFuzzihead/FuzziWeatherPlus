@@ -4,8 +4,9 @@ package com.mrfuzzihead.fuzziweatherplus.climate;
  * Minecraft-independent climate composition: biome baseline + elevation + time-of-day + season.
  *
  * <p>
- * This is the Phase 1 seam. Fronts, jet streams, pressure systems and storm cold pools will add further
- * temperature/humidity/pressure terms without changing the point-sample API used by storms and truth.
+ * {@link ClimateMode#SIMPLE} keeps the original Phase 1 behavior. {@link ClimateMode#SIMULATION} adds fronts,
+ * air masses, pressure systems, a moving humidity source and the derived humidity/instability fields. The mode is
+ * a pure-core switch; the Minecraft config will map to it later.
  * </p>
  */
 public final class ClimateProvider {
@@ -18,6 +19,7 @@ public final class ClimateProvider {
     private final AirMassSource airMassSource;
     private final PressureSource pressureSource;
     private final HumiditySource humiditySource;
+    private final ClimateMode mode;
 
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock) {
         this(source, config, seasonClock, new SinusoidalWindSource());
@@ -40,6 +42,21 @@ public final class ClimateProvider {
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource,
         FrontSource frontSource, AirMassSource airMassSource, PressureSource pressureSource,
         HumiditySource humiditySource) {
+        this(
+            source,
+            config,
+            seasonClock,
+            windSource,
+            frontSource,
+            airMassSource,
+            pressureSource,
+            humiditySource,
+            ClimateMode.SIMULATION);
+    }
+
+    public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource,
+        FrontSource frontSource, AirMassSource airMassSource, PressureSource pressureSource,
+        HumiditySource humiditySource, ClimateMode mode) {
         if (source == null) throw new IllegalArgumentException("source");
         if (config == null) throw new IllegalArgumentException("config");
         if (seasonClock == null) throw new IllegalArgumentException("seasonClock");
@@ -52,28 +69,33 @@ public final class ClimateProvider {
         this.airMassSource = airMassSource;
         this.pressureSource = pressureSource;
         this.humiditySource = humiditySource;
+        this.mode = mode == null ? ClimateMode.SIMULATION : mode;
     }
 
     public ClimateSample sample(double x, double z, long worldTimeTicks) {
         BiomeClimate base = source.sample(x, z);
         double worldSeconds = worldTimeTicks / 20.0D;
-        FrontSample front = frontSource == null ? FrontSample.NONE : frontSource.sample(x, z, worldSeconds);
-        AirMassSample airMass = airMassSource == null ? AirMassSample.NONE : airMassSource.sample(x, z, worldSeconds);
-        double pressureOffset = pressureSource == null ? 0.0D : pressureSource.pressureOffsetHpa(x, z, worldSeconds);
         double baseCelsius = config.celsiusFromNormalized(base.normalizedTemperature);
         double temperature = baseCelsius + config.elevationOffsetCelsius(base.elevationMeters)
             + config.diurnalOffsetCelsius(dayFraction(worldTimeTicks))
-            + seasonClock.temperatureOffsetCelsius(worldTimeTicks, config.seasonAmplitudeCelsius())
-            + front.temperatureOffsetCelsius
-            + airMass.temperatureOffsetCelsius;
+            + seasonClock.temperatureOffsetCelsius(worldTimeTicks, config.seasonAmplitudeCelsius());
+        double humidity = base.relativeHumidity;
+        double pressure = Temperature.pressureHpaAtElevation(base.elevationMeters, config.seaLevelPressureHpa());
+
+        if (mode == ClimateMode.SIMULATION) {
+            FrontSample front = frontSource == null ? FrontSample.NONE : frontSource.sample(x, z, worldSeconds);
+            AirMassSample airMass = airMassSource == null ? AirMassSample.NONE
+                : airMassSource.sample(x, z, worldSeconds);
+            double pressureOffset = pressureSource == null ? 0.0D
+                : pressureSource.pressureOffsetHpa(x, z, worldSeconds);
+            temperature += front.temperatureOffsetCelsius + airMass.temperatureOffsetCelsius;
+            double sourceHumidity = humiditySource == null ? base.relativeHumidity
+                : humiditySource.humidityAt(x, z, worldSeconds);
+            humidity = clamp01(sourceHumidity + front.humidityOffset + airMass.humidityOffset);
+            pressure += front.pressureOffsetHpa + airMass.pressureOffsetHpa + pressureOffset;
+        }
+
         double normalized = config.normalizedFromCelsius(temperature);
-        double sourceHumidity = humiditySource == null ? base.relativeHumidity
-            : humiditySource.humidityAt(x, z, worldSeconds);
-        double humidity = clamp01(sourceHumidity + front.humidityOffset + airMass.humidityOffset);
-        double pressure = Temperature.pressureHpaAtElevation(base.elevationMeters, config.seaLevelPressureHpa())
-            + front.pressureOffsetHpa
-            + airMass.pressureOffsetHpa
-            + pressureOffset;
         return new ClimateSample(
             temperature,
             normalized,
@@ -85,6 +107,10 @@ public final class ClimateProvider {
             windSource.windZMps(x, z, worldSeconds),
             Humidity.vapourPressureHpa(temperature, humidity),
             Humidity.mixingRatioGPerKg(temperature, humidity, pressure));
+    }
+
+    public ClimateMode mode() {
+        return mode;
     }
 
     public ClimateConfig config() {

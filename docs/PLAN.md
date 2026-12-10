@@ -1786,6 +1786,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D54 | Pure `AirMassFrontField` derives straight fronts from nearby cold/warm air masses; `LayeredWindSource` blends surface and jet wind; neither is wired into Minecraft | Implemented (prototype) |
 | D55 | Pure fronts gain distance-based strength; `ColdPool`/`ColdPoolField` add storm-scale cold-pool anomalies and can cool a temperate column; not wired into Minecraft | Implemented (prototype) |
 | D56 | Pure fronts gain age/decay/expiry; `Instability` exposes a normalized warmth/humidity/pressure proxy and CAPE-like display value; not wired into Minecraft | Implemented (prototype) |
+| D57 | Pure `ClimateMode.SIMPLE` restores the baseline Phase 1 climate while `SIMULATION` enables fronts/air masses/pressure/moisture; Forge config toggle deferred | Implemented (core) |
 
 ---
 
