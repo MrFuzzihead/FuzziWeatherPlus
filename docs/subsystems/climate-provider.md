@@ -39,6 +39,7 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `PressureSystem` / `PressureField` | moving high/low pressure anomalies |
 | `JetStreamWindSource` | pure fast-band wind prototype |
 | `PressureWindSource` | geostrophic pressure-gradient wind over a `PressureSource` |
+| `MoistureGrid` / `HumiditySource` | pure 2D semi-Lagrangian humidity transport and optional provider source |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
@@ -157,6 +158,8 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 - `PressureWindSource` provides a geostrophic pressure-gradient wind prototype; it is not yet connected to the
   Minecraft adapter, and it does not model latitude-dependent Coriolis beyond the configured parameter.
 - Air masses/fronts/pressure systems are not yet wired into the Minecraft adapter or client sync.
+- `MoistureGrid` is a transport prototype (semi-Lagrangian, normalized humidity), not a Kessler/cloud microphysics
+  model, and is not yet wired into the runtime.
 - No CAPE/CIN/shear.
 - The front field is pure core only; it is not yet wired into the Minecraft adapter or client sync.
 - Storm strength/lifecycle still use the existing moisture/lifecycle model, not a climate instability model.
@@ -172,6 +175,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `AirMassTest` / `PressureFieldTest` — air-mass offsets, strongest-region selection, pressure signs, motion and combination.
 - `JetStreamWindSourceTest` — jet-core speed and cross-stream falloff.
 - `PressureWindSourceTest` — perpendicular geostrophic wind, high/low sign flip and speed cap.
+- `MoistureGridTest` / `ClimateMoistureTest` — source relaxation, advection and climate humidity-source integration.
 - `TemperatureUnitTest` — Fahrenheit/Celsius, dew point and pressure formulas.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.
 - `ConfigSimulationMappingTest` — Forge climate values map into `ClimateConfig`.

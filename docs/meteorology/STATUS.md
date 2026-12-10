@@ -8,7 +8,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 
 | ID | Status | Real-world rule (source) | Minecraft implementation (class/file) | Deviation and reason |
 |----|--------|--------------------------|----------------------------------------|----------------------|
-| A1 | simplified | Moisture has sources and sinks (S5, S7) | `ClimateProvider`/`Humidity`, `Storm.moisture` | Vapour pressure/mixing ratio are derived from relative humidity; storm budget remains normalized. |
+| A1 | simplified | Moisture has sources and sinks (S5, S7) | `ClimateProvider`/`Humidity`, `MoistureGrid`, `Storm.moisture` | Vapour/mixing ratio and advected humidity grid exist; storm budget remains normalized and no microphysics. |
 | A2 | simplified | Temperature/stability layers (S7) | `ClimateProvider` | Surface temperature uses biome/elevation/diurnal; no vertical stability profile yet. |
 | A3 | todo | CAPE-like instability (S7, R1) | — | Deferred until the field contract is proven. |
 | A4 | todo | Cap/CIN suppresses initiation (S6, S7) | — | No cap. |
