@@ -32,8 +32,14 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `ClimateProvider` | combines source + config + season clock into a sample |
 | `WindSource` | future wind/jet-stream seam |
 | `SinusoidalWindSource` | temporary wind implementation retained from the prototype |
+| `Humidity` | saturation vapour pressure, vapour pressure and mixing ratio |
+| `Front` / `FrontField` | pure moving frontal boundary and additive anomaly field |
+| `FrontSample` | temperature/humidity/pressure offsets from fronts |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
+
+`Front` is the first pure air-mass boundary prototype: a straight moving line with a transition width and cold/warm
+temperature, humidity and pressure offsets. It is deliberately not a curved front or a full air-mass solver yet.
 
 The simulation always stores Celsius. `TemperatureUnit` converts at presentation/query boundaries. The default is
 Fahrenheit for the player-facing experience; `/fw climate` uses that unit.
@@ -43,7 +49,8 @@ Fahrenheit for the player-facing experience; `/fw climate` uses that unit.
 - temperature: **degrees Celsius internally**; Fahrenheit is a display/config unit
 - humidity: normalized `0..1` (currently a rainfall proxy)
 - dew point: degrees Celsius, computed with the Magnus approximation
-- pressure: hPa, standard-atmosphere approximation from elevation
+- vapour pressure: hPa; mixing ratio: g/kg (Bolton saturation curve)
+- pressure: hPa, standard-atmosphere approximation from elevation plus front anomalies
 - wind: m/s from the `WindSource` seam
 - elevation: metres/blocks
 - time: world game ticks
@@ -139,8 +146,9 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 
 - Client-side type now builds the same Phase 1 climate approximation locally (biome/elevation/diurnal/season), with a small per-column cache. Server-only fronts/cold pools are not synced yet.
 - Season adaptation to SereneSeasons is not implemented.
-- No fronts, air masses, pressure systems, jet streams or storm cold pools.
+- No full air-mass solver, curved fronts, pressure systems, jet streams or storm cold pools.
 - No CAPE/CIN/shear.
+- The front field is pure core only; it is not yet wired into the Minecraft adapter or client sync.
 - Storm strength/lifecycle still use the existing moisture/lifecycle model, not a climate instability model.
 - Wind is still the sinusoidal placeholder.
 
@@ -149,6 +157,8 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 ## Tests
 
 - `ClimateProviderTest` — baseline, elevation lapse, diurnal cycle, season phases/offset and clamping.
+- `HumidityTest` — saturation/vapour pressure, mixing ratio and sample fields.
+- `FrontTest` / `ClimateFrontTest` — frontal transition, movement, additive anomalies and climate integration.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.
 - `ConfigSimulationMappingTest` — Forge climate values map into `ClimateConfig`.
 - Existing weather tests continue to use `ConstantStormEnvironment` for deterministic scenarios.

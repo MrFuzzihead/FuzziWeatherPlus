@@ -1,0 +1,82 @@
+package com.mrfuzzihead.fuzziweatherplus.climate;
+
+/**
+ * A moving, straight frontal boundary with a cold side and a warm side. This is a deliberately small first
+ * representation: a line, a transition width, and temperature/humidity/pressure offsets. It is not yet a full
+ * air-mass model or a curved front.
+ */
+public final class Front {
+
+    private final double widthMeters;
+    private final double warmTemperatureOffsetCelsius;
+    private final double coldTemperatureOffsetCelsius;
+    private final double coldHumidityOffset;
+    private final double coldPressureOffsetHpa;
+    private final double velocityXMps;
+    private final double velocityZMps;
+
+    private double x;
+    private double z;
+    private double directionX;
+    private double directionZ;
+
+    public Front(double x, double z, double directionX, double directionZ, double widthMeters,
+        double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
+        double coldPressureOffsetHpa, double velocityXMps, double velocityZMps) {
+        if (widthMeters <= 0.0D) throw new IllegalArgumentException("widthMeters must be positive");
+        double length = Math.sqrt(directionX * directionX + directionZ * directionZ);
+        if (length < 1.0E-9D) throw new IllegalArgumentException("front direction must be non-zero");
+        this.x = x;
+        this.z = z;
+        this.directionX = directionX / length;
+        this.directionZ = directionZ / length;
+        this.widthMeters = widthMeters;
+        this.warmTemperatureOffsetCelsius = warmTemperatureOffsetCelsius;
+        this.coldTemperatureOffsetCelsius = coldTemperatureOffsetCelsius;
+        this.coldHumidityOffset = coldHumidityOffset;
+        this.coldPressureOffsetHpa = coldPressureOffsetHpa;
+        this.velocityXMps = velocityXMps;
+        this.velocityZMps = velocityZMps;
+    }
+
+    public void advance(double seconds) {
+        x += velocityXMps * seconds;
+        z += velocityZMps * seconds;
+    }
+
+    public FrontSample sample(double sampleX, double sampleZ) {
+        double normalX = -directionZ;
+        double normalZ = directionX;
+        double signedDistance = (sampleX - x) * normalX + (sampleZ - z) * normalZ;
+        double t = smoothstep((signedDistance + widthMeters * 0.5D) / widthMeters);
+        return new FrontSample(
+            warmTemperatureOffsetCelsius + (coldTemperatureOffsetCelsius - warmTemperatureOffsetCelsius) * t,
+            coldHumidityOffset * t,
+            coldPressureOffsetHpa * t);
+    }
+
+    public double x() {
+        return x;
+    }
+
+    public double z() {
+        return z;
+    }
+
+    public double directionX() {
+        return directionX;
+    }
+
+    public double directionZ() {
+        return directionZ;
+    }
+
+    public double widthMeters() {
+        return widthMeters;
+    }
+
+    private static double smoothstep(double value) {
+        double t = Math.max(0.0D, Math.min(1.0D, value));
+        return t * t * (3.0D - 2.0D * t);
+    }
+}

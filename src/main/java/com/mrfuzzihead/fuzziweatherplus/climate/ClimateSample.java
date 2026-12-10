@@ -11,6 +11,8 @@ public final class ClimateSample {
     public final double pressureHpa;
     public final double windXMps;
     public final double windZMps;
+    public final double vapourPressureHpa;
+    public final double mixingRatioGPerKg;
 
     public ClimateSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
         double elevationMeters) {
@@ -27,6 +29,22 @@ public final class ClimateSample {
 
     public ClimateSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
         double elevationMeters, double dewPointCelsius, double pressureHpa, double windXMps, double windZMps) {
+        this(
+            temperatureCelsius,
+            normalizedTemperature,
+            relativeHumidity,
+            elevationMeters,
+            dewPointCelsius,
+            pressureHpa,
+            windXMps,
+            windZMps,
+            Humidity.vapourPressureHpa(temperatureCelsius, relativeHumidity),
+            Humidity.mixingRatioGPerKg(temperatureCelsius, relativeHumidity, pressureHpa));
+    }
+
+    public ClimateSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
+        double elevationMeters, double dewPointCelsius, double pressureHpa, double windXMps, double windZMps,
+        double vapourPressureHpa, double mixingRatioGPerKg) {
         this.temperatureCelsius = temperatureCelsius;
         this.normalizedTemperature = clamp(normalizedTemperature);
         this.relativeHumidity = clamp(relativeHumidity);
@@ -35,6 +53,8 @@ public final class ClimateSample {
         this.pressureHpa = pressureHpa;
         this.windXMps = windXMps;
         this.windZMps = windZMps;
+        this.vapourPressureHpa = vapourPressureHpa;
+        this.mixingRatioGPerKg = mixingRatioGPerKg;
     }
 
     public double temperatureFahrenheit() {

@@ -1779,6 +1779,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D47 | Storms select RAIN/SNOW from normalised biome temperature (threshold 0.25), reclassify as they move, and carry type through snapshots, sync, truth and rendering | Implemented (prototype) |
 | D48 | Phase 1 `ClimateProvider`: pure biome/elevation baseline + diurnal + season hook in Celsius, with `WorldClimateSource`/`ClimateStormEnvironment` adapter and live `weather.climate` config | Implemented (prototype) |
 | D49 | Climate samples carry dew point, barometric pressure and wind; Fahrenheit is the default display/query unit while Celsius remains the internal unit; `/fw climate` exposes the sample | Implemented (prototype) |
+| D50 | Pure climate core adds vapour pressure/mixing ratio and a moving `Front`/`FrontField` anomaly source; fronts are not yet wired into Minecraft | Implemented (prototype) |
 
 ---
 

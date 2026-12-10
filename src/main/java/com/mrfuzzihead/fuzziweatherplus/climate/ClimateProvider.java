@@ -14,12 +14,18 @@ public final class ClimateProvider {
     private final ClimateConfig config;
     private final SeasonClock seasonClock;
     private final WindSource windSource;
+    private final FrontSource frontSource;
 
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock) {
         this(source, config, seasonClock, new SinusoidalWindSource());
     }
 
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource) {
+        this(source, config, seasonClock, windSource, null);
+    }
+
+    public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource,
+        FrontSource frontSource) {
         if (source == null) throw new IllegalArgumentException("source");
         if (config == null) throw new IllegalArgumentException("config");
         if (seasonClock == null) throw new IllegalArgumentException("seasonClock");
@@ -28,25 +34,33 @@ public final class ClimateProvider {
         this.config = config;
         this.seasonClock = seasonClock;
         this.windSource = windSource;
+        this.frontSource = frontSource;
     }
 
     public ClimateSample sample(double x, double z, long worldTimeTicks) {
         BiomeClimate base = source.sample(x, z);
+        double worldSeconds = worldTimeTicks / 20.0D;
+        FrontSample front = frontSource == null ? FrontSample.NONE : frontSource.sample(x, z, worldSeconds);
         double baseCelsius = config.celsiusFromNormalized(base.normalizedTemperature);
         double temperature = baseCelsius + config.elevationOffsetCelsius(base.elevationMeters)
             + config.diurnalOffsetCelsius(dayFraction(worldTimeTicks))
-            + seasonClock.temperatureOffsetCelsius(worldTimeTicks, config.seasonAmplitudeCelsius());
+            + seasonClock.temperatureOffsetCelsius(worldTimeTicks, config.seasonAmplitudeCelsius())
+            + front.temperatureOffsetCelsius;
         double normalized = config.normalizedFromCelsius(temperature);
-        double worldSeconds = worldTimeTicks / 20.0D;
+        double humidity = clamp01(base.relativeHumidity + front.humidityOffset);
+        double pressure = Temperature.pressureHpaAtElevation(base.elevationMeters, config.seaLevelPressureHpa())
+            + front.pressureOffsetHpa;
         return new ClimateSample(
             temperature,
             normalized,
-            base.relativeHumidity,
+            humidity,
             base.elevationMeters,
-            Temperature.dewPointCelsius(temperature, base.relativeHumidity),
-            Temperature.pressureHpaAtElevation(base.elevationMeters, config.seaLevelPressureHpa()),
+            Temperature.dewPointCelsius(temperature, humidity),
+            pressure,
             windSource.windXMps(x, z, worldSeconds),
-            windSource.windZMps(x, z, worldSeconds));
+            windSource.windZMps(x, z, worldSeconds),
+            Humidity.vapourPressureHpa(temperature, humidity),
+            Humidity.mixingRatioGPerKg(temperature, humidity, pressure));
     }
 
     public ClimateConfig config() {
@@ -55,6 +69,12 @@ public final class ClimateProvider {
 
     public SeasonClock seasonClock() {
         return seasonClock;
+    }
+
+    private static double clamp01(double value) {
+        if (value < 0.0D) return 0.0D;
+        if (value > 1.0D) return 1.0D;
+        return value;
     }
 
     public static double dayFraction(long worldTimeTicks) {
