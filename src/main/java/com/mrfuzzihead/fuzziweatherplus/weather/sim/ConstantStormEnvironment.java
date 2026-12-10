@@ -7,16 +7,23 @@ public final class ConstantStormEnvironment implements StormEnvironment {
     private final double windZMps;
     private final double moistureSupply;
     private final double temperature;
+    private final double instability;
 
     public ConstantStormEnvironment(double windXMps, double windZMps, double moistureSupply) {
         this(windXMps, windZMps, moistureSupply, 0.5D);
     }
 
     public ConstantStormEnvironment(double windXMps, double windZMps, double moistureSupply, double temperature) {
+        this(windXMps, windZMps, moistureSupply, temperature, 0.5D);
+    }
+
+    public ConstantStormEnvironment(double windXMps, double windZMps, double moistureSupply, double temperature,
+        double instability) {
         this.windXMps = windXMps;
         this.windZMps = windZMps;
         this.moistureSupply = clamp(moistureSupply);
         this.temperature = clamp(temperature);
+        this.instability = clamp(instability);
     }
 
     @Override
@@ -37,6 +44,11 @@ public final class ConstantStormEnvironment implements StormEnvironment {
     @Override
     public double temperatureAt(double x, double z, double timeSeconds) {
         return temperature;
+    }
+
+    @Override
+    public double instabilityAt(double x, double z, double timeSeconds) {
+        return instability;
     }
 
     private static double clamp(double value) {

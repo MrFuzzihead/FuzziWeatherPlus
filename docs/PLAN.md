@@ -1788,6 +1788,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D56 | Pure fronts gain age/decay/expiry; `Instability` exposes a normalized warmth/humidity/pressure proxy and CAPE-like display value; not wired into Minecraft | Implemented (prototype) |
 | D57 | Pure `ClimateMode.SIMPLE` restores the baseline Phase 1 climate while `SIMULATION` enables fronts/air masses/pressure/moisture; Forge config toggle deferred | Implemented (core) |
 | D58 | Pure `PressureJetWindSource` couples low-pressure anomalies to jet strength over a surface wind; not yet wired into Minecraft | Implemented (prototype) |
+| D59 | `StormEnvironment.instabilityAt` feeds spawn-time storm lifetime/peak-intensity/radius bias, bounded by `StormProfile`; no environment-driven lifecycle yet | Implemented (prototype) |
 
 ---
 

@@ -17,4 +17,9 @@ public interface StormEnvironment {
 
     /** Normalised biome/surface temperature at a position, 0..1 in the current adapter. */
     double temperatureAt(double x, double z, double timeSeconds);
+
+    /** Normalised instability proxy, 0..1. Defaults to neutral for simple test environments. */
+    default double instabilityAt(double x, double z, double timeSeconds) {
+        return 0.5D;
+    }
 }

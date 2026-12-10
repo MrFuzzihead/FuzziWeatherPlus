@@ -40,6 +40,11 @@ public final class ClimateStormEnvironment implements StormEnvironment {
         return provider.sample(x, z, worldTime.nowTicks()).normalizedTemperature;
     }
 
+    @Override
+    public double instabilityAt(double x, double z, double timeSeconds) {
+        return provider.sample(x, z, worldTime.nowTicks()).instability01;
+    }
+
     public ClimateSample climateAt(double x, double z) {
         return provider.sample(x, z, worldTime.nowTicks());
     }

@@ -266,6 +266,26 @@ public final class WeatherSimulation {
         double targetRadius = random.nextDouble(profile.minRadiusMeters(), profile.maxRadiusMeters());
         double moisture = 0.55D + 0.40D * random.nextDouble();
         double phaseOffset = random.nextDouble() * Math.PI * 2.0D;
+        double instability = clamp01(environment.instabilityAt(x, z, timeSeconds));
+        double climateBias = (instability - 0.5D) * 2.0D;
+        lifetime = shiftTowardRange(
+            lifetime,
+            profile.minLifetimeSeconds(),
+            profile.maxLifetimeSeconds(),
+            climateBias,
+            0.25D);
+        peakIntensity = shiftTowardRange(
+            peakIntensity,
+            profile.minPeakIntensity(),
+            profile.maxPeakIntensity(),
+            climateBias,
+            0.25D);
+        targetRadius = shiftTowardRange(
+            targetRadius,
+            profile.minRadiusMeters(),
+            profile.maxRadiusMeters(),
+            climateBias,
+            0.15D);
         PrecipitationType precipitationType = PrecipitationType
             .fromTemperature(environment.temperatureAt(x, z, timeSeconds));
 
@@ -340,6 +360,17 @@ public final class WeatherSimulation {
         nextStormId = 1L;
         spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
         secondsUntilSpawn = config.initialSpawnDelaySeconds();
+    }
+
+    private static double shiftTowardRange(double value, double min, double max, double bias, double weight) {
+        if (bias >= 0.0D) return value + (max - value) * bias * weight;
+        return value + (value - min) * bias * weight;
+    }
+
+    private static double clamp01(double value) {
+        if (value < 0.0D) return 0.0D;
+        if (value > 1.0D) return 1.0D;
+        return value;
     }
 
     private static double mass(Storm storm) {

@@ -1,6 +1,7 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -26,6 +27,19 @@ public class ClimateStormEnvironmentTest {
 
         assertEquals(0.2D, environment.temperatureAt(0.0D, 0.0D, 0.0D), 1.0E-9D);
         assertEquals(0.55D, environment.moistureSupplyAt(0.0D, 0.0D, 0.0D), 1.0E-9D);
+    }
+
+    @Test
+    public void climateProviderExposesInstabilityToStorms() {
+        ClimateStormEnvironment environment = new ClimateStormEnvironment(
+            new ClimateProvider(
+                new ConstantClimateSource(0.5D, 0.9D, 64.0D),
+                new ClimateConfig(-20.0D, 40.0D, 64.0D, 0.0065D, 0.0D, 0.0D, 7.0D),
+                new SeasonClock(7.0D)),
+            new SinusoidalWindSource(),
+            () -> 0L);
+
+        assertTrue(environment.instabilityAt(0.0D, 0.0D, 0.0D) > 0.0D);
     }
 
     @Test

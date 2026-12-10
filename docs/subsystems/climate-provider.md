@@ -186,6 +186,8 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `FrontLifecycleTest` — front decay, strength and expiry.
 - `InstabilityTest` — warmth/moisture/pressure proxy ordering and CAPE-display conversion.
 - `ClimateModeTest` — SIMPLE ignores advanced anomalies; default is SIMULATION.
+- `StormClimateInfluenceTest` — unstable climate biases storm lifetime/intensity/radius upward within profile bounds.
+- `ClimateStormEnvironmentTest` — climate instability reaches the storm environment.
 - `MoistureGridTest` / `ClimateMoistureTest` — source relaxation, advection and climate humidity-source integration.
 - `LayeredWindSourceTest` / `AirMassWindTest` — wind blending and wind-advected masses/fronts.
 - `AirMassFrontFieldTest` / `FrontogenesisTest` — cross-front creation, distance rejection and proximity-based strength.
