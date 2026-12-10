@@ -14,12 +14,21 @@ public class StormClimateInfluenceTest {
         assertTrue(unstable.peakIntensity() >= stable.peakIntensity());
         assertTrue(unstable.lifetimeSeconds() >= stable.lifetimeSeconds());
         assertTrue(unstable.targetRadiusMeters() >= stable.targetRadiusMeters());
+        unstable.tick(100.0D, new ConstantStormEnvironment(8.0D, 0.0D, 0.8D, 0.5D, 0.9D), simulationConfig());
+        stable.tick(100.0D, new ConstantStormEnvironment(8.0D, 0.0D, 0.8D, 0.5D, 0.1D), simulationConfig());
+        assertTrue(unstable.intensity() >= stable.intensity());
         assertTrue(
             unstable.lifetimeSeconds() <= unstable.profile()
                 .maxLifetimeSeconds());
         assertTrue(
             unstable.peakIntensity() <= unstable.profile()
                 .maxPeakIntensity());
+    }
+
+    private static SimulationConfig simulationConfig() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .build();
     }
 
     private static Storm spawnWithInstability(double instability) {

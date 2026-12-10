@@ -27,6 +27,7 @@ public final class StormSnapshot {
     public final double lowMoistureSeconds;
     public final boolean dryDissipationStarted;
     public final double offscreenSeconds;
+    public final double instability;
 
     public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
         double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
@@ -57,7 +58,8 @@ public final class StormSnapshot {
             mergedIntoId,
             lowMoistureSeconds,
             dryDissipationStarted,
-            offscreenSeconds);
+            offscreenSeconds,
+            0.5D);
     }
 
     public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
@@ -65,6 +67,40 @@ public final class StormSnapshot {
         double targetRadiusMeters, double peakIntensity, double radiusMeters, double intensity, double moisture,
         double phaseOffset, PrecipitationType precipitationType, LifecycleStage stage, int mergeCount, boolean active,
         long mergedIntoId, double lowMoistureSeconds, boolean dryDissipationStarted, double offscreenSeconds) {
+        this(
+            id,
+            mode,
+            x,
+            z,
+            vxBlocksPerSecond,
+            vzBlocksPerSecond,
+            windXMps,
+            windZMps,
+            ageSeconds,
+            lifetimeSeconds,
+            targetRadiusMeters,
+            peakIntensity,
+            radiusMeters,
+            intensity,
+            moisture,
+            phaseOffset,
+            precipitationType,
+            stage,
+            mergeCount,
+            active,
+            mergedIntoId,
+            lowMoistureSeconds,
+            dryDissipationStarted,
+            offscreenSeconds,
+            0.5D);
+    }
+
+    public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
+        double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
+        double targetRadiusMeters, double peakIntensity, double radiusMeters, double intensity, double moisture,
+        double phaseOffset, PrecipitationType precipitationType, LifecycleStage stage, int mergeCount, boolean active,
+        long mergedIntoId, double lowMoistureSeconds, boolean dryDissipationStarted, double offscreenSeconds,
+        double instability) {
         this.id = id;
         this.mode = mode;
         this.x = x;
@@ -89,5 +125,6 @@ public final class StormSnapshot {
         this.lowMoistureSeconds = lowMoistureSeconds;
         this.dryDissipationStarted = dryDissipationStarted;
         this.offscreenSeconds = offscreenSeconds;
+        this.instability = instability;
     }
 }

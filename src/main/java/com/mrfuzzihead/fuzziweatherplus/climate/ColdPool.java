@@ -7,7 +7,7 @@ package com.mrfuzzihead.fuzziweatherplus.climate;
 public final class ColdPool {
 
     private final long stormId;
-    private final double radiusMeters;
+    private double radiusMeters;
     private final double temperatureOffsetCelsius;
     private final double humidityOffset;
     private final double pressureOffsetHpa;
@@ -34,6 +34,15 @@ public final class ColdPool {
     public void advance(double seconds) {
         x += velocityXMps * seconds;
         z += velocityZMps * seconds;
+    }
+
+    public void setPosition(double x, double z) {
+        this.x = x;
+        this.z = z;
+    }
+
+    public void setRadiusMeters(double radiusMeters) {
+        if (radiusMeters > 0.0D) this.radiusMeters = radiusMeters;
     }
 
     public double influenceAt(double sampleX, double sampleZ) {

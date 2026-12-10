@@ -37,6 +37,7 @@ public final class Storm {
     private double lowMoistureSeconds;
     private boolean dryDissipationStarted;
     private double offscreenSeconds;
+    private double instability = 0.5D;
 
     Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
         double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction) {
@@ -85,6 +86,7 @@ public final class Storm {
             return;
         }
 
+        instability = clamp(environment.instabilityAt(x, z, ageSeconds));
         windXMps = environment.windXMps(x, z, ageSeconds);
         windZMps = environment.windZMps(x, z, ageSeconds);
         double targetVx = windXMps * config.motionScale();
@@ -172,6 +174,7 @@ public final class Storm {
         }
 
         double moistureFactor = 0.55D + 0.45D * moisture;
+        double instabilityFactor = 0.75D + 0.50D * instability;
         double radiusBase;
         double intensityBase;
         if (stage == LifecycleStage.FORMING) {
@@ -190,8 +193,8 @@ public final class Storm {
             intensityBase = peakIntensity * (1.0D - smoothstep(u));
         }
 
-        radiusMeters = clampRange(radiusBase * moistureFactor, 0.0D, profile.maxRadiusMeters());
-        intensity = clamp(intensityBase * moistureFactor);
+        radiusMeters = clampRange(radiusBase * moistureFactor * instabilityFactor, 0.0D, profile.maxRadiusMeters());
+        intensity = clamp(intensityBase * moistureFactor * instabilityFactor);
     }
 
     private static double smoothstep(double value) {
@@ -224,7 +227,8 @@ public final class Storm {
             mergedIntoId,
             lowMoistureSeconds,
             dryDissipationStarted,
-            offscreenSeconds);
+            offscreenSeconds,
+            instability);
     }
 
     static Storm fromSnapshot(StormSnapshot snapshot, SimulationConfig config) {
@@ -255,6 +259,7 @@ public final class Storm {
         storm.lowMoistureSeconds = snapshot.lowMoistureSeconds;
         storm.dryDissipationStarted = snapshot.dryDissipationStarted;
         storm.offscreenSeconds = snapshot.offscreenSeconds;
+        storm.instability = snapshot.instability;
         return storm;
     }
 
@@ -366,6 +371,14 @@ public final class Storm {
 
     public PrecipitationType precipitationType() {
         return precipitationType;
+    }
+
+    public double instability() {
+        return instability;
+    }
+
+    void setInstability(double instability) {
+        this.instability = clamp(instability);
     }
 
     public double moisture() {

@@ -21,6 +21,20 @@ public final class ColdPoolField implements AirMassSource {
         return Collections.unmodifiableList(pools);
     }
 
+    public ColdPool get(long stormId) {
+        for (ColdPool pool : pools) {
+            if (pool.stormId() == stormId) return pool;
+        }
+        return null;
+    }
+
+    public void remove(long stormId) {
+        for (int i = pools.size() - 1; i >= 0; i--) {
+            if (pools.get(i)
+                .stormId() == stormId) pools.remove(i);
+        }
+    }
+
     public void advance(double seconds) {
         for (ColdPool pool : pools) pool.advance(seconds);
     }

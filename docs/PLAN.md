@@ -1789,6 +1789,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D57 | Pure `ClimateMode.SIMPLE` restores the baseline Phase 1 climate while `SIMULATION` enables fronts/air masses/pressure/moisture; Forge config toggle deferred | Implemented (core) |
 | D58 | Pure `PressureJetWindSource` couples low-pressure anomalies to jet strength over a surface wind; not yet wired into Minecraft | Implemented (prototype) |
 | D59 | `StormEnvironment.instabilityAt` feeds spawn-time storm lifetime/peak-intensity/radius bias, bounded by `StormProfile`; no environment-driven lifecycle yet | Implemented (prototype) |
+| D60 | Ongoing storm instability scales mature radius/intensity; each storm owns a derived cold pool exposed via `WeatherSimulation.coldPools()`; not yet consumed by the Minecraft adapter | Implemented (prototype) |
 
 ---
 

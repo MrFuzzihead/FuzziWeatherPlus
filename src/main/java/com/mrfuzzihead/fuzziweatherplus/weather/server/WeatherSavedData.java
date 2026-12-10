@@ -105,7 +105,8 @@ public final class WeatherSavedData extends WorldSavedData {
             tag.getLong("mergedIntoId"),
             tag.getDouble("lowMoistureSeconds"),
             tag.getBoolean("dryDissipationStarted"),
-            tag.getDouble("offscreenSeconds"));
+            tag.getDouble("offscreenSeconds"),
+            tag.hasKey("instability") ? tag.getDouble("instability") : 0.5D);
     }
 
     private static NBTTagCompound writeStorm(StormSnapshot storm) {
@@ -134,6 +135,7 @@ public final class WeatherSavedData extends WorldSavedData {
         tag.setDouble("lowMoistureSeconds", storm.lowMoistureSeconds);
         tag.setBoolean("dryDissipationStarted", storm.dryDissipationStarted);
         tag.setDouble("offscreenSeconds", storm.offscreenSeconds);
+        tag.setDouble("instability", storm.instability);
         return tag;
     }
 }

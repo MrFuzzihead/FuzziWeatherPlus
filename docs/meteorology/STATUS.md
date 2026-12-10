@@ -19,7 +19,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | A9 | todo | DESIGN: grid/vertical layers/wind storage | — | Prototype uses storm objects, not a grid. |
 | B1 | simplified | Initiation needs moisture + instability + lift (S5) | `WeatherSimulation.maybeSpawn`, `trySpawn` | Seeded timer + moisture; no CAPE/CIN/lift. |
 | B2 | simplified | Towering cumulus forming stage (S5, S6) | `Storm`, `LifecycleStage.FORMING` | Visual state only; no cloud microphysics. |
-| B3 | simplified | Mature updraft/downdraft/precipitation (S5, S6) | `Storm`, `LifecycleStage.MATURE` | Intensity/radius curves; no downdraft. |
+| B3 | simplified | Mature updraft/downdraft/precipitation (S5, S6) | `Storm`, `LifecycleStage.MATURE` | Instability-scaled curves and derived cold pools; no downdraft physics. |
 | B4 | simplified | Downdraft cuts inflow and dissipates (S5, S6) | `Storm`, `LifecycleStage.DISSIPATING` | Age/moisture curve, not cold-pool physics. |
 | B5 | todo | Precipitation loading/evaporative cooling/cold pool (S6, S7) | — | Deferred. |
 | B6 | simplified | Ordinary cells ~20-30 min; supercells 1-4 h (S1, S2) | `StormProfile.SINGLE_CELL` | Prototype 1 uses ordinary cells only; supercell range is future work. |

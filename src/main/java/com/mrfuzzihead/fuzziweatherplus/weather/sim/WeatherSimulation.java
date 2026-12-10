@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
+import com.mrfuzzihead.fuzziweatherplus.climate.ColdPoolField;
+
 /**
  * Headless, deterministic multi-storm lab.
  *
@@ -28,6 +31,7 @@ public final class WeatherSimulation {
     private final SimulationConfig config;
     private final StormEnvironment environment;
     private final WeatherField field;
+    private final ColdPoolField coldPools = new ColdPoolField();
     private SeededRandom spawnRandom;
     private final List<SimulationEvent> events = new ArrayList<SimulationEvent>();
 
@@ -90,6 +94,7 @@ public final class WeatherSimulation {
             if (shouldSimulate(storm, observers)) {
                 storm.markInInterest();
                 storm.tick(dtSeconds, environment, config);
+                updateColdPool(storm);
             } else {
                 storm.markOffscreen(dtSeconds);
                 if (distanceToNearestObserver(storm, observers) > config.despawnRadiusBlocks()
@@ -143,6 +148,7 @@ public final class WeatherSimulation {
                     double beforeRadius = survivor.radiusMeters();
                     survivor.absorb(absorbed, config);
                     field.remove(absorbed);
+                    coldPools.remove(absorbed.id());
                     log(
                         new SimulationEvent(
                             SimulationEvent.Type.MERGED,
@@ -170,6 +176,7 @@ public final class WeatherSimulation {
         for (Storm storm : copy) {
             if (storm.active() && storm.ageSeconds() < storm.lifetimeSeconds()) continue;
             field.remove(storm);
+            coldPools.remove(storm.id());
             if (storm.active()) {
                 storm.deactivate(-1L);
             }
@@ -302,6 +309,8 @@ public final class WeatherSimulation {
             config.coreFraction(),
             precipitationType);
         field.add(storm);
+        storm.setInstability(instability);
+        createColdPool(storm);
         log(
             new SimulationEvent(
                 SimulationEvent.Type.SPAWNED,
@@ -340,13 +349,16 @@ public final class WeatherSimulation {
         if (snapshot == null) throw new IllegalArgumentException("snapshot");
         if (snapshot.seed != seed) throw new IllegalArgumentException("snapshot seed does not match simulation");
         field.clear();
+        coldPools.clear();
         events.clear();
         timeSeconds = snapshot.timeSeconds;
         nextStormId = snapshot.nextStormId;
         secondsUntilSpawn = snapshot.secondsUntilSpawn;
         spawnRandom = new SeededRandom(snapshot.spawnRandomState);
         for (StormSnapshot storm : snapshot.storms) {
-            field.add(Storm.fromSnapshot(storm, config));
+            Storm restored = Storm.fromSnapshot(storm, config);
+            field.add(restored);
+            createColdPool(restored);
         }
     }
 
@@ -355,11 +367,33 @@ public final class WeatherSimulation {
             storm.deactivate(-1L);
         }
         field.clear();
+        coldPools.clear();
         events.clear();
         timeSeconds = 0.0D;
         nextStormId = 1L;
         spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
         secondsUntilSpawn = config.initialSpawnDelaySeconds();
+    }
+
+    private void createColdPool(Storm storm) {
+        coldPools.add(
+            new ColdPool(
+                storm.id(),
+                storm.x(),
+                storm.z(),
+                Math.max(32.0D, storm.targetRadiusMeters() * 0.5D),
+                -6.0D * storm.peakIntensity(),
+                0.08D * storm.moisture(),
+                1.5D,
+                0.0D,
+                0.0D));
+    }
+
+    private void updateColdPool(Storm storm) {
+        ColdPool pool = coldPools.get(storm.id());
+        if (pool == null) return;
+        pool.setPosition(storm.x(), storm.z());
+        pool.setRadiusMeters(Math.max(32.0D, storm.radiusMeters() * 0.5D));
     }
 
     private static double shiftTowardRange(double value, double min, double max, double bias, double weight) {
@@ -392,6 +426,10 @@ public final class WeatherSimulation {
 
     public WeatherField field() {
         return field;
+    }
+
+    public ColdPoolField coldPools() {
+        return coldPools;
     }
 
     public double timeSeconds() {
