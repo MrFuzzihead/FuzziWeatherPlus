@@ -50,6 +50,11 @@ public final class AirMass {
         z += velocityZMps * seconds;
     }
 
+    public void advance(double seconds, WindSource wind, double windScale) {
+        x += (velocityXMps + wind.windXMps(x, z, 0.0D) * windScale) * seconds;
+        z += (velocityZMps + wind.windZMps(x, z, 0.0D) * windScale) * seconds;
+    }
+
     public double influenceAt(double sampleX, double sampleZ) {
         double dx = sampleX - x;
         double dz = sampleZ - z;
@@ -87,5 +92,25 @@ public final class AirMass {
 
     public double radiusMeters() {
         return radiusMeters;
+    }
+
+    public double temperatureOffsetCelsius() {
+        return temperatureOffsetCelsius;
+    }
+
+    public double humidityOffset() {
+        return humidityOffset;
+    }
+
+    public double pressureOffsetHpa() {
+        return pressureOffsetHpa;
+    }
+
+    public double velocityXMps() {
+        return velocityXMps;
+    }
+
+    public double velocityZMps() {
+        return velocityZMps;
     }
 }

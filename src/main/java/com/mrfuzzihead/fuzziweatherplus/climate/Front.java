@@ -44,6 +44,11 @@ public final class Front {
         z += velocityZMps * seconds;
     }
 
+    public void advance(double seconds, WindSource wind, double windScale) {
+        x += (velocityXMps + wind.windXMps(x, z, 0.0D) * windScale) * seconds;
+        z += (velocityZMps + wind.windZMps(x, z, 0.0D) * windScale) * seconds;
+    }
+
     public FrontSample sample(double sampleX, double sampleZ) {
         double normalX = -directionZ;
         double normalZ = directionX;
@@ -73,6 +78,14 @@ public final class Front {
 
     public double widthMeters() {
         return widthMeters;
+    }
+
+    public double velocityXMps() {
+        return velocityXMps;
+    }
+
+    public double velocityZMps() {
+        return velocityZMps;
     }
 
     private static double smoothstep(double value) {

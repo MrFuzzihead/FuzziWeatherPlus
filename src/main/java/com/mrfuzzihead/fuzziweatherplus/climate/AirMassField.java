@@ -25,6 +25,10 @@ public final class AirMassField implements AirMassSource {
         for (AirMass mass : masses) mass.advance(seconds);
     }
 
+    public void advance(double seconds, WindSource wind, double windScale) {
+        for (AirMass mass : masses) mass.advance(seconds, wind, windScale);
+    }
+
     @Override
     public AirMassSample sample(double x, double z, double timeSeconds) {
         AirMass strongest = null;

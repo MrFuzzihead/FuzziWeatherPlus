@@ -1783,6 +1783,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D51 | Pure climate core adds moving circular `AirMass` regions, additive high/low `PressureSystem` fields and a prototype `JetStreamWindSource`; none is wired into Minecraft yet | Implemented (prototype) |
 | D52 | Pure `PressureWindSource` converts pressure gradients into a capped geostrophic wind, optionally over a base/jet-stream wind; not yet wired into Minecraft | Implemented (prototype) |
 | D53 | Pure `MoistureGrid` adds semi-Lagrangian humidity advection and an optional `HumiditySource` in `ClimateProvider`; not yet wired into Minecraft | Implemented (prototype) |
+| D54 | Pure `AirMassFrontField` derives straight fronts from nearby cold/warm air masses; `LayeredWindSource` blends surface and jet wind; neither is wired into Minecraft | Implemented (prototype) |
 
 ---
 

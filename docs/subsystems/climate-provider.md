@@ -40,6 +40,8 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `JetStreamWindSource` | pure fast-band wind prototype |
 | `PressureWindSource` | geostrophic pressure-gradient wind over a `PressureSource` |
 | `MoistureGrid` / `HumiditySource` | pure 2D semi-Lagrangian humidity transport and optional provider source |
+| `LayeredWindSource` | blends a surface wind with a jet/upper wind |
+| `AirMassFrontField` | derives straight fronts from nearby cold/warm air masses |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
@@ -176,6 +178,8 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `JetStreamWindSourceTest` — jet-core speed and cross-stream falloff.
 - `PressureWindSourceTest` — perpendicular geostrophic wind, high/low sign flip and speed cap.
 - `MoistureGridTest` / `ClimateMoistureTest` — source relaxation, advection and climate humidity-source integration.
+- `LayeredWindSourceTest` / `AirMassWindTest` — wind blending and wind-advected masses/fronts.
+- `AirMassFrontFieldTest` — cold/warm air masses producing a cross-front and pair-distance rejection.
 - `TemperatureUnitTest` — Fahrenheit/Celsius, dew point and pressure formulas.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.
 - `ConfigSimulationMappingTest` — Forge climate values map into `ClimateConfig`.

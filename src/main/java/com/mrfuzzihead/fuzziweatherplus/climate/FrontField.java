@@ -25,6 +25,10 @@ public final class FrontField implements FrontSource {
         for (Front front : fronts) front.advance(seconds);
     }
 
+    public void advance(double seconds, WindSource wind, double windScale) {
+        for (Front front : fronts) front.advance(seconds, wind, windScale);
+    }
+
     @Override
     public FrontSample sample(double x, double z, double timeSeconds) {
         if (fronts.isEmpty()) return FrontSample.NONE;
