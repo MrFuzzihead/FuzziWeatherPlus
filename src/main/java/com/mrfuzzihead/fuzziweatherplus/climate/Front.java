@@ -14,7 +14,11 @@ public final class Front {
     private final double coldPressureOffsetHpa;
     private final double velocityXMps;
     private final double velocityZMps;
-    private final double strength;
+    private final double decayPerSecond;
+    private final double lifetimeSeconds;
+
+    private double strength;
+    private double ageSeconds;
 
     private double x;
     private double z;
@@ -42,6 +46,27 @@ public final class Front {
     public Front(double x, double z, double directionX, double directionZ, double widthMeters,
         double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
         double coldPressureOffsetHpa, double velocityXMps, double velocityZMps, double strength) {
+        this(
+            x,
+            z,
+            directionX,
+            directionZ,
+            widthMeters,
+            warmTemperatureOffsetCelsius,
+            coldTemperatureOffsetCelsius,
+            coldHumidityOffset,
+            coldPressureOffsetHpa,
+            velocityXMps,
+            velocityZMps,
+            strength,
+            0.0D,
+            Double.POSITIVE_INFINITY);
+    }
+
+    public Front(double x, double z, double directionX, double directionZ, double widthMeters,
+        double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
+        double coldPressureOffsetHpa, double velocityXMps, double velocityZMps, double strength, double decayPerSecond,
+        double lifetimeSeconds) {
         if (widthMeters <= 0.0D) throw new IllegalArgumentException("widthMeters must be positive");
         double length = Math.sqrt(directionX * directionX + directionZ * directionZ);
         if (length < 1.0E-9D) throw new IllegalArgumentException("front direction must be non-zero");
@@ -57,14 +82,28 @@ public final class Front {
         this.velocityXMps = velocityXMps;
         this.velocityZMps = velocityZMps;
         this.strength = Math.max(0.0D, Math.min(1.0D, strength));
+        this.decayPerSecond = Math.max(0.0D, decayPerSecond);
+        this.lifetimeSeconds = lifetimeSeconds <= 0.0D ? Double.POSITIVE_INFINITY : lifetimeSeconds;
     }
 
     public void advance(double seconds) {
+        ageSeconds += seconds;
+        if (ageSeconds >= lifetimeSeconds) {
+            strength = 0.0D;
+        } else {
+            strength = Math.max(0.0D, strength - decayPerSecond * seconds);
+        }
         x += velocityXMps * seconds;
         z += velocityZMps * seconds;
     }
 
     public void advance(double seconds, WindSource wind, double windScale) {
+        ageSeconds += seconds;
+        if (ageSeconds >= lifetimeSeconds) {
+            strength = 0.0D;
+        } else {
+            strength = Math.max(0.0D, strength - decayPerSecond * seconds);
+        }
         x += (velocityXMps + wind.windXMps(x, z, 0.0D) * windScale) * seconds;
         z += (velocityZMps + wind.windZMps(x, z, 0.0D) * windScale) * seconds;
     }
@@ -111,6 +150,14 @@ public final class Front {
 
     public double strength() {
         return strength;
+    }
+
+    public double ageSeconds() {
+        return ageSeconds;
+    }
+
+    public boolean isAlive() {
+        return strength > 0.0D && ageSeconds < lifetimeSeconds;
     }
 
     private static double smoothstep(double value) {

@@ -13,6 +13,8 @@ public final class ClimateSample {
     public final double windZMps;
     public final double vapourPressureHpa;
     public final double mixingRatioGPerKg;
+    public final double instability01;
+    public final double capeProxyJPerKg;
 
     public ClimateSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
         double elevationMeters) {
@@ -55,6 +57,8 @@ public final class ClimateSample {
         this.windZMps = windZMps;
         this.vapourPressureHpa = vapourPressureHpa;
         this.mixingRatioGPerKg = mixingRatioGPerKg;
+        this.instability01 = Instability.instability01(temperatureCelsius, this.relativeHumidity, pressureHpa);
+        this.capeProxyJPerKg = Instability.capeProxyJPerKg(this.instability01);
     }
 
     public double temperatureFahrenheit() {

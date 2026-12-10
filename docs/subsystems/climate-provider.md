@@ -43,6 +43,8 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `LayeredWindSource` | blends a surface wind with a jet/upper wind |
 | `AirMassFrontField` | derives straight fronts from nearby cold/warm air masses, with distance-based strength |
 | `ColdPool` / `ColdPoolField` | storm-scale cold-pool anomaly; strongest pool wins |
+| `Front` lifecycle | strength, age, decay and expiry; `FrontField` removes dead fronts |
+| `Instability` | normalized warmth/moisture/low-pressure proxy and a CAPE-like display value |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
@@ -178,6 +180,8 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `AirMassTest` / `PressureFieldTest` — air-mass offsets, strongest-region selection, pressure signs, motion and combination.
 - `JetStreamWindSourceTest` — jet-core speed and cross-stream falloff.
 - `PressureWindSourceTest` — perpendicular geostrophic wind, high/low sign flip and speed cap.
+- `FrontLifecycleTest` — front decay, strength and expiry.
+- `InstabilityTest` — warmth/moisture/pressure proxy ordering and CAPE-display conversion.
 - `MoistureGridTest` / `ClimateMoistureTest` — source relaxation, advection and climate humidity-source integration.
 - `LayeredWindSourceTest` / `AirMassWindTest` — wind blending and wind-advected masses/fronts.
 - `AirMassFrontFieldTest` / `FrontogenesisTest` — cross-front creation, distance rejection and proximity-based strength.

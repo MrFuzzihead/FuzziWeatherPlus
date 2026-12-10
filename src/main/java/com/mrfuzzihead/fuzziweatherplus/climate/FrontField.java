@@ -23,10 +23,19 @@ public final class FrontField implements FrontSource {
 
     public void advance(double seconds) {
         for (Front front : fronts) front.advance(seconds);
+        removeDead();
     }
 
     public void advance(double seconds, WindSource wind, double windScale) {
         for (Front front : fronts) front.advance(seconds, wind, windScale);
+        removeDead();
+    }
+
+    private void removeDead() {
+        for (int i = fronts.size() - 1; i >= 0; i--) {
+            if (!fronts.get(i)
+                .isAlive()) fronts.remove(i);
+        }
     }
 
     @Override
