@@ -12,10 +12,27 @@ public final class ClimateConfig {
     private final double diurnalAmplitudeCelsius;
     private final double seasonAmplitudeCelsius;
     private final double daysPerSeason;
+    private final TemperatureUnit temperatureUnit;
+    private final double seaLevelPressureHpa;
 
     public ClimateConfig(double minTemperatureCelsius, double maxTemperatureCelsius, double referenceElevationMeters,
         double lapseRateCelsiusPerMeter, double diurnalAmplitudeCelsius, double seasonAmplitudeCelsius,
         double daysPerSeason) {
+        this(
+            minTemperatureCelsius,
+            maxTemperatureCelsius,
+            referenceElevationMeters,
+            lapseRateCelsiusPerMeter,
+            diurnalAmplitudeCelsius,
+            seasonAmplitudeCelsius,
+            daysPerSeason,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D);
+    }
+
+    public ClimateConfig(double minTemperatureCelsius, double maxTemperatureCelsius, double referenceElevationMeters,
+        double lapseRateCelsiusPerMeter, double diurnalAmplitudeCelsius, double seasonAmplitudeCelsius,
+        double daysPerSeason, TemperatureUnit temperatureUnit, double seaLevelPressureHpa) {
         this.minTemperatureCelsius = minTemperatureCelsius;
         this.maxTemperatureCelsius = maxTemperatureCelsius;
         this.referenceElevationMeters = referenceElevationMeters;
@@ -40,11 +57,16 @@ public final class ClimateConfig {
         if (daysPerSeason < 1.0D || !Double.isFinite(daysPerSeason)) {
             throw new IllegalArgumentException("daysPerSeason must be finite and at least 1");
         }
+        if (seaLevelPressureHpa <= 0.0D || !Double.isFinite(seaLevelPressureHpa)) {
+            throw new IllegalArgumentException("seaLevelPressureHpa must be finite and positive");
+        }
         this.daysPerSeason = daysPerSeason;
+        this.temperatureUnit = temperatureUnit == null ? TemperatureUnit.FAHRENHEIT : temperatureUnit;
+        this.seaLevelPressureHpa = seaLevelPressureHpa;
     }
 
     public static ClimateConfig defaults() {
-        return new ClimateConfig(-20.0D, 40.0D, 64.0D, 0.0065D, 4.0D, 0.0D, 7.0D);
+        return new ClimateConfig(-20.0D, 40.0D, 64.0D, 0.0065D, 4.0D, 0.0D, 7.0D, TemperatureUnit.FAHRENHEIT, 1013.25D);
     }
 
     public double celsiusFromNormalized(double normalizedTemperature) {
@@ -89,6 +111,18 @@ public final class ClimateConfig {
 
     public double daysPerSeason() {
         return daysPerSeason;
+    }
+
+    public TemperatureUnit temperatureUnit() {
+        return temperatureUnit;
+    }
+
+    public double seaLevelPressureHpa() {
+        return seaLevelPressureHpa;
+    }
+
+    public String formatTemperature(double celsius) {
+        return temperatureUnit.format(celsius);
     }
 
     private static double clamp01(double value) {

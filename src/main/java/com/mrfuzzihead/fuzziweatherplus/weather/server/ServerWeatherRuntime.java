@@ -13,6 +13,7 @@ import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateProvider;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.SeasonClock;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
@@ -235,6 +236,10 @@ public final class ServerWeatherRuntime {
     public float intensityAt(double x, double z) {
         return (float) simulation.field()
             .intensityAt(x, z);
+    }
+
+    public ClimateSample climateAt(double x, double z) {
+        return environment.climateAt(x, z);
     }
 
     public PrecipitationType precipitationTypeAt(double x, double z) {

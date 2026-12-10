@@ -67,6 +67,7 @@ Stage 1 + Stage 2, the tick-position context, thunder context, and a temporary c
 
 ```text
 /fw status
+/fw climate
 /fw weather status
 /fw weather spawn
 /fw weather clear

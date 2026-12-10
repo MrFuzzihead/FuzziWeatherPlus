@@ -13,14 +13,21 @@ public final class ClimateProvider {
     private final ClimateSource source;
     private final ClimateConfig config;
     private final SeasonClock seasonClock;
+    private final WindSource windSource;
 
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock) {
+        this(source, config, seasonClock, new SinusoidalWindSource());
+    }
+
+    public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource) {
         if (source == null) throw new IllegalArgumentException("source");
         if (config == null) throw new IllegalArgumentException("config");
         if (seasonClock == null) throw new IllegalArgumentException("seasonClock");
+        if (windSource == null) throw new IllegalArgumentException("windSource");
         this.source = source;
         this.config = config;
         this.seasonClock = seasonClock;
+        this.windSource = windSource;
     }
 
     public ClimateSample sample(double x, double z, long worldTimeTicks) {
@@ -30,7 +37,16 @@ public final class ClimateProvider {
             + config.diurnalOffsetCelsius(dayFraction(worldTimeTicks))
             + seasonClock.temperatureOffsetCelsius(worldTimeTicks, config.seasonAmplitudeCelsius());
         double normalized = config.normalizedFromCelsius(temperature);
-        return new ClimateSample(temperature, normalized, base.relativeHumidity, base.elevationMeters);
+        double worldSeconds = worldTimeTicks / 20.0D;
+        return new ClimateSample(
+            temperature,
+            normalized,
+            base.relativeHumidity,
+            base.elevationMeters,
+            Temperature.dewPointCelsius(temperature, base.relativeHumidity),
+            Temperature.pressureHpaAtElevation(base.elevationMeters, config.seaLevelPressureHpa()),
+            windSource.windXMps(x, z, worldSeconds),
+            windSource.windZMps(x, z, worldSeconds));
     }
 
     public ClimateConfig config() {

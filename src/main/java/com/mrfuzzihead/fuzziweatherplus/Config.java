@@ -6,6 +6,7 @@ import java.util.Locale;
 import net.minecraftforge.common.config.Configuration;
 
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
 
@@ -97,6 +98,8 @@ public class Config {
     public static double climateDiurnalAmplitudeCelsius = 4.0D;
     public static double climateSeasonAmplitudeCelsius = 0.0D;
     public static double climateDaysPerSeason = 7.0D;
+    public static String climateTemperatureUnit = TemperatureUnit.FAHRENHEIT.name();
+    public static double climateSeaLevelPressureHpa = 1013.25D;
 
     public static void synchronizeConfiguration(File configFile) {
         Configuration configuration = new Configuration(configFile);
@@ -408,6 +411,25 @@ public class Config {
             1.0F,
             365.0F,
             "Game days per season for the pure season clock hook.");
+
+        climateTemperatureUnit = normalize(
+            configuration.getString(
+                "Temperature Unit",
+                CATEGORY_CLIMATE,
+                climateTemperatureUnit,
+                "Display/query unit for temperatures. The climate core always stores Celsius; this controls "
+                    + "commands, API formatting and future UI.",
+                new String[] { TemperatureUnit.CELSIUS.name(), TemperatureUnit.FAHRENHEIT.name() }),
+            TemperatureUnit.FAHRENHEIT.name(),
+            new String[] { TemperatureUnit.CELSIUS.name(), TemperatureUnit.FAHRENHEIT.name() });
+
+        climateSeaLevelPressureHpa = configuration.getFloat(
+            "Sea Level Pressure HPA",
+            CATEGORY_CLIMATE,
+            (float) climateSeaLevelPressureHpa,
+            800.0F,
+            1100.0F,
+            "Reference sea-level pressure used by the barometric pressure approximation.");
     }
 
     private static void loadSingleCellProfile(Configuration configuration) {
@@ -486,7 +508,9 @@ public class Config {
                 climateLapseRateCelsiusPerMeter,
                 climateDiurnalAmplitudeCelsius,
                 climateSeasonAmplitudeCelsius,
-                climateDaysPerSeason);
+                climateDaysPerSeason,
+                TemperatureUnit.valueOf(climateTemperatureUnit),
+                climateSeaLevelPressureHpa);
         } catch (IllegalArgumentException e) {
             FuzziWeatherPlus.LOG.warn("Invalid climate config; using defaults", e);
             return ClimateConfig.defaults();

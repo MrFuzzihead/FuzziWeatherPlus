@@ -7,13 +7,46 @@ public final class ClimateSample {
     public final double normalizedTemperature;
     public final double relativeHumidity;
     public final double elevationMeters;
+    public final double dewPointCelsius;
+    public final double pressureHpa;
+    public final double windXMps;
+    public final double windZMps;
 
     public ClimateSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
         double elevationMeters) {
+        this(
+            temperatureCelsius,
+            normalizedTemperature,
+            relativeHumidity,
+            elevationMeters,
+            Temperature.dewPointCelsius(temperatureCelsius, relativeHumidity),
+            Temperature.pressureHpaAtElevation(elevationMeters, 1013.25D),
+            0.0D,
+            0.0D);
+    }
+
+    public ClimateSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
+        double elevationMeters, double dewPointCelsius, double pressureHpa, double windXMps, double windZMps) {
         this.temperatureCelsius = temperatureCelsius;
         this.normalizedTemperature = clamp(normalizedTemperature);
         this.relativeHumidity = clamp(relativeHumidity);
         this.elevationMeters = elevationMeters;
+        this.dewPointCelsius = dewPointCelsius;
+        this.pressureHpa = pressureHpa;
+        this.windXMps = windXMps;
+        this.windZMps = windZMps;
+    }
+
+    public double temperatureFahrenheit() {
+        return Temperature.celsiusToFahrenheit(temperatureCelsius);
+    }
+
+    public String formatTemperature(TemperatureUnit unit) {
+        return unit.format(temperatureCelsius);
+    }
+
+    public String formatDewPoint(TemperatureUnit unit) {
+        return unit.format(dewPointCelsius);
     }
 
     private static double clamp(double value) {

@@ -35,10 +35,16 @@ does not claim those exist; it creates the interface and the testable baseline.
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
+The simulation always stores Celsius. `TemperatureUnit` converts at presentation/query boundaries. The default is
+Fahrenheit for the player-facing experience; `/fw climate` uses that unit.
+
 ## Units and mapping
 
-- temperature: **degrees Celsius**
+- temperature: **degrees Celsius internally**; Fahrenheit is a display/config unit
 - humidity: normalized `0..1` (currently a rainfall proxy)
+- dew point: degrees Celsius, computed with the Magnus approximation
+- pressure: hPa, standard-atmosphere approximation from elevation
+- wind: m/s from the `WindSource` seam
 - elevation: metres/blocks
 - time: world game ticks
 - lapse rate: `°C/m`
@@ -86,6 +92,8 @@ All values are live in the Forge `weather.climate` category:
 | `Diurnal Amplitude Celsius` | `4` |
 | `Season Amplitude Celsius` | `0` |
 | `Days Per Season` | `7` |
+| `Temperature Unit` | `FAHRENHEIT` |
+| `Sea Level Pressure HPA` | `1013.25` |
 
 Invalid ranges fall back to `ClimateConfig.defaults()` with a warning.
 
@@ -97,6 +105,8 @@ Invalid ranges fall back to `ClimateConfig.defaults()` with a warning.
 - `BiomeGenBase.rainfall` as the humidity proxy;
 - `World.getHeightValue(x, z)` as elevation.
 
+`ClimateSample` also carries dew point, pressure and wind. The first wind source is still the sinusoidal placeholder.
+
 It is used by the server runtime and by the client's local Phase 1 climate approximation. The client caches
 per-column type results for 20 ticks to keep the render pass cheap.
 
@@ -106,6 +116,16 @@ per-column type results for 20 ticks to keep the render pass cheap.
 - moisture is `0.15 + humidity × 0.8`;
 - temperature is the provider’s normalized temperature for legacy `PrecipitationType` selection;
 - climate time comes from a world-time supplier, not the weather simulation’s compressed time.
+
+## Query command
+
+```text
+/fw climate
+```
+
+Prints the climate sample at the player: temperature/dew point in the configured unit plus Celsius when the display
+unit is Fahrenheit, humidity, pressure, elevation and wind. The default display unit is Fahrenheit; set
+`Temperature Unit=CELSIUS` for Celsius-only display.
 
 ## What this phase changes
 

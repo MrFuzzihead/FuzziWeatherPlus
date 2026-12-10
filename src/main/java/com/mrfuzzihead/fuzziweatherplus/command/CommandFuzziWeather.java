@@ -13,6 +13,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
@@ -37,7 +38,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | /fw weather status|spawn|clear | /fw debug rain start|stop|status ...";
+        return "/fw status | /fw climate | /fw weather status|spawn|clear | /fw debug rain start|stop|status ...";
     }
 
     @Override
@@ -47,7 +48,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
-        if (args.length == 1) return getListOfStringsMatchingLastWord(args, "status", "weather", "debug");
+        if (args.length == 1) return getListOfStringsMatchingLastWord(args, "status", "climate", "weather", "debug");
         if (args.length == 2) {
             if ("weather".equalsIgnoreCase(args[0])) {
                 return getListOfStringsMatchingLastWord(args, "status", "spawn", "clear");
@@ -78,6 +79,11 @@ public class CommandFuzziWeather extends CommandBase {
             return;
         }
 
+        if (args.length >= 1 && "climate".equalsIgnoreCase(args[0])) {
+            processClimate(sender, world);
+            return;
+        }
+
         if (args.length >= 1 && "weather".equalsIgnoreCase(args[0])) {
             processWeather(sender, world, args);
             return;
@@ -88,6 +94,50 @@ public class CommandFuzziWeather extends CommandBase {
         }
 
         processDebugRain(sender, world, args);
+    }
+
+    private void processClimate(ICommandSender sender, World world) {
+        if (!(world instanceof WorldServer)) {
+            throw new CommandException("Climate runtime is server-only.");
+        }
+        ServerWeatherRuntime runtime = WeatherRuntimeManager.ensureRuntime((WorldServer) world);
+        if (runtime == null) {
+            throw new CommandException(
+                "Simulation runtime is disabled or not ready. Set Enable Simulation Runtime=true and restart.");
+        }
+        double x;
+        double z;
+        if (sender instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer) sender;
+            x = player.posX;
+            z = player.posZ;
+        } else {
+            ChunkCoordinates coordinates = sender.getPlayerCoordinates();
+            x = coordinates == null ? 0.0D : coordinates.posX;
+            z = coordinates == null ? 0.0D : coordinates.posZ;
+        }
+        ClimateSample sample = runtime.climateAt(x, z);
+        sender.addChatMessage(
+            new ChatComponentText(
+                "Climate at " + MathHelper.floor_double(x)
+                    + ", "
+                    + MathHelper.floor_double(z)
+                    + ": "
+                    + sample.formatTemperature(
+                        Config.climateConfig()
+                            .temperatureUnit())
+                    + " ("
+                    + sample.formatDewPoint(
+                        Config.climateConfig()
+                            .temperatureUnit())
+                    + " dew point), humidity "
+                    + Math.round(sample.relativeHumidity * 100.0D)
+                    + "%, pressure "
+                    + Math.round(sample.pressureHpa)
+                    + " hPa, elevation "
+                    + Math.round(sample.elevationMeters)
+                    + "m, wind "
+                    + String.format(java.util.Locale.ROOT, "%.1f,%.1f m/s", sample.windXMps, sample.windZMps)));
     }
 
     private void processWeather(ICommandSender sender, World world, String[] args) {
