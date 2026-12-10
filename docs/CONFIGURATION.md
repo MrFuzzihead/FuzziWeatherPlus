@@ -155,6 +155,24 @@ Per-storm random values are drawn deterministically from the world seed + storm 
 - initial moisture uniform in `[0.55, 0.95]`;
 - a phase offset for the mature radius/intensity pulses.
 
+### 5.1 Climate knobs
+
+These are live under `weather.climate`:
+
+| Forge name | Default | What it does |
+|---|---:|---|
+| `Minimum Temperature Celsius` | `-20` | Temperature mapped from normalized biome temperature `0`. |
+| `Maximum Temperature Celsius` | `40` | Temperature mapped from normalized biome temperature `1`. |
+| `Reference Elevation Meters` | `64` | Elevation where the baseline is unmodified. |
+| `Lapse Rate Celsius Per Meter` | `0.0065` | Cooling per meter above the reference elevation. |
+| `Diurnal Amplitude Celsius` | `4` | Day/night temperature swing. Set 0 to disable. |
+| `Season Amplitude Celsius` | `0` | Seasonal swing; the season clock is a stub until adapted. |
+| `Days Per Season` | `7` | Days per season for the pure season-clock hook. |
+
+The server uses the climate sample for rain/snow type and truth. The client currently uses its local biome
+temperature for type; syncing the full climate sample/fronts/cold pools is a later phase. See
+`docs/subsystems/climate-provider.md`.
+
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.

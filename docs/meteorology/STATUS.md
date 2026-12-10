@@ -9,13 +9,13 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | ID | Status | Real-world rule (source) | Minecraft implementation (class/file) | Deviation and reason |
 |----|--------|--------------------------|----------------------------------------|----------------------|
 | A1 | simplified | Moisture has sources and sinks (S5, S7) | `Storm.moisture`, `StormEnvironment.moistureSupplyAt`, `Storm.updateAppearance` | Normalised 0..1 budget, not dewpoint/mixing ratio. |
-| A2 | todo | Temperature/stability layers (S7) | — | No vertical profile yet. |
+| A2 | simplified | Temperature/stability layers (S7) | `ClimateProvider` | Surface temperature uses biome/elevation/diurnal; no vertical stability profile yet. |
 | A3 | todo | CAPE-like instability (S7, R1) | — | Deferred until the field contract is proven. |
 | A4 | todo | Cap/CIN suppresses initiation (S6, S7) | — | No cap. |
 | A5 | todo | Lift mechanisms/fronts/drylines (S5, S7) | — | Spawner is seeded random, not lift-based. |
 | A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment` | Constant/point wind only; no shear or hodograph. |
 | A7 | todo | Diurnal cycle (S6) | — | No time-of-day input. |
-| A8 | todo | Air masses/boundaries (S5) | — | No fronts. |
+| A8 | todo | Air masses/boundaries (S5) | — | Climate seam exists; no air masses/fronts yet. |
 | A9 | todo | DESIGN: grid/vertical layers/wind storage | — | Prototype uses storm objects, not a grid. |
 | B1 | simplified | Initiation needs moisture + instability + lift (S5) | `WeatherSimulation.maybeSpawn`, `trySpawn` | Seeded timer + moisture; no CAPE/CIN/lift. |
 | B2 | simplified | Towering cumulus forming stage (S5, S6) | `Storm`, `LifecycleStage.FORMING` | Visual state only; no cloud microphysics. |

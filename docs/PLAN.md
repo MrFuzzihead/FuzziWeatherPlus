@@ -1777,6 +1777,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D45 | Simulation runtime is the default weather path (`Enable Simulation Runtime=true`); debug probe remains available as a diagnostic fallback; `/fw weather status|spawn|clear` and readable `/fw status` added | Implemented (prototype) |
 | D46 | Client shape sync interpolates current/target position, radius and intensity over the 10-tick sync window; new storms fade in and removed storms fade out | Implemented (prototype) |
 | D47 | Storms select RAIN/SNOW from normalised biome temperature (threshold 0.25), reclassify as they move, and carry type through snapshots, sync, truth and rendering | Implemented (prototype) |
+| D48 | Phase 1 `ClimateProvider`: pure biome/elevation baseline + diurnal + season hook in Celsius, with `WorldClimateSource`/`ClimateStormEnvironment` adapter and live `weather.climate` config | Implemented (prototype) |
 
 ---
 

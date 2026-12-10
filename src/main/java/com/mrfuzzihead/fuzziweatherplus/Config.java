@@ -5,6 +5,7 @@ import java.util.Locale;
 
 import net.minecraftforge.common.config.Configuration;
 
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
 
@@ -35,6 +36,7 @@ public class Config {
     public static final String CATEGORY_WEATHER_MERGING = "weather.merging";
     public static final String CATEGORY_WEATHER_INTEREST = "weather.interest";
     public static final String CATEGORY_WEATHER_PROFILE = "weather.profile.single_cell";
+    public static final String CATEGORY_CLIMATE = "weather.climate";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -87,6 +89,14 @@ public class Config {
     public static double singleMaxRadiusMeters = 300.0D;
     public static double singleMinPeakIntensity = 0.45D;
     public static double singleMaxPeakIntensity = 0.80D;
+
+    public static double climateMinTemperatureCelsius = -20.0D;
+    public static double climateMaxTemperatureCelsius = 40.0D;
+    public static double climateReferenceElevationMeters = 64.0D;
+    public static double climateLapseRateCelsiusPerMeter = 0.0065D;
+    public static double climateDiurnalAmplitudeCelsius = 4.0D;
+    public static double climateSeasonAmplitudeCelsius = 0.0D;
+    public static double climateDaysPerSeason = 7.0D;
 
     public static void synchronizeConfiguration(File configFile) {
         Configuration configuration = new Configuration(configFile);
@@ -339,6 +349,65 @@ public class Config {
             "Merge when centre distance is below this fraction of the two radii. Higher values merge more readily.");
 
         loadSingleCellProfile(configuration);
+        loadClimateConfig(configuration);
+    }
+
+    private static void loadClimateConfig(Configuration configuration) {
+        climateMinTemperatureCelsius = configuration.getFloat(
+            "Minimum Temperature Celsius",
+            CATEGORY_CLIMATE,
+            (float) climateMinTemperatureCelsius,
+            -100.0F,
+            0.0F,
+            "Temperature mapped from a biome normalised temperature of 0. This is the cold end of the scale.");
+
+        climateMaxTemperatureCelsius = configuration.getFloat(
+            "Maximum Temperature Celsius",
+            CATEGORY_CLIMATE,
+            (float) climateMaxTemperatureCelsius,
+            0.0F,
+            100.0F,
+            "Temperature mapped from a biome normalised temperature of 1. This is the warm end of the scale.");
+
+        climateReferenceElevationMeters = configuration.getFloat(
+            "Reference Elevation Meters",
+            CATEGORY_CLIMATE,
+            (float) climateReferenceElevationMeters,
+            -100.0F,
+            512.0F,
+            "Elevation at which the baseline temperature is unmodified. Higher columns cool with the lapse rate.");
+
+        climateLapseRateCelsiusPerMeter = configuration.getFloat(
+            "Lapse Rate Celsius Per Meter",
+            CATEGORY_CLIMATE,
+            (float) climateLapseRateCelsiusPerMeter,
+            0.0F,
+            0.05F,
+            "Temperature drop per metre above the reference elevation. 0.0065 is the standard tropospheric rate.");
+
+        climateDiurnalAmplitudeCelsius = configuration.getFloat(
+            "Diurnal Amplitude Celsius",
+            CATEGORY_CLIMATE,
+            (float) climateDiurnalAmplitudeCelsius,
+            0.0F,
+            30.0F,
+            "Peak day/night temperature swing. Set 0 to disable the diurnal cycle.");
+
+        climateSeasonAmplitudeCelsius = configuration.getFloat(
+            "Season Amplitude Celsius",
+            CATEGORY_CLIMATE,
+            (float) climateSeasonAmplitudeCelsius,
+            0.0F,
+            30.0F,
+            "Annual seasonal temperature swing. The season clock is currently a pure stub; set 0 until seasons are wired.");
+
+        climateDaysPerSeason = configuration.getFloat(
+            "Days Per Season",
+            CATEGORY_CLIMATE,
+            (float) climateDaysPerSeason,
+            1.0F,
+            365.0F,
+            "Game days per season for the pure season clock hook.");
     }
 
     private static void loadSingleCellProfile(Configuration configuration) {
@@ -408,6 +477,22 @@ public class Config {
     }
 
     /** Builds the current simulation config from the live Forge config values. */
+    public static ClimateConfig climateConfig() {
+        try {
+            return new ClimateConfig(
+                climateMinTemperatureCelsius,
+                climateMaxTemperatureCelsius,
+                climateReferenceElevationMeters,
+                climateLapseRateCelsiusPerMeter,
+                climateDiurnalAmplitudeCelsius,
+                climateSeasonAmplitudeCelsius,
+                climateDaysPerSeason);
+        } catch (IllegalArgumentException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid climate config; using defaults", e);
+            return ClimateConfig.defaults();
+        }
+    }
+
     public static SimulationConfig simulationConfig() {
         try {
             StormProfile singleCell = StormProfile.singleCell(

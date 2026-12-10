@@ -21,7 +21,7 @@ Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side con
 | `WeatherSnapshot` | per-dimension save state: time, next id, spawn timer, spawn RNG, storms |
 | `StormSnapshot` | complete storm state for resume |
 | `ServerWeatherRuntime` | one `WorldServer`/dimension adapter; ticks the simulation, projects truth, applies vanilla flags |
-| `WorldStormEnvironment` | temporary MC environment adapter (oscillating wind + biome rainfall) |
+| `WorldClimateSource` / `ClimateStormEnvironment` | MC biome/elevation source; pure climate provider adapter |
 | `WeatherRuntimeManager` | owns one runtime per dimension, gated by `Enable Simulation Runtime`, exposes the field to `WeatherTruth` |
 | `WeatherSavedData` | versioned NBT persistence for one dimension's `WeatherSnapshot` |
 | `MessageWeatherSync` | compact S2C storm-shape snapshot (dimension, core fraction, storm id/position/radius/intensity/type) |
@@ -65,8 +65,8 @@ budget.
   `WeatherWriteBridge.beginInternal()`.
 - `WeatherTruth` prefers the runtime field when the runtime is enabled and no debug probe is active; otherwise it keeps
   the debug mirror path.
-- `WorldStormEnvironment` is deliberately temporary: wind is a deterministic oscillation and moisture is biome
-  rainfall. It is not the final climate/wind adapter.
+- Climate comes from `WorldClimateSource` + `ClimateProvider`; wind is still a deterministic oscillation. The
+  climate provider is the seam for seasons, elevation, fronts and cold pools.
 
 ## Client sync and rendering
 

@@ -11,8 +11,13 @@ import net.minecraft.world.storage.WorldInfo;
 import com.mrfuzzihead.fuzziweatherplus.CommonProxy;
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateProvider;
+import com.mrfuzzihead.fuzziweatherplus.climate.SeasonClock;
+import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.ClimateStormEnvironment;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
@@ -41,7 +46,7 @@ public final class ServerWeatherRuntime {
     private static final int SYNC_INTERVAL_TICKS = 10;
 
     private final WorldServer world;
-    private final WorldStormEnvironment environment;
+    private final ClimateStormEnvironment environment;
     private final WeatherSimulation simulation;
     private final WeatherSavedData savedData;
     private final List<WeatherObserver> observerBuffer = new ArrayList<WeatherObserver>();
@@ -57,8 +62,22 @@ public final class ServerWeatherRuntime {
         this.world = world;
         this.savedData = savedData;
         SimulationConfig config = Config.simulationConfig();
+        ClimateConfig climateConfig = Config.climateConfig();
+        ClimateProvider climateProvider = new ClimateProvider(
+            new WorldClimateSource(world),
+            climateConfig,
+            new SeasonClock(climateConfig.daysPerSeason()));
         long seed = world.getSeed() ^ (0x9E3779B97F4A7C15L * (world.provider.dimensionId + 1L));
-        this.environment = new WorldStormEnvironment(world);
+        this.environment = new ClimateStormEnvironment(
+            climateProvider,
+            new SinusoidalWindSource(),
+            new ClimateStormEnvironment.WorldTimeSupplier() {
+
+                @Override
+                public long nowTicks() {
+                    return world.getTotalWorldTime();
+                }
+            });
         this.simulation = new WeatherSimulation(seed, config, environment);
         if (savedData != null && savedData.snapshot() != null) {
             try {

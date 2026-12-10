@@ -1,0 +1,144 @@
+# Phase 1: Minecraft-independent climate provider
+
+This is the first climate seam for the weather backend. It is deliberately pure Java and does not know about
+Minecraft worlds, biomes, chunks or rendering.
+
+## Goal
+
+Provide one physical point sample that every later weather layer can consume:
+
+```text
+biome baseline
++ elevation lapse
++ time-of-day
++ season (stubbed)
+= ClimateSample
+```
+
+The eventual provider will also add fronts, air masses, pressure systems/jet streams and storm cold pools. This phase
+does not claim those exist; it creates the interface and the testable baseline.
+
+## Core package
+
+`com.mrfuzzihead.fuzziweatherplus.climate`
+
+| Class | Responsibility |
+|---|---|
+| `BiomeClimate` | normalised biome temperature/rainfall plus elevation |
+| `ClimateSource` | supplies a `BiomeClimate` at x/z |
+| `ClimateSample` | immutable point sample in Celsius + humidity + elevation |
+| `ClimateConfig` | physical mapping, lapse rate, diurnal/season amplitudes |
+| `SeasonClock` | pure game-time → day/year/season phase |
+| `ClimateProvider` | combines source + config + season clock into a sample |
+| `WindSource` | future wind/jet-stream seam |
+| `SinusoidalWindSource` | temporary wind implementation retained from the prototype |
+
+`ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
+
+## Units and mapping
+
+- temperature: **degrees Celsius**
+- humidity: normalized `0..1` (currently a rainfall proxy)
+- elevation: metres/blocks
+- time: world game ticks
+- lapse rate: `°C/m`
+
+The biome temperature is normalized `0..1` in 1.7.10. Phase 1 maps it through configurable
+`Minimum Temperature Celsius` / `Maximum Temperature Celsius`:
+
+```text
+baseC = minC + biomeNormalizedTemperature × (maxC - minC)
+```
+
+Defaults are `-20` and `40 °C`.
+
+Elevation:
+
+```text
+elevationOffsetC = (referenceElevation - elevation) × lapseRate
+```
+
+Diurnal:
+
+```text
+dayFraction = (worldTimeTicks % 24000) / 24000
+diurnalOffsetC = diurnalAmplitude × sin(2π × dayFraction)
+```
+
+Season hook:
+
+```text
+spring = 0, summer = +amplitude, autumn = 0, winter = -amplitude
+```
+
+`Season Amplitude Celsius` defaults to `0` until a real calendar/season service is connected.
+
+## Config
+
+All values are live in the Forge `weather.climate` category:
+
+| Config | Default |
+|---|---:|
+| `Minimum Temperature Celsius` | `-20` |
+| `Maximum Temperature Celsius` | `40` |
+| `Reference Elevation Meters` | `64` |
+| `Lapse Rate Celsius Per Meter` | `0.0065` |
+| `Diurnal Amplitude Celsius` | `4` |
+| `Season Amplitude Celsius` | `0` |
+| `Days Per Season` | `7` |
+
+Invalid ranges fall back to `ClimateConfig.defaults()` with a warning.
+
+## Minecraft adapter
+
+`WorldClimateSource` reads:
+
+- `BiomeGenBase.temperature` as normalized temperature;
+- `BiomeGenBase.rainfall` as the humidity proxy;
+- `World.getHeightValue(x, z)` as elevation.
+
+`ClimateStormEnvironment` adapts `ClimateProvider` to the existing `StormEnvironment` contract:
+
+- wind comes from `WindSource` (still sinusoidal);
+- moisture is `0.15 + humidity × 0.8`;
+- temperature is the provider’s normalized temperature for legacy `PrecipitationType` selection;
+- climate time comes from a world-time supplier, not the weather simulation’s compressed time.
+
+## What this phase changes
+
+- Rain/snow type and server truth use climate temperature rather than raw biome temperature.
+- Elevation now cools columns through the lapse rate.
+- Time of day can change the effective temperature.
+- Season amplitude is available but defaults to zero.
+- The old `WorldStormEnvironment` adapter is removed.
+
+## What this phase does not change
+
+- Client-side type still uses the client biome temperature, not the full server climate sample.
+- Season adaptation to SereneSeasons is not implemented.
+- No fronts, air masses, pressure systems, jet streams or storm cold pools.
+- No CAPE/CIN/shear.
+- Storm strength/lifecycle still use the existing moisture/lifecycle model, not a climate instability model.
+- Wind is still the sinusoidal placeholder.
+
+These are the next phases; the point of Phase 1 is that they can now plug into one seam.
+
+## Tests
+
+- `ClimateProviderTest` — baseline, elevation lapse, diurnal cycle, season phases/offset and clamping.
+- `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.
+- `ConfigSimulationMappingTest` — Forge climate values map into `ClimateConfig`.
+- Existing weather tests continue to use `ConstantStormEnvironment` for deterministic scenarios.
+
+Run:
+
+```text
+./gradlew test --tests 'com.mrfuzzihead.fuzziweatherplus.climate.*'
+```
+
+## Performance notes
+
+- `ClimateProvider` is pure arithmetic once the source returns.
+- The current `WorldClimateSource` does one biome and one height lookup per sample; no chunk-wide scan.
+- Future work: cache the coarse biome/elevation grid, sample between cells, and split climate sampling from the
+  weather tick budget.
