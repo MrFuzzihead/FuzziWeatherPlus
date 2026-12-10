@@ -1781,6 +1781,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D49 | Climate samples carry dew point, barometric pressure and wind; Fahrenheit is the default display/query unit while Celsius remains the internal unit; `/fw climate` exposes the sample | Implemented (prototype) |
 | D50 | Pure climate core adds vapour pressure/mixing ratio and a moving `Front`/`FrontField` anomaly source; fronts are not yet wired into Minecraft | Implemented (prototype) |
 | D51 | Pure climate core adds moving circular `AirMass` regions, additive high/low `PressureSystem` fields and a prototype `JetStreamWindSource`; none is wired into Minecraft yet | Implemented (prototype) |
+| D52 | Pure `PressureWindSource` converts pressure gradients into a capped geostrophic wind, optionally over a base/jet-stream wind; not yet wired into Minecraft | Implemented (prototype) |
 
 ---
 

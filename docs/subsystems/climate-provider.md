@@ -38,6 +38,7 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `AirMass` / `AirMassField` | moving circular air-mass regions with type-based offsets |
 | `PressureSystem` / `PressureField` | moving high/low pressure anomalies |
 | `JetStreamWindSource` | pure fast-band wind prototype |
+| `PressureWindSource` | geostrophic pressure-gradient wind over a `PressureSource` |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
@@ -152,7 +153,9 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 - Client-side type now builds the same Phase 1 climate approximation locally (biome/elevation/diurnal/season), with a small per-column cache. Server-only fronts/cold pools are not synced yet.
 - Season adaptation to SereneSeasons is not implemented.
 - No full air-mass solver, curved fronts or pressure/wind coupling.
-- `JetStreamWindSource` is a deterministic fast-band prototype, not yet connected to pressure gradients.
+- `JetStreamWindSource` is a deterministic fast-band prototype.
+- `PressureWindSource` provides a geostrophic pressure-gradient wind prototype; it is not yet connected to the
+  Minecraft adapter, and it does not model latitude-dependent Coriolis beyond the configured parameter.
 - Air masses/fronts/pressure systems are not yet wired into the Minecraft adapter or client sync.
 - No CAPE/CIN/shear.
 - The front field is pure core only; it is not yet wired into the Minecraft adapter or client sync.
@@ -168,6 +171,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `FrontTest` / `ClimateFrontTest` — frontal transition, movement, additive anomalies and climate integration.
 - `AirMassTest` / `PressureFieldTest` — air-mass offsets, strongest-region selection, pressure signs, motion and combination.
 - `JetStreamWindSourceTest` — jet-core speed and cross-stream falloff.
+- `PressureWindSourceTest` — perpendicular geostrophic wind, high/low sign flip and speed cap.
 - `TemperatureUnitTest` — Fahrenheit/Celsius, dew point and pressure formulas.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.
 - `ConfigSimulationMappingTest` — Forge climate values map into `ClimateConfig`.

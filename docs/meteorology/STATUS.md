@@ -13,7 +13,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | A3 | todo | CAPE-like instability (S7, R1) | — | Deferred until the field contract is proven. |
 | A4 | todo | Cap/CIN suppresses initiation (S6, S7) | — | No cap. |
 | A5 | todo | Lift mechanisms/fronts/drylines (S5, S7) | — | Spawner is seeded random, not lift-based. |
-| A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment`, `JetStreamWindSource` | Surface/point wind plus a pure jet-band prototype; no shear/hodograph. |
+| A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment`, `JetStreamWindSource`, `PressureWindSource` | Surface/point wind, jet band and geostrophic pressure wind; no shear/hodograph or full primitive-equation solver. |
 | A7 | todo | Diurnal cycle (S6) | — | No time-of-day input. |
 | A8 | simplified | Air masses/boundaries (S5) | `Front`/`AirMassField` | Pure straight fronts and circular air masses; no curved/full solver. |
 | A9 | todo | DESIGN: grid/vertical layers/wind storage | — | Prototype uses storm objects, not a grid. |
