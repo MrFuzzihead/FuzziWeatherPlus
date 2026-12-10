@@ -48,6 +48,7 @@ public final class AirMassFrontField implements FrontSource {
                 double directionZ = -normalX;
                 double midpointX = (cold.x() + warm.x()) * 0.5D;
                 double midpointZ = (cold.z() + warm.z()) * 0.5D;
+                double strength = 1.0D - distance / maxPairDistanceMeters;
                 fronts.add(
                     new Front(
                         midpointX,
@@ -60,7 +61,8 @@ public final class AirMassFrontField implements FrontSource {
                         cold.humidityOffset() - warm.humidityOffset(),
                         cold.pressureOffsetHpa() - warm.pressureOffsetHpa(),
                         (cold.velocityXMps() + warm.velocityXMps()) * 0.5D,
-                        (cold.velocityZMps() + warm.velocityZMps()) * 0.5D));
+                        (cold.velocityZMps() + warm.velocityZMps()) * 0.5D,
+                        strength));
             }
         }
     }

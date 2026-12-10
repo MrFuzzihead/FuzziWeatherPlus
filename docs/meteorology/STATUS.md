@@ -15,7 +15,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | A5 | todo | Lift mechanisms/fronts/drylines (S5, S7) | — | Spawner is seeded random, not lift-based. |
 | A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment`, `JetStreamWindSource`, `PressureWindSource` | Surface/point wind, jet band and geostrophic pressure wind; no shear/hodograph or full primitive-equation solver. |
 | A7 | todo | Diurnal cycle (S6) | — | No time-of-day input. |
-| A8 | simplified | Air masses/boundaries (S5) | `Front`/`AirMassField`/`AirMassFrontField` | Pure straight derived fronts and circular air masses; no curved/full solver. |
+| A8 | simplified | Air masses/boundaries (S5) | `Front`/`AirMassField`/`AirMassFrontField`, `ColdPool` | Pure straight derived fronts with proximity strength and cold pools; no curved/full solver or occlusion. |
 | A9 | todo | DESIGN: grid/vertical layers/wind storage | — | Prototype uses storm objects, not a grid. |
 | B1 | simplified | Initiation needs moisture + instability + lift (S5) | `WeatherSimulation.maybeSpawn`, `trySpawn` | Seeded timer + moisture; no CAPE/CIN/lift. |
 | B2 | simplified | Towering cumulus forming stage (S5, S6) | `Storm`, `LifecycleStage.FORMING` | Visual state only; no cloud microphysics. |

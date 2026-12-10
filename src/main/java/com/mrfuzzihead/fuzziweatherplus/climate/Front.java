@@ -14,6 +14,7 @@ public final class Front {
     private final double coldPressureOffsetHpa;
     private final double velocityXMps;
     private final double velocityZMps;
+    private final double strength;
 
     private double x;
     private double z;
@@ -23,6 +24,24 @@ public final class Front {
     public Front(double x, double z, double directionX, double directionZ, double widthMeters,
         double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
         double coldPressureOffsetHpa, double velocityXMps, double velocityZMps) {
+        this(
+            x,
+            z,
+            directionX,
+            directionZ,
+            widthMeters,
+            warmTemperatureOffsetCelsius,
+            coldTemperatureOffsetCelsius,
+            coldHumidityOffset,
+            coldPressureOffsetHpa,
+            velocityXMps,
+            velocityZMps,
+            1.0D);
+    }
+
+    public Front(double x, double z, double directionX, double directionZ, double widthMeters,
+        double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
+        double coldPressureOffsetHpa, double velocityXMps, double velocityZMps, double strength) {
         if (widthMeters <= 0.0D) throw new IllegalArgumentException("widthMeters must be positive");
         double length = Math.sqrt(directionX * directionX + directionZ * directionZ);
         if (length < 1.0E-9D) throw new IllegalArgumentException("front direction must be non-zero");
@@ -37,6 +56,7 @@ public final class Front {
         this.coldPressureOffsetHpa = coldPressureOffsetHpa;
         this.velocityXMps = velocityXMps;
         this.velocityZMps = velocityZMps;
+        this.strength = Math.max(0.0D, Math.min(1.0D, strength));
     }
 
     public void advance(double seconds) {
@@ -55,9 +75,10 @@ public final class Front {
         double signedDistance = (sampleX - x) * normalX + (sampleZ - z) * normalZ;
         double t = smoothstep((signedDistance + widthMeters * 0.5D) / widthMeters);
         return new FrontSample(
-            warmTemperatureOffsetCelsius + (coldTemperatureOffsetCelsius - warmTemperatureOffsetCelsius) * t,
-            coldHumidityOffset * t,
-            coldPressureOffsetHpa * t);
+            (warmTemperatureOffsetCelsius + (coldTemperatureOffsetCelsius - warmTemperatureOffsetCelsius) * t)
+                * strength,
+            coldHumidityOffset * t * strength,
+            coldPressureOffsetHpa * t * strength);
     }
 
     public double x() {
@@ -86,6 +107,10 @@ public final class Front {
 
     public double velocityZMps() {
         return velocityZMps;
+    }
+
+    public double strength() {
+        return strength;
     }
 
     private static double smoothstep(double value) {

@@ -41,7 +41,8 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `PressureWindSource` | geostrophic pressure-gradient wind over a `PressureSource` |
 | `MoistureGrid` / `HumiditySource` | pure 2D semi-Lagrangian humidity transport and optional provider source |
 | `LayeredWindSource` | blends a surface wind with a jet/upper wind |
-| `AirMassFrontField` | derives straight fronts from nearby cold/warm air masses |
+| `AirMassFrontField` | derives straight fronts from nearby cold/warm air masses, with distance-based strength |
+| `ColdPool` / `ColdPoolField` | storm-scale cold-pool anomaly; strongest pool wins |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
@@ -179,7 +180,8 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `PressureWindSourceTest` — perpendicular geostrophic wind, high/low sign flip and speed cap.
 - `MoistureGridTest` / `ClimateMoistureTest` — source relaxation, advection and climate humidity-source integration.
 - `LayeredWindSourceTest` / `AirMassWindTest` — wind blending and wind-advected masses/fronts.
-- `AirMassFrontFieldTest` — cold/warm air masses producing a cross-front and pair-distance rejection.
+- `AirMassFrontFieldTest` / `FrontogenesisTest` — cross-front creation, distance rejection and proximity-based strength.
+- `ColdPoolTest` / `ClimateColdPoolTest` — cold-pool falloff, strongest-pool selection and temperate-column cooling.
 - `TemperatureUnitTest` — Fahrenheit/Celsius, dew point and pressure formulas.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.
 - `ConfigSimulationMappingTest` — Forge climate values map into `ClimateConfig`.
