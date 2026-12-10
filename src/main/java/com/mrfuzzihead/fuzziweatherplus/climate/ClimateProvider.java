@@ -15,6 +15,8 @@ public final class ClimateProvider {
     private final SeasonClock seasonClock;
     private final WindSource windSource;
     private final FrontSource frontSource;
+    private final AirMassSource airMassSource;
+    private final PressureSource pressureSource;
 
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock) {
         this(source, config, seasonClock, new SinusoidalWindSource());
@@ -26,6 +28,11 @@ public final class ClimateProvider {
 
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource,
         FrontSource frontSource) {
+        this(source, config, seasonClock, windSource, frontSource, null, null);
+    }
+
+    public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource,
+        FrontSource frontSource, AirMassSource airMassSource, PressureSource pressureSource) {
         if (source == null) throw new IllegalArgumentException("source");
         if (config == null) throw new IllegalArgumentException("config");
         if (seasonClock == null) throw new IllegalArgumentException("seasonClock");
@@ -35,21 +42,28 @@ public final class ClimateProvider {
         this.seasonClock = seasonClock;
         this.windSource = windSource;
         this.frontSource = frontSource;
+        this.airMassSource = airMassSource;
+        this.pressureSource = pressureSource;
     }
 
     public ClimateSample sample(double x, double z, long worldTimeTicks) {
         BiomeClimate base = source.sample(x, z);
         double worldSeconds = worldTimeTicks / 20.0D;
         FrontSample front = frontSource == null ? FrontSample.NONE : frontSource.sample(x, z, worldSeconds);
+        AirMassSample airMass = airMassSource == null ? AirMassSample.NONE : airMassSource.sample(x, z, worldSeconds);
+        double pressureOffset = pressureSource == null ? 0.0D : pressureSource.pressureOffsetHpa(x, z, worldSeconds);
         double baseCelsius = config.celsiusFromNormalized(base.normalizedTemperature);
         double temperature = baseCelsius + config.elevationOffsetCelsius(base.elevationMeters)
             + config.diurnalOffsetCelsius(dayFraction(worldTimeTicks))
             + seasonClock.temperatureOffsetCelsius(worldTimeTicks, config.seasonAmplitudeCelsius())
-            + front.temperatureOffsetCelsius;
+            + front.temperatureOffsetCelsius
+            + airMass.temperatureOffsetCelsius;
         double normalized = config.normalizedFromCelsius(temperature);
-        double humidity = clamp01(base.relativeHumidity + front.humidityOffset);
+        double humidity = clamp01(base.relativeHumidity + front.humidityOffset + airMass.humidityOffset);
         double pressure = Temperature.pressureHpaAtElevation(base.elevationMeters, config.seaLevelPressureHpa())
-            + front.pressureOffsetHpa;
+            + front.pressureOffsetHpa
+            + airMass.pressureOffsetHpa
+            + pressureOffset;
         return new ClimateSample(
             temperature,
             normalized,

@@ -13,9 +13,9 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | A3 | todo | CAPE-like instability (S7, R1) | — | Deferred until the field contract is proven. |
 | A4 | todo | Cap/CIN suppresses initiation (S6, S7) | — | No cap. |
 | A5 | todo | Lift mechanisms/fronts/drylines (S5, S7) | — | Spawner is seeded random, not lift-based. |
-| A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment` | Constant/point wind only; no shear or hodograph. |
+| A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment`, `JetStreamWindSource` | Surface/point wind plus a pure jet-band prototype; no shear/hodograph. |
 | A7 | todo | Diurnal cycle (S6) | — | No time-of-day input. |
-| A8 | simplified | Air masses/boundaries (S5) | `Front`/`FrontField` | Pure straight moving fronts with offsets; no curved/full air-mass solver. |
+| A8 | simplified | Air masses/boundaries (S5) | `Front`/`AirMassField` | Pure straight fronts and circular air masses; no curved/full solver. |
 | A9 | todo | DESIGN: grid/vertical layers/wind storage | — | Prototype uses storm objects, not a grid. |
 | B1 | simplified | Initiation needs moisture + instability + lift (S5) | `WeatherSimulation.maybeSpawn`, `trySpawn` | Seeded timer + moisture; no CAPE/CIN/lift. |
 | B2 | simplified | Towering cumulus forming stage (S5, S6) | `Storm`, `LifecycleStage.FORMING` | Visual state only; no cloud microphysics. |
