@@ -14,6 +14,7 @@ public final class ClimateProvider {
     private final ClimateSource source;
     private final ClimateConfig config;
     private final SeasonClock seasonClock;
+    private final SeasonService seasonService;
     private final WindSource windSource;
     private final FrontSource frontSource;
     private final AirMassSource airMassSource;
@@ -64,6 +65,11 @@ public final class ClimateProvider {
         this.source = source;
         this.config = config;
         this.seasonClock = seasonClock;
+        this.seasonService = new SeasonService(
+            seasonClock,
+            config.seasonAmplitudeCelsius(),
+            config.seasonHumidityAmplitude(),
+            config.southernHemisphere());
         this.windSource = windSource;
         this.frontSource = frontSource;
         this.airMassSource = airMassSource;
@@ -75,11 +81,12 @@ public final class ClimateProvider {
     public ClimateSample sample(double x, double z, long worldTimeTicks) {
         BiomeClimate base = source.sample(x, z);
         double worldSeconds = worldTimeTicks / 20.0D;
+        SeasonSample season = seasonService.sample(worldTimeTicks);
         double baseCelsius = config.celsiusFromNormalized(base.normalizedTemperature);
         double temperature = baseCelsius + config.elevationOffsetCelsius(base.elevationMeters)
             + config.diurnalOffsetCelsius(dayFraction(worldTimeTicks))
-            + seasonClock.temperatureOffsetCelsius(worldTimeTicks, config.seasonAmplitudeCelsius());
-        double humidity = base.relativeHumidity;
+            + season.temperatureOffsetCelsius;
+        double humidity = clamp01(base.relativeHumidity + season.humidityOffset);
         double pressure = Temperature.pressureHpaAtElevation(base.elevationMeters, config.seaLevelPressureHpa());
 
         if (mode == ClimateMode.SIMULATION) {
@@ -119,6 +126,10 @@ public final class ClimateProvider {
 
     public SeasonClock seasonClock() {
         return seasonClock;
+    }
+
+    public SeasonService seasonService() {
+        return seasonService;
     }
 
     private static double clamp01(double value) {

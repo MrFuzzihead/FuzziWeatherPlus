@@ -168,6 +168,8 @@ These are live under `weather.climate`:
 | `Diurnal Amplitude Celsius` | `4` | Day/night temperature swing. Set 0 to disable. |
 | `Season Amplitude Celsius` | `0` | Seasonal swing; the season clock is a stub until adapted. |
 | `Days Per Season` | `7` | Days per season for the pure season-clock hook. |
+| `Season Humidity Amplitude` | `0` | Peak seasonal humidity offset (0..0.5). |
+| `Southern Hemisphere` | `false` | Shifts the pure season clock by six months. |
 | `Temperature Unit` | `FAHRENHEIT` | Display/query unit. The core always stores Celsius; default is Fahrenheit. |
 | `Sea Level Pressure HPA` | `1013.25` | Reference pressure for the elevation barometric approximation. |
 

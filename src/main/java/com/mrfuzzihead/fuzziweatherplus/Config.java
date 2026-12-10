@@ -98,6 +98,8 @@ public class Config {
     public static double climateDiurnalAmplitudeCelsius = 4.0D;
     public static double climateSeasonAmplitudeCelsius = 0.0D;
     public static double climateDaysPerSeason = 7.0D;
+    public static double climateSeasonHumidityAmplitude = 0.0D;
+    public static boolean climateSouthernHemisphere = false;
     public static String climateTemperatureUnit = TemperatureUnit.FAHRENHEIT.name();
     public static double climateSeaLevelPressureHpa = 1013.25D;
 
@@ -411,6 +413,20 @@ public class Config {
             1.0F,
             365.0F,
             "Game days per season for the pure season clock hook.");
+
+        climateSeasonHumidityAmplitude = configuration.getFloat(
+            "Season Humidity Amplitude",
+            CATEGORY_CLIMATE,
+            (float) climateSeasonHumidityAmplitude,
+            0.0F,
+            0.5F,
+            "Peak seasonal humidity offset (0..0.5). Set 0 until a season calendar is active.");
+
+        climateSouthernHemisphere = configuration.getBoolean(
+            "Southern Hemisphere",
+            CATEGORY_CLIMATE,
+            climateSouthernHemisphere,
+            "Shift the pure season clock by six months for the Southern Hemisphere.");
 
         climateTemperatureUnit = normalize(
             configuration.getString(

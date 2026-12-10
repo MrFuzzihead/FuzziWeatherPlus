@@ -1790,6 +1790,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D58 | Pure `PressureJetWindSource` couples low-pressure anomalies to jet strength over a surface wind; not yet wired into Minecraft | Implemented (prototype) |
 | D59 | `StormEnvironment.instabilityAt` feeds spawn-time storm lifetime/peak-intensity/radius bias, bounded by `StormProfile`; no environment-driven lifecycle yet | Implemented (prototype) |
 | D60 | Ongoing storm instability scales mature radius/intensity; each storm owns a derived cold pool exposed via `WeatherSimulation.coldPools()`; not yet consumed by the Minecraft adapter | Implemented (prototype) |
+| D61 | Pure `SeasonService` wraps `SeasonClock` with temperature/humidity amplitudes and Southern Hemisphere phase; climate config exposes both | Implemented (prototype) |
 
 ---
 

@@ -12,6 +12,8 @@ public final class ClimateConfig {
     private final double diurnalAmplitudeCelsius;
     private final double seasonAmplitudeCelsius;
     private final double daysPerSeason;
+    private final double seasonHumidityAmplitude;
+    private final boolean southernHemisphere;
     private final TemperatureUnit temperatureUnit;
     private final double seaLevelPressureHpa;
 
@@ -27,12 +29,32 @@ public final class ClimateConfig {
             seasonAmplitudeCelsius,
             daysPerSeason,
             TemperatureUnit.FAHRENHEIT,
-            1013.25D);
+            1013.25D,
+            0.0D,
+            false);
     }
 
     public ClimateConfig(double minTemperatureCelsius, double maxTemperatureCelsius, double referenceElevationMeters,
         double lapseRateCelsiusPerMeter, double diurnalAmplitudeCelsius, double seasonAmplitudeCelsius,
         double daysPerSeason, TemperatureUnit temperatureUnit, double seaLevelPressureHpa) {
+        this(
+            minTemperatureCelsius,
+            maxTemperatureCelsius,
+            referenceElevationMeters,
+            lapseRateCelsiusPerMeter,
+            diurnalAmplitudeCelsius,
+            seasonAmplitudeCelsius,
+            daysPerSeason,
+            temperatureUnit,
+            seaLevelPressureHpa,
+            0.0D,
+            false);
+    }
+
+    public ClimateConfig(double minTemperatureCelsius, double maxTemperatureCelsius, double referenceElevationMeters,
+        double lapseRateCelsiusPerMeter, double diurnalAmplitudeCelsius, double seasonAmplitudeCelsius,
+        double daysPerSeason, TemperatureUnit temperatureUnit, double seaLevelPressureHpa,
+        double seasonHumidityAmplitude, boolean southernHemisphere) {
         this.minTemperatureCelsius = minTemperatureCelsius;
         this.maxTemperatureCelsius = maxTemperatureCelsius;
         this.referenceElevationMeters = referenceElevationMeters;
@@ -63,6 +85,8 @@ public final class ClimateConfig {
         this.daysPerSeason = daysPerSeason;
         this.temperatureUnit = temperatureUnit == null ? TemperatureUnit.FAHRENHEIT : temperatureUnit;
         this.seaLevelPressureHpa = seaLevelPressureHpa;
+        this.seasonHumidityAmplitude = Math.max(0.0D, seasonHumidityAmplitude);
+        this.southernHemisphere = southernHemisphere;
     }
 
     public static ClimateConfig defaults() {
@@ -111,6 +135,14 @@ public final class ClimateConfig {
 
     public double daysPerSeason() {
         return daysPerSeason;
+    }
+
+    public double seasonHumidityAmplitude() {
+        return seasonHumidityAmplitude;
+    }
+
+    public boolean southernHemisphere() {
+        return southernHemisphere;
     }
 
     public TemperatureUnit temperatureUnit() {

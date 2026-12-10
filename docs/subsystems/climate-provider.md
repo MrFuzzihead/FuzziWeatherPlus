@@ -28,7 +28,7 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `ClimateSource` | supplies a `BiomeClimate` at x/z |
 | `ClimateSample` | immutable point sample in Celsius + humidity + elevation |
 | `ClimateConfig` | physical mapping, lapse rate, diurnal/season amplitudes |
-| `SeasonClock` | pure game-time → day/year/season phase |
+| `SeasonClock` / `SeasonService` | pure game-time → day/year/season phase and seasonal temperature/humidity offsets |
 | `ClimateProvider` | combines source + config + season clock into a sample |
 | `WindSource` | future wind/jet-stream seam |
 | `SinusoidalWindSource` | temporary wind implementation retained from the prototype |
@@ -113,6 +113,8 @@ All values are live in the Forge `weather.climate` category:
 | `Diurnal Amplitude Celsius` | `4` |
 | `Season Amplitude Celsius` | `0` |
 | `Days Per Season` | `7` |
+| `Season Humidity Amplitude` | `0` |
+| `Southern Hemisphere` | `false` |
 | `Temperature Unit` | `FAHRENHEIT` |
 | `Sea Level Pressure HPA` | `1013.25` |
 
@@ -186,6 +188,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `FrontLifecycleTest` — front decay, strength and expiry.
 - `InstabilityTest` — warmth/moisture/pressure proxy ordering and CAPE-display conversion.
 - `ClimateModeTest` — SIMPLE ignores advanced anomalies; default is SIMULATION.
+- `SeasonServiceTest` — northern/southern phases, temperature amplitude and seasonal humidity offset.
 - `StormClimateInfluenceTest` — unstable climate biases storm lifetime/intensity/radius upward within profile bounds
   and during the mature stage.
 - `StormColdPoolIntegrationTest` — storm-owned cold pools follow/clear with storms and rebuild on snapshot restore.

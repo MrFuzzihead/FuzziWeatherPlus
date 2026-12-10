@@ -9,12 +9,12 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | ID | Status | Real-world rule (source) | Minecraft implementation (class/file) | Deviation and reason |
 |----|--------|--------------------------|----------------------------------------|----------------------|
 | A1 | simplified | Moisture has sources and sinks (S5, S7) | `ClimateProvider`/`Humidity`, `MoistureGrid`, `Storm.moisture` | Vapour/mixing ratio and advected humidity grid exist; storm budget remains normalized and no microphysics. |
-| A2 | simplified | Temperature/stability layers (S7) | `ClimateProvider` | Surface temperature uses biome/elevation/diurnal; no vertical stability profile yet. |
+| A2 | simplified | Temperature/stability layers (S7) | `ClimateProvider`, `SeasonService` | Surface temperature uses biome/elevation/diurnal/season; no vertical stability profile yet. |
 | A3 | simplified | CAPE-like instability (S7, R1) | `Instability`, `ClimateMode`, `WeatherSimulation` | Normalized proxy feeds spawn-time storm bias; not parcel CAPE/CIN or lifecycle forcing. |
 | A4 | todo | Cap/CIN suppresses initiation (S6, S7) | — | No cap. |
 | A5 | todo | Lift mechanisms/fronts/drylines (S5, S7) | — | Spawner is seeded random, not lift-based. |
 | A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment`, `JetStreamWindSource`, `PressureWindSource`, `PressureJetWindSource` | Surface/point wind, jet band, geostrophic pressure wind and a low-pressure jet coupling; no shear/hodograph. |
-| A7 | todo | Diurnal cycle (S6) | — | No time-of-day input. |
+| A7 | simplified | Diurnal cycle (S6) | `ClimateProvider` | Diurnal temperature curve; no full boundary-layer evolution. |
 | A8 | simplified | Air masses/boundaries (S5) | `Front`/`AirMassField`/`AirMassFrontField`, `ColdPool` | Pure derived fronts with proximity strength, decay and cold pools; no curved/full solver or occlusion. |
 | A9 | todo | DESIGN: grid/vertical layers/wind storage | — | Prototype uses storm objects, not a grid. |
 | B1 | simplified | Initiation needs moisture + instability + lift (S5) | `WeatherSimulation.maybeSpawn`, `trySpawn` | Seeded timer + moisture; no CAPE/CIN/lift. |
