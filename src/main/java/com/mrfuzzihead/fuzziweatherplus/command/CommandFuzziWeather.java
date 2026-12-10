@@ -270,7 +270,12 @@ public class CommandFuzziWeather extends CommandBase {
             float local = runtime.intensityAt(player.posX, player.posZ);
             sender.addChatMessage(
                 new ChatComponentText(
-                    "  local at you: " + formatPercent(local) + " (" + (local >= 0.05F ? "raining" : "dry") + ")"));
+                    "  local at you: " + formatPercent(local)
+                        + " ("
+                        + (local >= 0.05F ? "raining" : "dry")
+                        + ", "
+                        + runtime.precipitationTypeAt(player.posX, player.posZ)
+                        + ")"));
         }
     }
 

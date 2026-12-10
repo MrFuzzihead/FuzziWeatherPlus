@@ -185,7 +185,7 @@ These are in code and will need promotion to config or profiles before a pack ca
 | Offscreen event cap | `4096` | `WeatherSimulation` | Event log memory bound. |
 | Persistence snapshot interval | `200 ticks` | `ServerWeatherRuntime` | How often the live runtime marks a snapshot dirty; NBT is written by normal MapStorage save. |
 | Snow temperature threshold | `0.25` | `PrecipitationType.fromTemperature` | Normalised biome temperature at or below this spawns a snow storm. |
-| Storm type selection | Every storm tick | `Storm.tick` | Type follows biome temperature as the storm moves; it can change from snow to rain or back. |
+| Storm type selection | Every tick / per column | `Storm.tick`, `WeatherTruth`/`WeatherRenderer` | Storm centre type is diagnostic; truth and rendering choose rain/snow from the local column biome temperature. |
 
 ---
 

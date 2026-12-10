@@ -72,12 +72,14 @@ budget.
 
 `ServerWeatherRuntime` sends a `MessageWeatherSync` every 10 ticks (2 Hz) to players in its dimension. The packet is
 small and contains only the client-relevant shape: dimension, core fraction, and each storm's id, x/z, radius,
-intensity and precipitation type. It is not a full simulation snapshot.
+intensity and centre precipitation type. It is not a full simulation snapshot. The type in the packet is diagnostic;
+client truth and rendering use the local column biome temperature.
 
-Storm precipitation type is recalculated while the storm moves from `StormEnvironment.temperatureAt`: the Minecraft
-adapter currently uses `BiomeGenBase.temperature`; the rain/snow threshold is `0.25`. A storm crossing the freezing
-line therefore changes texture and truth type. The client renderer uses separate rain and snow textures (snow uses a
-camera-facing billboard); there is still no separate snow microphysics or snowflake particle model.
+The truth/renderer selects rain or snow **per column** from the local biome temperature (`BiomeGenBase.temperature`,
+threshold `0.25`). The server runtime and client renderer therefore use the temperature at the sampled column, not the
+storm’s dead centre. A storm can snow on a cold edge and rain on a warm edge. The synced storm type remains useful for
+diagnostics, but is no longer the sole truth source. The client renderer uses separate rain and snow textures (snow
+uses a camera-facing billboard); there is still no separate snow microphysics or snowflake particle model.
 
 `ClientWeatherState` applies packets on the client thread. It keeps current/target shapes and interpolates
 position/radius/intensity over the 10-tick sync window. New storms fade in from zero intensity; removed storms fade

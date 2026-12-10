@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import net.minecraft.world.World;
+import net.minecraft.world.biome.BiomeGenBase;
 
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
@@ -156,7 +157,11 @@ public final class ClientWeatherState {
     }
 
     public static PrecipitationType typeAt(World world, double x, double z) {
-        return world == null ? PrecipitationType.RAIN : typeAt(world.provider.dimensionId, x, z);
+        if (!isActive(world)) return PrecipitationType.RAIN;
+        // Use the local biome temperature for each column. The synced storm-level type is only a fallback
+        // for tests and diagnostics; a cold-biome edge of a warm storm should still snow.
+        BiomeGenBase biome = world.getBiomeGenForCoords((int) Math.floor(x), (int) Math.floor(z));
+        return biome == null ? PrecipitationType.RAIN : PrecipitationType.fromTemperature(biome.temperature);
     }
 
     private static SyncedStorm lerp(SyncedStorm from, SyncedStorm to, double alpha) {

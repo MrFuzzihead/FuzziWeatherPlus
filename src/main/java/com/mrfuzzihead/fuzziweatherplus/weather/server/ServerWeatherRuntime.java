@@ -41,6 +41,7 @@ public final class ServerWeatherRuntime {
     private static final int SYNC_INTERVAL_TICKS = 10;
 
     private final WorldServer world;
+    private final WorldStormEnvironment environment;
     private final WeatherSimulation simulation;
     private final WeatherSavedData savedData;
     private final List<WeatherObserver> observerBuffer = new ArrayList<WeatherObserver>();
@@ -57,7 +58,8 @@ public final class ServerWeatherRuntime {
         this.savedData = savedData;
         SimulationConfig config = Config.simulationConfig();
         long seed = world.getSeed() ^ (0x9E3779B97F4A7C15L * (world.provider.dimensionId + 1L));
-        this.simulation = new WeatherSimulation(seed, config, new WorldStormEnvironment(world));
+        this.environment = new WorldStormEnvironment(world);
+        this.simulation = new WeatherSimulation(seed, config, environment);
         if (savedData != null && savedData.snapshot() != null) {
             try {
                 simulation.restore(savedData.snapshot());
@@ -207,7 +209,8 @@ public final class ServerWeatherRuntime {
     }
 
     public String localStatus(double x, double z) {
-        return "local field at " + Math.round(x) + "," + Math.round(z) + " = " + intensityAt(x, z);
+        return "local field at " + Math
+            .round(x) + "," + Math.round(z) + " = " + intensityAt(x, z) + " (" + precipitationTypeAt(x, z) + ")";
     }
 
     public float intensityAt(double x, double z) {
@@ -216,9 +219,8 @@ public final class ServerWeatherRuntime {
     }
 
     public PrecipitationType precipitationTypeAt(double x, double z) {
-        PrecipitationType type = simulation.field()
-            .sample(x, z).precipitationType;
-        return type == null ? PrecipitationType.RAIN : type;
+        // Per-column type: a storm centre may be in a warm biome while its cold-biome edge still snows.
+        return PrecipitationType.fromTemperature(environment.temperatureAt(x, z, simulation.timeSeconds()));
     }
 
     /** Saves the current snapshot. The NBT write is deferred to the normal MapStorage/world save. */
