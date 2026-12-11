@@ -42,7 +42,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `PressureJetWindSource` | blends a surface wind and a jet, strengthening the jet near low pressure |
 | `MoistureGrid` / `HumiditySource` | pure 2D semi-Lagrangian humidity transport and optional provider source |
 | `LayeredWindSource` | blends a surface wind with a jet/upper wind |
-| `AirMassFrontField` | derives straight fronts from nearby cold/warm air masses, with distance-based strength |
+| `AirMassFrontField` | derives finite straight fronts from nearby cold/warm air masses, with distance-based strength |
 | `ColdPool` / `ColdPoolField` | storm-scale cold-pool anomaly; strongest pool wins and can be shared with `ClimateProvider` as storm outflow |
 | `ColdPoolFrontSource` | narrow gust-front anomaly at each cold-pool edge, optionally combined with other fronts |
 | `PolylineFrontSource` | finite-segment front chain and circular-arc factory for curved boundaries |
@@ -218,7 +218,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `ClimateStormEnvironmentTest` — climate instability reaches the storm environment.
 - `MoistureGridTest` / `ClimateMoistureTest` — source relaxation, advection and climate humidity-source integration.
 - `LayeredWindSourceTest` / `AirMassWindTest` — wind blending and wind-advected masses/fronts.
-- `AirMassFrontFieldTest` / `FrontogenesisTest` — cross-front creation, distance rejection and proximity-based strength.
+- `AirMassFrontFieldTest` / `FrontogenesisTest` — cross-front creation, finite boundaries, distance rejection and proximity-based strength.
 - `ColdPoolTest` / `ClimateColdPoolTest` — cold-pool falloff, strongest-pool selection and temperate-column cooling.
 - `ClimateProviderColdPoolTest` — storm outflow changes simulation samples but is ignored in SIMPLE mode.
 - `ColdPoolFrontSourceTest` — gust-front ring falloff, strongest-edge selection, lift, tuning and composite composition.

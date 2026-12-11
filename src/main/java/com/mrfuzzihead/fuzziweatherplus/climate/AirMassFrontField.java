@@ -52,6 +52,7 @@ public final class AirMassFrontField implements FrontSource {
                 double approach = (cold.velocityXMps() - warm.velocityXMps()) * (warm.x() - cold.x())
                     + (cold.velocityZMps() - warm.velocityZMps()) * (warm.z() - cold.z());
                 FrontKind kind = approach >= 0.0D ? FrontKind.COLD : FrontKind.WARM;
+                double halfLength = halfChordLength(cold, warm, distance);
                 fronts.add(
                     new Front(
                         midpointX,
@@ -68,7 +69,8 @@ public final class AirMassFrontField implements FrontSource {
                         strength,
                         0.0D,
                         Double.POSITIVE_INFINITY,
-                        kind));
+                        kind,
+                        halfLength));
             }
         }
     }
@@ -80,6 +82,22 @@ public final class AirMassFrontField implements FrontSource {
 
     public FrontField fronts() {
         return fronts;
+    }
+
+    /**
+     * Half of the overlapping-circle chord. When the circles do not overlap, retain a short finite boundary for
+     * the existing proximity model instead of reverting to an infinite line.
+     */
+    private static double halfChordLength(AirMass cold, AirMass warm, double distance) {
+        double coldRadius = cold.radiusMeters();
+        double warmRadius = warm.radiusMeters();
+        if (distance < coldRadius + warmRadius && distance > Math.abs(coldRadius - warmRadius)) {
+            double along = (distance * distance + coldRadius * coldRadius - warmRadius * warmRadius)
+                / (2.0D * distance);
+            double half = Math.sqrt(Math.max(0.0D, coldRadius * coldRadius - along * along));
+            if (half > 1.0D) return half;
+        }
+        return Math.max(1.0D, Math.min(coldRadius, warmRadius) * 0.5D);
     }
 
     @Override

@@ -1803,6 +1803,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D71 | Outflow cutoff is directional: upwind pools have full weight, downwind pools zero, side-on pools half | Implemented (prototype) |
 | D72 | `StormEnvironment.frontLiftAt` exposes frontal/outflow lift; automatic spawning selects the highest-lift roomy candidate instead of the first candidate | Implemented (prototype) |
 | D73 | `Front` supports finite half-lengths; `PolylineFrontSource` builds finite-segment chains and circular arcs for curved front geometry | Implemented (prototype) |
+| D74 | `AirMassFrontField` clips derived fronts to the overlapping-circle chord, with a finite fallback for separated masses | Implemented (prototype) |
 
 ---
 

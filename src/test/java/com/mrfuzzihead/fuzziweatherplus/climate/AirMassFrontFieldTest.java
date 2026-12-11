@@ -25,6 +25,12 @@ public class AirMassFrontFieldTest {
 
         assertTrue(coldSide.temperatureOffsetCelsius < 0.0D);
         assertEquals(0.0D, warmSide.temperatureOffsetCelsius, 1.0E-9D);
+        assertTrue(
+            field.fronts()
+                .fronts()
+                .get(0)
+                .halfLengthMeters() > 0.0D);
+        assertEquals(0.0D, field.sample(0.0D, 200.0D, 0.0D).temperatureOffsetCelsius, 0.0D);
     }
 
     @Test

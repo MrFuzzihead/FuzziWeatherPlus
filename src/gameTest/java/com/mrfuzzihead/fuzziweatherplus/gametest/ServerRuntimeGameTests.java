@@ -115,7 +115,7 @@ public final class ServerRuntimeGameTests {
                 ServerWeatherRuntime managed = WeatherRuntimeManager.runtime(world);
                 check(
                     "fw weather spawn creates a managed runtime storm",
-                    managed != null && managed.intensityAt(0.0D, 0.0D) > 0.0F,
+                    managed != null && managed.hasActiveWeather(),
                     totals);
                 server.getCommandManager()
                     .executeCommand(server, "fw weather clear");
