@@ -166,6 +166,7 @@ These are live under `weather.climate`:
 
 | Forge name | Default | What it does |
 |---|---:|---|
+| `Climate Mode` | `SIMULATION` | `SIMULATION` composes fronts/air masses/pressure/storm outflow where available; `SIMPLE` keeps the baseline climate and ignores advanced anomalies. Keep client and server values the same. Restart required. |
 | `Minimum Temperature Celsius` | `-20` | Temperature mapped from normalized biome temperature `0`. |
 | `Maximum Temperature Celsius` | `40` | Temperature mapped from normalized biome temperature `1`. |
 | `Reference Elevation Meters` | `64` | Elevation where the baseline is unmodified. |
@@ -180,8 +181,9 @@ These are live under `weather.climate`:
 
 The server uses the climate sample for rain/snow type and truth. The client builds the same Phase 1 climate
 approximation locally and caches per-column types for 20 ticks; syncing the full climate sample/fronts/cold pools is a
-later phase. In pure core, a `ColdPoolField` can be shared by `ClimateProvider` and `WeatherSimulation`, so a storm's
-outflow cools, moistens and raises pressure in later climate samples. See
+later phase. `Climate Mode` is read by both sides from the local Forge config, so client and server must use the same
+value. In pure core, a `ColdPoolField` can be shared by `ClimateProvider` and `WeatherSimulation`; the server runtime
+now does this, so a storm's outflow cools, moistens and raises pressure in later climate samples. See
 `docs/subsystems/climate-provider.md`.
 
 ### Profile caveats

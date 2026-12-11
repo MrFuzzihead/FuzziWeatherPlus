@@ -6,6 +6,7 @@ import java.util.Locale;
 import net.minecraftforge.common.config.Configuration;
 
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
@@ -50,6 +51,9 @@ public class Config {
     public static final String WRITER_BRIDGE = "BRIDGE";
     public static final String WRITER_IGNORE = "IGNORE";
 
+    public static final String CLIMATE_MODE_SIMPLE = "SIMPLE";
+    public static final String CLIMATE_MODE_SIMULATION = "SIMULATION";
+
     public static boolean debug = false;
 
     public static boolean enableLocalizedWeather = true;
@@ -91,6 +95,7 @@ public class Config {
     public static double singleMinPeakIntensity = 0.45D;
     public static double singleMaxPeakIntensity = 0.80D;
 
+    public static String climateMode = CLIMATE_MODE_SIMULATION;
     public static double climateMinTemperatureCelsius = -20.0D;
     public static double climateMaxTemperatureCelsius = 40.0D;
     public static double climateReferenceElevationMeters = 64.0D;
@@ -358,6 +363,18 @@ public class Config {
     }
 
     private static void loadClimateConfig(Configuration configuration) {
+        climateMode = normalize(
+            configuration.getString(
+                "Climate Mode",
+                CATEGORY_CLIMATE,
+                climateMode,
+                "SIMULATION (default) composes fronts, air masses, pressure and storm outflow where available. "
+                    + "SIMPLE keeps the baseline biome/elevation/diurnal/season climate and ignores those advanced "
+                    + "anomalies. Both sides must use the same value for server/client consistency. Restart required.",
+                new String[] { CLIMATE_MODE_SIMPLE, CLIMATE_MODE_SIMULATION }),
+            CLIMATE_MODE_SIMULATION,
+            new String[] { CLIMATE_MODE_SIMPLE, CLIMATE_MODE_SIMULATION });
+
         climateMinTemperatureCelsius = configuration.getFloat(
             "Minimum Temperature Celsius",
             CATEGORY_CLIMATE,
@@ -526,7 +543,9 @@ public class Config {
                 climateSeasonAmplitudeCelsius,
                 climateDaysPerSeason,
                 TemperatureUnit.valueOf(climateTemperatureUnit),
-                climateSeaLevelPressureHpa);
+                climateSeaLevelPressureHpa,
+                climateSeasonHumidityAmplitude,
+                climateSouthernHemisphere);
         } catch (IllegalArgumentException e) {
             FuzziWeatherPlus.LOG.warn("Invalid climate config; using defaults", e);
             return ClimateConfig.defaults();
@@ -567,6 +586,16 @@ public class Config {
         } catch (IllegalArgumentException e) {
             FuzziWeatherPlus.LOG.warn("Invalid weather simulation config; using defaults", e);
             return SimulationConfig.defaults();
+        }
+    }
+
+    /** Parses the live climate mode, falling back to SIMULATION if a caller put an unknown value in the field. */
+    public static ClimateMode climateMode() {
+        if (climateMode == null) return ClimateMode.SIMULATION;
+        try {
+            return ClimateMode.valueOf(climateMode);
+        } catch (IllegalArgumentException e) {
+            return ClimateMode.SIMULATION;
         }
     }
 

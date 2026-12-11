@@ -68,6 +68,8 @@ budget.
 - Climate comes from `WorldClimateSource` + `ClimateProvider`; wind is still a deterministic oscillation. The
   runtime creates one `ColdPoolField`, gives it to both the provider and the simulation, and storm outflow
   therefore feeds back into later climate samples.
+- `Climate Mode` selects `SIMPLE` or `SIMULATION` from the Forge config. `SIMPLE` ignores storm outflow and other
+  advanced anomalies; `SIMULATION` applies the shared cold-pool field.
 
 ## Client sync and rendering
 

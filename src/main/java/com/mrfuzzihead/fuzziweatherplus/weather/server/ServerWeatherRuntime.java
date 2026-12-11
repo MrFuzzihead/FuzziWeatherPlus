@@ -12,7 +12,6 @@ import com.mrfuzzihead.fuzziweatherplus.CommonProxy;
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
-import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateProvider;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPoolField;
@@ -76,7 +75,7 @@ public final class ServerWeatherRuntime {
             null,
             null,
             null,
-            ClimateMode.SIMULATION,
+            Config.climateMode(),
             coldPools);
         long seed = world.getSeed() ^ (0x9E3779B97F4A7C15L * (world.provider.dimensionId + 1L));
         this.environment = new ClimateStormEnvironment(
@@ -211,7 +210,9 @@ public final class ServerWeatherRuntime {
             .append(
                 simulation.field()
                     .size())
-            .append(" mode=")
+            .append(" climate=")
+            .append(Config.climateMode())
+            .append(" step=")
             .append(
                 simulation.config()
                     .secondsPerTick())

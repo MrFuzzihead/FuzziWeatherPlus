@@ -61,6 +61,36 @@ public class StormColdPoolIntegrationTest {
     }
 
     @Test
+    public void restoredSimulationRepopulatesASharedColdPoolField() {
+        ColdPoolField shared = new ColdPoolField();
+        WeatherSimulation original = new WeatherSimulation(
+            5L,
+            SimulationConfig.builder()
+                .autoSpawn(false)
+                .build(),
+            new ConstantStormEnvironment(8.0D, 0.0D, 0.8D),
+            shared);
+        original.spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+        WeatherSnapshot snapshot = original.snapshot();
+
+        shared.clear();
+        WeatherSimulation restored = new WeatherSimulation(
+            5L,
+            SimulationConfig.builder()
+                .autoSpawn(false)
+                .build(),
+            new ConstantStormEnvironment(8.0D, 0.0D, 0.8D),
+            shared);
+        restored.restore(snapshot);
+
+        assertEquals(
+            1,
+            shared.pools()
+                .size());
+        assertEquals(shared, restored.coldPools());
+    }
+
+    @Test
     public void spawnedStormOutflowReachesASharedClimateProvider() {
         ColdPoolField shared = new ColdPoolField();
         ClimateProvider provider = new ClimateProvider(

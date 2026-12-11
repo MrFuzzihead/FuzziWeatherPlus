@@ -111,6 +111,7 @@ All values are live in the Forge `weather.climate` category:
 
 | Config | Default |
 |---|---:|
+| `Climate Mode` | `SIMULATION` |
 | `Minimum Temperature Celsius` | `-20` |
 | `Maximum Temperature Celsius` | `40` |
 | `Reference Elevation Meters` | `64` |
@@ -168,6 +169,8 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 ## What this phase does not change
 
 - Client-side type now builds the same Phase 1 climate approximation locally (biome/elevation/diurnal/season), with a small per-column cache. Server-only fronts/cold pools are not synced yet.
+- `Climate Mode` is a live Forge config switch. Both sides read it locally; keep the client and server values equal. The
+  server runtime passes the field to `ClimateProvider` and `WeatherSimulation`, so `SIMPLE` ignores cold-pool feedback.
 - Season adaptation to SereneSeasons is not implemented.
 - No full air-mass solver, curved fronts or pressure/wind coupling.
 - `JetStreamWindSource` is a deterministic fast-band prototype.

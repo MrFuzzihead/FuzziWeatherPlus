@@ -31,6 +31,10 @@ public final class ClimateProvider {
         this(source, config, seasonClock, windSource, null);
     }
 
+    public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, ClimateMode mode) {
+        this(source, config, seasonClock, new SinusoidalWindSource(), null, null, null, null, mode, null);
+    }
+
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource,
         FrontSource frontSource) {
         this(source, config, seasonClock, windSource, frontSource, null, null);

@@ -81,6 +81,23 @@ public class ClimateProviderTest {
     }
 
     @Test
+    public void simpleAndSimulationWithNoAdvancedSourcesAgree() {
+        ClimateConfig config = new ClimateConfig(-20.0D, 40.0D, 64.0D, 0.0065D, 4.0D, 0.0D, 7.0D);
+        ConstantClimateSource source = new ConstantClimateSource(0.5D, 0.5D, 64.0D);
+        ClimateProvider simple = new ClimateProvider(source, config, new SeasonClock(7.0D), ClimateMode.SIMPLE);
+        ClimateProvider simulation = new ClimateProvider(source, config, new SeasonClock(7.0D), ClimateMode.SIMULATION);
+
+        assertEquals(
+            simple.sample(0.0D, 0.0D, 6000L).temperatureCelsius,
+            simulation.sample(0.0D, 0.0D, 6000L).temperatureCelsius,
+            0.0D);
+        assertEquals(
+            simple.sample(0.0D, 0.0D, 6000L).relativeHumidity,
+            simulation.sample(0.0D, 0.0D, 6000L).relativeHumidity,
+            0.0D);
+    }
+
+    @Test
     public void normalizedTemperatureIsClamped() {
         assertTrue(new ClimateSample(-100.0D, -1.0D, 2.0D, 0.0D).normalizedTemperature == 0.0D);
         assertTrue(new ClimateSample(100.0D, 2.0D, -1.0D, 0.0D).normalizedTemperature == 1.0D);

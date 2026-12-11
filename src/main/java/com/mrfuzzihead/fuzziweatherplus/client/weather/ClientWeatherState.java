@@ -179,7 +179,8 @@ public final class ClientWeatherState {
             climateProvider = new ClimateProvider(
                 new WorldClimateSource(world),
                 Config.climateConfig(),
-                new SeasonClock(Config.climateDaysPerSeason));
+                new SeasonClock(Config.climateDaysPerSeason),
+                Config.climateMode());
             TYPE_CACHE.clear();
         }
         long key = (((long) (int) Math.floor(x)) << 32) ^ (int) Math.floor(z);
