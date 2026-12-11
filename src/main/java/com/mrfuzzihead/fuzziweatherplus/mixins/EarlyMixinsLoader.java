@@ -1,0 +1,57 @@
+package com.mrfuzzihead.fuzziweatherplus.mixins;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader;
+import com.gtnewhorizon.gtnhmixins.builders.IMixins;
+
+import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
+
+/**
+ * Early mixin loader for the weather-truth seams.
+ *
+ * <p>
+ * The mixins in {@link Mixins} are intentionally always applied but no-op unless a debug localized-weather blob
+ * is active. That keeps normal gameplay on vanilla behavior while the probe is being developed. When the real
+ * weather field replaces the debug blob, it will expose the same {@code isActive}/{@code isPrecipitatingAt}
+ * contract.
+ * </p>
+ */
+@IFMLLoadingPlugin.MCVersion("1.7.10")
+public class EarlyMixinsLoader implements IFMLLoadingPlugin, IEarlyMixinLoader {
+
+    @Override
+    public String[] getASMTransformerClass() {
+        return null;
+    }
+
+    @Override
+    public String getModContainerClass() {
+        return null;
+    }
+
+    @Override
+    public String getSetupClass() {
+        return null;
+    }
+
+    @Override
+    public void injectData(Map<String, Object> data) {}
+
+    @Override
+    public String getAccessTransformerClass() {
+        return null;
+    }
+
+    @Override
+    public String getMixinConfig() {
+        return "mixins.fuzziweatherplus.early.json";
+    }
+
+    @Override
+    public List<String> getMixins(Set<String> loadedCoreMods) {
+        return IMixins.getEarlyMixins(Mixins.class, loadedCoreMods);
+    }
+}

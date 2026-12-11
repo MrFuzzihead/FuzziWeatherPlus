@@ -1,4 +1,108 @@
 package com.mrfuzzihead.fuzziweatherplus;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
+
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.DebugWeatherRenderer;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherRenderer;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
+@SideOnly(Side.CLIENT)
 public class ClientProxy extends CommonProxy {
+
+    @Override
+    public void init(FMLInitializationEvent event) {
+        super.init(event);
+        MinecraftForge.EVENT_BUS.register(DebugWeatherRenderer.INSTANCE);
+        MinecraftForge.EVENT_BUS.register(WeatherRenderer.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(ClientWeatherState.INSTANCE);
+    }
+
+    @Override
+    public boolean isDebugWeatherActive(World world) {
+        return ClientDebugWeather.isActive(world);
+    }
+
+    @Override
+    public boolean isDebugWeatherPrecipitatingAt(World world, double x, double z) {
+        return ClientDebugWeather.intensityAt(world, x, z) >= ClientDebugWeather.PRECIPITATION_THRESHOLD;
+    }
+
+    @Override
+    public float getDebugWeatherIntensityAt(World world, double x, double z) {
+        return ClientDebugWeather.intensityAt(world, x, z);
+    }
+
+    @Override
+    public boolean isDebugWeatherThunderingAt(World world, double x, double z) {
+        return ClientDebugWeather.isThunderingAt(world, x, z);
+    }
+
+    @Override
+    public float getDebugWeatherThunderStrengthAt(World world, double x, double z) {
+        return ClientDebugWeather.thunderStrengthAt(world, x, z);
+    }
+
+    @Override
+    public boolean isDebugWeatherSuppressed(World world) {
+        return false;
+    }
+
+    @Override
+    public boolean isSimulatedWeatherActive(World world) {
+        return ClientWeatherState.isActive(world);
+    }
+
+    @Override
+    public float getSimulatedWeatherIntensityAt(World world, double x, double z) {
+        return ClientWeatherState.intensityAt(world, x, z);
+    }
+
+    @Override
+    public float getSimulatedWeatherThunderStrengthAt(World world, double x, double z) {
+        return 0.0F;
+    }
+
+    @Override
+    public PrecipitationType getSimulatedWeatherTypeAt(World world, double x, double z) {
+        return ClientWeatherState.typeAt(world, x, z);
+    }
+
+    @Override
+    public void handleWeatherSync(final MessageWeatherSync message) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) return;
+        mc.func_152344_a(new Runnable() {
+
+            @Override
+            public void run() {
+                ClientWeatherState.handle(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleDebugWeather(final MessageDebugWeather message) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) return;
+        mc.func_152344_a(new Runnable() {
+
+            @Override
+            public void run() {
+                ClientDebugWeather.handle(message);
+            }
+        });
+    }
 }

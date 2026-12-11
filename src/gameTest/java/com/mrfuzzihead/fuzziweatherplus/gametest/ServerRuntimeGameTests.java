@@ -1,0 +1,143 @@
+package com.mrfuzzihead.fuzziweatherplus.gametest;
+
+import java.util.Arrays;
+
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.WorldServer;
+
+import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherSavedData;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherObserver;
+
+/** Exercises the prototype WorldServer adapter without enabling the global runtime config. */
+public final class ServerRuntimeGameTests {
+
+    private static final String FAIL = "[FWP-GAMETEST] FAIL ";
+    private static final String PASS = "[FWP-GAMETEST] ok   ";
+
+    private ServerRuntimeGameTests() {}
+
+    public static int[] run(WorldServer world) {
+        int[] totals = new int[] { 0, 0 };
+        ServerWeatherRuntime runtime = new ServerWeatherRuntime(world);
+        double beforeOutflow = runtime.climateAt(0.0D, 0.0D).temperatureCelsius;
+        runtime.simulation()
+            .spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+        check(
+            "server runtime shares storm outflow with its climate provider",
+            runtime.climateAt(0.0D, 0.0D).temperatureCelsius < beforeOutflow - 1.0D,
+            totals);
+        runtime.simulation()
+            .tickSeconds(400.0D);
+        runtime.tick(Arrays.asList(new WeatherObserver(0.0D, 0.0D)));
+
+        check(
+            "server runtime projects local rain to the global flag",
+            world.getWorldInfo()
+                .isRaining(),
+            totals);
+        check("server runtime sets a positive global rain strength", world.rainingStrength > 0.0F, totals);
+        check("server runtime exposes a local field sample", runtime.intensityAt(0.0D, 0.0D) > 0.0F, totals);
+        check(
+            "server runtime status reports the climate mode",
+            runtime.status()
+                .contains("climate=SIMULATION"),
+            totals);
+
+        long tickStart = System.nanoTime();
+        for (int i = 0; i < 100; i++) {
+            runtime.tick(Arrays.asList(new WeatherObserver(0.0D, 0.0D)));
+        }
+        long tickMillis = (System.nanoTime() - tickStart) / 1_000_000L;
+        System.out.println("[FWP-PERF] runtimeTicks=100 elapsed=" + tickMillis + "ms");
+        check("100 server-runtime ticks stay under a loose headless budget", tickMillis < 2000L, totals);
+
+        WeatherSavedData written = new WeatherSavedData("runtime-test");
+        written.setSnapshot(
+            runtime.simulation()
+                .snapshot());
+        NBTTagCompound tag = new NBTTagCompound();
+        written.writeToNBT(tag);
+        WeatherSavedData read = new WeatherSavedData("runtime-test");
+        read.readFromNBT(tag);
+        ServerWeatherRuntime restored = new ServerWeatherRuntime(world, read);
+        check(
+            "runtime restores its snapshot after NBT round-trip",
+            restored.simulation()
+                .timeSeconds()
+                == runtime.simulation()
+                    .timeSeconds(),
+            totals);
+        check("restored runtime still has a local field", restored.intensityAt(0.0D, 0.0D) > 0.0F, totals);
+
+        String oldClimateMode = Config.climateMode;
+        Config.climateMode = Config.CLIMATE_MODE_SIMPLE;
+        try {
+            ServerWeatherRuntime simple = new ServerWeatherRuntime(world);
+            double simpleBefore = simple.climateAt(0.0D, 0.0D).temperatureCelsius;
+            simple.simulation()
+                .spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+            check(
+                "SIMPLE climate mode ignores storm outflow",
+                Math.abs(simple.climateAt(0.0D, 0.0D).temperatureCelsius - simpleBefore) < 1.0E-9D,
+                totals);
+            check(
+                "SIMPLE climate mode is visible in status",
+                simple.status()
+                    .contains("climate=SIMPLE"),
+                totals);
+            simple.shutdown();
+        } finally {
+            Config.climateMode = oldClimateMode;
+        }
+
+        runtime.shutdown();
+        restored.shutdown();
+
+        check(
+            "server runtime shutdown clears the global flag",
+            !world.getWorldInfo()
+                .isRaining(),
+            totals);
+        check("server runtime shutdown clears global strength", world.rainingStrength <= 0.0F, totals);
+
+        boolean oldRuntime = Config.enableSimulationRuntime;
+        Config.enableSimulationRuntime = true;
+        try {
+            MinecraftServer server = MinecraftServer.getServer();
+            if (server != null) {
+                server.getCommandManager()
+                    .executeCommand(server, "fw weather spawn");
+                ServerWeatherRuntime managed = WeatherRuntimeManager.runtime(world);
+                check(
+                    "fw weather spawn creates a managed runtime storm",
+                    managed != null && managed.hasActiveWeather(),
+                    totals);
+                server.getCommandManager()
+                    .executeCommand(server, "fw weather clear");
+                check(
+                    "fw weather clear removes the managed runtime field",
+                    managed == null || managed.intensityAt(0.0D, 0.0D) <= 0.0F,
+                    totals);
+            }
+        } finally {
+            Config.enableSimulationRuntime = oldRuntime;
+            WeatherRuntimeManager.stopAll();
+        }
+        return totals;
+    }
+
+    private static void check(String description, boolean condition, int[] totals) {
+        totals[1]++;
+        if (condition) {
+            System.out.println(PASS + description);
+        } else {
+            totals[0]++;
+            System.out.println(FAIL + description);
+        }
+    }
+}

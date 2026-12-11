@@ -1,0 +1,169 @@
+# Weather runtime prototype 2
+
+Status: headless interest/projection/snapshot slice plus a gated `WorldServer` adapter, NBT persistence, compact
+client shape sync, and a first production-facing rain renderer. Visual/type/atmosphere polish is still absent.
+
+Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side contracts that production weather needs:
+
+- player/observer interest management;
+- global rain projection with multiple observers;
+- deterministic snapshot/restore.
+
+## New classes
+
+| Class | Responsibility |
+|---|---|
+| `WeatherObserver` | x/z stand-in for a player or other interest point |
+| `WeatherSimulation.tickSeconds(..., observers)` | simulate storms near observers; pause/despawn offscreen systems |
+| `TruthMode` | `ANY_ACTIVE_NEAR_OBSERVER` or `ANY_ACTIVE_SYSTEM` |
+| `WeatherTruthProjection` | pure projection to `TruthSnapshot` |
+| `TruthSnapshot` | global rain/thunder result and dominant storm |
+| `WeatherSnapshot` | per-dimension save state: time, next id, spawn timer, spawn RNG, storms |
+| `StormSnapshot` | complete storm state for resume |
+| `ServerWeatherRuntime` | one `WorldServer`/dimension adapter; ticks the simulation, projects truth, applies vanilla flags |
+| `WorldClimateSource` / `ClimateStormEnvironment` | MC biome/elevation source; pure climate provider adapter |
+| `WeatherRuntimeManager` | owns one runtime per dimension, gated by `Enable Simulation Runtime`, exposes the field to `WeatherTruth` |
+| `WeatherSavedData` | versioned NBT persistence for one dimension's `WeatherSnapshot` |
+| `MessageWeatherSync` | compact S2C storm-shape snapshot (dimension, core fraction, storm id/position/radius/intensity/type) |
+| `ClientWeatherState` / `SyncedWeatherField` | client-thread mirror and smooth field sampling |
+| `WeatherRenderer` | first production-facing rain-column renderer fed by the synced field |
+
+## Interest management
+
+All runtime knobs and their effects are catalogued in `docs/CONFIGURATION.md`.
+
+`SimulationConfig` now has:
+
+- `simulationRadiusBlocks` (default 2048);
+- `despawnRadiusBlocks` (default 4096);
+- `offscreenDespawnSeconds` (default 3600).
+
+Rules:
+
+- A storm within `simulationRadiusBlocks` of any observer ticks normally.
+- A storm outside that radius pauses: no ageing, moisture change or movement.
+- If it is also beyond `despawnRadiusBlocks` and has been offscreen for `offscreenDespawnSeconds`,
+  it is removed.
+- An empty observer list means no players: all storms pause and no new systems spawn.
+- Auto-spawn upwind of a random observer when observers exist. The storm lead is at least the profile max radius
+  + 128, so a new cell does not appear on top of the player. The headless lab still passes `null` to simulate the
+  entire field.
+
+This is a prototype policy; production may keep severe systems alive offscreen, fade them, or use a different
+budget.
+
+## Truth projection and world wiring
+
+`WeatherTruthProjection.project(field, observers, mode)` is deliberately separate from the field.
+
+- `ANY_ACTIVE_NEAR_OBSERVER`: samples each observer, uses the maximum intensity and the dominant storm; no
+  observers means dry.
+- `ANY_ACTIVE_SYSTEM`: reports any active storm in the field, even with no observers.
+- `thundering` is represented but remains false until the storm model has explicit lightning/thunder state.
+- No smoothing or ramp is applied yet; that belongs to the adapter/projection cache.
+- `ServerWeatherRuntime` applies the projection to `WorldInfo` rain/thunder state under
+  `WeatherWriteBridge.beginInternal()`.
+- `WeatherTruth` prefers the runtime field when the runtime is enabled and no debug probe is active; otherwise it keeps
+  the debug mirror path.
+- Climate comes from `WorldClimateSource` + `ClimateProvider`; wind is still a deterministic oscillation. The
+  runtime creates one `ColdPoolField`, gives it to both the provider and the simulation, and storm outflow
+  therefore feeds back into later climate samples.
+- `Climate Mode` selects `SIMPLE` or `SIMULATION` from the Forge config. `SIMPLE` ignores storm outflow and other
+  advanced anomalies; `SIMULATION` applies the shared cold-pool field.
+
+## Client sync and rendering
+
+`ServerWeatherRuntime` sends a `MessageWeatherSync` every 10 ticks (2 Hz) to players in its dimension. The packet is
+small and contains only the client-relevant shape: dimension, core fraction, and each storm's id, x/z, radius,
+intensity and centre precipitation type. It is not a full simulation snapshot. The type in the packet is diagnostic;
+client truth and rendering use the local column biome temperature.
+
+The server selects rain or snow from the climate sample; the client uses the synced storm type. The old local
+per-column biome-temperature classification is no longer the production client path. The server runtime and client renderer therefore use the temperature at the sampled column, not the
+storm’s dead centre. A storm can snow on a cold edge and rain on a warm edge. The synced storm type remains useful for
+diagnostics, but is no longer the sole truth source. The client renderer uses separate rain and snow textures (snow
+uses a camera-facing billboard); there is still no separate snow microphysics or snowflake particle model.
+
+`ClientWeatherState` applies packets on the client thread. It keeps current/target shapes and interpolates
+position/radius/intensity over the 10-tick sync window. New storms fade in from zero intensity; removed storms fade
+out. `SyncedWeatherField` mirrors the server core/fade math for local sampling. `WeatherRenderer` draws cheap crossed
+rain quads around the player where that field is wet. Vanilla rain cancellation already goes through
+`WeatherTruth.isActive`, which now includes the client production field.
+
+Limits: no delta compression, no snow-specific particles, no splash particles, no sound/fog, and no wind slant yet.
+Vanilla water-splash particles and rain audio are cancelled while the player is in a local snow column.
+Interpolation is a fixed 10-tick window matching the current 2 Hz sync; packet loss still causes visible catch-up.
+
+## Persistence
+
+`WeatherRuntimeManager` loads `WeatherSavedData` from the dimension's `MapStorage` and restores its
+`WeatherSnapshot`. The runtime saves a snapshot every 200 ticks (10 seconds at 20 TPS) and on shutdown; NBT is written
+by the normal world/MapStorage save, not every tick.
+
+`WeatherSavedData` is versioned (`version=1`) and stores the simulation seed, time, next id, spawn timer, spawn RNG
+state, and every storm field. Unknown versions or corrupt compounds fall back to a dry start with a warning rather than
+crashing the world.
+
+## Snapshots
+
+`WeatherSimulation.snapshot()` captures:
+
+- simulation seed, time, next storm id, spawn timer;
+- spawn RNG state;
+- every active storm's position, motion, wind, age, lifetime, radius, intensity, moisture, phase, lifecycle stage,
+  merge count, dry/offscreen state and phase offset.
+
+`restore(snapshot)` recreates the field exactly and resets the event log. The same config/environment and seed are
+required. Tests continue both original and restored simulations and compare state.
+
+This is not yet NBT; the Minecraft adapter will write `WeatherSnapshot` into `WorldSavedData`.
+
+## Runtime switch
+
+The adapter is live and **enabled by default**:
+
+```text
+Enable Simulation Runtime = true
+```
+
+Set it false (restart required) to fall back to the legacy debug/vanilla path. See `docs/CONFIGURATION.md` for every
+knob. Existing config files retain their previous value; reset the config to adopt the new default.
+
+## Tests
+
+- `WeatherInterestTest`: pause/resume, offscreen despawn, empty-observer pause/no-spawn.
+- `WeatherTruthProjectionTest`: near-observer vs any-system, empty observers.
+- `MultiplayerTruthTest`: two observers with independent wet/dry fields and an offscreen pause/resume case.
+- `WeatherSnapshotTest`: exact future after restore; offscreen state round-trip.
+- `/fw status` prints human-readable mode, runtime, storm, local-field and debug-probe lines.
+- `/fw weather status` prints the runtime details; `/fw weather spawn` creates a mature test storm at the player;
+  `/fw weather clear` removes runtime storms and sets the projection dry.
+- `ServerRuntimeGameTests`: the real `WorldServer` adapter writes the global flag/strength, exposes a local sample,
+  clears the flag on shutdown, round-trips a snapshot through NBT, restores the runtime, and measures 100 runtime ticks.
+  The dev test reported `100 ticks = 2 ms` in the current tiny scenario; this is a smoke budget, not a production
+  benchmark.
+- `WeatherSavedDataTest`: NBT round-trip, unknown version, empty compound fallback and precipitation type.
+- `PrecipitationTypeTest`: cold biome temperature spawns snow, warm spawns rain.
+- `MessageWeatherSyncTest`: codec round-trip, empty snapshot, clear packet.
+- `ClientWeatherStateTest`: client mirror activation, local field, dimension filtering, clear, interpolation and
+  fade-out.
+- `SyncedWeatherFieldTest`: client shape math, overlap maximum and clear.
+
+Run:
+
+```text
+./gradlew test --tests 'com.mrfuzzihead.fuzziweatherplus.weather.sim.*'
+```
+
+## Still not proven
+
+- Real `WorldServer`/player integration and the existing `WeatherTruth` bridge sharing one field.
+- NBT serialization, corrupt-data recovery and migration.
+- Smoothing/ramping of `rainingStrength`, thunder state, and client sync.
+- Interest radius/count tuning against a real GTNH player load.
+- Severe offscreen policy and no-pop despawn/fade.
+
+## Next
+
+Extend the game test to two real players/two storms and a full world restart, add explicit humidity and front/cold-pool
+climate input, then move on to splash/fog/sound, storm modes and production polish.

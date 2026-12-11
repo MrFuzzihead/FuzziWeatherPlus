@@ -1,20 +1,635 @@
 package com.mrfuzzihead.fuzziweatherplus;
 
 import java.io.File;
+import java.util.Locale;
 
 import net.minecraftforge.common.config.Configuration;
 
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
+
+/**
+ * Runtime configuration.
+ *
+ * <p>
+ * The global rain/thunder state is a compatibility projection, not the weather simulation. The projection policy
+ * below is a fallback for mods that cannot be made positional; tile/entity/block ticks get exact local weather from
+ * the context layer.
+ *
+ * <p>
+ * This class contains the live Forge-facing knobs and maps the simulation categories into
+ * {@link com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig}. See {@code docs/CONFIGURATION.md} for the
+ * human-readable catalogue, defaults and tuning recipes.
+ * </p>
+ * </p>
+ */
 public class Config {
 
-    public static String greeting = "Hello World";
+    public static final String CATEGORY_GENERAL = "general";
+    public static final String CATEGORY_WEATHER = "weather";
+    public static final String CATEGORY_WEATHER_FREQUENCY = "weather.frequency";
+    public static final String CATEGORY_WEATHER_LIFECYCLE = "weather.lifecycle";
+    public static final String CATEGORY_WEATHER_SIZE = "weather.size";
+    public static final String CATEGORY_WEATHER_MOISTURE = "weather.moisture";
+    public static final String CATEGORY_WEATHER_MOVEMENT = "weather.movement";
+    public static final String CATEGORY_WEATHER_MERGING = "weather.merging";
+    public static final String CATEGORY_WEATHER_INTEREST = "weather.interest";
+    public static final String CATEGORY_WEATHER_PROFILE = "weather.profile.single_cell";
+    public static final String CATEGORY_CLIMATE = "weather.climate";
+    public static final String CATEGORY_DEBUG = "debug";
+
+    public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
+    public static final String OWNERSHIP_DEFER = "DEFER";
+    public static final String OWNERSHIP_VANILLA = "VANILLA";
+
+    public static final String PROJECTION_NEAR_PLAYER = "ANY_ACTIVE_NEAR_PLAYER";
+    public static final String PROJECTION_ANY_SYSTEM = "ANY_ACTIVE_SYSTEM";
+
+    public static final String WRITER_BRIDGE = "BRIDGE";
+    public static final String WRITER_IGNORE = "IGNORE";
+
+    public static final String CLIMATE_MODE_SIMPLE = "SIMPLE";
+    public static final String CLIMATE_MODE_SIMULATION = "SIMULATION";
+
+    public static boolean debug = false;
+    public static boolean debugStormOutlines = false;
+
+    public static boolean enableLocalizedWeather = true;
+    public static boolean enableSimulationRuntime = true;
+    public static String ownership = OWNERSHIP_OUR_SYSTEM;
+    public static String globalProjection = PROJECTION_NEAR_PLAYER;
+    public static String writerMode = WRITER_BRIDGE;
+    public static boolean clearStormsOnSleep = false;
+
+    public static int writerRadius = 64;
+    public static int writerDurationTicks = 6000;
+    public static int globalWriterRadius = 8192;
+
+    // Simulation knobs. These are loaded from Forge config and mapped to the headless weather runtime.
+    public static boolean simAutoSpawn = true;
+    public static int simMaxStorms = 8;
+    public static double simSpawnIntervalSeconds = 300.0D;
+    public static double simInitialSpawnDelaySeconds = 0.0D;
+    public static double simSpawnRadiusBlocks = 512.0D;
+    public static double simSpawnSeparationFactor = 0.8D;
+    public static double simSimulationRadiusBlocks = 2048.0D;
+    public static double simDespawnRadiusBlocks = 4096.0D;
+    public static double simOffscreenDespawnSeconds = 3600.0D;
+    public static double simSecondsPerTick = SimulationConfig.SECONDS_PER_GAME_TICK;
+    public static double simMaxStepSeconds = SimulationConfig.SECONDS_PER_GAME_TICK;
+    public static double simMotionScale = 0.15D;
+    public static double simMaxMotionBlocksPerSecond = 3.0D;
+    public static double simMoistureRelaxationSeconds = 600.0D;
+    public static double simMoistureConsumptionFactor = 0.8D;
+    public static double simCoreFraction = 0.55D;
+    public static double simMergeContactFraction = 0.5D;
+
+    public static double singleMinLifetimeSeconds = 1200.0D;
+    public static double singleMaxLifetimeSeconds = 1800.0D;
+    public static double singleFormingEndFraction = 0.20D;
+    public static double singleMatureEndFraction = 0.75D;
+    public static double singleMinRadiusMeters = 120.0D;
+    public static double singleMaxRadiusMeters = 300.0D;
+    public static double singleMinPeakIntensity = 0.45D;
+    public static double singleMaxPeakIntensity = 0.80D;
+
+    public static String climateMode = CLIMATE_MODE_SIMULATION;
+    public static double climateMinTemperatureCelsius = -20.0D;
+    public static double climateMaxTemperatureCelsius = 40.0D;
+    public static double climateReferenceElevationMeters = 64.0D;
+    public static double climateLapseRateCelsiusPerMeter = 0.0065D;
+    public static double climateDiurnalAmplitudeCelsius = 4.0D;
+    public static double climateSeasonAmplitudeCelsius = 0.0D;
+    public static double climateDaysPerSeason = 7.0D;
+    public static double climateSeasonHumidityAmplitude = 0.0D;
+    public static boolean climateSouthernHemisphere = false;
+    public static String climateTemperatureUnit = TemperatureUnit.FAHRENHEIT.name();
+    public static double climateSeaLevelPressureHpa = 1013.25D;
 
     public static void synchronizeConfiguration(File configFile) {
         Configuration configuration = new Configuration(configFile);
+        configuration.load();
 
-        greeting = configuration.getString("greeting", Configuration.CATEGORY_GENERAL, greeting, "How shall I greet?");
+        debug = configuration.getBoolean(
+            "Debug Logging",
+            CATEGORY_DEBUG,
+            debug,
+            "Log weather-write bridging, projection changes, and compatibility decisions. Intended for diagnosing "
+                + "pack behaviour; leave disabled for normal play.");
+
+        debugStormOutlines = configuration.getBoolean(
+            "Show Storm Outlines",
+            CATEGORY_DEBUG,
+            debugStormOutlines,
+            "Draw a teal ring around every synced production storm. Diagnostic only; leave disabled for normal play.");
+
+        enableLocalizedWeather = configuration.getBoolean(
+            "Enable Localized Weather",
+            CATEGORY_WEATHER,
+            enableLocalizedWeather,
+            "Master switch for the localized weather system. When false, the mod leaves vanilla weather in charge. "
+                + "Restart required.");
+
+        enableSimulationRuntime = configuration.getBoolean(
+            "Enable Simulation Runtime",
+            CATEGORY_WEATHER,
+            enableSimulationRuntime,
+            "Runs the multi-storm simulation runtime. It consumes the weather.frequency/lifecycle/size/moisture/"
+                + "movement/merging/interest settings and writes the global projection. Set false to fall back to the "
+                + "legacy debug/vanilla path. Restart required.");
+
+        ownership = normalize(
+            configuration.getString(
+                "Weather Ownership",
+                CATEGORY_WEATHER,
+                ownership,
+                "OUR_SYSTEM: this mod owns weather. DEFER: another weather mod owns it. VANILLA: vanilla owns it. "
+                    + "DEFER/VANILLA disable the localized weather simulation but leave other subsystems alone. "
+                    + "Restart required.",
+                new String[] { OWNERSHIP_OUR_SYSTEM, OWNERSHIP_DEFER, OWNERSHIP_VANILLA }),
+            OWNERSHIP_OUR_SYSTEM,
+            new String[] { OWNERSHIP_OUR_SYSTEM, OWNERSHIP_DEFER, OWNERSHIP_VANILLA });
+
+        globalProjection = normalize(
+            configuration.getString(
+                "Global Rain Projection",
+                CATEGORY_WEATHER,
+                globalProjection,
+                "Fallback used by mods that read the global rain flag without a position. "
+                    + "ANY_ACTIVE_NEAR_PLAYER: global rain/thunder is true only while a player is in local rain. "
+                    + "ANY_ACTIVE_SYSTEM: global rain/thunder is true while any weather system exists in the "
+                    + "dimension. This is a compatibility approximation, not the local truth.",
+                new String[] { PROJECTION_NEAR_PLAYER, PROJECTION_ANY_SYSTEM }),
+            PROJECTION_NEAR_PLAYER,
+            new String[] { PROJECTION_NEAR_PLAYER, PROJECTION_ANY_SYSTEM });
+
+        writerMode = normalize(
+            configuration.getString(
+                "Weather Writer Mode",
+                CATEGORY_WEATHER,
+                writerMode,
+                "How writes to WorldInfo rain/thunder state are handled. "
+                    + "BRIDGE: convert them into local/global weather (recommended). "
+                    + "IGNORE: cancel writes and keep the localized field in charge.",
+                new String[] { WRITER_BRIDGE, WRITER_IGNORE }),
+            WRITER_BRIDGE,
+            new String[] { WRITER_BRIDGE, WRITER_IGNORE });
+
+        clearStormsOnSleep = configuration.getBoolean(
+            "Clear Storms on Sleep",
+            CATEGORY_WEATHER,
+            clearStormsOnSleep,
+            "When false (default), sleeping only advances time and does not clear localized weather. "
+                + "When true, active storms fade when all players sleep.");
+
+        writerRadius = configuration.getInt(
+            "Writer Radius",
+            CATEGORY_WEATHER,
+            writerRadius,
+            8,
+            1024,
+            "Radius of the local weather created by a positioned weather writer (a block/entity that sets "
+                + "WorldInfo rain/thunder, such as a weather totem).");
+
+        writerDurationTicks = configuration.getInt(
+            "Writer Duration",
+            CATEGORY_WEATHER,
+            writerDurationTicks,
+            20,
+            24000,
+            "Default duration in ticks for a weather write when the writer does not provide rainTime/thunderTime.");
+
+        globalWriterRadius = configuration.getInt(
+            "Global Writer Radius",
+            CATEGORY_WEATHER,
+            globalWriterRadius,
+            512,
+            30000,
+            "Radius used when an unpositioned writer (for example /weather) requests global rain. "
+                + "This is intentionally large so the compatibility projection and client visuals cover the "
+                + "loaded area.");
+
+        loadSimulationConfig(configuration);
 
         if (configuration.hasChanged()) {
             configuration.save();
         }
+    }
+
+    private static void loadSimulationConfig(Configuration configuration) {
+        simAutoSpawn = configuration.getBoolean(
+            "Auto Spawn",
+            CATEGORY_WEATHER_FREQUENCY,
+            simAutoSpawn,
+            "Allow the simulation to create storms automatically. Disable for scripted or test worlds.");
+
+        simMaxStorms = configuration.getInt(
+            "Max Storms",
+            CATEGORY_WEATHER_FREQUENCY,
+            simMaxStorms,
+            1,
+            64,
+            "Hard cap on simultaneously active storms in one dimension. Lower this first if server tick time "
+                + "or field sampling is too expensive.");
+
+        simSpawnIntervalSeconds = configuration.getFloat(
+            "Spawn Interval Seconds",
+            CATEGORY_WEATHER_FREQUENCY,
+            (float) simSpawnIntervalSeconds,
+            1.0F,
+            86400.0F,
+            "Simulated seconds between automatic spawn attempts. At the default 1:1 time scale, 300 means one "
+                + "attempt every 5 real minutes. Lower for more storms.");
+
+        simInitialSpawnDelaySeconds = configuration.getFloat(
+            "Initial Spawn Delay Seconds",
+            CATEGORY_WEATHER_FREQUENCY,
+            (float) simInitialSpawnDelaySeconds,
+            0.0F,
+            86400.0F,
+            "Quiet period in simulated seconds before the first automatic spawn attempt.");
+
+        simSpawnRadiusBlocks = configuration.getFloat(
+            "Spawn Radius Blocks",
+            CATEGORY_WEATHER_FREQUENCY,
+            (float) simSpawnRadiusBlocks,
+            64.0F,
+            32768.0F,
+            "Minimum upwind lead distance from an observer where new storms may form. The actual lead is at least the "
+                + "profile max radius + 128, so a new storm does not appear on top of the player.");
+
+        simSpawnSeparationFactor = configuration.getFloat(
+            "Spawn Separation Factor",
+            CATEGORY_WEATHER_FREQUENCY,
+            (float) simSpawnSeparationFactor,
+            0.0F,
+            4.0F,
+            "Extra spawn clearance beyond the merge contact distance. Higher values reduce close spawns and "
+                + "first-step mergers.");
+
+        simSimulationRadiusBlocks = configuration.getFloat(
+            "Simulation Radius Blocks",
+            CATEGORY_WEATHER_INTEREST,
+            (float) simSimulationRadiusBlocks,
+            64.0F,
+            32768.0F,
+            "Storms within this distance of any player are simulated. Storms outside pause until a player returns.");
+
+        simDespawnRadiusBlocks = configuration.getFloat(
+            "Despawn Radius Blocks",
+            CATEGORY_WEATHER_INTEREST,
+            (float) simDespawnRadiusBlocks,
+            64.0F,
+            65536.0F,
+            "Offscreen storms beyond this distance become eligible for removal. Must be at least the simulation "
+                + "radius.");
+
+        simOffscreenDespawnSeconds = configuration.getFloat(
+            "Offscreen Despawn Seconds",
+            CATEGORY_WEATHER_INTEREST,
+            (float) simOffscreenDespawnSeconds,
+            0.0F,
+            86400.0F,
+            "How long a storm remains eligible offscreen before removal. Higher values preserve storms for players "
+                + "who travel away and return.");
+
+        simSecondsPerTick = configuration.getFloat(
+            "Seconds Per Tick",
+            CATEGORY_WEATHER_LIFECYCLE,
+            (float) simSecondsPerTick,
+            0.05F,
+            1.0F,
+            "Simulated seconds advanced by one game tick. 0.05 is 1:1 real time; 0.1 makes weather twice as fast "
+                + "in wall-clock terms; 1.0 is 20x compression.");
+
+        simMaxStepSeconds = configuration.getFloat(
+            "Max Integration Step Seconds",
+            CATEGORY_WEATHER_LIFECYCLE,
+            (float) simMaxStepSeconds,
+            0.01F,
+            1.0F,
+            "Internal fixed-step size. Keep at 0.05 for one simulation step per game tick. Changing this is for "
+                + "debugging, not normal tuning.");
+
+        simMotionScale = configuration.getFloat(
+            "Motion Scale",
+            CATEGORY_WEATHER_MOVEMENT,
+            (float) simMotionScale,
+            0.01F,
+            2.0F,
+            "Converts environmental wind (m/s) into storm drift (blocks per simulated second). A 10 m/s wind at "
+                + "0.15 becomes 1.5 blocks/s.");
+
+        simMaxMotionBlocksPerSecond = configuration.getFloat(
+            "Max Motion Blocks Per Second",
+            CATEGORY_WEATHER_MOVEMENT,
+            (float) simMaxMotionBlocksPerSecond,
+            0.1F,
+            20.0F,
+            "Hard cap on storm drift so storms cannot outrun players or cross the world instantly.");
+
+        simMoistureRelaxationSeconds = configuration.getFloat(
+            "Moisture Relaxation Seconds",
+            CATEGORY_WEATHER_MOISTURE,
+            (float) simMoistureRelaxationSeconds,
+            1.0F,
+            86400.0F,
+            "Time scale for moisture source/sink changes. Larger values make wetting and drying slower.");
+
+        simMoistureConsumptionFactor = configuration.getFloat(
+            "Moisture Consumption Factor",
+            CATEGORY_WEATHER_MOISTURE,
+            (float) simMoistureConsumptionFactor,
+            0.0F,
+            10.0F,
+            "How strongly storm intensity consumes moisture. Higher values produce smaller/weaker storms and "
+                + "earlier dry dissipation.");
+
+        simCoreFraction = configuration.getFloat(
+            "Core Fraction",
+            CATEGORY_WEATHER_SIZE,
+            (float) simCoreFraction,
+            0.05F,
+            0.95F,
+            "Inner fraction of a storm radius with full intensity. Outside it a smoothstep fades to zero. Lower "
+                + "values give softer edges; higher values give sharper edges.");
+
+        simMergeContactFraction = configuration.getFloat(
+            "Merge Contact Fraction",
+            CATEGORY_WEATHER_MERGING,
+            (float) simMergeContactFraction,
+            0.05F,
+            1.0F,
+            "Merge when centre distance is below this fraction of the two radii. Higher values merge more readily.");
+
+        loadSingleCellProfile(configuration);
+        loadClimateConfig(configuration);
+    }
+
+    private static void loadClimateConfig(Configuration configuration) {
+        climateMode = normalize(
+            configuration.getString(
+                "Climate Mode",
+                CATEGORY_CLIMATE,
+                climateMode,
+                "SIMULATION (default) composes fronts, air masses, pressure and storm outflow where available. "
+                    + "SIMPLE keeps the baseline biome/elevation/diurnal/season climate and ignores those advanced "
+                    + "anomalies. Both sides must use the same value for server/client consistency. Restart required.",
+                new String[] { CLIMATE_MODE_SIMPLE, CLIMATE_MODE_SIMULATION }),
+            CLIMATE_MODE_SIMULATION,
+            new String[] { CLIMATE_MODE_SIMPLE, CLIMATE_MODE_SIMULATION });
+
+        climateMinTemperatureCelsius = configuration.getFloat(
+            "Minimum Temperature Celsius",
+            CATEGORY_CLIMATE,
+            (float) climateMinTemperatureCelsius,
+            -100.0F,
+            0.0F,
+            "Temperature mapped from a biome normalised temperature of 0. This is the cold end of the scale.");
+
+        climateMaxTemperatureCelsius = configuration.getFloat(
+            "Maximum Temperature Celsius",
+            CATEGORY_CLIMATE,
+            (float) climateMaxTemperatureCelsius,
+            0.0F,
+            100.0F,
+            "Temperature mapped from a biome normalised temperature of 1. This is the warm end of the scale.");
+
+        climateReferenceElevationMeters = configuration.getFloat(
+            "Reference Elevation Meters",
+            CATEGORY_CLIMATE,
+            (float) climateReferenceElevationMeters,
+            -100.0F,
+            512.0F,
+            "Elevation at which the baseline temperature is unmodified. Higher columns cool with the lapse rate.");
+
+        climateLapseRateCelsiusPerMeter = configuration.getFloat(
+            "Lapse Rate Celsius Per Meter",
+            CATEGORY_CLIMATE,
+            (float) climateLapseRateCelsiusPerMeter,
+            0.0F,
+            0.05F,
+            "Temperature drop per metre above the reference elevation. 0.0065 is the standard tropospheric rate.");
+
+        climateDiurnalAmplitudeCelsius = configuration.getFloat(
+            "Diurnal Amplitude Celsius",
+            CATEGORY_CLIMATE,
+            (float) climateDiurnalAmplitudeCelsius,
+            0.0F,
+            30.0F,
+            "Peak day/night temperature swing. Set 0 to disable the diurnal cycle.");
+
+        climateSeasonAmplitudeCelsius = configuration.getFloat(
+            "Season Amplitude Celsius",
+            CATEGORY_CLIMATE,
+            (float) climateSeasonAmplitudeCelsius,
+            0.0F,
+            30.0F,
+            "Annual seasonal temperature swing. The season clock is currently a pure stub; set 0 until seasons are wired.");
+
+        climateDaysPerSeason = configuration.getFloat(
+            "Days Per Season",
+            CATEGORY_CLIMATE,
+            (float) climateDaysPerSeason,
+            1.0F,
+            365.0F,
+            "Game days per season for the pure season clock hook.");
+
+        climateSeasonHumidityAmplitude = configuration.getFloat(
+            "Season Humidity Amplitude",
+            CATEGORY_CLIMATE,
+            (float) climateSeasonHumidityAmplitude,
+            0.0F,
+            0.5F,
+            "Peak seasonal humidity offset (0..0.5). Set 0 until a season calendar is active.");
+
+        climateSouthernHemisphere = configuration.getBoolean(
+            "Southern Hemisphere",
+            CATEGORY_CLIMATE,
+            climateSouthernHemisphere,
+            "Shift the pure season clock by six months for the Southern Hemisphere.");
+
+        climateTemperatureUnit = normalize(
+            configuration.getString(
+                "Temperature Unit",
+                CATEGORY_CLIMATE,
+                climateTemperatureUnit,
+                "Display/query unit for temperatures. The climate core always stores Celsius; this controls "
+                    + "commands, API formatting and future UI.",
+                new String[] { TemperatureUnit.CELSIUS.name(), TemperatureUnit.FAHRENHEIT.name() }),
+            TemperatureUnit.FAHRENHEIT.name(),
+            new String[] { TemperatureUnit.CELSIUS.name(), TemperatureUnit.FAHRENHEIT.name() });
+
+        climateSeaLevelPressureHpa = configuration.getFloat(
+            "Sea Level Pressure HPA",
+            CATEGORY_CLIMATE,
+            (float) climateSeaLevelPressureHpa,
+            800.0F,
+            1100.0F,
+            "Reference sea-level pressure used by the barometric pressure approximation.");
+    }
+
+    private static void loadSingleCellProfile(Configuration configuration) {
+        singleMinLifetimeSeconds = configuration.getFloat(
+            "Min Lifetime Seconds",
+            CATEGORY_WEATHER_PROFILE,
+            (float) singleMinLifetimeSeconds,
+            60.0F,
+            86400.0F,
+            "Lower bound of an ordinary single-cell lifetime in simulated seconds. 1200 is 20 minutes.");
+
+        singleMaxLifetimeSeconds = configuration.getFloat(
+            "Max Lifetime Seconds",
+            CATEGORY_WEATHER_PROFILE,
+            (float) singleMaxLifetimeSeconds,
+            60.0F,
+            86400.0F,
+            "Upper bound of an ordinary single-cell lifetime in simulated seconds. 1800 is 30 minutes.");
+
+        singleFormingEndFraction = configuration.getFloat(
+            "Forming End Fraction",
+            CATEGORY_WEATHER_PROFILE,
+            (float) singleFormingEndFraction,
+            0.01F,
+            0.98F,
+            "Fraction of lifetime where the forming stage ends. The storm ramps up before this point.");
+
+        singleMatureEndFraction = configuration.getFloat(
+            "Mature End Fraction",
+            CATEGORY_WEATHER_PROFILE,
+            (float) singleMatureEndFraction,
+            0.02F,
+            0.99F,
+            "Fraction of lifetime where the mature stage ends. The dissipating stage follows.");
+
+        singleMinRadiusMeters = configuration.getFloat(
+            "Min Radius Meters",
+            CATEGORY_WEATHER_PROFILE,
+            (float) singleMinRadiusMeters,
+            16.0F,
+            8192.0F,
+            "Lower bound of the random ordinary-cell radius in blocks/meters.");
+
+        singleMaxRadiusMeters = configuration.getFloat(
+            "Max Radius Meters",
+            CATEGORY_WEATHER_PROFILE,
+            (float) singleMaxRadiusMeters,
+            16.0F,
+            8192.0F,
+            "Upper bound of the random ordinary-cell radius in blocks/meters.");
+
+        singleMinPeakIntensity = configuration.getFloat(
+            "Min Peak Intensity",
+            CATEGORY_WEATHER_PROFILE,
+            (float) singleMinPeakIntensity,
+            0.0F,
+            1.0F,
+            "Lower bound of the random ordinary-cell peak intensity (0..1).");
+
+        singleMaxPeakIntensity = configuration.getFloat(
+            "Max Peak Intensity",
+            CATEGORY_WEATHER_PROFILE,
+            (float) singleMaxPeakIntensity,
+            0.0F,
+            1.0F,
+            "Upper bound of the random ordinary-cell peak intensity (0..1).");
+    }
+
+    /** Builds the current simulation config from the live Forge config values. */
+    public static ClimateConfig climateConfig() {
+        try {
+            return new ClimateConfig(
+                climateMinTemperatureCelsius,
+                climateMaxTemperatureCelsius,
+                climateReferenceElevationMeters,
+                climateLapseRateCelsiusPerMeter,
+                climateDiurnalAmplitudeCelsius,
+                climateSeasonAmplitudeCelsius,
+                climateDaysPerSeason,
+                TemperatureUnit.valueOf(climateTemperatureUnit),
+                climateSeaLevelPressureHpa,
+                climateSeasonHumidityAmplitude,
+                climateSouthernHemisphere);
+        } catch (IllegalArgumentException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid climate config; using defaults", e);
+            return ClimateConfig.defaults();
+        }
+    }
+
+    public static SimulationConfig simulationConfig() {
+        try {
+            StormProfile singleCell = StormProfile.singleCell(
+                singleMinLifetimeSeconds,
+                singleMaxLifetimeSeconds,
+                singleFormingEndFraction,
+                singleMatureEndFraction,
+                singleMinRadiusMeters,
+                singleMaxRadiusMeters,
+                singleMinPeakIntensity,
+                singleMaxPeakIntensity);
+            return SimulationConfig.builder()
+                .autoSpawn(simAutoSpawn)
+                .maxStorms(simMaxStorms)
+                .spawnIntervalSeconds(simSpawnIntervalSeconds)
+                .initialSpawnDelaySeconds(simInitialSpawnDelaySeconds)
+                .spawnRadiusBlocks(simSpawnRadiusBlocks)
+                .spawnSeparationFactor(simSpawnSeparationFactor)
+                .simulationRadiusBlocks(simSimulationRadiusBlocks)
+                .despawnRadiusBlocks(simDespawnRadiusBlocks)
+                .offscreenDespawnSeconds(simOffscreenDespawnSeconds)
+                .secondsPerTick(simSecondsPerTick)
+                .maxStepSeconds(simMaxStepSeconds)
+                .motionScale(simMotionScale)
+                .maxMotionBlocksPerSecond(simMaxMotionBlocksPerSecond)
+                .moistureRelaxationSeconds(simMoistureRelaxationSeconds)
+                .moistureConsumptionFactor(simMoistureConsumptionFactor)
+                .coreFraction(simCoreFraction)
+                .mergeContactFraction(simMergeContactFraction)
+                .singleCellProfile(singleCell)
+                .build();
+        } catch (IllegalArgumentException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid weather simulation config; using defaults", e);
+            return SimulationConfig.defaults();
+        }
+    }
+
+    /** Parses the live climate mode, falling back to SIMULATION if a caller put an unknown value in the field. */
+    public static ClimateMode climateMode() {
+        if (climateMode == null) return ClimateMode.SIMULATION;
+        try {
+            return ClimateMode.valueOf(climateMode);
+        } catch (IllegalArgumentException e) {
+            return ClimateMode.SIMULATION;
+        }
+    }
+
+    public static boolean isLocalizedWeatherEnabled() {
+        return enableLocalizedWeather && OWNERSHIP_OUR_SYSTEM.equalsIgnoreCase(ownership);
+    }
+
+    public static boolean isProjectionAnySystem() {
+        return PROJECTION_ANY_SYSTEM.equalsIgnoreCase(globalProjection);
+    }
+
+    public static boolean isWriterBridge() {
+        return WRITER_BRIDGE.equalsIgnoreCase(writerMode);
+    }
+
+    public static boolean isWriterIgnore() {
+        return WRITER_IGNORE.equalsIgnoreCase(writerMode);
+    }
+
+    private static String normalize(String value, String fallback, String[] allowed) {
+        if (value == null) return fallback;
+        String upper = value.trim()
+            .toUpperCase(Locale.ENGLISH);
+        for (String candidate : allowed) {
+            if (candidate.equals(upper)) return upper;
+        }
+        FuzziWeatherPlus.LOG.warn("Unknown weather config value '{}'; using '{}'", value, fallback);
+        return fallback;
     }
 }

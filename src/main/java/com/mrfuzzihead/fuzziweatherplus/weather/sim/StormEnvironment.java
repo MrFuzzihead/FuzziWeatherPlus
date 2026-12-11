@@ -1,0 +1,44 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.sim;
+
+/**
+ * Minimal environment inputs for the headless prototype. A Minecraft adapter will eventually supply these from
+ * climate/biome/terrain data; the core deliberately does not know about worlds or biomes.
+ */
+public interface StormEnvironment {
+
+    /** Wind toward +X at a position, in metres per second. */
+    double windXMps(double x, double z, double timeSeconds);
+
+    /** Wind toward +Z at a position, in metres per second. */
+    double windZMps(double x, double z, double timeSeconds);
+
+    /** Normalised moisture supply at a position, 0..1. */
+    double moistureSupplyAt(double x, double z, double timeSeconds);
+
+    /** Normalised biome/surface temperature at a position, 0..1 in the current adapter. */
+    double temperatureAt(double x, double z, double timeSeconds);
+
+    /** Normalised instability proxy, 0..1. Defaults to neutral for simple test environments. */
+    default double instabilityAt(double x, double z, double timeSeconds) {
+        return 0.5D;
+    }
+
+    /** Normalised frontal/outflow lift, 0..1. Zero means no preferred initiation boundary. */
+    default double frontLiftAt(double x, double z, double timeSeconds) {
+        return 0.0D;
+    }
+
+    /** Sounding CAPE, or zero when the environment does not expose a profile. */
+    default double capeJPerKg(double x, double z, double timeSeconds) {
+        return 0.0D;
+    }
+
+    /** 0-6 km bulk shear, or zero when the environment does not expose a profile. */
+    default double bulkShearMps(double x, double z, double timeSeconds) {
+        return 0.0D;
+    }
+
+    default StormMode preferredStormMode(double x, double z, double timeSeconds) {
+        return StormModeSelector.select(capeJPerKg(x, z, timeSeconds), bulkShearMps(x, z, timeSeconds));
+    }
+}

@@ -1,0 +1,500 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.sim;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateTuning;
+import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
+import com.mrfuzzihead.fuzziweatherplus.climate.ColdPoolField;
+
+/**
+ * Headless, deterministic multi-storm lab.
+ *
+ * <p>
+ * This is the first simulation prototype: storms spawn, move with a supplied wind, grow through a three-stage
+ * lifecycle, shrink and dissipate, and absorb compatible neighbors. It deliberately has no Minecraft imports;
+ * the world adapter, persistence, networking and rendering come later.
+ * </p>
+ *
+ * <p>
+ * Time is in simulated seconds. {@link #tick(int)} converts game ticks through
+ * {@link SimulationConfig#secondsPerTick()}; tests and the trace lab can call {@link #tickSeconds(double)}
+ * directly. Large batches are split into small integration steps.
+ * </p>
+ */
+public final class WeatherSimulation {
+
+    private static final int MAX_EVENTS = 4096;
+    private static final double EPSILON = 1.0E-9D;
+
+    private final long seed;
+    private final SimulationConfig config;
+    private final StormEnvironment environment;
+    private final WeatherField field;
+    private final ColdPoolField coldPools;
+    private final ClimateTuning.Storm stormTuning;
+    private SeededRandom spawnRandom;
+    private final List<SimulationEvent> events = new ArrayList<SimulationEvent>();
+
+    private long nextStormId = 1L;
+    private double timeSeconds;
+    private double secondsUntilSpawn;
+
+    public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment) {
+        this(seed, config, environment, ClimateTuning.Storm.defaults(), new ColdPoolField());
+    }
+
+    public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
+        ClimateTuning.Storm stormTuning) {
+        this(seed, config, environment, stormTuning, new ColdPoolField());
+    }
+
+    public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
+        ColdPoolField coldPools) {
+        this(seed, config, environment, ClimateTuning.Storm.defaults(), coldPools);
+    }
+
+    public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
+        ClimateTuning.Storm stormTuning, ColdPoolField coldPools) {
+        if (config == null) throw new IllegalArgumentException("config");
+        if (environment == null) throw new IllegalArgumentException("environment");
+        if (stormTuning == null) throw new IllegalArgumentException("stormTuning");
+        if (coldPools == null) throw new IllegalArgumentException("coldPools");
+        this.seed = seed;
+        this.config = config;
+        this.environment = environment;
+        this.stormTuning = stormTuning;
+        this.coldPools = coldPools;
+        this.field = new WeatherField(config.coreFraction());
+        this.spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
+        this.secondsUntilSpawn = config.initialSpawnDelaySeconds();
+    }
+
+    /** Advances a whole number of game ticks without interest management. */
+    public void tick(int ticks) {
+        tick(ticks, null);
+    }
+
+    /** Advances game ticks while only simulating storms near the supplied observers. */
+    public void tick(int ticks, List<WeatherObserver> observers) {
+        if (ticks <= 0) return;
+        tickSeconds(ticks * config.secondsPerTick(), observers);
+    }
+
+    /** Advances simulated seconds without interest management. */
+    public void tickSeconds(double seconds) {
+        tickSeconds(seconds, null);
+    }
+
+    /**
+     * Advances simulated seconds with interest management. {@code observers == null} means "simulate the whole
+     * field" for the trace lab; an empty observer list means there are no players, so offscreen storms pause and
+     * no new storms spawn.
+     */
+    public void tickSeconds(double seconds, List<WeatherObserver> observers) {
+        if (Double.isNaN(seconds) || Double.isInfinite(seconds)) {
+            throw new IllegalArgumentException("seconds must be finite");
+        }
+        if (!(seconds > 0.0D)) return;
+
+        // Fixed-size steps make the result independent of adapter batching. The default step is one game tick
+        // (0.05 s), so 600 x 1 s and 1,200 x 0.5 s produce the same sequence.
+        double remaining = seconds;
+        while (remaining + EPSILON >= config.maxStepSeconds()) {
+            stepSeconds(config.maxStepSeconds(), observers);
+            remaining -= config.maxStepSeconds();
+        }
+        if (remaining > EPSILON) stepSeconds(remaining, observers);
+    }
+
+    private void stepSeconds(double dtSeconds, List<WeatherObserver> observers) {
+        timeSeconds += dtSeconds;
+
+        for (Storm storm : field.storms()) {
+            if (shouldSimulate(storm, observers)) {
+                storm.markInInterest();
+                storm.tick(dtSeconds, environment, config);
+                storm.applyOutflowCutoff(
+                    coldPools.inflowCutoffAt(storm.x(), storm.z(), storm.id(), storm.windXMps(), storm.windZMps()),
+                    dtSeconds,
+                    stormTuning.outflowCutoffMoisturePerSecond,
+                    stormTuning.outflowCollapseThreshold01,
+                    stormTuning.outflowCollapseSeconds);
+                updateColdPool(storm);
+            } else {
+                storm.markOffscreen(dtSeconds);
+                if (distanceToNearestObserver(storm, observers) > config.despawnRadiusBlocks()
+                    && storm.offscreenSeconds() >= config.offscreenDespawnSeconds()) {
+                    storm.deactivate(-1L);
+                }
+            }
+        }
+
+        mergeOverlappingStorms();
+        removeInactiveStorms();
+        maybeSpawn(dtSeconds, observers);
+    }
+
+    private boolean shouldSimulate(Storm storm, List<WeatherObserver> observers) {
+        if (observers == null) return true;
+        if (observers.isEmpty()) return false;
+        return distanceToNearestObserver(storm, observers) <= config.simulationRadiusBlocks();
+    }
+
+    private double distanceToNearestObserver(Storm storm, List<WeatherObserver> observers) {
+        if (observers == null || observers.isEmpty()) return Double.POSITIVE_INFINITY;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (WeatherObserver observer : observers) {
+            double dx = storm.x() - observer.x;
+            double dz = storm.z() - observer.z;
+            nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
+        }
+        return nearest;
+    }
+
+    private void mergeOverlappingStorms() {
+        boolean merged;
+        do {
+            merged = false;
+            List<Storm> storms = field.storms();
+            outer: for (int i = 0; i < storms.size(); i++) {
+                Storm first = storms.get(i);
+                if (!first.active()) continue;
+                for (int j = i + 1; j < storms.size(); j++) {
+                    Storm second = storms.get(j);
+                    if (!second.active()) continue;
+                    double dx = first.x() - second.x();
+                    double dz = first.z() - second.z();
+                    double contact = config.mergeContactFraction() * (first.radiusMeters() + second.radiusMeters());
+                    if (dx * dx + dz * dz > contact * contact) continue;
+
+                    Storm survivor = mass(first) >= mass(second) ? first : second;
+                    Storm absorbed = survivor == first ? second : first;
+                    double beforeIntensity = survivor.intensity();
+                    double beforeRadius = survivor.radiusMeters();
+                    survivor.absorb(absorbed, config);
+                    field.remove(absorbed);
+                    coldPools.remove(absorbed.id());
+                    log(
+                        new SimulationEvent(
+                            SimulationEvent.Type.MERGED,
+                            timeSeconds,
+                            survivor.id(),
+                            absorbed.id(),
+                            survivor.x(),
+                            survivor.z(),
+                            "intensity " + round(beforeIntensity)
+                                + "->"
+                                + round(survivor.intensity())
+                                + ", radius "
+                                + round(beforeRadius)
+                                + "->"
+                                + round(survivor.radiusMeters())));
+                    merged = true;
+                    break outer;
+                }
+            }
+        } while (merged);
+    }
+
+    private void removeInactiveStorms() {
+        List<Storm> copy = new ArrayList<Storm>(field.storms());
+        for (Storm storm : copy) {
+            if (storm.active() && storm.ageSeconds() < storm.lifetimeSeconds()) continue;
+            field.remove(storm);
+            coldPools.remove(storm.id());
+            if (storm.active()) {
+                storm.deactivate(-1L);
+            }
+            log(
+                new SimulationEvent(
+                    SimulationEvent.Type.DISSIPATED,
+                    timeSeconds,
+                    storm.id(),
+                    -1L,
+                    storm.x(),
+                    storm.z(),
+                    storm.stage()
+                        .name()));
+        }
+    }
+
+    private void maybeSpawn(double dtSeconds, List<WeatherObserver> observers) {
+        if (!config.autoSpawn()) return;
+        if (observers != null && observers.isEmpty()) return;
+        secondsUntilSpawn -= dtSeconds;
+        while (secondsUntilSpawn <= 0.0D && field.size() < config.maxStorms()) {
+            if (!trySpawn(observers)) {
+                secondsUntilSpawn = 1.0D;
+                return;
+            }
+            secondsUntilSpawn += config.spawnIntervalSeconds();
+        }
+        if (field.size() >= config.maxStorms() && secondsUntilSpawn <= 0.0D) {
+            secondsUntilSpawn = config.spawnIntervalSeconds();
+        }
+    }
+
+    private boolean trySpawn(List<WeatherObserver> observers) {
+        double centerX = 0.0D;
+        double centerZ = 0.0D;
+        if (observers != null && !observers.isEmpty()) {
+            WeatherObserver observer = observers.get(spawnRandom.nextInt(observers.size()));
+            centerX = observer.x;
+            centerZ = observer.z;
+        }
+        StormMode mode = environment.preferredStormMode(centerX, centerZ, timeSeconds);
+        if (mode == null) mode = StormMode.SINGLE_CELL;
+        StormProfile profile = config.profileForMode(mode);
+
+        // Put the new cell upwind and outside the observer's current storm footprint. Otherwise, every spawn
+        // appears on top of the player and the weather feels global even though the field is local.
+        double windX = environment.windXMps(centerX, centerZ, timeSeconds);
+        double windZ = environment.windZMps(centerX, centerZ, timeSeconds);
+        double windLength = Math.sqrt(windX * windX + windZ * windZ);
+        double baseAngle = windLength > 1.0E-6D ? Math.atan2(windZ, windX) : spawnRandom.nextDouble() * Math.PI * 2.0D;
+        double lead = Math.max(config.spawnRadiusBlocks(), profile.maxRadiusMeters() + 128.0D);
+
+        double bestX = 0.0D;
+        double bestZ = 0.0D;
+        double bestLift = -1.0D;
+        boolean found = false;
+        for (int attempt = 0; attempt < 12; attempt++) {
+            double angle = attempt == 0 ? baseAngle : baseAngle + (spawnRandom.nextDouble() - 0.5D) * Math.PI / 2.0D;
+            double x = centerX - Math.cos(angle) * lead;
+            double z = centerZ - Math.sin(angle) * lead;
+            if (!hasRoom(x, z, profile)) continue;
+            double lift = environment.frontLiftAt(x, z, timeSeconds);
+            if (!found || lift > bestLift) {
+                found = true;
+                bestLift = lift;
+                bestX = x;
+                bestZ = z;
+            }
+        }
+        if (!found) return false;
+        spawnStorm(mode, bestX, bestZ);
+        return true;
+    }
+
+    private boolean hasRoom(double x, double z, StormProfile profile) {
+        for (Storm storm : field.storms()) {
+            if (!storm.active()) continue;
+            double dx = x - storm.x();
+            double dz = z - storm.z();
+            // Keep the spawn point outside the contact threshold (plus a small margin), otherwise the new cell
+            // can merge on its very first step.
+            double contact = config.mergeContactFraction() * (profile.minRadiusMeters() + storm.radiusMeters());
+            double separation = Math.max(contact + 8.0D, config.spawnSeparationFactor() * contact);
+            if (dx * dx + dz * dz < separation * separation) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Spawns a storm manually. Returns null when the configured cap is already reached. The storm's lifetime,
+     * radius and intensity are drawn from its profile using a seed derived from the simulation seed and storm id.
+     */
+    public Storm spawnStorm(StormMode mode, double x, double z) {
+        if (mode == null) throw new IllegalArgumentException("mode");
+        if (Double.isNaN(x) || Double.isInfinite(x) || Double.isNaN(z) || Double.isInfinite(z)) {
+            throw new IllegalArgumentException("storm position must be finite");
+        }
+        if (field.size() >= config.maxStorms()) return null;
+
+        long id = nextStormId++;
+        SeededRandom random = new SeededRandom(SeededRandom.mix(seed, id));
+        StormProfile profile = config.profileForMode(mode);
+        double lifetime = random.nextDouble(profile.minLifetimeSeconds(), profile.maxLifetimeSeconds());
+        double peakIntensity = random.nextDouble(profile.minPeakIntensity(), profile.maxPeakIntensity());
+        double targetRadius = random.nextDouble(profile.minRadiusMeters(), profile.maxRadiusMeters());
+        double moisture = 0.55D + 0.40D * random.nextDouble();
+        double phaseOffset = random.nextDouble() * Math.PI * 2.0D;
+        double instability = clamp01(environment.instabilityAt(x, z, timeSeconds));
+        double climateBias = (instability - 0.5D) * 2.0D;
+        lifetime = shiftTowardRange(
+            lifetime,
+            profile.minLifetimeSeconds(),
+            profile.maxLifetimeSeconds(),
+            climateBias,
+            stormTuning.instabilitySpawnBias);
+        peakIntensity = shiftTowardRange(
+            peakIntensity,
+            profile.minPeakIntensity(),
+            profile.maxPeakIntensity(),
+            climateBias,
+            stormTuning.instabilitySpawnBias);
+        targetRadius = shiftTowardRange(
+            targetRadius,
+            profile.minRadiusMeters(),
+            profile.maxRadiusMeters(),
+            climateBias,
+            stormTuning.instabilitySpawnBias * 0.6D);
+        PrecipitationType precipitationType = PrecipitationType
+            .fromTemperature(environment.temperatureAt(x, z, timeSeconds));
+
+        Storm storm = new Storm(
+            id,
+            profile,
+            x,
+            z,
+            lifetime,
+            peakIntensity,
+            targetRadius,
+            moisture,
+            phaseOffset,
+            config.coreFraction(),
+            precipitationType);
+        field.add(storm);
+        storm.setInstability(instability);
+        storm.setInstabilityWeight(stormTuning.instabilityMaturityWeight);
+        createColdPool(storm);
+        log(
+            new SimulationEvent(
+                SimulationEvent.Type.SPAWNED,
+                timeSeconds,
+                id,
+                -1L,
+                x,
+                z,
+                mode.name() + " lifetime=" + round(lifetime) + "s radius=" + round(targetRadius)));
+        return storm;
+    }
+
+    /** Debug/test helper: create a storm already in its mature stage at the requested position. */
+    public Storm spawnMatureStorm(StormMode mode, double x, double z) {
+        Storm storm = spawnStorm(mode, x, z);
+        if (storm != null) storm.forceMature();
+        return storm;
+    }
+
+    public WeatherSnapshot snapshot() {
+        List<StormSnapshot> stormSnapshots = new ArrayList<StormSnapshot>();
+        for (Storm storm : field.storms()) {
+            stormSnapshots.add(storm.snapshot());
+        }
+        return new WeatherSnapshot(
+            seed,
+            timeSeconds,
+            nextStormId,
+            secondsUntilSpawn,
+            spawnRandom.state(),
+            stormSnapshots);
+    }
+
+    /** Restores a snapshot produced by {@link #snapshot()}; the config and environment must be equivalent. */
+    public void restore(WeatherSnapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        if (snapshot.seed != seed) throw new IllegalArgumentException("snapshot seed does not match simulation");
+        field.clear();
+        coldPools.clear();
+        events.clear();
+        timeSeconds = snapshot.timeSeconds;
+        nextStormId = snapshot.nextStormId;
+        secondsUntilSpawn = snapshot.secondsUntilSpawn;
+        spawnRandom = new SeededRandom(snapshot.spawnRandomState);
+        for (StormSnapshot storm : snapshot.storms) {
+            Storm restored = Storm.fromSnapshot(storm, config);
+            restored.setInstabilityWeight(stormTuning.instabilityMaturityWeight);
+            field.add(restored);
+            createColdPool(restored);
+        }
+    }
+
+    public void clear() {
+        for (Storm storm : new ArrayList<Storm>(field.storms())) {
+            storm.deactivate(-1L);
+        }
+        field.clear();
+        coldPools.clear();
+        events.clear();
+        timeSeconds = 0.0D;
+        nextStormId = 1L;
+        spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
+        secondsUntilSpawn = config.initialSpawnDelaySeconds();
+    }
+
+    private void createColdPool(Storm storm) {
+        coldPools.add(
+            new ColdPool(
+                storm.id(),
+                storm.x(),
+                storm.z(),
+                Math.max(32.0D, storm.targetRadiusMeters() * stormTuning.coldPoolRadiusFraction),
+                stormTuning.coldPoolTemperaturePerIntensity * storm.peakIntensity(),
+                stormTuning.coldPoolHumidityPerMoisture * storm.moisture(),
+                stormTuning.coldPoolPressureHpa,
+                0.0D,
+                0.0D));
+    }
+
+    private void updateColdPool(Storm storm) {
+        ColdPool pool = coldPools.get(storm.id());
+        if (pool == null) return;
+        pool.setPosition(storm.x(), storm.z());
+        pool.setRadiusMeters(Math.max(32.0D, storm.radiusMeters() * stormTuning.coldPoolRadiusFraction));
+    }
+
+    private static double shiftTowardRange(double value, double min, double max, double bias, double weight) {
+        if (bias >= 0.0D) return value + (max - value) * bias * weight;
+        return value + (value - min) * bias * weight;
+    }
+
+    private static double clamp01(double value) {
+        if (value < 0.0D) return 0.0D;
+        if (value > 1.0D) return 1.0D;
+        return value;
+    }
+
+    private static double mass(Storm storm) {
+        return Math.max(1.0E-6D, storm.radiusMeters() * storm.radiusMeters() * storm.intensity());
+    }
+
+    private void log(SimulationEvent event) {
+        if (events.size() >= MAX_EVENTS) events.remove(0);
+        events.add(event);
+    }
+
+    public long seed() {
+        return seed;
+    }
+
+    public SimulationConfig config() {
+        return config;
+    }
+
+    public WeatherField field() {
+        return field;
+    }
+
+    public ColdPoolField coldPools() {
+        return coldPools;
+    }
+
+    public double timeSeconds() {
+        return timeSeconds;
+    }
+
+    public List<SimulationEvent> events() {
+        return Collections.unmodifiableList(events);
+    }
+
+    public long nextStormId() {
+        return nextStormId;
+    }
+
+    public String status() {
+        double maxIntensity = 0.0D;
+        for (Storm storm : field.storms()) {
+            if (!storm.active()) continue;
+            maxIntensity = Math.max(maxIntensity, storm.intensity());
+        }
+        return "t=" + round(
+            timeSeconds) + "s storms=" + field.size() + " maxI=" + round(maxIntensity) + " events=" + events.size();
+    }
+
+    private static double round(double value) {
+        return Math.round(value * 100.0D) / 100.0D;
+    }
+}

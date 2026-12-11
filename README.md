@@ -1,2 +1,128 @@
 # FuzziWeatherPlus
-Cleanroom implementation of Dynamic Surroundings, Coro's Weather, and Serene Seasons
+
+[![](https://img.shields.io/badge/Minecraft-1.7.10-62a34a)](https://minecraft.wiki/w/Java_Edition_1.7.10)
+[![](https://img.shields.io/badge/Forge-10.13.4.1614-1e2b4f)](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.7.10.html)
+[![](https://img.shields.io/badge/Java-8-orange)](https://adoptium.net/temurin/releases/?version=8)
+[![Game tests](https://github.com/MrFuzzihead/FuzziWeatherPlus/actions/workflows/game-test.yml/badge.svg?branch=main)](https://github.com/MrFuzzihead/FuzziWeatherPlus/actions/workflows/game-test.yml)
+[![](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+
+A unified seasons, localized-weather, and wind mod for Minecraft 1.7.10 (GTNH toolchain).
+
+The goal is not to be a drop-in replacement for any single mod, but to build one coherent system from the best ideas
+in:
+
+- **DynamicSurroundings-Legacy** — weather rendering, fog composition, renderer ownership, client atmosphere.
+- **Weather-Legacy** — server-authoritative storm simulation, storm lifecycle, localized precipitation.
+- **FuzziTweaks** — spatial wind simulation and bounded particle advection.
+- **SereneSeasons** — the season calendar, climate shifts, crop fertility, and seasonal aesthetics.
+
+The full analysis, architecture, feature design, compatibility strategy, and roadmap live in
+**[docs/PLAN.md](docs/PLAN.md)**.
+
+## Status
+
+M1 prototype: localized storm simulation, server-authoritative rain/snow truth, client storm-shape sync and a
+localized renderer are running. The runtime is deterministic, persistent and configurable, with a headless unit/game
+test suite. Climate, fronts, cold pools and the advanced wind/weather layers are prototypes rather than a completed
+physical model; see the roadmap and `docs/M1_RELEASE_CHECKLIST.md` for the current release scope.
+
+## Design in one paragraph
+
+Seasons drive a climate model; the climate drives deterministic, localized weather systems; the weather and climate
+drive a shared wind field; and the wind drives particles, precipitation, presentation, and an API for gameplay. The
+server owns the simulation, the client derives local detail, and a truth bridge keeps vanilla `isRaining`,
+`canLightningStrikeAt`, snow/ice, cauldrons, and crop checks coherent for other mods. Everything is configurable, and
+the defaults are "interesting but not obnoxious": no block grief, no crop death, no unavoidable damage.
+
+## Requirements
+
+- Minecraft 1.7.10, Forge 10.13.4.1614
+- GTNH buildscript / UniMixins (early mixins are used for the positional weather-truth seams)
+- Java 8 bytecode (the build uses Jabel)
+
+## License
+
+See `LICENSE`. Reference mods are used as behavioral references only; see the cleanroom and licensing section of the
+plan.
+
+## Testing
+
+The test harness is in place before the first gameplay subsystem, so the localized-weather truth bridge can be
+developed against a regression net.
+
+```bash
+./gradlew test                  # JUnit 4 + Mockito 4 unit tests (Java 8 launcher)
+./gradlew check                 # tests, Spotless/Checkstyle, JaCoCo floor, compile game tests
+./gradlew jacocoTestReport      # HTML/XML unit-test coverage
+
+./gradlew gameTestServer        # non-shipped in-game server assertions, exits with result
+./gradlew gameTestClient        # non-shipped in-game client startup assertions, exits with result
+./gradlew gameTestClientWorld   # integrated client world sync/render dry run, exits with result
+
+./gradlew runServer -PsmokeTest # production server boot, prints FUZZIWEATHERPLUS_SMOKE_TEST_OK
+./gradlew runClient -PsmokeTest # production client boot, prints FUZZIWEATHERPLUS_SMOKE_TEST_OK
+```
+
+The `src/gameTest` source set is never shipped. `gameTestServer` creates `run/server/eula.txt` automatically.
+Client game tests cover both main-menu startup and an integrated-world sync/render dry run. See `docs/PLAN.md` §3
+for the full harness notes and limitations.
+
+### Debug localized-weather probe
+
+Stage 1 + Stage 2, the tick-position context, thunder context, and a temporary client renderer are available in game:
+
+```text
+/fw status
+/fw climate
+/fw weather status
+/fw weather spawn
+/fw weather clear
+/fw debug rain start <radius> <intensity> [global] [thunder]
+/fw debug rain stop
+/fw debug rain status
+```
+
+`/fw weather spawn` creates a mature test storm at the player, `/fw weather clear` removes runtime storms, and
+`/fw status` prints separate human-readable runtime/debug/local-field lines.
+
+It drives the vanilla global rain/thunder flags from a circular local field, patches the main positional consumers
+(`canLightningStrikeAt`, `canSnowAtBody`, cauldron fill) through early mixins, and syncs the blob to a temporary
+client renderer that shows rain only inside the field plus a boundary ring. A generic tick-position context makes
+plain `world.isRaining()` / `isThundering()` calls in tile/entity/block ticks local, so apiaries and IC2 solar panels
+behave positionally without per-mod mixins.
+
+Weather writes are bridged: `/weather` and `WorldInfo` writers become a temporary global field (unpositioned) or a
+local field (inside a tile/entity/block tick). The bridge has `BRIDGE` and `IGNORE` modes. Vanilla no longer drives
+the weather state machine while localized weather is enabled, and sleep no longer clears weather.
+
+### Config and API
+
+The `weather` config category contains:
+
+- `Enable Localized Weather` — master switch; false restores vanilla weather behavior.
+- `Enable Simulation Runtime` — starts the multi-storm runtime; default true. Set false for the legacy
+debug/vanilla path.
+- `Weather Ownership` — `OUR_SYSTEM`, `DEFER`, or `VANILLA`.
+- `Global Rain Projection` — `ANY_ACTIVE_NEAR_PLAYER` (default fallback) or `ANY_ACTIVE_SYSTEM`.
+- `Weather Writer Mode` — `BRIDGE` (default) or `IGNORE`.
+- `Clear Storms on Sleep` — default false.
+- Writer radius/duration and global writer radius.
+
+The simulation tuning categories are also live in Forge config:
+
+- `weather.frequency` — cap, spawn cadence, spawn radius/separation.
+- `weather.lifecycle` — time scale and fixed integration step.
+- `weather.size` — field core fraction.
+- `weather.moisture` — moisture relaxation and consumption.
+- `weather.movement` — motion scale and speed cap.
+- `weather.merging` — merge contact fraction.
+- `weather.interest` — simulation radius, despawn radius, offscreen timeout.
+- `weather.profile.single_cell` — lifetime, radius, intensity and stage envelope.
+
+The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.
+
+Every current and planned weather knob — what it does, its default, its units and safe range — is catalogued in
+**[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**. The simulation settings are live and enabled by default; set `Enable Simulation Runtime=false` to fall back.
+
+`docs/subsystems/debug-weather.md` has the manual checklist, bridge/sleep semantics, expected limitations, and the
+Forestry/Botania/IC2 runtime test pack.

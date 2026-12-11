@@ -1,22 +1,115 @@
 package com.mrfuzzihead.fuzziweatherplus;
 
+import net.minecraft.world.World;
+
+import com.mrfuzzihead.fuzziweatherplus.command.CommandFuzziWeather;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
+import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.event.FMLServerStoppingEvent;
+import cpw.mods.fml.common.network.NetworkRegistry;
+import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import cpw.mods.fml.relauncher.Side;
 
 public class CommonProxy {
+
+    public static SimpleNetworkWrapper NETWORK;
 
     public void preInit(FMLPreInitializationEvent event) {
         Config.synchronizeConfiguration(event.getSuggestedConfigurationFile());
 
-        FuzziWeatherPlus.LOG.info(Config.greeting);
-        FuzziWeatherPlus.LOG.info("I am FuzziWeatherPlus at version " + Tags.VERSION);
+        NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel(FuzziWeatherPlus.MODID);
+        NETWORK.registerMessage(MessageDebugWeather.Handler.class, MessageDebugWeather.class, 0, Side.CLIENT);
+        NETWORK.registerMessage(MessageWeatherSync.Handler.class, MessageWeatherSync.class, 1, Side.CLIENT);
+
+        FuzziWeatherPlus.LOG.info(
+            "FuzziWeatherPlus {} — localized={} runtime={} ownership={} projection={} writer={}",
+            Tags.VERSION,
+            Config.isLocalizedWeatherEnabled(),
+            Config.enableSimulationRuntime,
+            Config.ownership,
+            Config.globalProjection,
+            Config.writerMode);
     }
 
-    public void init(FMLInitializationEvent event) {}
+    public void init(FMLInitializationEvent event) {
+        // Server world tick for the development-only localized weather probe. The handler is a no-op
+        // on the client and when no debug blob is active.
+        FMLCommonHandler.instance()
+            .bus()
+            .register(DebugWeather.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(WeatherRuntimeManager.INSTANCE);
+    }
 
     public void postInit(FMLPostInitializationEvent event) {}
 
-    public void serverStarting(FMLServerStartingEvent event) {}
+    public void serverStarting(FMLServerStartingEvent event) {
+        event.registerServerCommand(new CommandFuzziWeather());
+    }
+
+    public void serverStopping(FMLServerStoppingEvent event) {
+        // Restore the vanilla weather state before the world saves, so stopping the server while the
+        // debug probe is active cannot persist a fake storm.
+        DebugWeather.stopAll();
+        WeatherRuntimeManager.stopAll();
+    }
+
+    /**
+     * Client-only packet application. The common proxy ignores it; {@link ClientProxy} schedules the
+     * message onto the client thread.
+     */
+    public void handleDebugWeather(MessageDebugWeather message) {}
+
+    /** Client-only production snapshot application. */
+    public void handleWeatherSync(MessageWeatherSync message) {}
+
+    public boolean isSimulatedWeatherActive(World world) {
+        return false;
+    }
+
+    public float getSimulatedWeatherIntensityAt(World world, double x, double z) {
+        return 0.0F;
+    }
+
+    public float getSimulatedWeatherThunderStrengthAt(World world, double x, double z) {
+        return 0.0F;
+    }
+
+    public PrecipitationType getSimulatedWeatherTypeAt(World world, double x, double z) {
+        return PrecipitationType.RAIN;
+    }
+
+    public boolean isDebugWeatherActive(World world) {
+        return DebugWeather.isActive(world);
+    }
+
+    public boolean isDebugWeatherPrecipitatingAt(World world, double x, double z) {
+        return DebugWeather.isPrecipitatingAt(world, x, z);
+    }
+
+    public float getDebugWeatherIntensityAt(World world, double x, double z) {
+        return DebugWeather.intensityAt(world, x, z);
+    }
+
+    public boolean isDebugWeatherThunderingAt(World world, double x, double z) {
+        return DebugWeather.isThunderingAt(world, x, z);
+    }
+
+    public float getDebugWeatherThunderStrengthAt(World world, double x, double z) {
+        return DebugWeather.thunderStrengthAt(world, x, z);
+    }
+
+    public boolean isDebugWeatherSuppressed(World world) {
+        return DebugWeather.isSuppressed(world);
+    }
 }
