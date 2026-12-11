@@ -29,7 +29,8 @@ Use a disposable test world and keep debug logging enabled. Restart after changi
 
 ### 1. Climate mode and cold-pool feedback
 
-1. Set `Climate Mode=SIMULATION` in `config/fuzziweatherplus.cfg` and restart.
+1. Set `Climate Mode=SIMULATION` in `config/fuzziweatherplus.cfg` and restart. Optionally enable
+   `debug.Show Storm Outlines` to track synced storm footprints.
 2. Stand in a temperate biome and run `/fw climate`. Record temperature, humidity and pressure.
 3. Run `/fw weather spawn` without moving. Run `/fw climate` again.
 4. **Expected:** temperature drops, humidity/pressure shift, and the storm is visible. `/fw status` reports

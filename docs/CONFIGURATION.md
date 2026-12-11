@@ -47,6 +47,7 @@ These are in the `weather` / `debug` categories today, including the nested `wea
 | `Writer Duration` | `6000` | Default duration in ticks for a writer that does not provide its own rain/thunder time. Also the default `/weather clear` suppression window when no duration is given. | 20–24,000 ticks. |
 | `Global Writer Radius` | `8192` | Radius used for an unpositioned writer such as `/weather`; intentionally large so the projection covers the loaded area. | 512–30,000 blocks. |
 | `Debug Logging` | `false` | Logs bridge/projection/compatibility decisions. | Boolean; diagnostic only. |
+| `Show Storm Outlines` | `false` | Draws a teal ring around every synced production storm. | Boolean; diagnostic only. |
 
 ### What is still code-only
 

@@ -1,5 +1,6 @@
 package com.mrfuzzihead.fuzziweatherplus.client.weather;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -8,6 +9,7 @@ import java.util.Collections;
 import org.junit.Test;
 
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 public class ClientWeatherStateTest {
@@ -88,6 +90,20 @@ public class ClientWeatherStateTest {
 
         for (int i = 0; i < 10; i++) ClientWeatherState.tick();
         assertFalse(ClientWeatherState.isActive(0));
+        ClientWeatherState.clear();
+    }
+
+    @Test
+    public void precipitationTypeComesFromTheSyncedServerStorm() {
+        ClientWeatherState.clear();
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                0,
+                0.55F,
+                Collections.singletonList(new SyncedStorm(1L, 0.0D, 0.0D, 400.0D, 0.8F, PrecipitationType.SNOW))));
+
+        assertEquals(PrecipitationType.SNOW, ClientWeatherState.typeAt(0, 0.0D, 0.0D));
         ClientWeatherState.clear();
     }
 

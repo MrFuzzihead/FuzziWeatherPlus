@@ -55,6 +55,7 @@ public class Config {
     public static final String CLIMATE_MODE_SIMULATION = "SIMULATION";
 
     public static boolean debug = false;
+    public static boolean debugStormOutlines = false;
 
     public static boolean enableLocalizedWeather = true;
     public static boolean enableSimulationRuntime = true;
@@ -118,6 +119,12 @@ public class Config {
             debug,
             "Log weather-write bridging, projection changes, and compatibility decisions. Intended for diagnosing "
                 + "pack behaviour; leave disabled for normal play.");
+
+        debugStormOutlines = configuration.getBoolean(
+            "Show Storm Outlines",
+            CATEGORY_DEBUG,
+            debugStormOutlines,
+            "Draw a teal ring around every synced production storm. Diagnostic only; leave disabled for normal play.");
 
         enableLocalizedWeather = configuration.getBoolean(
             "Enable Localized Weather",

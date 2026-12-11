@@ -11,7 +11,9 @@ import net.minecraftforge.event.world.WorldEvent;
 
 import org.lwjgl.opengl.GL11;
 
+import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -59,6 +61,8 @@ public final class WeatherRenderer {
 
         renderPass(mc, world, viewX, viewY, viewZ, playerX, playerZ, PrecipitationType.RAIN);
         renderPass(mc, world, viewX, viewY, viewZ, playerX, playerZ, PrecipitationType.SNOW);
+
+        if (Config.debugStormOutlines) renderStormOutlines(world, viewX, viewY, viewZ);
 
         GL11.glDepthMask(true);
         GL11.glPopAttrib();
@@ -118,6 +122,32 @@ public final class WeatherRenderer {
 
         tessellator.setTranslation(0.0D, 0.0D, 0.0D);
         tessellator.draw();
+    }
+
+    private void renderStormOutlines(WorldClient world, double viewX, double viewY, double viewZ) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glLineWidth(2.0F);
+        GL11.glColor4f(0.0F, 1.0F, 0.8F, 0.8F);
+
+        Tessellator tessellator = Tessellator.instance;
+        for (SyncedStorm storm : ClientWeatherState.field()
+            .storms()) {
+            int ground = world.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z)) + 1;
+            tessellator.startDrawing(GL11.GL_LINE_LOOP);
+            tessellator.setTranslation(-viewX, -viewY, -viewZ);
+            for (int i = 0; i < 48; i++) {
+                double angle = i * Math.PI * 2.0D / 48.0D;
+                tessellator.addVertex(
+                    storm.x + Math.cos(angle) * storm.radius,
+                    ground,
+                    storm.z + Math.sin(angle) * storm.radius);
+            }
+            tessellator.draw();
+        }
+        tessellator.setTranslation(0.0D, 0.0D, 0.0D);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
     }
 
     @SubscribeEvent
