@@ -24,8 +24,13 @@ public final class ServerRuntimeGameTests {
     public static int[] run(WorldServer world) {
         int[] totals = new int[] { 0, 0 };
         ServerWeatherRuntime runtime = new ServerWeatherRuntime(world);
+        double beforeOutflow = runtime.climateAt(0.0D, 0.0D).temperatureCelsius;
         runtime.simulation()
             .spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+        check(
+            "server runtime shares storm outflow with its climate provider",
+            runtime.climateAt(0.0D, 0.0D).temperatureCelsius < beforeOutflow - 1.0D,
+            totals);
         runtime.simulation()
             .tickSeconds(400.0D);
         runtime.tick(Arrays.asList(new WeatherObserver(0.0D, 0.0D)));

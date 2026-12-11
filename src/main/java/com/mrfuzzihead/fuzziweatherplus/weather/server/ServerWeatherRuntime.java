@@ -12,8 +12,10 @@ import com.mrfuzzihead.fuzziweatherplus.CommonProxy;
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateProvider;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
+import com.mrfuzzihead.fuzziweatherplus.climate.ColdPoolField;
 import com.mrfuzzihead.fuzziweatherplus.climate.SeasonClock;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
@@ -64,10 +66,18 @@ public final class ServerWeatherRuntime {
         this.savedData = savedData;
         SimulationConfig config = Config.simulationConfig();
         ClimateConfig climateConfig = Config.climateConfig();
+        ColdPoolField coldPools = new ColdPoolField();
         ClimateProvider climateProvider = new ClimateProvider(
             new WorldClimateSource(world),
             climateConfig,
-            new SeasonClock(climateConfig.daysPerSeason()));
+            new SeasonClock(climateConfig.daysPerSeason()),
+            new SinusoidalWindSource(),
+            null,
+            null,
+            null,
+            null,
+            ClimateMode.SIMULATION,
+            coldPools);
         long seed = world.getSeed() ^ (0x9E3779B97F4A7C15L * (world.provider.dimensionId + 1L));
         this.environment = new ClimateStormEnvironment(
             climateProvider,
@@ -79,7 +89,7 @@ public final class ServerWeatherRuntime {
                     return world.getTotalWorldTime();
                 }
             });
-        this.simulation = new WeatherSimulation(seed, config, environment);
+        this.simulation = new WeatherSimulation(seed, config, environment, coldPools);
         if (savedData != null && savedData.snapshot() != null) {
             try {
                 simulation.restore(savedData.snapshot());

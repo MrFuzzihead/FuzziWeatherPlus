@@ -1789,10 +1789,10 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D57 | Pure `ClimateMode.SIMPLE` restores the baseline Phase 1 climate while `SIMULATION` enables fronts/air masses/pressure/moisture; Forge config toggle deferred | Implemented (core) |
 | D58 | Pure `PressureJetWindSource` couples low-pressure anomalies to jet strength over a surface wind; not yet wired into Minecraft | Implemented (prototype) |
 | D59 | `StormEnvironment.instabilityAt` feeds spawn-time storm lifetime/peak-intensity/radius bias, bounded by `StormProfile`; no environment-driven lifecycle yet | Implemented (prototype) |
-| D60 | Ongoing storm instability scales mature radius/intensity; each storm owns a derived cold pool exposed via `WeatherSimulation.coldPools()`; not yet consumed by the Minecraft adapter | Implemented (prototype) |
+| D60 | Ongoing storm instability scales mature radius/intensity; each storm owns a derived cold pool exposed via `WeatherSimulation.coldPools()`; `ServerWeatherRuntime` now shares that field with `ClimateProvider` | Implemented (prototype) |
 | D61 | Pure `SeasonService` wraps `SeasonClock` with temperature/humidity amplitudes and Southern Hemisphere phase; climate config exposes both | Implemented (prototype) |
 | D62 | Pure fronts gain `COLD`/`WARM`/`OCCLUDED` kinds; nearby cold/warm collisions merge into a geometric occluded front | Implemented (prototype) |
-| D63 | Pure `AtmosphericProfile` and simplified `ConvectiveDiagnostics` add LCL, CAPE/CIN, bulk shear and bulk Richardson diagnostics; not yet used for storm modes | Implemented (prototype) |
+| D63 | Pure `AtmosphericProfile` and simplified `ConvectiveDiagnostics` add LCL, CAPE/CIN, bulk shear and bulk Richardson diagnostics; `StormModeSelector` consumes CAPE/shear | Implemented (prototype) |
 | D64 | `StormModeSelector` maps CAPE/shear to single/multicell/supercell; `ConvectiveStormEnvironment` feeds the mode into `WeatherSimulation`; SIMPLE forces single-cell | Implemented (prototype) |
 
 ---

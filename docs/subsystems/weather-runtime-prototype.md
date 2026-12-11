@@ -66,7 +66,8 @@ budget.
 - `WeatherTruth` prefers the runtime field when the runtime is enabled and no debug probe is active; otherwise it keeps
   the debug mirror path.
 - Climate comes from `WorldClimateSource` + `ClimateProvider`; wind is still a deterministic oscillation. The
-  climate provider is the seam for seasons, elevation, fronts and cold pools.
+  runtime creates one `ColdPoolField`, gives it to both the provider and the simulation, and storm outflow
+  therefore feeds back into later climate samples.
 
 ## Client sync and rendering
 
