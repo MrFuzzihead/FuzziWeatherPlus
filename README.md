@@ -21,10 +21,12 @@ The full analysis, architecture, feature design, compatibility strategy, and roa
 
 ## Status
 
-M1 prototype: localized storm simulation, server-authoritative rain/snow truth, client storm-shape sync and a
-localized renderer are running. The runtime is deterministic, persistent and configurable, with a headless unit/game
-test suite. Climate, fronts, cold pools and the advanced wind/weather layers are prototypes rather than a completed
-physical model; see the roadmap and `docs/M1_RELEASE_CHECKLIST.md` for the current release scope.
+M1 beta plus the M2/M3 playable-weather slice: the server drives one deterministic atmospheric runtime with air
+masses, fronts, pressure, moisture, layered wind, cold pools and storms. The client receives bounded storm and
+atmosphere snapshots and renders localized rain/snow, wind-slanted precipitation, fronts, gust fronts, cloud/fog cues,
+hail and lightning. The runtime is persistent and configurable, with a headless unit/game test suite. Supercell
+rotation, tornadoes and full 3D microphysics remain future work; see `docs/M3_ATMOSPHERE_YOU_CAN_SEE.md` and the
+roadmap in `docs/PLAN.md`.
 
 ## Design in one paragraph
 

@@ -5,7 +5,8 @@ fronts, pressure systems, moisture grid, cold pools, layered wind and convective
 one clock and one time step. The storm simulation reads the composed sample from that assembly instead of assembling
 its own climate view.
 
-This file documents the pure-core milestone. It does not describe a Minecraft adapter, packets or rendering.
+This file documents the pure-core assembly and the M3 adapter boundary. Client rendering details live in
+`docs/subsystems/weather-runtime-prototype.md`.
 
 ## Ownership
 
@@ -73,8 +74,10 @@ seasonal terms do not drift between the climate sample and the storm model.
 - wind blended from the surface sample to the upper source.
 
 `ConvectiveDiagnostics` then returns LCL, CAPE, CIN, bulk shear and bulk Richardson number. The storm environment uses
-the maximum of the climate instability proxy and the profile CAPE proxy, and selects the storm mode from the profile
-CAPE/shear pair. A one-entry cache prevents rebuilding the profile several times for one storm query.
+the maximum of the climate instability proxy and the profile CAPE proxy, and selects the storm mode from the
+profile CAPE/shear pair plus resolved front/outflow lift. `MULTICELL` and `SQUALL_LINE` are distinct envelopes;
+the squall-line field is anisotropic and oriented across the wind. A one-entry cache prevents rebuilding the profile
+several times for one storm query.
 
 This is still a diagnostic sounding, not a forecast model. It has no ice phase, condensate loading or momentum
 entrainment.
@@ -88,6 +91,27 @@ Storm moisture consumption remains inside `WeatherSimulation`; the grid supplies
 The grid is finite. Samples outside it use edge cells. A future world adapter must size or tile the grid for its
 simulation radius. Active storms call `consumeMoistureAt` through the storm environment, so their moisture demand is
 removed from the shared grid rather than existing only inside the storm object.
+
+## M3 adapter boundary
+
+`ServerWeatherRuntime` drives one `AtmosphericRuntime` per dimension. The adapter seeds a small synoptic stage (two
+air masses and a pressure couplet) so a fresh world already has a boundary to observe, then lets all fields move on
+the shared clock.
+
+The 2 Hz `MessageWeatherSync` payload carries:
+
+- storm id, position, radius, intensity, precipitation type, mode, hail, elongation and orientation;
+- up to 24 synced fronts;
+- up to 24 cold pools;
+- up to 12 pressure systems;
+- up to 9 layered wind samples around observers;
+- up to 16 recent lightning strikes.
+
+The full moisture grid and the full storm simulation state are not sent. Client interpolation and presentation use
+`ClientWeatherState`, `SyncedWeatherField` and `WeatherRenderer`.
+
+The server uses a coarser 64 x 64 moisture lattice (64 m cells) than the pure-core test lab's 128 x 128 default. It
+covers the local simulation area while keeping the adapter tick cost bounded.
 
 ## Tests
 

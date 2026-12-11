@@ -38,6 +38,7 @@ public class Config {
     public static final String CATEGORY_WEATHER_MERGING = "weather.merging";
     public static final String CATEGORY_WEATHER_INTEREST = "weather.interest";
     public static final String CATEGORY_WEATHER_PROFILE = "weather.profile.single_cell";
+    public static final String CATEGORY_WEATHER_SEVERE = "weather.severe";
     public static final String CATEGORY_CLIMATE = "weather.climate";
     public static final String CATEGORY_DEBUG = "debug";
 
@@ -56,6 +57,8 @@ public class Config {
 
     public static boolean debug = false;
     public static boolean debugStormOutlines = false;
+    public static boolean enableLightning = true;
+    public static boolean enableHail = true;
 
     public static boolean enableLocalizedWeather = true;
     public static boolean enableSimulationRuntime = true;
@@ -356,6 +359,20 @@ public class Config {
             0.95F,
             "Inner fraction of a storm radius with full intensity. Outside it a smoothstep fades to zero. Lower "
                 + "values give softer edges; higher values give sharper edges.");
+
+        enableLightning = configuration.getBoolean(
+            "Enable Lightning",
+            CATEGORY_WEATHER_SEVERE,
+            enableLightning,
+            "Server-authoritative lightning flashes and thunder. Disable for a calmer presentation; lightning does not "
+                + "start fires or create vanilla lightning damage by default.");
+
+        enableHail = configuration.getBoolean(
+            "Enable Hail",
+            CATEGORY_WEATHER_SEVERE,
+            enableHail,
+            "Render cosmetic hail inside strong updraft cores. Hail is visual only and does not damage blocks or "
+                + "entities by default.");
 
         simMergeContactFraction = configuration.getFloat(
             "Merge Contact Fraction",

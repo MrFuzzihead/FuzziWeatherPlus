@@ -26,8 +26,8 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | B7 | done | Time-compression factor (DESIGN) | `SimulationConfig.secondsPerTick` | Default 0.05 simulated seconds per game tick (1:1 real time); configurable for pack compression. |
 | C1 | simplified | Mode chosen by environment, not random (S8) | `StormModeSelector`, `ConvectiveStormEnvironment` | CAPE/shear guidance selects single/multicell/supercell; thresholds are design guidance. |
 | C2 | simplified | Single-cell/pulse storms (S1) | `StormProfile.SINGLE_CELL` | One profile; no pulse splitting. |
-| C3 | todo | Multicell clusters/gust front (S1, S10) | — | Deferred. |
-| C4 | todo | Squall line/bow echo (S1, S10) | — | Deferred. |
+| C3 | simplified | Multicell clusters/gust front (S1, S10) | `StormMode.MULTICELL`, `StormProfile.MULTICELL`, `StormModeSelector` | Multicell mode is selected from CAPE/shear/lift and has a longer, wider envelope; gust-front interaction remains simplified. |
+| C4 | simplified | Squall line/bow echo (S1, S10) | `StormMode.SQUALL_LINE`, `StormProfile.SQUALL_LINE`, anisotropic `Storm.distanceTo` | Squall lines use a line-shaped field oriented across the wind; bow echo and rear-inflow notch are deferred. |
 | C5 | simplified | Supercell subtypes (S4) | `StormProfile.SUPERCELL` | One supercell envelope; no LP/HP/classic subtype split. |
 | C6 | todo | MCS (S1) | — | Deferred. |
 | C7 | todo | SCP/STP sanity scores (S9, R1) | — | Deferred. |
@@ -43,9 +43,9 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | E1 | todo | Tornadogenesis tied to low-level mesocyclone/RFD (S1, S2) | — | No tornadoes. |
 | E2 | todo | Tornado lifecycle/vortex (F18) | — | Deferred. |
 | E3 | todo | EF scale (S12) | — | Deferred. |
-| E4 | todo | Hail size/updraft (S15, F20) | — | Deferred. |
+| E4 | simplified | Hail size/updraft (S15, F20) | `Storm.hailIntensity`, `SyncedStorm.hail`, `WeatherRenderer` | Cosmetic hail is gated by updraft intensity and configurable; no hail size spectrum or damage. |
 | E5 | todo | Downbursts/straight-line wind (S1) | — | Deferred. |
-| E6 | todo | Lightning (S5) | — | Deferred. |
+| E6 | simplified | Lightning (S5) | `Storm`, `WeatherSimulation.lightningStrikes`, `SyncedLightning`, `WeatherRenderer` | Deterministic server-owned strikes drive local thunder truth and client flash/sound; no stepped leader or channel geometry. |
 | E7 | todo | Flash flooding (S1) | — | Deferred. |
 | F1 | simplified | Mergers can strengthen or weaken (S11) | `WeatherSimulation.mergeOverlappingStorms`, `Storm.absorb` | Object absorption only, always combines; outcome geometry deferred. |
 | F2 | simplified | Outflow cuts inflow and dissipates older cell (S11) | `ColdPoolFrontSource`, `AtmosphericRuntime`, `StormClimateRuntime`, `WeatherSimulation` | Gust-front ring, outward radial wind, lift bias, wind-relative non-owning moisture cutoff, strong-outflow lifetime collapse and boundary-collision initiation exist. |
@@ -61,18 +61,18 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | G3 | todo | Rain-cooled stabilization (S7) | — | Deferred. |
 | H1 | todo | Reflectivity-derived hook/BWER/bow (S2, S3) | — | No radar yet. |
 | H2 | todo | Velocity/rotation view (S2) | — | Deferred. |
-| H3 | todo | State-driven clouds (S14) | — | No cloud rendering. |
+| H3 | simplified | State-driven clouds (S14) | `WeatherRenderer.renderCloudDeck` | A simple dark cloud deck follows storm intensity; no volumetric cloud model. |
 | H4 | todo | Particle budget (DESIGN) | — | Deferred. |
 | I1 | done | Tick budget and storm cap (DESIGN) | `SimulationConfig.maxStorms` | Cap exists; budget measured in unit perf test only. |
 | I2 | simplified | Spatial resolution: per chunk vs per storm | `Storm`, `WeatherField` | Storm objects with analytic falloff; no chunk grid. |
 | I3 | done | Deterministic seeding (DESIGN) | `SeededRandom`, `WeatherSimulation` | SplitMix64 seed + storm id. |
-| I4 | simplified | Multiplayer sync/bandwidth | `WeatherObserver`, `WeatherTruthProjection` | Headless observer/truth model; no packets or real players yet. |
+| I4 | simplified | Multiplayer sync/bandwidth | `WeatherObserver`, `WeatherTruthProjection`, `MessageWeatherSync`, `SyncedAtmosphere` | Bounded storm/atmosphere/lightning snapshots are sent at 2 Hz; no delta compression or real-player load test yet. |
 | I5 | simplified | Chunk unload behavior | `WeatherSimulation` interest pause/despawn | Headless offscreen policy; no chunk/world adapter. |
 | I6 | done | Config knobs (DESIGN) | `Config` simulation categories, `SimulationConfig`, `StormProfile` | Frequency/lifecycle/size/moisture/movement/merging/interest/profile are live Forge config; runtime gated. |
 | I7 | todo | 1.7.10 / Forge limits | — | No adapter yet. |
 | J1 | done | Every rule cites a source | `docs/meteorology/*.md` | Prototype scope only. |
 | J2 | simplified | Golden numeric tests | `docs/meteorology/merging.md` | No MetPy/CAPE tests yet. |
-| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `StormMoistureFeedbackTest`, `ServerRuntimeGameTests` | Headless multi-field, multi-hour, boundary-collision, storm-moisture and synoptic snapshot scenarios exist. |
+| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `StormMoistureFeedbackTest`, `StormSevereWeatherTest`, `MessageWeatherSyncTest`, `ClientWeatherStateTest`, `ServerRuntimeGameTests` | Headless multi-field, multi-hour, boundary, severe-weather sync, storm-moisture and synoptic snapshot scenarios exist. |
 | J4 | todo | Final review of simplified/skipped items | — | Prototype 1 review still open. |
 
 ## Assumptions

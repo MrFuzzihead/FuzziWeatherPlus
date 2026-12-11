@@ -9,18 +9,42 @@ public final class SyncedStorm {
     public final double radius;
     public final float intensity;
     public final PrecipitationType precipitationType;
+    public final StormMode mode;
+    public final float hail;
+    public final float elongation;
+    public final float orientation;
 
     public SyncedStorm(long id, double x, double z, double radius, float intensity) {
-        this(id, x, z, radius, intensity, PrecipitationType.RAIN);
+        this(id, x, z, radius, intensity, PrecipitationType.RAIN, StormMode.SINGLE_CELL, 0.0F, 1.0F, 0.0F);
     }
 
     public SyncedStorm(long id, double x, double z, double radius, float intensity,
         PrecipitationType precipitationType) {
+        this(id, x, z, radius, intensity, precipitationType, StormMode.SINGLE_CELL, 0.0F, 1.0F, 0.0F);
+    }
+
+    public SyncedStorm(long id, double x, double z, double radius, float intensity, PrecipitationType precipitationType,
+        StormMode mode, float hail, float elongation, float orientation) {
         this.id = id;
         this.x = x;
         this.z = z;
         this.radius = radius;
         this.intensity = intensity;
         this.precipitationType = precipitationType == null ? PrecipitationType.RAIN : precipitationType;
+        this.mode = mode == null ? StormMode.SINGLE_CELL : mode;
+        this.hail = Math.max(0.0F, Math.min(1.0F, hail));
+        this.elongation = Math.max(1.0F, elongation);
+        this.orientation = orientation;
+    }
+
+    public double distanceTo(double sampleX, double sampleZ) {
+        double dx = sampleX - x;
+        double dz = sampleZ - z;
+        if (elongation <= 1.0001F) return Math.sqrt(dx * dx + dz * dz);
+        double cos = Math.cos(orientation);
+        double sin = Math.sin(orientation);
+        double along = dx * cos + dz * sin;
+        double cross = -dx * sin + dz * cos;
+        return Math.sqrt((along / elongation) * (along / elongation) + cross * cross);
     }
 }

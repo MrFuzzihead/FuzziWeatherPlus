@@ -24,6 +24,29 @@ public class SyncedWeatherFieldTest {
     }
 
     @Test
+    public void squallLineExtendsAcrossTheWindAndCarriesHail() {
+        SyncedWeatherField field = new SyncedWeatherField();
+        field.update(
+            Collections.singletonList(
+                new SyncedStorm(
+                    1L,
+                    0.0D,
+                    0.0D,
+                    300.0D,
+                    0.8F,
+                    PrecipitationType.RAIN,
+                    StormMode.SQUALL_LINE,
+                    0.6F,
+                    2.6F,
+                    (float) (Math.PI * 0.5D))),
+            0.55D);
+
+        assertTrue(field.intensityAt(0.0D, 600.0D) > 0.0D);
+        assertEquals(0.0D, field.intensityAt(600.0D, 0.0D), 1.0E-6D);
+        assertTrue(field.hailAt(0.0D, 0.0D) > 0.0D);
+    }
+
+    @Test
     public void clientFieldUsesMaximumForOverlap() {
         SyncedWeatherField field = new SyncedWeatherField();
         field.update(

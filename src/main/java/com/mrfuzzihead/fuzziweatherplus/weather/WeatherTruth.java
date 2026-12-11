@@ -65,7 +65,7 @@ public final class WeatherTruth {
     }
 
     public static boolean isThunderingAt(World world, double x, double z) {
-        return getThunderStrengthAt(world, x, z) >= 1.0F;
+        return getThunderStrengthAt(world, x, z) > 0.0F;
     }
 
     public static float getThunderStrengthAt(World world, double x, double z) {
@@ -73,7 +73,7 @@ public final class WeatherTruth {
             return world == null ? 0.0F : world.thunderingStrength;
         }
         if (WeatherRuntimeManager.isActive(world)) {
-            return 0.0F;
+            return WeatherRuntimeManager.thunderStrengthAt(world, x, z);
         }
         if (FuzziWeatherPlus.proxy != null && FuzziWeatherPlus.proxy.isSimulatedWeatherActive(world)) {
             return FuzziWeatherPlus.proxy.getSimulatedWeatherThunderStrengthAt(world, x, z);

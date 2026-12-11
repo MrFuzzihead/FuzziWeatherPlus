@@ -11,19 +11,26 @@ import net.minecraft.world.storage.WorldInfo;
 import com.mrfuzzihead.fuzziweatherplus.CommonProxy;
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
+import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
+import com.mrfuzzihead.fuzziweatherplus.climate.AirMassType;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
-import com.mrfuzzihead.fuzziweatherplus.climate.ClimateProvider;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
-import com.mrfuzzihead.fuzziweatherplus.climate.ColdPoolField;
-import com.mrfuzzihead.fuzziweatherplus.climate.SeasonClock;
+import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
+import com.mrfuzzihead.fuzziweatherplus.climate.Front;
+import com.mrfuzzihead.fuzziweatherplus.climate.PressureKind;
+import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.ClimateStormEnvironment;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.TruthMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.TruthSnapshot;
@@ -33,21 +40,18 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSimulation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherTruthProjection;
 
 /**
- * Prototype server adapter for one dimension.
- *
- * <p>
- * It reads real player positions, ticks the headless simulation with interest management, and projects the local
- * field onto the global vanilla rain state. It is gated by {@code Config.enableSimulationRuntime} while the older
- * debug probe remains available. Persistence and client sync are wired; the client sync is a compact snapshot packet.
- * </p>
+ * Server adapter for one dimension. It drives the same pure-core {@link AtmosphericRuntime} that the M2 tests use, so
+ * fronts, pressure, moisture, wind, cold pools, storms and convective diagnostics share one clock and one sample.
  */
 public final class ServerWeatherRuntime {
 
     private static final int SAVE_INTERVAL_TICKS = 200;
     private static final int SAVE_INTERVAL_MASK = SAVE_INTERVAL_TICKS - 1;
     private static final int SYNC_INTERVAL_TICKS = 10;
+    private static final int WIND_SAMPLE_SPACING = 256;
 
     private final WorldServer world;
+    private final AtmosphericRuntime atmosphere;
     private final ClimateStormEnvironment environment;
     private final WeatherSimulation simulation;
     private final WeatherSavedData savedData;
@@ -65,33 +69,20 @@ public final class ServerWeatherRuntime {
         this.savedData = savedData;
         SimulationConfig config = Config.simulationConfig();
         ClimateConfig climateConfig = Config.climateConfig();
-        ColdPoolField coldPools = new ColdPoolField();
-        ClimateProvider climateProvider = new ClimateProvider(
-            new WorldClimateSource(world),
-            climateConfig,
-            new SeasonClock(climateConfig.daysPerSeason()),
-            new SinusoidalWindSource(),
-            null,
-            null,
-            null,
-            null,
-            Config.climateMode(),
-            coldPools);
         long seed = world.getSeed() ^ (0x9E3779B97F4A7C15L * (world.provider.dimensionId + 1L));
-        this.environment = new ClimateStormEnvironment(
-            climateProvider,
-            new SinusoidalWindSource(),
-            new ClimateStormEnvironment.WorldTimeSupplier() {
-
-                @Override
-                public long nowTicks() {
-                    return world.getTotalWorldTime();
-                }
-            });
-        this.simulation = new WeatherSimulation(seed, config, environment, coldPools);
+        this.atmosphere = AtmosphericRuntime.builder(seed, new WorldClimateSource(world), climateConfig, config)
+            .mode(Config.climateMode())
+            .baseWind(new SinusoidalWindSource())
+            // The adapter uses a coarser moisture lattice than the pure-core lab; it still covers the local
+            // simulation area but keeps the server tick budget bounded.
+            .moistureGrid(-2048.0D, -2048.0D, 64, 64, 64.0D, 0.5D, 0.25D)
+            .build();
+        this.environment = atmosphere.stormClimate();
+        this.simulation = atmosphere.simulation();
+        seedSynopticFields();
         if (savedData != null && savedData.snapshot() != null) {
             try {
-                simulation.restore(savedData.snapshot());
+                atmosphere.restoreSimulation(savedData.snapshot());
             } catch (RuntimeException e) {
                 FuzziWeatherPlus.LOG.warn(
                     "Could not restore weather runtime for dimension {}; starting dry",
@@ -101,17 +92,45 @@ public final class ServerWeatherRuntime {
         }
     }
 
+    /**
+     * Seeds a small, deterministic synoptic stage so the first playable session already has a boundary and pressure
+     * couplet to observe. The fields then move on their own; this is not a scripted weather event.
+     */
+    private void seedSynopticFields() {
+        if (!atmosphere.airMasses()
+            .masses()
+            .isEmpty()) return;
+        double centerX = world.getWorldInfo()
+            .getSpawnX();
+        double centerZ = world.getWorldInfo()
+            .getSpawnZ();
+        atmosphere
+            .addAirMass(new AirMass(1L, AirMassType.POLAR_CONTINENTAL, centerX - 300.0D, centerZ, 700.0D, 2.0D, 0.0D));
+        atmosphere
+            .addAirMass(new AirMass(2L, AirMassType.TROPICAL_MARITIME, centerX + 300.0D, centerZ, 700.0D, -2.0D, 0.0D));
+        atmosphere.addPressureSystem(
+            new PressureSystem(1L, PressureKind.HIGH, centerX - 700.0D, centerZ + 500.0D, 1500.0D, 7.0D, 0.4D, 0.0D));
+        atmosphere.addPressureSystem(
+            new PressureSystem(2L, PressureKind.LOW, centerX + 700.0D, centerZ - 500.0D, 1500.0D, -9.0D, -0.4D, 0.0D));
+    }
+
     public void tick() {
         tick(observersFromPlayers());
     }
 
     /** Test/manual entry point: run one server tick with explicit observer positions. */
     public void tick(List<WeatherObserver> observers) {
+        observerBuffer.clear();
+        if (observers != null) observerBuffer.addAll(observers);
         long tickStart = System.nanoTime();
-        simulation.tick(1, observers);
+        atmosphere.advance(
+            simulation.config()
+                .secondsPerTick(),
+            observers);
         TruthMode mode = Config.isProjectionAnySystem() ? TruthMode.ANY_ACTIVE_SYSTEM
             : TruthMode.ANY_ACTIVE_NEAR_OBSERVER;
-        TruthSnapshot truth = WeatherTruthProjection.project(simulation.field(), observers, mode);
+        TruthSnapshot projected = WeatherTruthProjection.project(simulation.field(), observers, mode);
+        TruthSnapshot truth = withLightning(projected, observers);
         apply(truth);
         lastTickNanos = System.nanoTime() - tickStart;
         if (savedData != null && (++ticksSinceSave & SAVE_INTERVAL_MASK) == 0) {
@@ -121,6 +140,24 @@ public final class ServerWeatherRuntime {
             ticksSinceSync = 0;
             syncClients();
         }
+    }
+
+    private TruthSnapshot withLightning(TruthSnapshot projected, List<WeatherObserver> observers) {
+        if (!Config.enableLightning) return projected;
+        double strength = 0.0D;
+        for (LightningStrike strike : simulation.lightningStrikes()) {
+            if (!strike.isVisibleAt(simulation.timeSeconds())) continue;
+            for (WeatherObserver observer : observers) {
+                double dx = observer.x - strike.x;
+                double dz = observer.z - strike.z;
+                if (dx * dx + dz * dz <= 768.0D * 768.0D) {
+                    strength = Math.max(strength, strike.power);
+                    break;
+                }
+            }
+        }
+        if (strength <= 0.0D) return projected;
+        return new TruthSnapshot(projected.raining, true, projected.rainStrength, strength, projected.dominantStormId);
     }
 
     private void syncClients() {
@@ -136,19 +173,113 @@ public final class ServerWeatherRuntime {
                     storm.z(),
                     storm.radiusMeters(),
                     (float) storm.intensity(),
-                    storm.precipitationType()));
+                    storm.precipitationType(),
+                    storm.mode(),
+                    (float) storm.hailIntensity(),
+                    (float) storm.elongation(),
+                    (float) storm.orientationRadians()));
+        }
+        SyncedAtmosphere syncedAtmosphere = buildSyncedAtmosphere();
+        List<SyncedLightning> lightning = new ArrayList<SyncedLightning>();
+        if (Config.enableLightning) {
+            for (LightningStrike strike : simulation.lightningStrikes()) {
+                if (!strike.isVisibleAt(simulation.timeSeconds())) continue;
+                lightning
+                    .add(new SyncedLightning(strike.stormId, strike.x, strike.z, strike.power, strike.timeSeconds));
+            }
         }
         MessageWeatherSync message = new MessageWeatherSync(
             MessageWeatherSync.SNAPSHOT,
             world.provider.dimensionId,
             (float) simulation.config()
                 .coreFraction(),
-            storms);
+            storms,
+            syncedAtmosphere,
+            lightning);
         for (EntityPlayer player : world.playerEntities) {
             if (player instanceof EntityPlayerMP) {
                 CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
             }
         }
+    }
+
+    private SyncedAtmosphere buildSyncedAtmosphere() {
+        List<SyncedAtmosphere.Front> fronts = new ArrayList<SyncedAtmosphere.Front>();
+        for (Front front : atmosphere.derivedFronts()
+            .fronts()) {
+            if (!front.isAlive() || front.strength() <= 0.01D) continue;
+            fronts.add(
+                new SyncedAtmosphere.Front(
+                    System.identityHashCode(front),
+                    front.x(),
+                    front.z(),
+                    front.directionX(),
+                    front.directionZ(),
+                    front.widthMeters(),
+                    front.halfLengthMeters(),
+                    front.strength(),
+                    front.kind() == com.mrfuzzihead.fuzziweatherplus.climate.FrontKind.COLD));
+        }
+        for (Front front : atmosphere.explicitFronts()
+            .fronts()) {
+            if (!front.isAlive() || front.strength() <= 0.01D) continue;
+            fronts.add(
+                new SyncedAtmosphere.Front(
+                    System.identityHashCode(front),
+                    front.x(),
+                    front.z(),
+                    front.directionX(),
+                    front.directionZ(),
+                    front.widthMeters(),
+                    front.halfLengthMeters(),
+                    front.strength(),
+                    front.kind() == com.mrfuzzihead.fuzziweatherplus.climate.FrontKind.COLD));
+        }
+        List<SyncedAtmosphere.ColdPool> pools = new ArrayList<SyncedAtmosphere.ColdPool>();
+        for (ColdPool pool : atmosphere.coldPools()
+            .pools()) {
+            pools.add(
+                new SyncedAtmosphere.ColdPool(
+                    pool.stormId(),
+                    pool.x(),
+                    pool.z(),
+                    pool.radiusMeters(),
+                    Math.min(1.0D, Math.abs(pool.temperatureOffsetCelsius()) / 8.0D)));
+        }
+        List<SyncedAtmosphere.Pressure> pressures = new ArrayList<SyncedAtmosphere.Pressure>();
+        for (PressureSystem pressure : atmosphere.pressureSystems()
+            .systems()) {
+            pressures.add(
+                new SyncedAtmosphere.Pressure(
+                    pressure.id(),
+                    pressure.x(),
+                    pressure.z(),
+                    pressure.radiusMeters(),
+                    pressure.peakDeltaHpa()));
+        }
+        List<SyncedAtmosphere.Wind> winds = new ArrayList<SyncedAtmosphere.Wind>();
+        long windId = 1L;
+        for (WeatherObserver observer : observerBuffer) {
+            for (int ox = -1; ox <= 1; ox++) {
+                for (int oz = -1; oz <= 1; oz++) {
+                    double x = observer.x + ox * WIND_SAMPLE_SPACING;
+                    double z = observer.z + oz * WIND_SAMPLE_SPACING;
+                    winds.add(
+                        new SyncedAtmosphere.Wind(
+                            windId++,
+                            x,
+                            z,
+                            atmosphere.wind()
+                                .windXMps(x, z, atmosphere.timeSeconds()),
+                            atmosphere.wind()
+                                .windZMps(x, z, atmosphere.timeSeconds())));
+                    if (winds.size() >= SyncedAtmosphere.MAX_WIND_SAMPLES) break;
+                }
+                if (winds.size() >= SyncedAtmosphere.MAX_WIND_SAMPLES) break;
+            }
+            if (winds.size() >= SyncedAtmosphere.MAX_WIND_SAMPLES) break;
+        }
+        return new SyncedAtmosphere(fronts, pools, pressures, winds);
     }
 
     private void clearClients() {
@@ -157,7 +288,9 @@ public final class ServerWeatherRuntime {
             MessageWeatherSync.CLEAR,
             world.provider.dimensionId,
             0.0F,
-            new ArrayList<SyncedStorm>());
+            new ArrayList<SyncedStorm>(),
+            SyncedAtmosphere.empty(),
+            new ArrayList<SyncedLightning>());
         for (EntityPlayer player : world.playerEntities) {
             if (player instanceof EntityPlayerMP) {
                 CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
@@ -198,6 +331,10 @@ public final class ServerWeatherRuntime {
         return simulation;
     }
 
+    public AtmosphericRuntime atmosphere() {
+        return atmosphere;
+    }
+
     public boolean hasActiveWeather() {
         return !simulation.field()
             .isEmpty();
@@ -209,6 +346,19 @@ public final class ServerWeatherRuntime {
             .append("s storms=")
             .append(
                 simulation.field()
+                    .size())
+            .append(" fronts=")
+            .append(
+                atmosphere.derivedFronts()
+                    .fronts()
+                    .size()
+                    + atmosphere.explicitFronts()
+                        .fronts()
+                        .size())
+            .append(" pools=")
+            .append(
+                atmosphere.coldPools()
+                    .pools()
                     .size())
             .append(" climate=")
             .append(Config.climateMode())
@@ -224,6 +374,8 @@ public final class ServerWeatherRuntime {
             builder.append("\n  #")
                 .append(storm.id())
                 .append(" ")
+                .append(storm.mode())
+                .append(" ")
                 .append(Math.round(storm.x()))
                 .append(",")
                 .append(Math.round(storm.z()))
@@ -231,6 +383,8 @@ public final class ServerWeatherRuntime {
                 .append(Math.round(storm.radiusMeters()))
                 .append(" i=")
                 .append(Math.round(storm.intensity() * 100.0D) / 100.0D)
+                .append(" hail=")
+                .append(Math.round(storm.hailIntensity() * 100.0D) / 100.0D)
                 .append(" ")
                 .append(storm.precipitationType())
                 .append(" ")
@@ -254,18 +408,29 @@ public final class ServerWeatherRuntime {
     }
 
     public PrecipitationType precipitationTypeAt(double x, double z) {
-        // Per-column type: a storm centre may be in a warm biome while its cold-biome edge still snows.
         return PrecipitationType.fromTemperature(environment.temperatureAt(x, z, simulation.timeSeconds()));
     }
 
-    /** Saves the current snapshot. The NBT write is deferred to the normal MapStorage/world save. */
+    public float thunderStrengthAt(double x, double z) {
+        if (!Config.enableLightning) return 0.0F;
+        float max = 0.0F;
+        for (LightningStrike strike : simulation.lightningStrikes()) {
+            if (!strike.isVisibleAt(simulation.timeSeconds())) continue;
+            double dx = strike.x - x;
+            double dz = strike.z - z;
+            if (dx * dx + dz * dz <= 768.0D * 768.0D) max = Math.max(max, (float) strike.power);
+        }
+        return max;
+    }
+
     /** Debug/test helper: create an immediately visible storm at a position. */
     public Storm spawnTestStorm(StormMode mode, double x, double z) {
-        return simulation.spawnMatureStorm(mode, x, z);
+        return atmosphere.spawnMatureStorm(mode, x, z);
     }
 
     public void clearWeather() {
-        simulation.clear();
+        atmosphere.simulation()
+            .clear();
         clearClients();
         apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
     }

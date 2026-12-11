@@ -7,7 +7,7 @@ There are currently **two layers of configuration**:
 
 1. **Forge config** in `Config.java` — real user-facing settings written to `config/fuzziweatherplus.cfg`. This now
    includes the simulation categories (`weather.frequency`, `weather.lifecycle`, `weather.size`,
-   `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, and
+   `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, and
    `weather.profile.single_cell`).
 2. **SimulationConfig builder** — the typed object those values map into, also used directly by the headless tests
    and trace lab. The defaults are the same as the Forge defaults.
@@ -33,7 +33,7 @@ Source files:
 
 ## 1. Live Forge config knobs
 
-These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest` and `weather.profile.single_cell` sections.
+These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe` and `weather.profile.single_cell` sections.
 
 | Config name | Default | What it actually does | Safe range / notes |
 |---|---:|---|---|
@@ -48,6 +48,8 @@ These are in the `weather` / `debug` categories today, including the nested `wea
 | `Global Writer Radius` | `8192` | Radius used for an unpositioned writer such as `/weather`; intentionally large so the projection covers the loaded area. | 512–30,000 blocks. |
 | `Debug Logging` | `false` | Logs bridge/projection/compatibility decisions. | Boolean; diagnostic only. |
 | `Show Storm Outlines` | `false` | Draws a teal ring around every synced production storm. | Boolean; diagnostic only. |
+| `Enable Lightning` | `true` | Server-authoritative lightning flashes and thunder. Lightning is presentation/truth only; it does not start fires or create vanilla lightning damage by default. | Boolean. |
+| `Enable Hail` | `true` | Renders cosmetic hail inside strong updraft cores. Hail does not damage blocks or entities by default. | Boolean. |
 
 ### What is still code-only
 
@@ -58,8 +60,8 @@ These are not Forge config yet:
 - merge strength boost and phase policy;
 - precipitation/truth thresholds;
 - event-log cap;
-- thunder/lightning state (not modeled yet);
-- client sync/render path (not wired yet); server NBT persistence is wired.
+- lightning cadence and hail sizing;
+- synoptic NBT persistence for fronts, pressure and moisture; storm NBT persistence is wired.
 
 They are listed in section 6 so they do not hide.
 
@@ -111,8 +113,9 @@ Live under `weather.frequency` / `weather.interest`, mapped to `SimulationConfig
 
 The spawner still uses a seeded cadence around an observer; it is not yet a full environmental opportunity model.
 It does now ask the environment for a preferred storm mode, and a `ConvectiveStormEnvironment` can choose
-`SINGLE_CELL`, `MULTICELL`, or `SUPERCELL` from CAPE/bulk shear. In `SIMPLE` climate mode it always falls back to
-`SINGLE_CELL`. The mode affects the profile envelope; the rotation/hook/mesocyclone visuals are still pending.
+`SINGLE_CELL`, `MULTICELL`, `SQUALL_LINE`, or `SUPERCELL` from CAPE/bulk shear and resolved front/outflow lift.
+`SQUALL_LINE` uses an anisotropic field footprint and orients across the wind. In `SIMPLE` climate mode it always
+falls back to `SINGLE_CELL`. Rotation, hook echoes and mesocyclone visuals remain pending.
 
 ---
 

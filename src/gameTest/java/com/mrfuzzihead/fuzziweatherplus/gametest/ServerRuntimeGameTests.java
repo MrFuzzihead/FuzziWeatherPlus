@@ -24,15 +24,26 @@ public final class ServerRuntimeGameTests {
     public static int[] run(WorldServer world) {
         int[] totals = new int[] { 0, 0 };
         ServerWeatherRuntime runtime = new ServerWeatherRuntime(world);
+        check(
+            "server runtime seeds derived fronts from its synoptic air masses",
+            runtime.atmosphere()
+                .derivedFronts()
+                .fronts()
+                .size() > 0,
+            totals);
+        check(
+            "server runtime seeds pressure systems for the visible atmosphere",
+            runtime.atmosphere()
+                .pressureSystems()
+                .systems()
+                .size() >= 2,
+            totals);
         double beforeOutflow = runtime.climateAt(0.0D, 0.0D).temperatureCelsius;
-        runtime.simulation()
-            .spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+        runtime.spawnTestStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
         check(
             "server runtime shares storm outflow with its climate provider",
             runtime.climateAt(0.0D, 0.0D).temperatureCelsius < beforeOutflow - 1.0D,
             totals);
-        runtime.simulation()
-            .tickSeconds(400.0D);
         runtime.tick(Arrays.asList(new WeatherObserver(0.0D, 0.0D)));
 
         check(
@@ -43,9 +54,13 @@ public final class ServerRuntimeGameTests {
         check("server runtime sets a positive global rain strength", world.rainingStrength > 0.0F, totals);
         check("server runtime exposes a local field sample", runtime.intensityAt(0.0D, 0.0D) > 0.0F, totals);
         check(
-            "server runtime status reports the climate mode",
+            "server runtime status reports the climate mode and synoptic field counts",
             runtime.status()
-                .contains("climate=SIMULATION"),
+                .contains("climate=SIMULATION")
+                && runtime.status()
+                    .contains("fronts=")
+                && runtime.status()
+                    .contains("pools="),
             totals);
 
         long tickStart = System.nanoTime();

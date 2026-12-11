@@ -10,6 +10,8 @@ import org.junit.Test;
 
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 public class ClientWeatherStateTest {
@@ -104,6 +106,34 @@ public class ClientWeatherStateTest {
                 Collections.singletonList(new SyncedStorm(1L, 0.0D, 0.0D, 400.0D, 0.8F, PrecipitationType.SNOW))));
 
         assertEquals(PrecipitationType.SNOW, ClientWeatherState.typeAt(0, 0.0D, 0.0D));
+        ClientWeatherState.clear();
+    }
+
+    @Test
+    public void atmosphereAndLightningSyncIntoTheClient() {
+        ClientWeatherState.clear();
+        SyncedAtmosphere atmosphere = new SyncedAtmosphere(
+            Collections
+                .singletonList(new SyncedAtmosphere.Front(1L, 0.0D, 0.0D, 1.0D, 0.0D, 40.0D, 200.0D, 0.7D, true)),
+            Collections.<SyncedAtmosphere.ColdPool>emptyList(),
+            Collections.<SyncedAtmosphere.Pressure>emptyList(),
+            Collections.singletonList(new SyncedAtmosphere.Wind(1L, 0.0D, 0.0D, 8.0D, 2.0D)));
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                0,
+                0.55F,
+                Collections.singletonList(new SyncedStorm(1L, 0.0D, 0.0D, 400.0D, 0.8F)),
+                atmosphere,
+                Collections.singletonList(new SyncedLightning(1L, 0.0D, 0.0D, 0.8D, 12.0D))));
+
+        assertTrue(ClientWeatherState.atmosphere().fronts.size() == 1);
+        assertTrue(ClientWeatherState.nearestWind(0.0D, 0.0D).windXMps > 7.0D);
+        assertTrue(ClientWeatherState.lightningFlash() > 0.0F);
+        assertTrue(ClientWeatherState.thunderStrengthAt(0) > 0.0F);
+
+        for (int i = 0; i < 30; i++) ClientWeatherState.tick();
+        assertTrue(ClientWeatherState.lightningFlash() < 0.01F);
         ClientWeatherState.clear();
     }
 

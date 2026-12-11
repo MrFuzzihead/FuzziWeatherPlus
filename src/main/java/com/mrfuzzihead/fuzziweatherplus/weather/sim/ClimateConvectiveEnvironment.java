@@ -96,7 +96,8 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     public StormMode preferredStormMode(double x, double z, double timeSeconds) {
         if (mode == ClimateMode.SIMPLE) return StormMode.SINGLE_CELL;
         ConvectiveDiagnostics diagnostics = diagnosticsAt(x, z, timeSeconds);
-        return StormModeSelector.select(diagnostics.capeJPerKg, diagnostics.bulkShearMps, tuning);
+        return StormModeSelector
+            .select(diagnostics.capeJPerKg, diagnostics.bulkShearMps, delegate.frontLiftAt(x, z, timeSeconds), tuning);
     }
 
     public ClimateSample climateAt(double x, double z) {

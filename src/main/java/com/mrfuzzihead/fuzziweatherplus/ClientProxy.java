@@ -72,7 +72,7 @@ public class ClientProxy extends CommonProxy {
 
     @Override
     public float getSimulatedWeatherThunderStrengthAt(World world, double x, double z) {
-        return 0.0F;
+        return world == null ? 0.0F : ClientWeatherState.thunderStrengthAt(world.provider.dimensionId);
     }
 
     @Override

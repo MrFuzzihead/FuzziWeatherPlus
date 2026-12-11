@@ -1,7 +1,8 @@
 # Weather runtime prototype 2
 
-Status: headless interest/projection/snapshot slice plus a gated `WorldServer` adapter, NBT persistence, compact
-client shape sync, and a first production-facing rain renderer. Visual/type/atmosphere polish is still absent.
+Status: M3 player-visible slice. The gated `WorldServer` adapter now drives the M2 `AtmosphericRuntime`, persists
+storm state, and synchronizes a bounded atmosphere/lightning payload. The client presents fronts, gust fronts,
+wind-slanted precipitation, cloud/fog cues, hail, and lightning. Tornado/rotation work remains deferred.
 
 Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side contracts that production weather needs:
 
@@ -20,13 +21,15 @@ Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side con
 | `TruthSnapshot` | global rain/thunder result and dominant storm |
 | `WeatherSnapshot` | per-dimension save state: time, next id, spawn timer, spawn RNG, storms |
 | `StormSnapshot` | complete storm state for resume |
-| `ServerWeatherRuntime` | one `WorldServer`/dimension adapter; ticks the simulation, projects truth, applies vanilla flags |
+| `ServerWeatherRuntime` | one `WorldServer`/dimension adapter; drives `AtmosphericRuntime`, projects truth, applies vanilla flags |
+| `AtmosphericRuntime` | one clock for air masses, fronts, pressure, moisture, layered wind, cold pools and storms |
 | `WorldClimateSource` / `ClimateStormEnvironment` | MC biome/elevation source; pure climate provider adapter |
 | `WeatherRuntimeManager` | owns one runtime per dimension, gated by `Enable Simulation Runtime`, exposes the field to `WeatherTruth` |
 | `WeatherSavedData` | versioned NBT persistence for one dimension's `WeatherSnapshot` |
-| `MessageWeatherSync` | compact S2C storm-shape snapshot (dimension, core fraction, storm id/position/radius/intensity/type) |
-| `ClientWeatherState` / `SyncedWeatherField` | client-thread mirror and smooth field sampling |
-| `WeatherRenderer` | first production-facing rain-column renderer fed by the synced field |
+| `SyncedAtmosphere` / `SyncedStorm` / `SyncedLightning` | bounded client-visible atmosphere, storm and strike state |
+| `MessageWeatherSync` | compact S2C storm + atmosphere + lightning snapshot |
+| `ClientWeatherState` / `SyncedWeatherField` | client-thread mirror, interpolation and smooth field sampling |
+| `WeatherRenderer` | rain/snow, wind slant, fronts, gust fronts, cloud deck, fog, hail and lightning presentation |
 
 ## Interest management
 
@@ -59,7 +62,7 @@ budget.
 - `ANY_ACTIVE_NEAR_OBSERVER`: samples each observer, uses the maximum intensity and the dominant storm; no
   observers means dry.
 - `ANY_ACTIVE_SYSTEM`: reports any active storm in the field, even with no observers.
-- `thundering` is represented but remains false until the storm model has explicit lightning/thunder state.
+- `thundering` is projected from recent server-owned lightning strikes near an observer.
 - No smoothing or ramp is applied yet; that belongs to the adapter/projection cache.
 - `ServerWeatherRuntime` applies the projection to `WorldInfo` rain/thunder state under
   `WeatherWriteBridge.beginInternal()`.
@@ -73,10 +76,10 @@ budget.
 
 ## Client sync and rendering
 
-`ServerWeatherRuntime` sends a `MessageWeatherSync` every 10 ticks (2 Hz) to players in its dimension. The packet is
-small and contains only the client-relevant shape: dimension, core fraction, and each storm's id, x/z, radius,
-intensity and centre precipitation type. It is not a full simulation snapshot. The type in the packet is diagnostic;
-client truth and rendering use the local column biome temperature.
+`ServerWeatherRuntime` sends a `MessageWeatherSync` every 10 ticks (2 Hz) to players in its dimension. The packet
+contains the client-relevant storm shape (id, position, radius, intensity, type, mode, hail, elongation and
+orientation), plus bounded lists of fronts, cold pools, pressure systems, wind samples and recent lightning. It does
+not contain the moisture grid or the full simulation state.
 
 The server selects rain or snow from the climate sample; the client uses the synced storm type. The old local
 per-column biome-temperature classification is no longer the production client path. The server runtime and client renderer therefore use the temperature at the sampled column, not the
@@ -84,15 +87,15 @@ storm’s dead centre. A storm can snow on a cold edge and rain on a warm edge. 
 diagnostics, but is no longer the sole truth source. The client renderer uses separate rain and snow textures (snow
 uses a camera-facing billboard); there is still no separate snow microphysics or snowflake particle model.
 
-`ClientWeatherState` applies packets on the client thread. It keeps current/target shapes and interpolates
-position/radius/intensity over the 10-tick sync window. New storms fade in from zero intensity; removed storms fade
-out. `SyncedWeatherField` mirrors the server core/fade math for local sampling. `WeatherRenderer` draws cheap crossed
-rain quads around the player where that field is wet. Vanilla rain cancellation already goes through
-`WeatherTruth.isActive`, which now includes the client production field.
+`ClientWeatherState` applies packets on the client thread. It keeps current/target shapes and interpolates storm
+position/radius/intensity and the atmosphere lists over the 10-tick sync window. New storms fade in from zero
+intensity; removed storms fade out. `SyncedWeatherField` mirrors the server core/fade math, including the anisotropic
+squall-line footprint and hail field. `WeatherRenderer` draws rain/snow with wind slant, fronts, gust-front rings, a
+storm cloud deck, localized fog, hail, and a lightning flash. Thunder uses the client presentation path.
 
-Limits: no delta compression, no snow-specific particles, no splash particles, no sound/fog, and no wind slant yet.
-Vanilla water-splash particles and rain audio are cancelled while the player is in a local snow column.
-Interpolation is a fixed 10-tick window matching the current 2 Hz sync; packet loss still causes visible catch-up.
+Limits: no delta compression, no snow-specific particle model, no splash particles, and no tornado/rotation. Hail is
+cosmetic. Interpolation is a fixed 10-tick window matching the current 2 Hz sync; packet loss still causes visible
+catch-up.
 
 ## Persistence
 
@@ -144,10 +147,12 @@ knob. Existing config files retain their previous value; reset the config to ado
   benchmark.
 - `WeatherSavedDataTest`: NBT round-trip, unknown version, empty compound fallback and precipitation type.
 - `PrecipitationTypeTest`: cold biome temperature spawns snow, warm spawns rain.
-- `MessageWeatherSyncTest`: codec round-trip, empty snapshot, clear packet.
-- `ClientWeatherStateTest`: client mirror activation, local field, dimension filtering, clear, interpolation and
-  fade-out.
-- `SyncedWeatherFieldTest`: client shape math, overlap maximum and clear.
+- `MessageWeatherSyncTest`: codec round-trip for storms, modes, hail, atmosphere fields and lightning.
+- `ClientWeatherStateTest`: client mirror activation, atmosphere/wind sync, lightning flash decay, dimension
+  filtering, clear, interpolation and fade-out.
+- `SyncedWeatherFieldTest`: client shape math, squall-line anisotropy, hail, overlap maximum and clear.
+- `StormSevereWeatherTest`: squall-line orientation, hail and deterministic lightning.
+- `ServerRuntimeGameTests`: synoptic seeding, fronts/pressure, truth projection, persistence and bounded runtime ticks.
 
 Run:
 
@@ -159,11 +164,11 @@ Run:
 
 - Real `WorldServer`/player integration and the existing `WeatherTruth` bridge sharing one field.
 - NBT serialization, corrupt-data recovery and migration.
-- Smoothing/ramping of `rainingStrength`, thunder state, and client sync.
+- Smoothing/ramping of `rainingStrength` and thunder state.
 - Interest radius/count tuning against a real GTNH player load.
 - Severe offscreen policy and no-pop despawn/fade.
 
 ## Next
 
-Extend the game test to two real players/two storms and a full world restart, add explicit humidity and front/cold-pool
-climate input, then move on to splash/fog/sound, storm modes and production polish.
+M3 is complete when the manual visual pass confirms the front approach, wind shift, line organization, lightning,
+hail and fog cues. M4 is the supercell/rotation/tornado milestone.

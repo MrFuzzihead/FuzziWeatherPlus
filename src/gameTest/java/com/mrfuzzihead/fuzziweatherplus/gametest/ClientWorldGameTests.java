@@ -8,7 +8,11 @@ import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
 
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -50,6 +54,8 @@ public final class ClientWorldGameTests {
     private static int activeTicks;
     private static int dryTicks;
     private static boolean checksRun;
+    private static boolean productionPhase;
+    private static int productionTicks;
     private static int[] totals;
 
     private ClientWorldGameTests() {}
@@ -118,6 +124,43 @@ public final class ClientWorldGameTests {
         if (++dryTicks < DRY_TIMEOUT_TICKS && ClientDebugWeather.isActive(mc.theWorld)) return null;
 
         check("debug blob cleared on the client after stop", !ClientDebugWeather.isActive(mc.theWorld), totals);
+
+        if (!productionPhase) {
+            productionPhase = true;
+            ServerDriver.requestProduction = true;
+            productionTicks = 0;
+            return null;
+        }
+
+        productionTicks++;
+        if (productionTicks < 50) return null;
+        if (!ClientWeatherState.hasAtmosphere()) {
+            if (productionTicks > ACTIVATION_TIMEOUT_TICKS) {
+                check("production atmosphere synced to the client", false, totals);
+                return totals;
+            }
+            return null;
+        }
+
+        check("production atmosphere exposes synced fronts", !ClientWeatherState.atmosphere().fronts.isEmpty(), totals);
+        if (!ClientWeatherState.isActive(mc.theWorld)) {
+            if (productionTicks > ACTIVATION_TIMEOUT_TICKS) {
+                check("production storm synced to the client", false, totals);
+                return totals;
+            }
+            return null;
+        }
+
+        check("production storm synced to the client", true, totals);
+        check(
+            "production field is precipitating at the player",
+            ClientWeatherState.intensityAt(mc.theWorld, mc.thePlayer.posX, mc.thePlayer.posZ) > 0.05F,
+            totals);
+        check(
+            "production atmosphere exposes synced cold pools",
+            !ClientWeatherState.atmosphere().coldPools.isEmpty(),
+            totals);
+        ServerDriver.requestClear = true;
         return totals;
     }
 
@@ -134,6 +177,10 @@ public final class ClientWorldGameTests {
     /** Runs on the integrated server thread. */
     public static final class ServerDriver {
 
+        private static boolean requestProduction;
+        private static boolean requestClear;
+        private static boolean productionStarted;
+
         public ServerDriver() {}
 
         @SubscribeEvent
@@ -145,8 +192,8 @@ public final class ClientWorldGameTests {
             WorldServer world = server.worldServerForDimension(0);
             if (world == null) return;
 
-            if (!debugStarted) {
-                if (startedOnce || world.playerEntities.isEmpty()) return;
+            if (!debugStarted && !startedOnce) {
+                if (world.playerEntities.isEmpty()) return;
                 EntityPlayer player = world.playerEntities.get(0);
                 DebugWeather.start(world, player.posX, player.posZ, 64.0D, 1.0F, false);
                 debugStarted = true;
@@ -156,7 +203,7 @@ public final class ClientWorldGameTests {
                 return;
             }
 
-            if (stopRequested || world.getTotalWorldTime() >= stopAtTick) {
+            if (debugStarted && (stopRequested || world.getTotalWorldTime() >= stopAtTick)) {
                 System.out.println(
                     "[FWP-GAMETEST] info server debug stop at tick " + world.getTotalWorldTime()
                         + " requested="
@@ -164,6 +211,21 @@ public final class ClientWorldGameTests {
                 DebugWeather.stop(world);
                 debugStarted = false;
                 stopRequested = false;
+            }
+
+            if (requestProduction && !productionStarted && !world.playerEntities.isEmpty()) {
+                ServerWeatherRuntime runtime = WeatherRuntimeManager.ensureRuntime(world);
+                if (runtime != null) {
+                    EntityPlayer player = world.playerEntities.get(0);
+                    runtime.spawnTestStorm(StormMode.SINGLE_CELL, player.posX, player.posZ);
+                    productionStarted = true;
+                    requestProduction = false;
+                }
+            }
+            if (requestClear) {
+                requestClear = false;
+                ServerWeatherRuntime runtime = WeatherRuntimeManager.runtime(world);
+                if (runtime != null) runtime.clearWeather();
             }
         }
     }

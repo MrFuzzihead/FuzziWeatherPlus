@@ -102,9 +102,7 @@ public final class WeatherField {
         double radius = storm.radiusMeters();
         if (radius <= 0.0D) return 0.0D;
 
-        double dx = x - storm.x();
-        double dz = z - storm.z();
-        double distance = Math.sqrt(dx * dx + dz * dz);
+        double distance = storm.distanceTo(x, z);
         if (distance >= radius) return 0.0D;
 
         double coreRadius = radius * coreFraction;

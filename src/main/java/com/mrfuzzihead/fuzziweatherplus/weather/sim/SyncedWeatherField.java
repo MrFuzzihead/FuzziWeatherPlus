@@ -35,9 +35,7 @@ public final class SyncedWeatherField {
     public double intensityAt(double x, double z) {
         double max = 0.0D;
         for (SyncedStorm storm : storms) {
-            double dx = x - storm.x;
-            double dz = z - storm.z;
-            double distance = Math.sqrt(dx * dx + dz * dz);
+            double distance = storm.distanceTo(x, z);
             if (distance >= storm.radius || storm.radius <= 0.0D) continue;
 
             double coreRadius = storm.radius * coreFraction;
@@ -49,6 +47,15 @@ public final class SyncedWeatherField {
                 influence = storm.intensity * t * t * (3.0D - 2.0D * t);
             }
             if (influence > max) max = influence;
+        }
+        return max;
+    }
+
+    public double hailAt(double x, double z) {
+        double max = 0.0D;
+        for (SyncedStorm storm : storms) {
+            double influence = influenceAt(storm, x, z);
+            if (influence > 0.0D) max = Math.max(max, influence * storm.hail);
         }
         return max;
     }
@@ -71,9 +78,7 @@ public final class SyncedWeatherField {
     }
 
     private double influenceAt(SyncedStorm storm, double x, double z) {
-        double dx = x - storm.x;
-        double dz = z - storm.z;
-        double distance = Math.sqrt(dx * dx + dz * dz);
+        double distance = storm.distanceTo(x, z);
         if (distance >= storm.radius || storm.radius <= 0.0D) return 0.0D;
         double coreRadius = storm.radius * coreFraction;
         if (distance <= coreRadius) return storm.intensity;
