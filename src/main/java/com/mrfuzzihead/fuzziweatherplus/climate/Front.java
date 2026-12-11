@@ -1,8 +1,9 @@
 package com.mrfuzzihead.fuzziweatherplus.climate;
 
 /**
- * A moving, straight frontal boundary with a cold side and a warm side. This is a deliberately small first
- * representation: a line, a transition width, and temperature/humidity/pressure offsets.
+ * A moving straight frontal boundary with a cold side and a warm side. The default is an infinite line; a finite
+ * half-length can be supplied for segmented or polyline fronts. Width and temperature/humidity/pressure offsets
+ * remain the core anomaly representation.
  */
 public final class Front {
 
@@ -16,6 +17,7 @@ public final class Front {
     private final double decayPerSecond;
     private final double lifetimeSeconds;
     private final FrontKind kind;
+    private final double halfLengthMeters;
 
     private double strength;
     private double ageSeconds;
@@ -114,7 +116,31 @@ public final class Front {
         double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
         double coldPressureOffsetHpa, double velocityXMps, double velocityZMps, double strength, double decayPerSecond,
         double lifetimeSeconds, FrontKind kind) {
+        this(
+            x,
+            z,
+            directionX,
+            directionZ,
+            widthMeters,
+            warmTemperatureOffsetCelsius,
+            coldTemperatureOffsetCelsius,
+            coldHumidityOffset,
+            coldPressureOffsetHpa,
+            velocityXMps,
+            velocityZMps,
+            strength,
+            decayPerSecond,
+            lifetimeSeconds,
+            kind,
+            Double.POSITIVE_INFINITY);
+    }
+
+    public Front(double x, double z, double directionX, double directionZ, double widthMeters,
+        double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
+        double coldPressureOffsetHpa, double velocityXMps, double velocityZMps, double strength, double decayPerSecond,
+        double lifetimeSeconds, FrontKind kind, double halfLengthMeters) {
         if (widthMeters <= 0.0D) throw new IllegalArgumentException("widthMeters must be positive");
+        if (!(halfLengthMeters > 0.0D)) throw new IllegalArgumentException("halfLengthMeters must be positive");
         double length = Math.sqrt(directionX * directionX + directionZ * directionZ);
         if (length < 1.0E-9D) throw new IllegalArgumentException("front direction must be non-zero");
         this.x = x;
@@ -132,6 +158,7 @@ public final class Front {
         this.decayPerSecond = Math.max(0.0D, decayPerSecond);
         this.lifetimeSeconds = lifetimeSeconds <= 0.0D ? Double.POSITIVE_INFINITY : lifetimeSeconds;
         this.kind = kind == null ? FrontKind.COLD : kind;
+        this.halfLengthMeters = halfLengthMeters;
     }
 
     public void advance(double seconds) {
@@ -157,6 +184,10 @@ public final class Front {
     }
 
     public FrontSample sample(double sampleX, double sampleZ) {
+        if (Double.isFinite(halfLengthMeters)) {
+            double alongTrack = (sampleX - x) * directionX + (sampleZ - z) * directionZ;
+            if (Math.abs(alongTrack) > halfLengthMeters) return FrontSample.NONE;
+        }
         double normalX = -directionZ;
         double normalZ = directionX;
         double signedDistance = (sampleX - x) * normalX + (sampleZ - z) * normalZ;
@@ -203,6 +234,10 @@ public final class Front {
 
     public FrontKind kind() {
         return kind;
+    }
+
+    public double halfLengthMeters() {
+        return halfLengthMeters;
     }
 
     public double ageSeconds() {

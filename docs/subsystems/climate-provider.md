@@ -45,6 +45,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `AirMassFrontField` | derives straight fronts from nearby cold/warm air masses, with distance-based strength |
 | `ColdPool` / `ColdPoolField` | storm-scale cold-pool anomaly; strongest pool wins and can be shared with `ClimateProvider` as storm outflow |
 | `ColdPoolFrontSource` | narrow gust-front anomaly at each cold-pool edge, optionally combined with other fronts |
+| `PolylineFrontSource` | finite-segment front chain and circular-arc factory for curved boundaries |
 | `CompositeFrontSource` | additive composition of independent front sources |
 | `Front` lifecycle | strength, age, decay, expiry, kind and occlusion merge; `FrontField` removes dead fronts |
 | `Instability` | normalized warmth/moisture/low-pressure/lift proxy and a CAPE-like display value |
@@ -184,8 +185,8 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 - Air masses/fronts/pressure systems are not yet wired into the Minecraft adapter or client sync.
 - `MoistureGrid` is a transport prototype (semi-Lagrangian, normalized humidity), not a Kessler/cloud microphysics
   model, and is not yet wired into the runtime.
-- The front field and `ColdPoolFrontSource` are pure core only; they are not yet wired into the Minecraft adapter or
-  client sync. The pure `StormClimateRuntime` assembles them with a shared cold-pool field for headless tests.
+- The front field, `ColdPoolFrontSource` and `PolylineFrontSource` are pure core only; they are not yet wired into the
+  Minecraft adapter or client sync. The pure `StormClimateRuntime` assembles the cold-pool parts for headless tests.
 - CAPE/CIN/shear and CAPE/shear storm-mode selection exist in pure core; buoyancy uses virtual temperature and a
   configurable entrainment rate, but the Minecraft adapter still uses the climate-instability path and has not been
   switched to `ConvectiveStormEnvironment`.
@@ -199,7 +200,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 
 - `ClimateProviderTest` — baseline, elevation lapse, diurnal cycle, season phases/offset and clamping.
 - `HumidityTest` — saturation/vapour pressure, mixing ratio and sample fields.
-- `FrontTest` / `ClimateFrontTest` — frontal transition, movement, additive anomalies and climate integration.
+- `FrontTest` / `ClimateFrontTest` / `PolylineFrontSourceTest` — frontal transition, finite endpoints, movement, additive anomalies, climate integration and arc segments.
 - `AirMassTest` / `PressureFieldTest` — air-mass offsets, strongest-region selection, pressure signs, motion and combination.
 - `JetStreamWindSourceTest` — jet-core speed and cross-stream falloff.
 - `PressureWindSourceTest` — perpendicular geostrophic wind, high/low sign flip and speed cap.

@@ -1802,6 +1802,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D70 | Strong non-owning outflow also caps the affected storm's remaining lifetime; threshold/duration are in `ClimateTuning.Storm` | Implemented (prototype) |
 | D71 | Outflow cutoff is directional: upwind pools have full weight, downwind pools zero, side-on pools half | Implemented (prototype) |
 | D72 | `StormEnvironment.frontLiftAt` exposes frontal/outflow lift; automatic spawning selects the highest-lift roomy candidate instead of the first candidate | Implemented (prototype) |
+| D73 | `Front` supports finite half-lengths; `PolylineFrontSource` builds finite-segment chains and circular arcs for curved front geometry | Implemented (prototype) |
 
 ---
 

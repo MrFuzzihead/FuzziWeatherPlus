@@ -71,7 +71,8 @@ public final class FrontField implements FrontSource {
                         Math.max(first.strength(), second.strength()),
                         0.0D,
                         Math.min(first.lifetimeSeconds(), second.lifetimeSeconds()),
-                        FrontKind.OCCLUDED);
+                        FrontKind.OCCLUDED,
+                        Math.min(first.halfLengthMeters(), second.halfLengthMeters()));
                     fronts.remove(second);
                     fronts.remove(first);
                     fronts.add(occluded);
