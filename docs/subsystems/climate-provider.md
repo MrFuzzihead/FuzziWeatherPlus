@@ -29,6 +29,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `ClimateSample` | immutable point sample in Celsius + humidity + elevation |
 | `ClimateConfig` | physical mapping, lapse rate, diurnal/season amplitudes |
 | `SeasonClock` / `SeasonService` | pure game-time → day/year/season phase and seasonal temperature/humidity offsets |
+| `BoundaryLayer` / `BoundaryLayerSample` | optional surface heating, friction, humidity mixing and elevation exposure |
 | `ClimateProvider` | combines source + config + season clock into a sample |
 | `WindSource` | future wind/jet-stream seam |
 | `SinusoidalWindSource` | temporary wind implementation retained from the prototype |
@@ -198,7 +199,8 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 
 ## Tests
 
-- `ClimateProviderTest` — baseline, elevation lapse, diurnal cycle, season phases/offset and clamping.
+- `ClimateProviderTest` / `ClimateProviderBoundaryLayerTest` — baseline, elevation lapse, diurnal cycle, season phases/offset, clamping and optional boundary-layer adjustment.
+- `BoundaryLayerTest` — day heating, night cooling, friction, elevation exposure and drying.
 - `HumidityTest` — saturation/vapour pressure, mixing ratio and sample fields.
 - `FrontTest` / `ClimateFrontTest` / `PolylineFrontSourceTest` — frontal transition, finite endpoints, movement, additive anomalies, climate integration and arc segments.
 - `AirMassTest` / `PressureFieldTest` — air-mass offsets, strongest-region selection, pressure signs, motion and combination.

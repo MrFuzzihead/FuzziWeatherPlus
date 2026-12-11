@@ -14,7 +14,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | A4 | todo | Cap/CIN suppresses initiation (S6, S7) | — | No cap. |
 | A5 | simplified | Lift mechanisms/fronts/drylines (S5, S7) | `StormEnvironment.frontLiftAt`, `WeatherSimulation.trySpawn` | Frontal/gust-front lift is scored when selecting a spawn candidate; drylines and full convergence geometry are absent. |
 | A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment`, `JetStreamWindSource`, `PressureWindSource`, `PressureJetWindSource` | Surface/point wind, jet band, geostrophic pressure wind and a low-pressure jet coupling; no shear/hodograph. |
-| A7 | simplified | Diurnal cycle (S6) | `ClimateProvider` | Diurnal temperature curve; no full boundary-layer evolution. |
+| A7 | simplified | Diurnal cycle (S6) | `ClimateProvider`, `BoundaryLayer` | Diurnal temperature curve plus optional daytime mixing/nighttime cooling, friction and elevation exposure; no full vertical boundary-layer evolution. |
 | A8 | simplified | Air masses/boundaries (S5) | `Front`/`AirMassField`/`AirMassFrontField`, `ColdPool`, `PolylineFrontSource` | Pure derived fronts with proximity strength, decay, geometric occlusion, finite/arc segments and finite air-mass chords; no full frontogenesis solver. |
 | A9 | todo | DESIGN: grid/vertical layers/wind storage | — | Prototype uses storm objects, not a grid. |
 | B1 | simplified | Initiation needs moisture + instability + lift (S5) | `WeatherSimulation.maybeSpawn`, `trySpawn` | Seeded timer + moisture + environment instability; candidates are biased toward frontal/outflow lift. |

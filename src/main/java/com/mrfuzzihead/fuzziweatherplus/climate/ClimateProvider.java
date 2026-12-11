@@ -5,8 +5,8 @@ package com.mrfuzzihead.fuzziweatherplus.climate;
  *
  * <p>
  * {@link ClimateMode#SIMPLE} keeps the original Phase 1 behavior. {@link ClimateMode#SIMULATION} adds fronts,
- * air masses, pressure systems, a moving humidity source and the derived humidity/instability fields. The mode is
- * a pure-core switch; the Minecraft config will map to it later.
+ * air masses, pressure systems, a moving humidity source and the derived humidity/instability fields. An optional
+ * {@link BoundaryLayer} applies surface heating, friction and elevation exposure after those anomalies.
  * </p>
  */
 public final class ClimateProvider {
@@ -22,6 +22,7 @@ public final class ClimateProvider {
     private final HumiditySource humiditySource;
     private final AirMassSource stormOutflowSource;
     private final ClimateMode mode;
+    private final BoundaryLayer boundaryLayer;
 
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock) {
         this(source, config, seasonClock, new SinusoidalWindSource());
@@ -84,6 +85,24 @@ public final class ClimateProvider {
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource,
         FrontSource frontSource, AirMassSource airMassSource, PressureSource pressureSource,
         HumiditySource humiditySource, ClimateMode mode, AirMassSource stormOutflowSource) {
+        this(
+            source,
+            config,
+            seasonClock,
+            windSource,
+            frontSource,
+            airMassSource,
+            pressureSource,
+            humiditySource,
+            mode,
+            stormOutflowSource,
+            BoundaryLayer.none());
+    }
+
+    public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource,
+        FrontSource frontSource, AirMassSource airMassSource, PressureSource pressureSource,
+        HumiditySource humiditySource, ClimateMode mode, AirMassSource stormOutflowSource,
+        BoundaryLayer boundaryLayer) {
         if (source == null) throw new IllegalArgumentException("source");
         if (config == null) throw new IllegalArgumentException("config");
         if (seasonClock == null) throw new IllegalArgumentException("seasonClock");
@@ -102,6 +121,7 @@ public final class ClimateProvider {
         this.pressureSource = pressureSource;
         this.humiditySource = humiditySource;
         this.stormOutflowSource = stormOutflowSource;
+        this.boundaryLayer = boundaryLayer == null ? BoundaryLayer.none() : boundaryLayer;
         this.mode = mode == null ? ClimateMode.SIMULATION : mode;
     }
 
@@ -136,6 +156,15 @@ public final class ClimateProvider {
                 + outflow.pressureOffsetHpa;
         }
 
+        double windX = windSource.windXMps(x, z, worldSeconds);
+        double windZ = windSource.windZMps(x, z, worldSeconds);
+        BoundaryLayerSample boundary = boundaryLayer
+            .sample(temperature, humidity, windX, windZ, dayFraction(worldTimeTicks), base.elevationMeters);
+        temperature = boundary.temperatureCelsius;
+        humidity = boundary.relativeHumidity;
+        windX = boundary.windXMps;
+        windZ = boundary.windZMps;
+
         double normalized = config.normalizedFromCelsius(temperature);
         return new ClimateSample(
             temperature,
@@ -144,8 +173,8 @@ public final class ClimateProvider {
             base.elevationMeters,
             Temperature.dewPointCelsius(temperature, humidity),
             pressure,
-            windSource.windXMps(x, z, worldSeconds),
-            windSource.windZMps(x, z, worldSeconds),
+            windX,
+            windZ,
             Humidity.vapourPressureHpa(temperature, humidity),
             Humidity.mixingRatioGPerKg(temperature, humidity, pressure),
             lift);
