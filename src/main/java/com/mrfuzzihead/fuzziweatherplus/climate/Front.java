@@ -2,8 +2,7 @@ package com.mrfuzzihead.fuzziweatherplus.climate;
 
 /**
  * A moving, straight frontal boundary with a cold side and a warm side. This is a deliberately small first
- * representation: a line, a transition width, and temperature/humidity/pressure offsets. It is not yet a full
- * air-mass model or a curved front.
+ * representation: a line, a transition width, and temperature/humidity/pressure offsets.
  */
 public final class Front {
 
@@ -16,6 +15,7 @@ public final class Front {
     private final double velocityZMps;
     private final double decayPerSecond;
     private final double lifetimeSeconds;
+    private final FrontKind kind;
 
     private double strength;
     private double ageSeconds;
@@ -40,7 +40,10 @@ public final class Front {
             coldPressureOffsetHpa,
             velocityXMps,
             velocityZMps,
-            1.0D);
+            1.0D,
+            0.0D,
+            Double.POSITIVE_INFINITY,
+            FrontKind.COLD);
     }
 
     public Front(double x, double z, double directionX, double directionZ, double widthMeters,
@@ -60,13 +63,57 @@ public final class Front {
             velocityZMps,
             strength,
             0.0D,
-            Double.POSITIVE_INFINITY);
+            Double.POSITIVE_INFINITY,
+            FrontKind.COLD);
+    }
+
+    public Front(double x, double z, double directionX, double directionZ, double widthMeters,
+        double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
+        double coldPressureOffsetHpa, double velocityXMps, double velocityZMps, double strength, FrontKind kind) {
+        this(
+            x,
+            z,
+            directionX,
+            directionZ,
+            widthMeters,
+            warmTemperatureOffsetCelsius,
+            coldTemperatureOffsetCelsius,
+            coldHumidityOffset,
+            coldPressureOffsetHpa,
+            velocityXMps,
+            velocityZMps,
+            strength,
+            0.0D,
+            Double.POSITIVE_INFINITY,
+            kind);
     }
 
     public Front(double x, double z, double directionX, double directionZ, double widthMeters,
         double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
         double coldPressureOffsetHpa, double velocityXMps, double velocityZMps, double strength, double decayPerSecond,
         double lifetimeSeconds) {
+        this(
+            x,
+            z,
+            directionX,
+            directionZ,
+            widthMeters,
+            warmTemperatureOffsetCelsius,
+            coldTemperatureOffsetCelsius,
+            coldHumidityOffset,
+            coldPressureOffsetHpa,
+            velocityXMps,
+            velocityZMps,
+            strength,
+            decayPerSecond,
+            lifetimeSeconds,
+            FrontKind.COLD);
+    }
+
+    public Front(double x, double z, double directionX, double directionZ, double widthMeters,
+        double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
+        double coldPressureOffsetHpa, double velocityXMps, double velocityZMps, double strength, double decayPerSecond,
+        double lifetimeSeconds, FrontKind kind) {
         if (widthMeters <= 0.0D) throw new IllegalArgumentException("widthMeters must be positive");
         double length = Math.sqrt(directionX * directionX + directionZ * directionZ);
         if (length < 1.0E-9D) throw new IllegalArgumentException("front direction must be non-zero");
@@ -84,6 +131,7 @@ public final class Front {
         this.strength = Math.max(0.0D, Math.min(1.0D, strength));
         this.decayPerSecond = Math.max(0.0D, decayPerSecond);
         this.lifetimeSeconds = lifetimeSeconds <= 0.0D ? Double.POSITIVE_INFINITY : lifetimeSeconds;
+        this.kind = kind == null ? FrontKind.COLD : kind;
     }
 
     public void advance(double seconds) {
@@ -152,12 +200,36 @@ public final class Front {
         return strength;
     }
 
+    public FrontKind kind() {
+        return kind;
+    }
+
     public double ageSeconds() {
         return ageSeconds;
     }
 
+    public double lifetimeSeconds() {
+        return lifetimeSeconds;
+    }
+
     public boolean isAlive() {
         return strength > 0.0D && ageSeconds < lifetimeSeconds;
+    }
+
+    public double warmTemperatureOffsetCelsius() {
+        return warmTemperatureOffsetCelsius;
+    }
+
+    public double coldTemperatureOffsetCelsius() {
+        return coldTemperatureOffsetCelsius;
+    }
+
+    public double coldHumidityOffset() {
+        return coldHumidityOffset;
+    }
+
+    public double coldPressureOffsetHpa() {
+        return coldPressureOffsetHpa;
     }
 
     private static double smoothstep(double value) {

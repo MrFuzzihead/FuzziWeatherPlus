@@ -31,6 +31,62 @@ public final class FrontField implements FrontSource {
         removeDead();
     }
 
+    /**
+     * Collapses intersecting cold/warm fronts into one occluded front. This is a geometric first approximation,
+     * not a full occlusion solver.
+     */
+    public void mergeCollidingFronts(double maxDistanceMeters) {
+        if (maxDistanceMeters <= 0.0D) return;
+        boolean merged;
+        do {
+            merged = false;
+            outer: for (int i = 0; i < fronts.size(); i++) {
+                Front first = fronts.get(i);
+                for (int j = i + 1; j < fronts.size(); j++) {
+                    Front second = fronts.get(j);
+                    if (first.kind() == second.kind()) continue;
+                    if (!isColdWarmPair(first.kind(), second.kind())) continue;
+                    double dx = first.x() - second.x();
+                    double dz = first.z() - second.z();
+                    if (dx * dx + dz * dz > maxDistanceMeters * maxDistanceMeters) continue;
+
+                    double directionX = first.directionX() + second.directionX();
+                    double directionZ = first.directionZ() + second.directionZ();
+                    if (Math.abs(directionX) + Math.abs(directionZ) < 1.0E-9D) {
+                        directionX = first.directionX();
+                        directionZ = first.directionZ();
+                    }
+                    Front occluded = new Front(
+                        (first.x() + second.x()) * 0.5D,
+                        (first.z() + second.z()) * 0.5D,
+                        directionX,
+                        directionZ,
+                        Math.max(first.widthMeters(), second.widthMeters()),
+                        Math.max(first.warmTemperatureOffsetCelsius(), second.warmTemperatureOffsetCelsius()),
+                        Math.min(first.coldTemperatureOffsetCelsius(), second.coldTemperatureOffsetCelsius()),
+                        Math.min(first.coldHumidityOffset(), second.coldHumidityOffset()),
+                        Math.max(first.coldPressureOffsetHpa(), second.coldPressureOffsetHpa()),
+                        (first.velocityXMps() + second.velocityXMps()) * 0.5D,
+                        (first.velocityZMps() + second.velocityZMps()) * 0.5D,
+                        Math.max(first.strength(), second.strength()),
+                        0.0D,
+                        Math.min(first.lifetimeSeconds(), second.lifetimeSeconds()),
+                        FrontKind.OCCLUDED);
+                    fronts.remove(second);
+                    fronts.remove(first);
+                    fronts.add(occluded);
+                    merged = true;
+                    break outer;
+                }
+            }
+        } while (merged);
+    }
+
+    private static boolean isColdWarmPair(FrontKind first, FrontKind second) {
+        return (first == FrontKind.COLD && second == FrontKind.WARM)
+            || (first == FrontKind.WARM && second == FrontKind.COLD);
+    }
+
     private void removeDead() {
         for (int i = fronts.size() - 1; i >= 0; i--) {
             if (!fronts.get(i)

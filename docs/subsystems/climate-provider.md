@@ -44,7 +44,7 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `LayeredWindSource` | blends a surface wind with a jet/upper wind |
 | `AirMassFrontField` | derives straight fronts from nearby cold/warm air masses, with distance-based strength |
 | `ColdPool` / `ColdPoolField` | storm-scale cold-pool anomaly; strongest pool wins |
-| `Front` lifecycle | strength, age, decay and expiry; `FrontField` removes dead fronts |
+| `Front` lifecycle | strength, age, decay, expiry, kind and occlusion merge; `FrontField` removes dead fronts |
 | `Instability` | normalized warmth/moisture/low-pressure proxy and a CAPE-like display value |
 | `ClimateMode` | `SIMPLE` baseline vs `SIMULATION` advanced climate composition |
 
@@ -186,6 +186,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `PressureWindSourceTest` — perpendicular geostrophic wind, high/low sign flip and speed cap.
 - `PressureJetWindSourceTest` — low-pressure jet strengthening and wind cap.
 - `FrontLifecycleTest` — front decay, strength and expiry.
+- `OcclusionTest` — cold/warm collision merges into an occluded front; same-kind fronts do not merge.
 - `InstabilityTest` — warmth/moisture/pressure proxy ordering and CAPE-display conversion.
 - `ClimateModeTest` — SIMPLE ignores advanced anomalies; default is SIMULATION.
 - `SeasonServiceTest` — northern/southern phases, temperature amplitude and seasonal humidity offset.

@@ -49,6 +49,9 @@ public final class AirMassFrontField implements FrontSource {
                 double midpointX = (cold.x() + warm.x()) * 0.5D;
                 double midpointZ = (cold.z() + warm.z()) * 0.5D;
                 double strength = 1.0D - distance / maxPairDistanceMeters;
+                double approach = (cold.velocityXMps() - warm.velocityXMps()) * (warm.x() - cold.x())
+                    + (cold.velocityZMps() - warm.velocityZMps()) * (warm.z() - cold.z());
+                FrontKind kind = approach >= 0.0D ? FrontKind.COLD : FrontKind.WARM;
                 fronts.add(
                     new Front(
                         midpointX,
@@ -62,7 +65,10 @@ public final class AirMassFrontField implements FrontSource {
                         cold.pressureOffsetHpa() - warm.pressureOffsetHpa(),
                         (cold.velocityXMps() + warm.velocityXMps()) * 0.5D,
                         (cold.velocityZMps() + warm.velocityZMps()) * 0.5D,
-                        strength));
+                        strength,
+                        0.0D,
+                        Double.POSITIVE_INFINITY,
+                        kind));
             }
         }
     }
