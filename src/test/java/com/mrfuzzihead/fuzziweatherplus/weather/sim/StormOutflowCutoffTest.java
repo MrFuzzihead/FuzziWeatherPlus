@@ -27,6 +27,8 @@ public class StormOutflowCutoffTest {
         assertTrue(cutOff.moisture() < plain.moisture());
         assertTrue(cutOff.moisture() < cutOffBefore);
         assertTrue(plain.moisture() > 0.0D || plainBefore > 0.0D);
+        assertTrue(cutOff.lifetimeSeconds() <= cutOff.ageSeconds() + 90.0D);
+        assertTrue(plain.lifetimeSeconds() > plain.ageSeconds() + 90.0D);
     }
 
     private static WeatherSimulation simulation() {

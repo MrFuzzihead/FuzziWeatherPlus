@@ -279,7 +279,7 @@ behaviour. If a tuning default changes, update this guide and the corresponding 
 The pure core now has a typed `ClimateTuning` schema so the major cogs have one obvious home instead of being
 scattered through constructors:
 
-- `storm` — instability spawn/maturity weights, entrainment rate, CAPE/shear mode thresholds, cold-pool coefficients and outflow cutoff rate;
+- `storm` — instability spawn/maturity weights, entrainment rate, CAPE/shear mode thresholds, cold-pool coefficients, outflow cutoff rate and collapse threshold/duration;
 - `front` — front width, pairing distance, occlusion distance, gust-front width, anomaly fractions and lift fraction;
 - `pressure` — pressure sampling step, Coriolis parameter, air density, wind cap, jet weight, low-pressure boost;
 - `moisture` — grid cell size, integration step, source relaxation.

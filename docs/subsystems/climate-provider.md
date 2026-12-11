@@ -188,8 +188,8 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 - CAPE/CIN/shear and CAPE/shear storm-mode selection exist in pure core; buoyancy uses virtual temperature and a
   configurable entrainment rate, but the Minecraft adapter still uses the climate-instability path and has not been
   switched to `ConvectiveStormEnvironment`.
-- Storm strength/lifecycle use the moisture/lifecycle model plus climate instability and cold-pool inflow cutoff,
-  not a full CAPE-driven lifecycle.
+- Storm strength/lifecycle use the moisture/lifecycle model plus climate instability, cold-pool inflow cutoff and
+  a strong-outflow lifetime collapse; not a full CAPE-driven lifecycle.
 - Wind is still the sinusoidal placeholder.
 
 These are the next phases; the point of Phase 1 is that they can now plug into one seam.
@@ -223,7 +223,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `ClimateGustFrontTest` — a gust front sharpens the cold-pool edge, raises instability and does not double-cool the center.
 - `StormColdPoolIntegrationTest` — a storm's pool reaches a shared climate provider and the runtime can share its field.
 - `StormClimateRuntimeTest` — gust fronts raise environmental instability and bias storm spawn at the pool edge; SIMPLE ignores them.
-- `StormOutflowCutoffTest` — another storm's outflow removes moisture from an overlapping cell's inflow.
+- `StormOutflowCutoffTest` — another storm's outflow removes moisture and shortens the affected cell's lifetime.
 - `TemperatureUnitTest` — Fahrenheit/Celsius, dew point and pressure formulas.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.
 - `ConfigSimulationMappingTest` — Forge climate values map into `ClimateConfig`.

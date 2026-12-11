@@ -1799,6 +1799,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D67 | `FrontSample` carries normalized lift; gust fronts contribute lift and `Instability` includes a bounded convergence term | Implemented (prototype) |
 | D68 | `StormClimateRuntime` shares one cold-pool field across provider, gust-front source and simulation; tests show edge lift raises instability and biases spawn | Implemented (prototype) |
 | D69 | `WeatherSimulation` applies non-owning cold-pool outflow as a moisture inflow cutoff; rate is in `ClimateTuning.Storm` | Implemented (prototype) |
+| D70 | Strong non-owning outflow also caps the affected storm's remaining lifetime; threshold/duration are in `ClimateTuning.Storm` | Implemented (prototype) |
 
 ---
 

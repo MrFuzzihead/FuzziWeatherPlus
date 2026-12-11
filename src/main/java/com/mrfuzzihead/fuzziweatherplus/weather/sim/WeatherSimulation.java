@@ -118,7 +118,9 @@ public final class WeatherSimulation {
                 storm.applyOutflowCutoff(
                     coldPools.influenceAt(storm.x(), storm.z(), storm.id()),
                     dtSeconds,
-                    stormTuning.outflowCutoffMoisturePerSecond);
+                    stormTuning.outflowCutoffMoisturePerSecond,
+                    stormTuning.outflowCollapseThreshold01,
+                    stormTuning.outflowCollapseSeconds);
                 updateColdPool(storm);
             } else {
                 storm.markOffscreen(dtSeconds);

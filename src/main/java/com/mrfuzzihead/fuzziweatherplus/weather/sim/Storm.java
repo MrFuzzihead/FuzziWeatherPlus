@@ -123,10 +123,19 @@ public final class Storm {
         updateAppearance();
     }
 
-    /** Outflow from another storm cuts the low-level inflow and removes moisture from this cell. */
-    void applyOutflowCutoff(double outflow01, double dtSeconds, double moisturePerSecond) {
-        if (!active || dtSeconds <= 0.0D || outflow01 <= 0.0D || moisturePerSecond <= 0.0D) return;
-        moisture = clamp(moisture - outflow01 * moisturePerSecond * dtSeconds);
+    /**
+     * Outflow from another storm cuts the low-level inflow, removes moisture, and can collapse the remaining
+     * lifetime when the overlap is strong enough.
+     */
+    void applyOutflowCutoff(double outflow01, double dtSeconds, double moisturePerSecond, double collapseThreshold01,
+        double collapseSeconds) {
+        if (!active || dtSeconds <= 0.0D || outflow01 <= 0.0D) return;
+        if (moisturePerSecond > 0.0D) {
+            moisture = clamp(moisture - outflow01 * moisturePerSecond * dtSeconds);
+        }
+        if (outflow01 >= collapseThreshold01 && collapseSeconds > 0.0D) {
+            lifetimeSeconds = Math.min(lifetimeSeconds, ageSeconds + collapseSeconds);
+        }
     }
 
     /** Absorbs another active storm, weighted by current influence mass. */

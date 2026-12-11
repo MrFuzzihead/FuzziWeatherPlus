@@ -38,12 +38,14 @@ public final class ClimateTuning {
         public final double coldPoolHumidityPerMoisture;
         public final double coldPoolPressureHpa;
         public final double outflowCutoffMoisturePerSecond;
+        public final double outflowCollapseThreshold01;
+        public final double outflowCollapseSeconds;
 
         public Storm(double instabilitySpawnBias, double instabilityMaturityWeight, double entrainmentFractionPerKm,
             double singleMaxCapeJPerKg, double multicellMinCapeJPerKg, double multicellMinShearMps,
             double supercellMinCapeJPerKg, double supercellMinShearMps, double coldPoolTemperaturePerIntensity,
             double coldPoolRadiusFraction, double coldPoolHumidityPerMoisture, double coldPoolPressureHpa,
-            double outflowCutoffMoisturePerSecond) {
+            double outflowCutoffMoisturePerSecond, double outflowCollapseThreshold01, double outflowCollapseSeconds) {
             this.instabilitySpawnBias = instabilitySpawnBias;
             this.instabilityMaturityWeight = instabilityMaturityWeight;
             this.entrainmentFractionPerKm = entrainmentFractionPerKm;
@@ -57,6 +59,8 @@ public final class ClimateTuning {
             this.coldPoolHumidityPerMoisture = coldPoolHumidityPerMoisture;
             this.coldPoolPressureHpa = coldPoolPressureHpa;
             this.outflowCutoffMoisturePerSecond = outflowCutoffMoisturePerSecond;
+            this.outflowCollapseThreshold01 = outflowCollapseThreshold01;
+            this.outflowCollapseSeconds = outflowCollapseSeconds;
         }
 
         public static Storm defaults() {
@@ -73,7 +77,9 @@ public final class ClimateTuning {
                 0.5D,
                 0.08D,
                 1.5D,
-                0.12D);
+                0.12D,
+                0.5D,
+                90.0D);
         }
     }
 

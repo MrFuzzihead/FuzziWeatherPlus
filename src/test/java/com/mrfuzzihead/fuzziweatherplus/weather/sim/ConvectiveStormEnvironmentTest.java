@@ -35,7 +35,9 @@ public class ConvectiveStormEnvironmentTest {
             0.5D,
             0.08D,
             1.5D,
-            0.12D);
+            0.12D,
+            0.5D,
+            90.0D);
         ConvectiveStormEnvironment environment = new ConvectiveStormEnvironment(
             new ConstantStormEnvironment(8.0D, 0.0D, 0.8D),
             profile(),
