@@ -52,6 +52,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `AtmosphericLevel` / `AtmosphericProfile` | pure sounding levels with interpolation and bulk shear |
 | `ConvectiveDiagnostics` | simplified LCL/CAPE/CIN/bulk-Richardson parcel diagnostics with virtual-temperature buoyancy and entrainment |
 | `StormModeSelector` / `ConvectiveStormEnvironment` | CAPE/shear storm-mode seam; SIMPLE forces single-cell |
+| `StormEnvironment.frontLiftAt` | optional boundary-lift input used by lift-aware initiation |
 | `StormClimateRuntime` | pure assembly of provider, shared cold pools, gust fronts and simulation |
 | `ColdPoolField.influenceAt` / `inflowCutoffAt` | non-owning outflow overlap and wind-relative inflow cutoff |
 
@@ -223,6 +224,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `ClimateGustFrontTest` — a gust front sharpens the cold-pool edge, raises instability and does not double-cool the center.
 - `StormColdPoolIntegrationTest` — a storm's pool reaches a shared climate provider and the runtime can share its field.
 - `StormClimateRuntimeTest` — gust fronts raise environmental instability and bias storm spawn at the pool edge; SIMPLE ignores them.
+- `StormInitiationTest` — auto-spawn prefers a candidate with higher frontal/outflow lift.
 - `StormOutflowCutoffTest` — another storm's outflow removes moisture, shortens lifetime and is weighted toward the upwind side.
 - `TemperatureUnitTest` — Fahrenheit/Celsius, dew point and pressure formulas.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.

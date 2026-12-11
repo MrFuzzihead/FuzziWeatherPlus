@@ -256,15 +256,26 @@ public final class WeatherSimulation {
         double baseAngle = windLength > 1.0E-6D ? Math.atan2(windZ, windX) : spawnRandom.nextDouble() * Math.PI * 2.0D;
         double lead = Math.max(config.spawnRadiusBlocks(), profile.maxRadiusMeters() + 128.0D);
 
+        double bestX = 0.0D;
+        double bestZ = 0.0D;
+        double bestLift = -1.0D;
+        boolean found = false;
         for (int attempt = 0; attempt < 12; attempt++) {
             double angle = attempt == 0 ? baseAngle : baseAngle + (spawnRandom.nextDouble() - 0.5D) * Math.PI / 2.0D;
             double x = centerX - Math.cos(angle) * lead;
             double z = centerZ - Math.sin(angle) * lead;
             if (!hasRoom(x, z, profile)) continue;
-            spawnStorm(mode, x, z);
-            return true;
+            double lift = environment.frontLiftAt(x, z, timeSeconds);
+            if (!found || lift > bestLift) {
+                found = true;
+                bestLift = lift;
+                bestX = x;
+                bestZ = z;
+            }
         }
-        return false;
+        if (!found) return false;
+        spawnStorm(mode, bestX, bestZ);
+        return true;
     }
 
     private boolean hasRoom(double x, double z, StormProfile profile) {

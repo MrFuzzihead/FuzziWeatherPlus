@@ -12,12 +12,12 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | A2 | simplified | Temperature/stability layers (S7) | `ClimateProvider`, `SeasonService` | Surface temperature uses biome/elevation/diurnal/season; no vertical stability profile yet. |
 | A3 | simplified | CAPE-like instability (S7, R1) | `Instability`, `ConvectiveDiagnostics`, `ClimateMode`, `WeatherSimulation` | Virtual-temperature parcel CAPE/CIN with entrainment exists; surface/frontal lift feeds the proxy and CAPE/shear drives mode selection. |
 | A4 | todo | Cap/CIN suppresses initiation (S6, S7) | — | No cap. |
-| A5 | todo | Lift mechanisms/fronts/drylines (S5, S7) | — | Spawner is seeded random, not lift-based. |
+| A5 | simplified | Lift mechanisms/fronts/drylines (S5, S7) | `StormEnvironment.frontLiftAt`, `WeatherSimulation.trySpawn` | Frontal/gust-front lift is scored when selecting a spawn candidate; drylines and full convergence geometry are absent. |
 | A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment`, `JetStreamWindSource`, `PressureWindSource`, `PressureJetWindSource` | Surface/point wind, jet band, geostrophic pressure wind and a low-pressure jet coupling; no shear/hodograph. |
 | A7 | simplified | Diurnal cycle (S6) | `ClimateProvider` | Diurnal temperature curve; no full boundary-layer evolution. |
 | A8 | simplified | Air masses/boundaries (S5) | `Front`/`AirMassField`/`AirMassFrontField`, `ColdPool` | Pure derived fronts with proximity strength, decay and geometric occlusion; no curved/full solver. |
 | A9 | todo | DESIGN: grid/vertical layers/wind storage | — | Prototype uses storm objects, not a grid. |
-| B1 | simplified | Initiation needs moisture + instability + lift (S5) | `WeatherSimulation.maybeSpawn`, `trySpawn` | Seeded timer + moisture; no CAPE/CIN/lift. |
+| B1 | simplified | Initiation needs moisture + instability + lift (S5) | `WeatherSimulation.maybeSpawn`, `trySpawn` | Seeded timer + moisture + environment instability; candidates are biased toward frontal/outflow lift. |
 | B2 | simplified | Towering cumulus forming stage (S5, S6) | `Storm`, `LifecycleStage.FORMING` | Visual state only; no cloud microphysics. |
 | B3 | simplified | Mature updraft/downdraft/precipitation (S5, S6) | `Storm`, `LifecycleStage.MATURE` | Instability-scaled curves and derived cold pools; no downdraft physics. |
 | B4 | simplified | Downdraft cuts inflow and dissipates (S5, S6) | `Storm`, `LifecycleStage.DISSIPATING` | Age/moisture curve, not cold-pool physics. |

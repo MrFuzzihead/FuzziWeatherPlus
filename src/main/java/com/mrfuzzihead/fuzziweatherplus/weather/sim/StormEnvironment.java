@@ -23,6 +23,11 @@ public interface StormEnvironment {
         return 0.5D;
     }
 
+    /** Normalised frontal/outflow lift, 0..1. Zero means no preferred initiation boundary. */
+    default double frontLiftAt(double x, double z, double timeSeconds) {
+        return 0.0D;
+    }
+
     /** Sounding CAPE, or zero when the environment does not expose a profile. */
     default double capeJPerKg(double x, double z, double timeSeconds) {
         return 0.0D;
