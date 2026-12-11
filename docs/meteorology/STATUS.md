@@ -51,7 +51,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | F2 | simplified | Outflow cuts inflow and dissipates older cell (S11) | `ColdPoolFrontSource`, `AtmosphericRuntime`, `StormClimateRuntime`, `WeatherSimulation` | Gust-front ring, outward radial wind, lift bias, wind-relative non-owning moisture cutoff and strong-outflow lifetime collapse exist; boundary-collision initiation is still deferred. |
 | F3 | todo | New updrafts in merger bridge (S11) | — | Deferred. |
 | F4 | todo | Merger duration/timing matters (S11) | — | Deferred. |
-| F5 | todo | Outflow boundary collisions trigger cells (S10, S11) | — | Deferred. |
+| F5 | simplified | Outflow boundary collisions trigger cells (S10, S11) | `WeatherSimulation.trySpawnAtBoundaryCollision`, `ColdPoolField` | Two active outflow boundaries that touch can initiate a cell on their intersection bridge; deep overlaps and crowded contacts are rejected, and the event is rate-limited. |
 | F6 | todo | Boundary crossing can intensify/dissipate (S11) | — | Deferred. |
 | F7 | todo | Inflow competition weakens neighbours (S11) | — | Deferred. |
 | F8 | todo | RKW cold-pool/shear balance (S10, F16) | — | Deferred. |
@@ -72,7 +72,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | I7 | todo | 1.7.10 / Forge limits | — | No adapter yet. |
 | J1 | done | Every rule cites a source | `docs/meteorology/*.md` | Prototype scope only. |
 | J2 | simplified | Golden numeric tests | `docs/meteorology/merging.md` | No MetPy/CAPE tests yet. |
-| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `ServerRuntimeGameTests` | Headless multi-field and multi-hour determinism tests exist; golden boundary-collision and synoptic snapshot scenarios are still pending. |
+| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `ServerRuntimeGameTests` | Headless multi-field, multi-hour and boundary-collision scenarios exist; synoptic snapshot scenarios are still pending. |
 | J4 | todo | Final review of simplified/skipped items | — | Prototype 1 review still open. |
 
 ## Assumptions

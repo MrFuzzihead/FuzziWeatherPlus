@@ -27,6 +27,9 @@ public final class WeatherSimulation {
 
     private static final int MAX_EVENTS = 4096;
     private static final double EPSILON = 1.0E-9D;
+    private static final double BOUNDARY_COLLISION_GAP_METERS = 24.0D;
+    private static final double BOUNDARY_COLLISION_MIN_COOLDOWN_SECONDS = 30.0D;
+    private static final double BOUNDARY_SPAWN_OFFSET_METERS = 24.0D;
 
     private final long seed;
     private final SimulationConfig config;
@@ -40,6 +43,7 @@ public final class WeatherSimulation {
     private long nextStormId = 1L;
     private double timeSeconds;
     private double secondsUntilSpawn;
+    private double boundaryCollisionCooldownSeconds;
 
     public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment) {
         this(seed, config, environment, ClimateTuning.Storm.defaults(), new ColdPoolField());
@@ -223,6 +227,13 @@ public final class WeatherSimulation {
     private void maybeSpawn(double dtSeconds, List<WeatherObserver> observers) {
         if (!config.autoSpawn()) return;
         if (observers != null && observers.isEmpty()) return;
+        boundaryCollisionCooldownSeconds = Math.max(0.0D, boundaryCollisionCooldownSeconds - dtSeconds);
+        if (boundaryCollisionCooldownSeconds <= 0.0D && field.size() < config.maxStorms()
+            && trySpawnAtBoundaryCollision()) {
+            boundaryCollisionCooldownSeconds = Math
+                .max(BOUNDARY_COLLISION_MIN_COOLDOWN_SECONDS, config.spawnIntervalSeconds() * 0.5D);
+            return;
+        }
         secondsUntilSpawn -= dtSeconds;
         while (secondsUntilSpawn <= 0.0D && field.size() < config.maxStorms()) {
             if (!trySpawn(observers)) {
@@ -234,6 +245,61 @@ public final class WeatherSimulation {
         if (field.size() >= config.maxStorms() && secondsUntilSpawn <= 0.0D) {
             secondsUntilSpawn = config.spawnIntervalSeconds();
         }
+    }
+
+    /**
+     * A collision between two storm outflow boundaries can initiate a new cell at the shared edge. This is a
+     * deterministic pure-core interaction: pools are scanned in list order, the first pair whose edges touch wins,
+     * and the normal room/profile checks still apply.
+     */
+    private boolean trySpawnAtBoundaryCollision() {
+        List<ColdPool> pools = coldPools.pools();
+        for (int i = 0; i < pools.size(); i++) {
+            ColdPool first = pools.get(i);
+            if (!hasActiveStorm(first.stormId())) continue;
+            for (int j = i + 1; j < pools.size(); j++) {
+                ColdPool second = pools.get(j);
+                if (first.stormId() == second.stormId() || !hasActiveStorm(second.stormId())) continue;
+                double dx = second.x() - first.x();
+                double dz = second.z() - first.z();
+                double distance = Math.sqrt(dx * dx + dz * dz);
+                if (distance <= Math.abs(first.radiusMeters() - second.radiusMeters())) continue;
+                double gap = distance - (first.radiusMeters() + second.radiusMeters());
+                if (gap > BOUNDARY_COLLISION_GAP_METERS) continue;
+
+                // The midpoint is inside the merge envelope of both parents, so put the new updraft just outside
+                // one of the two circle intersections. That is a real boundary bridge, not a cell spawned on top
+                // of an existing storm.
+                double along = (first.radiusMeters() * first.radiusMeters()
+                    - second.radiusMeters() * second.radiusMeters()
+                    + distance * distance) / (2.0D * distance);
+                double heightSquared = first.radiusMeters() * first.radiusMeters() - along * along;
+                if (heightSquared <= 0.0D) continue;
+                double height = Math.sqrt(heightSquared);
+                double baseX = first.x() + (second.x() - first.x()) * along / distance;
+                double baseZ = first.z() + (second.z() - first.z()) * along / distance;
+                double normalX = -(second.z() - first.z()) / distance;
+                double normalZ = (second.x() - first.x()) / distance;
+                for (int side = 0; side < 2; side++) {
+                    double sign = side == 0 ? 1.0D : -1.0D;
+                    double contactX = baseX + normalX * (height + BOUNDARY_SPAWN_OFFSET_METERS) * sign;
+                    double contactZ = baseZ + normalZ * (height + BOUNDARY_SPAWN_OFFSET_METERS) * sign;
+                    StormMode mode = environment.preferredStormMode(contactX, contactZ, timeSeconds);
+                    if (mode == null) mode = StormMode.SINGLE_CELL;
+                    if (!hasRoom(contactX, contactZ, config.profileForMode(mode))) continue;
+                    spawnStorm(mode, contactX, contactZ);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean hasActiveStorm(long id) {
+        for (Storm storm : field.storms()) {
+            if (storm.active() && storm.id() == id) return true;
+        }
+        return false;
     }
 
     private boolean trySpawn(List<WeatherObserver> observers) {
@@ -380,6 +446,7 @@ public final class WeatherSimulation {
             nextStormId,
             secondsUntilSpawn,
             spawnRandom.state(),
+            boundaryCollisionCooldownSeconds,
             stormSnapshots);
     }
 
@@ -393,12 +460,13 @@ public final class WeatherSimulation {
         timeSeconds = snapshot.timeSeconds;
         nextStormId = snapshot.nextStormId;
         secondsUntilSpawn = snapshot.secondsUntilSpawn;
+        boundaryCollisionCooldownSeconds = snapshot.boundaryCollisionCooldownSeconds;
         spawnRandom = new SeededRandom(snapshot.spawnRandomState);
         for (StormSnapshot storm : snapshot.storms) {
             Storm restored = Storm.fromSnapshot(storm, config);
             restored.setInstabilityWeight(stormTuning.instabilityMaturityWeight);
             field.add(restored);
-            createColdPool(restored);
+            restoreColdPool(restored);
         }
     }
 
@@ -413,6 +481,7 @@ public final class WeatherSimulation {
         nextStormId = 1L;
         spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
         secondsUntilSpawn = config.initialSpawnDelaySeconds();
+        boundaryCollisionCooldownSeconds = 0.0D;
     }
 
     private void createColdPool(Storm storm) {
@@ -422,6 +491,20 @@ public final class WeatherSimulation {
                 storm.x(),
                 storm.z(),
                 Math.max(32.0D, storm.targetRadiusMeters() * stormTuning.coldPoolRadiusFraction),
+                stormTuning.coldPoolTemperaturePerIntensity * storm.peakIntensity(),
+                stormTuning.coldPoolHumidityPerMoisture * storm.moisture(),
+                stormTuning.coldPoolPressureHpa,
+                0.0D,
+                0.0D));
+    }
+
+    private void restoreColdPool(Storm storm) {
+        coldPools.add(
+            new ColdPool(
+                storm.id(),
+                storm.x(),
+                storm.z(),
+                Math.max(32.0D, storm.radiusMeters() * stormTuning.coldPoolRadiusFraction),
                 stormTuning.coldPoolTemperaturePerIntensity * storm.peakIntensity(),
                 stormTuning.coldPoolHumidityPerMoisture * storm.moisture(),
                 stormTuning.coldPoolPressureHpa,
@@ -482,6 +565,10 @@ public final class WeatherSimulation {
 
     public long nextStormId() {
         return nextStormId;
+    }
+
+    double boundaryCollisionCooldownSeconds() {
+        return boundaryCollisionCooldownSeconds;
     }
 
     public String status() {

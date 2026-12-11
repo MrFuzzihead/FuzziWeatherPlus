@@ -51,12 +51,22 @@ public final class WeatherSavedData extends WorldSavedData {
             long nextStormId = tag.getLong("nextStormId");
             double secondsUntilSpawn = tag.getDouble("secondsUntilSpawn");
             long spawnRandomState = tag.getLong("spawnRandomState");
+            double boundaryCollisionCooldownSeconds = tag.hasKey("boundaryCollisionCooldown")
+                ? tag.getDouble("boundaryCollisionCooldown")
+                : 0.0D;
             NBTTagList stormTags = tag.getTagList("storms", 10);
             List<StormSnapshot> storms = new ArrayList<StormSnapshot>();
             for (int i = 0; i < stormTags.tagCount(); i++) {
                 storms.add(readStorm(stormTags.getCompoundTagAt(i)));
             }
-            snapshot = new WeatherSnapshot(seed, timeSeconds, nextStormId, secondsUntilSpawn, spawnRandomState, storms);
+            snapshot = new WeatherSnapshot(
+                seed,
+                timeSeconds,
+                nextStormId,
+                secondsUntilSpawn,
+                spawnRandomState,
+                boundaryCollisionCooldownSeconds,
+                storms);
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Could not read weather save; starting dry", e);
             snapshot = null;
@@ -72,6 +82,7 @@ public final class WeatherSavedData extends WorldSavedData {
         tag.setLong("nextStormId", snapshot.nextStormId);
         tag.setDouble("secondsUntilSpawn", snapshot.secondsUntilSpawn);
         tag.setLong("spawnRandomState", snapshot.spawnRandomState);
+        tag.setDouble("boundaryCollisionCooldown", snapshot.boundaryCollisionCooldownSeconds);
         NBTTagList storms = new NBTTagList();
         for (StormSnapshot storm : snapshot.storms) {
             storms.appendTag(writeStorm(storm));

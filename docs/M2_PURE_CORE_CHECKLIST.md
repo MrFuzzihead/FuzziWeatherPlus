@@ -75,8 +75,8 @@ Required:
 - [x] Gust fronts add radial wind and lift.
 - [x] Outflow cuts inflow and can collapse a neighboring cell.
 - [x] Runtime tests cover the shared cold-pool/gust-front path.
-- [ ] Boundary collisions deterministically initiate new cells.
-- [ ] Outflow boundary merger scenarios are golden-tested.
+- [x] Boundary collisions deterministically initiate new cells on the outflow bridge.
+- [x] Outflow boundary collision and separation scenarios are golden-tested.
 
 ### 7. Scenario and performance validation
 
@@ -87,7 +87,7 @@ Required:
 - [ ] Golden air-mass collision/frontogenesis scenario.
 - [ ] Golden outflow-boundary collision scenario.
 - [x] Capped 8-storm full-field performance scenario with a loose timing guard.
-- [ ] Snapshot/restore determinism for synoptic fields.
+- [ ] Snapshot/restore determinism for synoptic fields (storm snapshot now includes collision cooldown).
 
 ## Current status
 

@@ -18,7 +18,7 @@ This file documents the pure-core milestone. It does not describe a Minecraft ad
 | Pressure | `PressureField` | Additive moving high/low anomalies. |
 | Wind | `PressureWindSource` + `LayeredWindSource` | Geostrophic surface anomaly blended with an upper jet. |
 | Moisture | `MoistureGrid` | Semi-Lagrangian humidity transport with a front-aware source target. |
-| Cold pools | `ColdPoolField` | Shared by climate and storm simulation. |
+| Cold pools | `ColdPoolField` | Shared by climate and storm simulation; outflow edges extend beyond the precipitation radius by default. |
 | Convection | `ClimateConvectiveEnvironment` | Live sounding, LCL, CAPE/CIN, shear and mode selection. |
 | Storms | `WeatherSimulation` | Spawn, lifecycle, merging, outflow cutoff and cold-pool updates. |
 
@@ -54,7 +54,8 @@ entire cold-side half-plane. This keeps moisture convergence, instability and st
 3. merges colliding cold/warm fronts and rebuilds derived fronts;
 4. advances pressure systems;
 5. advances the moisture grid with the wind field;
-6. advances the storm simulation and its shared cold pools.
+6. advances the storm simulation and its shared cold pools;
+7. checks colliding outflow boundaries and can initiate a new cell on the boundary bridge.
 
 The same clock feeds the storm environment through `ClimateStormEnvironment.WorldTimeSupplier`, so diurnal and
 seasonal terms do not drift between the climate sample and the storm model.
@@ -89,8 +90,10 @@ simulation radius.
 ## Tests
 
 - `AtmosphericRuntimeTest` covers ownership and composition, pressure/wind coupling, `SIMPLE` baseline behavior, front
-  moisture/lift, storm gust fronts, live convective diagnostics, bounded humidity, and a two-run multi-hour
-  determinism check.
+  moisture/lift, storm gust fronts, live convective diagnostics, bounded humidity, cold-front passage, air-mass
+  convergence, and a two-run multi-hour determinism check.
+- `BoundaryCollisionTest` covers deterministic initiation at colliding outflow boundaries, separation rejection and
+  the minimum cooldown.
 - Existing climate tests cover the individual front, air-mass, pressure, moisture, wind, profile and diagnostics
   classes.
 - Existing storm tests cover cold-pool sharing, outflow cutoff, initiation lift bias and merge behavior.
@@ -108,9 +111,9 @@ Run:
 - Derived fronts are rebuilt from air masses and have no independent age, decay or identity yet.
 - Front occlusion is a geometric cold/warm merge, not a full frontogenesis solver.
 - Pressure systems move on their own velocity; they are not yet advected or mass-balanced with the wind.
-- The moisture source uses local front lift but no convergence-divergence mass balance.
+- The moisture source uses local front lift but no convergence-divergence mass balance or storm write-back.
 - The convective profile is a four-level diagnostic, not a full sounding or microphysics model.
-- The runtime has no serialized snapshot for fronts, pressure or moisture yet; only the storm simulation has
-  snapshot/restore.
+- The runtime has no serialized snapshot for fronts, pressure or moisture yet. The storm snapshot now includes the
+  boundary-collision cooldown, but synoptic fields are not persisted.
 
 These are the remaining M2 gaps, not hidden assumptions.
