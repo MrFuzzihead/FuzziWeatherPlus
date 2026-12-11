@@ -15,8 +15,8 @@ biome baseline
 = ClimateSample
 ```
 
-The eventual provider will also add fronts, air masses, pressure systems/jet streams and storm cold pools. This phase
-does not claim those exist; it creates the interface and the testable baseline.
+The provider now composes fronts, air masses, pressure systems, moving humidity and optional storm cold pools. The
+remaining work is the full physical solver and the Minecraft/client adapters, not the basic seams.
 
 ## Core package
 
@@ -43,7 +43,7 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `MoistureGrid` / `HumiditySource` | pure 2D semi-Lagrangian humidity transport and optional provider source |
 | `LayeredWindSource` | blends a surface wind with a jet/upper wind |
 | `AirMassFrontField` | derives straight fronts from nearby cold/warm air masses, with distance-based strength |
-| `ColdPool` / `ColdPoolField` | storm-scale cold-pool anomaly; strongest pool wins |
+| `ColdPool` / `ColdPoolField` | storm-scale cold-pool anomaly; strongest pool wins and can be shared with `ClimateProvider` as storm outflow |
 | `Front` lifecycle | strength, age, decay, expiry, kind and occlusion merge; `FrontField` removes dead fronts |
 | `Instability` | normalized warmth/moisture/low-pressure proxy and a CAPE-like display value |
 | `ClimateMode` | `SIMPLE` baseline vs `SIMULATION` advanced climate composition |
@@ -55,7 +55,9 @@ does not claim those exist; it creates the interface and the testable baseline.
 
 `Front` is a straight moving boundary with a transition width and cold/warm temperature, humidity and pressure
 offsets. `AirMassField` is a separate circular-region model: the strongest nearby air mass supplies its type-based
-offset. `PressureField` combines moving high/low pressure anomalies additively. These are composable pure-core
+offset. `PressureField` combines moving high/low pressure anomalies additively. `ColdPoolField` is the storm-owned
+outflow field: pass the filter to both `ClimateProvider` and `WeatherSimulation` and the provider adds the strongest
+pool's temperature, humidity and pressure anomaly after the synoptic terms. These are composable pure-core
 prototypes; none is yet a full meteorological solver.
 
 The simulation always stores Celsius. `TemperatureUnit` converts at presentation/query boundaries. The default is
@@ -156,6 +158,8 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 ## What this phase changes
 
 - Rain/snow type and server truth use climate temperature rather than raw biome temperature.
+- A storm's cold pool can cool, moisten and raise pressure in the shared climate sample, closing the first
+  storm-to-environment feedback loop in pure core.
 - Elevation now cools columns through the lapse rate.
 - Time of day can change the effective temperature.
 - Season amplitude is available but defaults to zero.
@@ -172,9 +176,11 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 - Air masses/fronts/pressure systems are not yet wired into the Minecraft adapter or client sync.
 - `MoistureGrid` is a transport prototype (semi-Lagrangian, normalized humidity), not a Kessler/cloud microphysics
   model, and is not yet wired into the runtime.
-- No CAPE/CIN/shear.
 - The front field is pure core only; it is not yet wired into the Minecraft adapter or client sync.
-- Storm strength/lifecycle still use the existing moisture/lifecycle model, not a climate instability model.
+- CAPE/CIN/shear and CAPE/shear storm-mode selection exist in pure core; the Minecraft adapter still uses the
+  climate-instability path and has not been switched to `ConvectiveStormEnvironment`.
+- Storm strength/lifecycle use the moisture/lifecycle model plus climate instability, not a full CAPE-driven
+  lifecycle.
 - Wind is still the sinusoidal placeholder.
 
 These are the next phases; the point of Phase 1 is that they can now plug into one seam.
@@ -203,6 +209,8 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `LayeredWindSourceTest` / `AirMassWindTest` — wind blending and wind-advected masses/fronts.
 - `AirMassFrontFieldTest` / `FrontogenesisTest` — cross-front creation, distance rejection and proximity-based strength.
 - `ColdPoolTest` / `ClimateColdPoolTest` — cold-pool falloff, strongest-pool selection and temperate-column cooling.
+- `ClimateProviderColdPoolTest` — storm outflow changes simulation samples but is ignored in SIMPLE mode.
+- `StormColdPoolIntegrationTest` — a storm's pool reaches a shared climate provider and the runtime can share its field.
 - `TemperatureUnitTest` — Fahrenheit/Celsius, dew point and pressure formulas.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.
 - `ConfigSimulationMappingTest` — Forge climate values map into `ClimateConfig`.

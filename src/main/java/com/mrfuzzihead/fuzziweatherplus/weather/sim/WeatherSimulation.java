@@ -32,7 +32,7 @@ public final class WeatherSimulation {
     private final SimulationConfig config;
     private final StormEnvironment environment;
     private final WeatherField field;
-    private final ColdPoolField coldPools = new ColdPoolField();
+    private final ColdPoolField coldPools;
     private final ClimateTuning.Storm stormTuning;
     private SeededRandom spawnRandom;
     private final List<SimulationEvent> events = new ArrayList<SimulationEvent>();
@@ -42,18 +42,30 @@ public final class WeatherSimulation {
     private double secondsUntilSpawn;
 
     public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment) {
-        this(seed, config, environment, ClimateTuning.Storm.defaults());
+        this(seed, config, environment, ClimateTuning.Storm.defaults(), new ColdPoolField());
     }
 
     public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
         ClimateTuning.Storm stormTuning) {
+        this(seed, config, environment, stormTuning, new ColdPoolField());
+    }
+
+    public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
+        ColdPoolField coldPools) {
+        this(seed, config, environment, ClimateTuning.Storm.defaults(), coldPools);
+    }
+
+    public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
+        ClimateTuning.Storm stormTuning, ColdPoolField coldPools) {
         if (config == null) throw new IllegalArgumentException("config");
         if (environment == null) throw new IllegalArgumentException("environment");
         if (stormTuning == null) throw new IllegalArgumentException("stormTuning");
+        if (coldPools == null) throw new IllegalArgumentException("coldPools");
         this.seed = seed;
         this.config = config;
         this.environment = environment;
         this.stormTuning = stormTuning;
+        this.coldPools = coldPools;
         this.field = new WeatherField(config.coreFraction());
         this.spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
         this.secondsUntilSpawn = config.initialSpawnDelaySeconds();

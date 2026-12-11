@@ -20,6 +20,7 @@ public final class ClimateProvider {
     private final AirMassSource airMassSource;
     private final PressureSource pressureSource;
     private final HumiditySource humiditySource;
+    private final AirMassSource stormOutflowSource;
     private final ClimateMode mode;
 
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock) {
@@ -58,6 +59,27 @@ public final class ClimateProvider {
     public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource,
         FrontSource frontSource, AirMassSource airMassSource, PressureSource pressureSource,
         HumiditySource humiditySource, ClimateMode mode) {
+        this(
+            source,
+            config,
+            seasonClock,
+            windSource,
+            frontSource,
+            airMassSource,
+            pressureSource,
+            humiditySource,
+            mode,
+            null);
+    }
+
+    /**
+     * @param stormOutflowSource optional storm cold-pool field. It is applied only in SIMULATION mode, after the
+     *                           synoptic fronts and air masses, so storm outflow can cool and stabilize its own
+     *                           environment.
+     */
+    public ClimateProvider(ClimateSource source, ClimateConfig config, SeasonClock seasonClock, WindSource windSource,
+        FrontSource frontSource, AirMassSource airMassSource, PressureSource pressureSource,
+        HumiditySource humiditySource, ClimateMode mode, AirMassSource stormOutflowSource) {
         if (source == null) throw new IllegalArgumentException("source");
         if (config == null) throw new IllegalArgumentException("config");
         if (seasonClock == null) throw new IllegalArgumentException("seasonClock");
@@ -75,6 +97,7 @@ public final class ClimateProvider {
         this.airMassSource = airMassSource;
         this.pressureSource = pressureSource;
         this.humiditySource = humiditySource;
+        this.stormOutflowSource = stormOutflowSource;
         this.mode = mode == null ? ClimateMode.SIMULATION : mode;
     }
 
@@ -93,13 +116,18 @@ public final class ClimateProvider {
             FrontSample front = frontSource == null ? FrontSample.NONE : frontSource.sample(x, z, worldSeconds);
             AirMassSample airMass = airMassSource == null ? AirMassSample.NONE
                 : airMassSource.sample(x, z, worldSeconds);
+            AirMassSample outflow = stormOutflowSource == null ? AirMassSample.NONE
+                : stormOutflowSource.sample(x, z, worldSeconds);
             double pressureOffset = pressureSource == null ? 0.0D
                 : pressureSource.pressureOffsetHpa(x, z, worldSeconds);
-            temperature += front.temperatureOffsetCelsius + airMass.temperatureOffsetCelsius;
+            temperature += front.temperatureOffsetCelsius + airMass.temperatureOffsetCelsius
+                + outflow.temperatureOffsetCelsius;
             double sourceHumidity = humiditySource == null ? base.relativeHumidity
                 : humiditySource.humidityAt(x, z, worldSeconds);
-            humidity = clamp01(sourceHumidity + front.humidityOffset + airMass.humidityOffset);
-            pressure += front.pressureOffsetHpa + airMass.pressureOffsetHpa + pressureOffset;
+            humidity = clamp01(sourceHumidity + front.humidityOffset + airMass.humidityOffset + outflow.humidityOffset);
+            pressure += front.pressureOffsetHpa + airMass.pressureOffsetHpa
+                + pressureOffset
+                + outflow.pressureOffsetHpa;
         }
 
         double normalized = config.normalizedFromCelsius(temperature);

@@ -180,7 +180,8 @@ These are live under `weather.climate`:
 
 The server uses the climate sample for rain/snow type and truth. The client builds the same Phase 1 climate
 approximation locally and caches per-column types for 20 ticks; syncing the full climate sample/fronts/cold pools is a
-later phase. See
+later phase. In pure core, a `ColdPoolField` can be shared by `ClimateProvider` and `WeatherSimulation`, so a storm's
+outflow cools, moistens and raises pressure in later climate samples. See
 `docs/subsystems/climate-provider.md`.
 
 ### Profile caveats
