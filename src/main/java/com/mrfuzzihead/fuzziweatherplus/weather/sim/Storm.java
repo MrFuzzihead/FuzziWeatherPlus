@@ -38,6 +38,7 @@ public final class Storm {
     private boolean dryDissipationStarted;
     private double offscreenSeconds;
     private double instability = 0.5D;
+    private double instabilityWeight = 0.5D;
 
     Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
         double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction) {
@@ -174,7 +175,7 @@ public final class Storm {
         }
 
         double moistureFactor = 0.55D + 0.45D * moisture;
-        double instabilityFactor = 0.75D + 0.50D * instability;
+        double instabilityFactor = 0.75D + instabilityWeight * instability;
         double radiusBase;
         double intensityBase;
         if (stage == LifecycleStage.FORMING) {
@@ -379,6 +380,10 @@ public final class Storm {
 
     void setInstability(double instability) {
         this.instability = clamp(instability);
+    }
+
+    void setInstabilityWeight(double instabilityWeight) {
+        this.instabilityWeight = Math.max(0.0D, Math.min(1.0D, instabilityWeight));
     }
 
     public double moisture() {

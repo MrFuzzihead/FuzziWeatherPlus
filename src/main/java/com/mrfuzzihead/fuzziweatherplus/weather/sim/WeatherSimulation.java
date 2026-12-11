@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateTuning;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPoolField;
 
@@ -32,6 +33,7 @@ public final class WeatherSimulation {
     private final StormEnvironment environment;
     private final WeatherField field;
     private final ColdPoolField coldPools = new ColdPoolField();
+    private final ClimateTuning.Storm stormTuning;
     private SeededRandom spawnRandom;
     private final List<SimulationEvent> events = new ArrayList<SimulationEvent>();
 
@@ -40,11 +42,18 @@ public final class WeatherSimulation {
     private double secondsUntilSpawn;
 
     public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment) {
+        this(seed, config, environment, ClimateTuning.Storm.defaults());
+    }
+
+    public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
+        ClimateTuning.Storm stormTuning) {
         if (config == null) throw new IllegalArgumentException("config");
         if (environment == null) throw new IllegalArgumentException("environment");
+        if (stormTuning == null) throw new IllegalArgumentException("stormTuning");
         this.seed = seed;
         this.config = config;
         this.environment = environment;
+        this.stormTuning = stormTuning;
         this.field = new WeatherField(config.coreFraction());
         this.spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
         this.secondsUntilSpawn = config.initialSpawnDelaySeconds();
@@ -280,19 +289,19 @@ public final class WeatherSimulation {
             profile.minLifetimeSeconds(),
             profile.maxLifetimeSeconds(),
             climateBias,
-            0.25D);
+            stormTuning.instabilitySpawnBias);
         peakIntensity = shiftTowardRange(
             peakIntensity,
             profile.minPeakIntensity(),
             profile.maxPeakIntensity(),
             climateBias,
-            0.25D);
+            stormTuning.instabilitySpawnBias);
         targetRadius = shiftTowardRange(
             targetRadius,
             profile.minRadiusMeters(),
             profile.maxRadiusMeters(),
             climateBias,
-            0.15D);
+            stormTuning.instabilitySpawnBias * 0.6D);
         PrecipitationType precipitationType = PrecipitationType
             .fromTemperature(environment.temperatureAt(x, z, timeSeconds));
 
@@ -310,6 +319,7 @@ public final class WeatherSimulation {
             precipitationType);
         field.add(storm);
         storm.setInstability(instability);
+        storm.setInstabilityWeight(stormTuning.instabilityMaturityWeight);
         createColdPool(storm);
         log(
             new SimulationEvent(
@@ -357,6 +367,7 @@ public final class WeatherSimulation {
         spawnRandom = new SeededRandom(snapshot.spawnRandomState);
         for (StormSnapshot storm : snapshot.storms) {
             Storm restored = Storm.fromSnapshot(storm, config);
+            restored.setInstabilityWeight(stormTuning.instabilityMaturityWeight);
             field.add(restored);
             createColdPool(restored);
         }
@@ -381,10 +392,10 @@ public final class WeatherSimulation {
                 storm.id(),
                 storm.x(),
                 storm.z(),
-                Math.max(32.0D, storm.targetRadiusMeters() * 0.5D),
-                -6.0D * storm.peakIntensity(),
-                0.08D * storm.moisture(),
-                1.5D,
+                Math.max(32.0D, storm.targetRadiusMeters() * stormTuning.coldPoolRadiusFraction),
+                stormTuning.coldPoolTemperaturePerIntensity * storm.peakIntensity(),
+                stormTuning.coldPoolHumidityPerMoisture * storm.moisture(),
+                stormTuning.coldPoolPressureHpa,
                 0.0D,
                 0.0D));
     }
@@ -393,7 +404,7 @@ public final class WeatherSimulation {
         ColdPool pool = coldPools.get(storm.id());
         if (pool == null) return;
         pool.setPosition(storm.x(), storm.z());
-        pool.setRadiusMeters(Math.max(32.0D, storm.radiusMeters() * 0.5D));
+        pool.setRadiusMeters(Math.max(32.0D, storm.radiusMeters() * stormTuning.coldPoolRadiusFraction));
     }
 
     private static double shiftTowardRange(double value, double min, double max, double bias, double weight) {

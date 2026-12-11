@@ -2,6 +2,7 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 
 import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfile;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateTuning;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
 
 /** Adds a sounding-based CAPE/shear/mode seam around an existing storm environment. */
@@ -10,13 +11,21 @@ public final class ConvectiveStormEnvironment implements StormEnvironment {
     private final StormEnvironment delegate;
     private final ConvectiveDiagnostics diagnostics;
     private final ClimateMode mode;
+    private final ClimateTuning.Storm tuning;
 
     public ConvectiveStormEnvironment(StormEnvironment delegate, AtmosphericProfile profile, ClimateMode mode) {
+        this(delegate, profile, mode, ClimateTuning.Storm.defaults());
+    }
+
+    public ConvectiveStormEnvironment(StormEnvironment delegate, AtmosphericProfile profile, ClimateMode mode,
+        ClimateTuning.Storm tuning) {
         if (delegate == null) throw new IllegalArgumentException("delegate");
         if (profile == null) throw new IllegalArgumentException("profile");
+        if (tuning == null) throw new IllegalArgumentException("tuning");
         this.delegate = delegate;
         this.diagnostics = ConvectiveDiagnostics.analyze(profile);
         this.mode = mode == null ? ClimateMode.SIMULATION : mode;
+        this.tuning = tuning;
     }
 
     @Override
@@ -57,7 +66,7 @@ public final class ConvectiveStormEnvironment implements StormEnvironment {
     @Override
     public StormMode preferredStormMode(double x, double z, double timeSeconds) {
         if (mode == ClimateMode.SIMPLE) return StormMode.SINGLE_CELL;
-        return StormModeSelector.select(diagnostics.capeJPerKg, diagnostics.bulkShearMps);
+        return StormModeSelector.select(diagnostics.capeJPerKg, diagnostics.bulkShearMps, tuning);
     }
 
     public ConvectiveDiagnostics diagnostics() {

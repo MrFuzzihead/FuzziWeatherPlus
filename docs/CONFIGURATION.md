@@ -11,6 +11,8 @@ There are currently **two layers of configuration**:
    `weather.profile.single_cell`).
 2. **SimulationConfig builder** — the typed object those values map into, also used directly by the headless tests
    and trace lab. The defaults are the same as the Forge defaults.
+3. **ClimateTuning** — the pure-core advanced schema for model coefficients that are not ready for a player-facing
+   Forge category. It is described in section 8.
 
 The simulation settings only take effect when `Enable Simulation Runtime` is true (the default). Setting it false
 falls back to the legacy debug/vanilla path and makes the simulation categories inert.
@@ -24,6 +26,7 @@ Source files:
 - `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/sim/SimulationConfig.java`
 - `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/sim/StormProfile.java`
 - `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/sim/Storm.java`
+- `src/main/java/com/mrfuzzihead/fuzziweatherplus/climate/ClimateTuning.java`
 - `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/sim/WeatherField.java`
 
 ---
@@ -105,8 +108,10 @@ Live under `weather.frequency` / `weather.interest`, mapped to `SimulationConfig
 
 ### Formation caveat
 
-Prototype 1 has **one storm mode** (ordinary single cell). There is no CAPE/shear/mode selection yet. The spawner uses
-a seeded cadence around an observer; it is not yet an environmental opportunity model.
+The spawner still uses a seeded cadence around an observer; it is not yet a full environmental opportunity model.
+It does now ask the environment for a preferred storm mode, and a `ConvectiveStormEnvironment` can choose
+`SINGLE_CELL`, `MULTICELL`, or `SUPERCELL` from CAPE/bulk shear. In `SIMPLE` climate mode it always falls back to
+`SINGLE_CELL`. The mode affects the profile envelope; the rotation/hook/mesocyclone visuals are still pending.
 
 ---
 
@@ -181,8 +186,8 @@ later phase. See
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.
-- Supercells are deliberately not implemented in prototype 1; the 1–4 hour envelope is recorded for the later
-  environment/mode prototype.
+- `SINGLE_CELL`, `MULTICELL`, and `SUPERCELL` profiles now exist. Only the single-cell profile is exposed in Forge;
+  the multicell and supercell envelopes are code defaults until the environment/mode UI is added.
 - The mature pulse amplitudes are hardcoded at ±10% radius and ±10% intensity; they are not profile knobs yet.
 
 ---
@@ -262,3 +267,30 @@ Run the unit suite:
 
 The tests assert defaults, fixed-step invariance, deterministic resume, pause/despawn, truth projection and merge
 behaviour. If a tuning default changes, update this guide and the corresponding test constant together.
+
+
+---
+
+## 8. Advanced tuning schema (not player-facing yet)
+
+The pure core now has a typed `ClimateTuning` schema so the major cogs have one obvious home instead of being
+scattered through constructors:
+
+- `storm` — instability spawn/maturity weights, CAPE/shear mode thresholds, cold-pool coefficients;
+- `front` — front width, pairing distance, occlusion distance;
+- `pressure` — pressure sampling step, Coriolis parameter, air density, wind cap, jet weight, low-pressure boost;
+- `moisture` — grid cell size, integration step, source relaxation.
+
+`ClimateTuning.defaults()` is the reference model. The storm group is already consumed by `StormModeSelector`,
+`ConvectiveStormEnvironment`, and the headless `WeatherSimulation` (spawn bias, maturity weight, cold-pool
+geometry/thermodynamics). The front, pressure, and moisture groups are the intended homes for the matching
+constructor values; wiring them into one runtime object comes with the Forge config pass.
+
+This is deliberately **not** a flat player-facing wall of numbers. When it is exposed, it belongs in an `advanced`
+category with a warning such as:
+
+> These values change the physical model. Leave them at their defaults unless you are deliberately tuning a pack or
+> testing a hypothesis. Most players should use the weather and profile categories instead.
+
+Do not promote every internal constant. Micro-values such as the moisture floor, dry-dissipation tail, unit
+conversions, and event-log cap should stay code-owned unless a concrete tuning need appears.
