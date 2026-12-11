@@ -102,13 +102,17 @@ public final class FrontField implements FrontSource {
         double humidity = 0.0D;
         double pressure = 0.0D;
         double lift = 0.0D;
+        double windX = 0.0D;
+        double windZ = 0.0D;
         for (Front front : fronts) {
             FrontSample sample = front.sample(x, z);
             temperature += sample.temperatureOffsetCelsius;
             humidity += sample.humidityOffset;
             pressure += sample.pressureOffsetHpa;
             lift += sample.lift01;
+            windX += sample.windXMps;
+            windZ += sample.windZMps;
         }
-        return new FrontSample(temperature, humidity, pressure, lift);
+        return new FrontSample(temperature, humidity, pressure, lift, windX, windZ);
     }
 }

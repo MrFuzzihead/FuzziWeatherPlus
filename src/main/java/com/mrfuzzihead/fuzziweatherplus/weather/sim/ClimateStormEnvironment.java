@@ -22,12 +22,12 @@ public final class ClimateStormEnvironment implements StormEnvironment {
 
     @Override
     public double windXMps(double x, double z, double timeSeconds) {
-        return windSource.windXMps(x, z, timeSeconds);
+        return provider.sample(x, z, worldTime.nowTicks()).windXMps;
     }
 
     @Override
     public double windZMps(double x, double z, double timeSeconds) {
-        return windSource.windZMps(x, z, timeSeconds);
+        return provider.sample(x, z, worldTime.nowTicks()).windZMps;
     }
 
     @Override

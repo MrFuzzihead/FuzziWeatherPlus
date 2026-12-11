@@ -17,11 +17,22 @@ public class ColdPoolFrontSourceTest {
         assertEquals(0.0D, source.sample(70.0D, 0.0D, 0.0D).temperatureOffsetCelsius, 0.0D);
         assertEquals(-2.8D, source.sample(100.0D, 0.0D, 0.0D).temperatureOffsetCelsius, 1.0E-9D);
         assertEquals(0.0D, source.sample(121.0D, 0.0D, 0.0D).temperatureOffsetCelsius, 0.0D);
+        assertTrue(source.sample(100.0D, 0.0D, 0.0D).windXMps > 0.0D);
+        assertTrue(source.sample(-100.0D, 0.0D, 0.0D).windXMps < 0.0D);
     }
 
     @Test
     public void frontTuningControlsTheGustFrontSource() {
-        ClimateTuning.Front tuning = new ClimateTuning.Front(50.0D, 700.0D, 100.0D, 40.0D, 0.5D, 0.0D, 1.0D, 0.8D);
+        ClimateTuning.Front tuning = new ClimateTuning.Front(
+            50.0D,
+            700.0D,
+            100.0D,
+            40.0D,
+            0.5D,
+            0.0D,
+            1.0D,
+            0.8D,
+            12.0D);
         ColdPoolField pools = new ColdPoolField();
         pools.add(new ColdPool(1L, 0.0D, 0.0D, 100.0D, -8.0D, 0.2D, 2.0D, 0.0D, 0.0D));
         ColdPoolFrontSource source = new ColdPoolFrontSource(pools, tuning);
@@ -55,14 +66,14 @@ public class ColdPoolFrontSourceTest {
 
             @Override
             public FrontSample sample(double x, double z, double timeSeconds) {
-                return new FrontSample(-2.0D, 0.1D, 1.0D);
+                return new FrontSample(-2.0D, 0.1D, 1.0D, 0.0D, 1.0D, 0.0D);
             }
         };
         FrontSource second = new FrontSource() {
 
             @Override
             public FrontSample sample(double x, double z, double timeSeconds) {
-                return new FrontSample(-3.0D, 0.2D, 2.0D);
+                return new FrontSample(-3.0D, 0.2D, 2.0D, 0.0D, 2.0D, 0.0D);
             }
         };
         CompositeFrontSource composite = new CompositeFrontSource(first, second);

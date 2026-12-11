@@ -33,6 +33,13 @@ public class StormClimateRuntimeTest {
 
         assertTrue(sample.lift01 > 0.0D);
         assertTrue(edge > outside);
+        assertTrue(
+            Math.abs(
+                runtime.environment()
+                    .windXMps(100.0D, 0.0D, 0.0D)
+                    - runtime.environment()
+                        .windXMps(1000.0D, 0.0D, 0.0D))
+                > 1.0D);
     }
 
     @Test

@@ -35,7 +35,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `SinusoidalWindSource` | temporary wind implementation retained from the prototype |
 | `Humidity` | saturation vapour pressure, vapour pressure and mixing ratio |
 | `Front` / `FrontField` | pure moving frontal boundary and additive anomaly field |
-| `FrontSample` | temperature/humidity/pressure offsets and normalized lift from fronts |
+| `FrontSample` | temperature/humidity/pressure offsets, normalized lift and wind offsets from fronts |
 | `AirMass` / `AirMassField` | moving circular air-mass regions with type-based offsets |
 | `PressureSystem` / `PressureField` | moving high/low pressure anomalies |
 | `JetStreamWindSource` | pure fast-band wind prototype |
@@ -45,7 +45,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `LayeredWindSource` | blends a surface wind with a jet/upper wind |
 | `AirMassFrontField` | derives finite straight fronts from nearby cold/warm air masses, with distance-based strength |
 | `ColdPool` / `ColdPoolField` | storm-scale cold-pool anomaly; strongest pool wins and can be shared with `ClimateProvider` as storm outflow |
-| `ColdPoolFrontSource` | narrow gust-front anomaly at each cold-pool edge, optionally combined with other fronts |
+| `ColdPoolFrontSource` | narrow gust-front anomaly and outward radial wind at each cold-pool edge |
 | `PolylineFrontSource` | finite-segment front chain and circular-arc factory for curved boundaries |
 | `CompositeFrontSource` | additive composition of independent front sources |
 | `Front` lifecycle | strength, age, decay, expiry, kind and occlusion merge; `FrontField` removes dead fronts |
@@ -56,6 +56,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `StormModeSelector` / `ConvectiveStormEnvironment` | CAPE/shear storm-mode seam; SIMPLE forces single-cell |
 | `StormEnvironment.frontLiftAt` | optional boundary-lift input used by lift-aware initiation |
 | `StormClimateRuntime` | pure assembly of provider, shared cold pools, gust fronts and simulation |
+| `ClimateStormEnvironment` wind | samples the provider wind, so gust fronts steer nearby storms |
 | `ColdPoolField.influenceAt` / `inflowCutoffAt` | non-owning outflow overlap and wind-relative inflow cutoff |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
@@ -223,8 +224,8 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `AirMassFrontFieldTest` / `FrontogenesisTest` — cross-front creation, finite boundaries, distance rejection and proximity-based strength.
 - `ColdPoolTest` / `ClimateColdPoolTest` — cold-pool falloff, strongest-pool selection and temperate-column cooling.
 - `ClimateProviderColdPoolTest` — storm outflow changes simulation samples but is ignored in SIMPLE mode.
-- `ColdPoolFrontSourceTest` — gust-front ring falloff, strongest-edge selection, lift, tuning and composite composition.
-- `ClimateGustFrontTest` — a gust front sharpens the cold-pool edge, raises instability and does not double-cool the center.
+- `ColdPoolFrontSourceTest` — gust-front ring falloff, strongest-edge selection, lift, radial wind, tuning and composite composition.
+- `ClimateGustFrontTest` — a gust front sharpens the cold-pool edge, raises instability, adds wind and does not double-cool the center.
 - `StormColdPoolIntegrationTest` — a storm's pool reaches a shared climate provider and the runtime can share its field.
 - `StormClimateRuntimeTest` — gust fronts raise environmental instability and bias storm spawn at the pool edge; SIMPLE ignores them.
 - `StormInitiationTest` — auto-spawn prefers a candidate with higher frontal/outflow lift.

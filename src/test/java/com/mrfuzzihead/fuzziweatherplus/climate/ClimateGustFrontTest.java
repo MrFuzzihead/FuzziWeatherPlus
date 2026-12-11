@@ -21,6 +21,7 @@ public class ClimateGustFrontTest {
         assertTrue(edge.pressureHpa > edgeWithout.pressureHpa);
         assertTrue(edge.lift01 > 0.0D);
         assertTrue(edge.instability01 > edgeWithout.instability01);
+        assertTrue(Math.abs(edge.windXMps - edgeWithout.windXMps) > 1.0D);
     }
 
     @Test

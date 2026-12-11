@@ -20,6 +20,7 @@ public class ClimateTuningTest {
         assertEquals(50.0D, tuning.front.defaultWidthMeters, 1.0E-9D);
         assertEquals(48.0D, tuning.front.gustFrontWidthMeters, 1.0E-9D);
         assertEquals(0.8D, tuning.front.gustFrontLiftFraction, 1.0E-9D);
+        assertEquals(12.0D, tuning.front.gustFrontWindMps, 1.0E-9D);
         assertEquals(32.0D, tuning.pressure.sampleStepMeters, 1.0E-9D);
         assertEquals(600.0D, tuning.moisture.sourceRelaxationSeconds, 1.0E-9D);
     }

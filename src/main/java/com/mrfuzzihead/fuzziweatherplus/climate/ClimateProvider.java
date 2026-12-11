@@ -136,10 +136,14 @@ public final class ClimateProvider {
         double humidity = clamp01(base.relativeHumidity + season.humidityOffset);
         double pressure = Temperature.pressureHpaAtElevation(base.elevationMeters, config.seaLevelPressureHpa());
         double lift = 0.0D;
+        double frontWindX = 0.0D;
+        double frontWindZ = 0.0D;
 
         if (mode == ClimateMode.SIMULATION) {
             FrontSample front = frontSource == null ? FrontSample.NONE : frontSource.sample(x, z, worldSeconds);
             lift = front.lift01;
+            frontWindX = front.windXMps;
+            frontWindZ = front.windZMps;
             AirMassSample airMass = airMassSource == null ? AirMassSample.NONE
                 : airMassSource.sample(x, z, worldSeconds);
             AirMassSample outflow = stormOutflowSource == null ? AirMassSample.NONE
@@ -156,8 +160,8 @@ public final class ClimateProvider {
                 + outflow.pressureOffsetHpa;
         }
 
-        double windX = windSource.windXMps(x, z, worldSeconds);
-        double windZ = windSource.windZMps(x, z, worldSeconds);
+        double windX = windSource.windXMps(x, z, worldSeconds) + frontWindX;
+        double windZ = windSource.windZMps(x, z, worldSeconds) + frontWindZ;
         BoundaryLayerSample boundary = boundaryLayer
             .sample(temperature, humidity, windX, windZ, dayFraction(worldTimeTicks), base.elevationMeters);
         temperature = boundary.temperatureCelsius;

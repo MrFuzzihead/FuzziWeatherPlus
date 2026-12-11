@@ -1805,6 +1805,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D73 | `Front` supports finite half-lengths; `PolylineFrontSource` builds finite-segment chains and circular arcs for curved front geometry | Implemented (prototype) |
 | D74 | `AirMassFrontField` clips derived fronts to the overlapping-circle chord, with a finite fallback for separated masses | Implemented (prototype) |
 | D75 | Optional `BoundaryLayer` applies day/night surface heating, friction, humidity mixing and elevation exposure after climate composition | Implemented (prototype) |
+| D76 | Gust fronts contribute outward radial wind; `ClimateProvider` and `ClimateStormEnvironment` expose it to samples and storm steering | Implemented (prototype) |
 
 ---
 
