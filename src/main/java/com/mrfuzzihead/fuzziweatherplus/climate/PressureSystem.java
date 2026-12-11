@@ -59,4 +59,57 @@ public final class PressureSystem {
     public double radiusMeters() {
         return radiusMeters;
     }
+
+    public double peakDeltaHpa() {
+        return peakDeltaHpa;
+    }
+
+    public double velocityXMps() {
+        return velocityXMps;
+    }
+
+    public double velocityZMps() {
+        return velocityZMps;
+    }
+
+    public Snapshot snapshot() {
+        return new Snapshot(id, kind, x, z, radiusMeters, peakDeltaHpa, velocityXMps, velocityZMps);
+    }
+
+    public static PressureSystem fromSnapshot(Snapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        return new PressureSystem(
+            snapshot.id,
+            snapshot.kind,
+            snapshot.x,
+            snapshot.z,
+            snapshot.radiusMeters,
+            snapshot.peakDeltaHpa,
+            snapshot.velocityXMps,
+            snapshot.velocityZMps);
+    }
+
+    public static final class Snapshot {
+
+        public final long id;
+        public final PressureKind kind;
+        public final double x;
+        public final double z;
+        public final double radiusMeters;
+        public final double peakDeltaHpa;
+        public final double velocityXMps;
+        public final double velocityZMps;
+
+        public Snapshot(long id, PressureKind kind, double x, double z, double radiusMeters, double peakDeltaHpa,
+            double velocityXMps, double velocityZMps) {
+            this.id = id;
+            this.kind = kind;
+            this.x = x;
+            this.z = z;
+            this.radiusMeters = radiusMeters;
+            this.peakDeltaHpa = peakDeltaHpa;
+            this.velocityXMps = velocityXMps;
+            this.velocityZMps = velocityZMps;
+        }
+    }
 }

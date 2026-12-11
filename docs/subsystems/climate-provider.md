@@ -56,13 +56,17 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `StormModeSelector` / `ConvectiveStormEnvironment` | CAPE/shear storm-mode seam; SIMPLE forces single-cell |
 | `StormEnvironment.frontLiftAt` | optional boundary-lift input used by lift-aware initiation |
 | `StormClimateRuntime` | pure assembly of provider, shared cold pools, gust fronts and simulation |
+| `AtmosphericRuntime` | M2 assembly of air masses, fronts, pressure, moisture, layered wind, cold pools, convection and storms |
+| `AtmosphericProfileFactory` / `StandardAtmosphericProfileFactory` | builds a sounding from one composed surface sample |
+| `ClimateConvectiveEnvironment` | live LCL/CAPE/CIN/shear and storm-mode selection from that sounding |
 | `ClimateStormEnvironment` wind | samples the provider wind, so gust fronts steer nearby storms |
 | `ColdPoolField.influenceAt` / `inflowCutoffAt` | non-owning outflow overlap and wind-relative inflow cutoff |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
 `Front` is a straight moving boundary with a transition width and cold/warm temperature, humidity and pressure
-offsets. `AirMassField` is a separate circular-region model: the strongest nearby air mass supplies its type-based
+offsets. Frontal lift is localized to the transition width; it is not applied across the whole cold-side half-plane.
+`AirMassField` is a separate circular-region model: the strongest nearby air mass supplies its type-based
 offset. `PressureField` combines moving high/low pressure anomalies additively. `ColdPoolField` is the storm-owned
 outflow field: pass the filter to both `ClimateProvider` and `WeatherSimulation` and the provider adds the strongest
 pool's temperature, humidity and pressure anomaly after the synoptic terms. These are composable pure-core
@@ -146,6 +150,20 @@ Invalid ranges fall back to `ClimateConfig.defaults()` with a warning.
 
 It is used by the server runtime. The client uses the synced storm precipitation type rather than a local
 per-column climate sample; syncing climate fields as well is future work.
+
+## M2 pure-core runtime
+
+`AtmosphericRuntime` is the pure-core M2 assembly. It owns moving air masses, derived and explicit fronts, pressure
+systems, a moisture grid, layered pressure/jet wind, shared cold pools, a live convective environment and the storm
+simulation. All fields advance from one clock and one fixed step, and `sample(x, z)` is the composed result used by the
+storm model.
+
+`SIMPLE` mode keeps the baseline wind and skips fronts, air masses, pressure anomalies, advanced humidity and cold
+pools. `SIMULATION` mode uses the full composition.
+
+The convective environment builds a four-level sounding from the composed sample with
+`StandardAtmosphericProfileFactory`, then computes LCL, CAPE, CIN, bulk shear and storm mode. See
+[`atmospheric-runtime.md`](atmospheric-runtime.md) for ownership, step order, tests and remaining gaps.
 
 `ClimateStormEnvironment` adapts `ClimateProvider` to the existing `StormEnvironment` contract:
 

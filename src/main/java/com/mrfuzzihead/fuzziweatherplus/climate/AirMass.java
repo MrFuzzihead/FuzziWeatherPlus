@@ -113,4 +113,62 @@ public final class AirMass {
     public double velocityZMps() {
         return velocityZMps;
     }
+
+    public Snapshot snapshot() {
+        return new Snapshot(
+            id,
+            type,
+            x,
+            z,
+            radiusMeters,
+            temperatureOffsetCelsius,
+            humidityOffset,
+            pressureOffsetHpa,
+            velocityXMps,
+            velocityZMps);
+    }
+
+    public static AirMass fromSnapshot(Snapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        return new AirMass(
+            snapshot.id,
+            snapshot.type,
+            snapshot.x,
+            snapshot.z,
+            snapshot.radiusMeters,
+            snapshot.temperatureOffsetCelsius,
+            snapshot.humidityOffset,
+            snapshot.pressureOffsetHpa,
+            snapshot.velocityXMps,
+            snapshot.velocityZMps);
+    }
+
+    public static final class Snapshot {
+
+        public final long id;
+        public final AirMassType type;
+        public final double x;
+        public final double z;
+        public final double radiusMeters;
+        public final double temperatureOffsetCelsius;
+        public final double humidityOffset;
+        public final double pressureOffsetHpa;
+        public final double velocityXMps;
+        public final double velocityZMps;
+
+        public Snapshot(long id, AirMassType type, double x, double z, double radiusMeters,
+            double temperatureOffsetCelsius, double humidityOffset, double pressureOffsetHpa, double velocityXMps,
+            double velocityZMps) {
+            this.id = id;
+            this.type = type;
+            this.x = x;
+            this.z = z;
+            this.radiusMeters = radiusMeters;
+            this.temperatureOffsetCelsius = temperatureOffsetCelsius;
+            this.humidityOffset = humidityOffset;
+            this.pressureOffsetHpa = pressureOffsetHpa;
+            this.velocityXMps = velocityXMps;
+            this.velocityZMps = velocityZMps;
+        }
+    }
 }

@@ -29,6 +29,20 @@ public class MoistureGridTest {
     }
 
     @Test
+    public void consumptionRemovesMoistureAndStaysBounded() {
+        MoistureGrid grid = new MoistureGrid(0.0D, 0.0D, 8, 8, 16.0D, 0.8D);
+
+        grid.consume(72.0D, 72.0D, 0.3D);
+        assertEquals(0.5D, grid.sample(72.0D, 72.0D), 1.0E-9D);
+
+        grid.consume(72.0D, 72.0D, 10.0D);
+        assertEquals(0.0D, grid.sample(72.0D, 72.0D), 1.0E-9D);
+        grid.consume(10000.0D, 10000.0D, 0.5D);
+        grid.consume(72.0D, 72.0D, Double.NaN);
+        assertEquals(0.0D, grid.sample(72.0D, 72.0D), 1.0E-9D);
+    }
+
+    @Test
     public void advectionMovesAHumidityPatchDownwind() {
         MoistureGrid grid = new MoistureGrid(0.0D, 0.0D, 32, 8, 16.0D, 0.0D);
         grid.set(136.0D, 72.0D, 1.0D);

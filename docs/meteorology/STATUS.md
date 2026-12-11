@@ -12,11 +12,11 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | A2 | simplified | Temperature/stability layers (S7) | `ClimateProvider`, `SeasonService` | Surface temperature uses biome/elevation/diurnal/season; no vertical stability profile yet. |
 | A3 | simplified | CAPE-like instability (S7, R1) | `Instability`, `ConvectiveDiagnostics`, `ClimateMode`, `WeatherSimulation` | Virtual-temperature parcel CAPE/CIN with entrainment exists; surface/frontal lift feeds the proxy and CAPE/shear drives mode selection. |
 | A4 | todo | Cap/CIN suppresses initiation (S6, S7) | — | No cap. |
-| A5 | simplified | Lift mechanisms/fronts/drylines (S5, S7) | `StormEnvironment.frontLiftAt`, `WeatherSimulation.trySpawn` | Frontal/gust-front lift is scored when selecting a spawn candidate; drylines and full convergence geometry are absent. |
-| A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment`, `JetStreamWindSource`, `PressureWindSource`, `PressureJetWindSource` | Surface/point wind, jet band, geostrophic pressure wind and a low-pressure jet coupling; no shear/hodograph. |
+| A5 | simplified | Lift mechanisms/fronts/drylines (S5, S7) | `StormEnvironment.frontLiftAt`, `WeatherSimulation.trySpawn`, `AtmosphericRuntime` | Frontal/gust-front lift is localized to the front transition width, flows through the shared runtime and is scored when selecting a spawn candidate; drylines and full convergence geometry are absent. |
+| A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment`, `AtmosphericRuntime`, `LayeredWindSource`, `PressureWindSource`, `StandardAtmosphericProfileFactory` | The runtime blends pressure-gradient surface wind with an upper jet, and the live sounding exposes bulk shear; no full hodograph or vertical velocity field. |
 | A7 | simplified | Diurnal cycle (S6) | `ClimateProvider`, `BoundaryLayer` | Diurnal temperature curve plus optional daytime mixing/nighttime cooling, friction and elevation exposure; no full vertical boundary-layer evolution. |
-| A8 | simplified | Air masses/boundaries (S5) | `Front`/`AirMassField`/`AirMassFrontField`, `ColdPool`, `PolylineFrontSource` | Pure derived fronts with proximity strength, decay, geometric occlusion, finite/arc segments and finite air-mass chords; no full frontogenesis solver. |
-| A9 | todo | DESIGN: grid/vertical layers/wind storage | — | Prototype uses storm objects, not a grid. |
+| A8 | simplified | Air masses/boundaries (S5) | `AtmosphericRuntime`, `Front`/`AirMassField`/`AirMassFrontField`, `ColdPool`, `PolylineFrontSource` | One runtime composes air masses, derived/explicit fronts, pressure, moisture, layered wind and cold pools; derived fronts track pair identity, age, formation and decay, with localized lift, proximity strength, geometric occlusion and finite/arc segments; no full frontogenesis solver. |
+| A9 | simplified | DESIGN: grid/vertical layers/wind storage | `MoistureGrid`, `AtmosphericProfile`, `AtmosphericRuntime` | A 2D moisture grid and diagnostic vertical profiles exist; no full 3D atmospheric grid. |
 | B1 | simplified | Initiation needs moisture + instability + lift (S5) | `WeatherSimulation.maybeSpawn`, `trySpawn` | Seeded timer + moisture + environment instability; candidates are biased toward frontal/outflow lift. |
 | B2 | simplified | Towering cumulus forming stage (S5, S6) | `Storm`, `LifecycleStage.FORMING` | Visual state only; no cloud microphysics. |
 | B3 | simplified | Mature updraft/downdraft/precipitation (S5, S6) | `Storm`, `LifecycleStage.MATURE` | Instability-scaled curves and derived cold pools; no downdraft physics. |
@@ -48,10 +48,10 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | E6 | todo | Lightning (S5) | — | Deferred. |
 | E7 | todo | Flash flooding (S1) | — | Deferred. |
 | F1 | simplified | Mergers can strengthen or weaken (S11) | `WeatherSimulation.mergeOverlappingStorms`, `Storm.absorb` | Object absorption only, always combines; outcome geometry deferred. |
-| F2 | simplified | Outflow cuts inflow and dissipates older cell (S11) | `ColdPoolFrontSource`, `StormClimateRuntime`, `WeatherSimulation` | Gust-front ring, outward radial wind, lift bias, wind-relative non-owning moisture cutoff and strong-outflow lifetime collapse exist. |
+| F2 | simplified | Outflow cuts inflow and dissipates older cell (S11) | `ColdPoolFrontSource`, `AtmosphericRuntime`, `StormClimateRuntime`, `WeatherSimulation` | Gust-front ring, outward radial wind, lift bias, wind-relative non-owning moisture cutoff, strong-outflow lifetime collapse and boundary-collision initiation exist. |
 | F3 | todo | New updrafts in merger bridge (S11) | — | Deferred. |
 | F4 | todo | Merger duration/timing matters (S11) | — | Deferred. |
-| F5 | todo | Outflow boundary collisions trigger cells (S10, S11) | — | Deferred. |
+| F5 | simplified | Outflow boundary collisions trigger cells (S10, S11) | `WeatherSimulation.trySpawnAtBoundaryCollision`, `ColdPoolField` | Two active outflow boundaries that touch can initiate a cell on their intersection bridge; deep overlaps and crowded contacts are rejected, and the event is rate-limited. |
 | F6 | todo | Boundary crossing can intensify/dissipate (S11) | — | Deferred. |
 | F7 | todo | Inflow competition weakens neighbours (S11) | — | Deferred. |
 | F8 | todo | RKW cold-pool/shear balance (S10, F16) | — | Deferred. |
@@ -72,7 +72,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | I7 | todo | 1.7.10 / Forge limits | — | No adapter yet. |
 | J1 | done | Every rule cites a source | `docs/meteorology/*.md` | Prototype scope only. |
 | J2 | simplified | Golden numeric tests | `docs/meteorology/merging.md` | No MetPy/CAPE tests yet. |
-| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `ServerRuntimeGameTests` | Headless and gated `WorldServer` scenarios; no real restart/client sync yet. |
+| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `StormMoistureFeedbackTest`, `ServerRuntimeGameTests` | Headless multi-field, multi-hour, boundary-collision, storm-moisture and synoptic snapshot scenarios exist. |
 | J4 | todo | Final review of simplified/skipped items | — | Prototype 1 review still open. |
 
 ## Assumptions

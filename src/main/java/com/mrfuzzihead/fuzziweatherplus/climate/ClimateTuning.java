@@ -74,7 +74,7 @@ public final class ClimateTuning {
                 1200.0D,
                 20.0D,
                 -6.0D,
-                0.5D,
+                1.25D,
                 0.08D,
                 1.5D,
                 0.12D,

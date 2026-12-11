@@ -2,6 +2,7 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateProvider;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
+import com.mrfuzzihead.fuzziweatherplus.climate.MoistureGrid;
 import com.mrfuzzihead.fuzziweatherplus.climate.WindSource;
 
 /**
@@ -13,11 +14,18 @@ public final class ClimateStormEnvironment implements StormEnvironment {
     private final ClimateProvider provider;
     private final WindSource windSource;
     private final WorldTimeSupplier worldTime;
+    private final MoistureGrid moistureSink;
 
     public ClimateStormEnvironment(ClimateProvider provider, WindSource windSource, WorldTimeSupplier worldTime) {
+        this(provider, windSource, worldTime, null);
+    }
+
+    public ClimateStormEnvironment(ClimateProvider provider, WindSource windSource, WorldTimeSupplier worldTime,
+        MoistureGrid moistureSink) {
         this.provider = provider;
         this.windSource = windSource;
         this.worldTime = worldTime;
+        this.moistureSink = moistureSink;
     }
 
     @Override
@@ -48,6 +56,11 @@ public final class ClimateStormEnvironment implements StormEnvironment {
     @Override
     public double frontLiftAt(double x, double z, double timeSeconds) {
         return provider.sample(x, z, worldTime.nowTicks()).lift01;
+    }
+
+    @Override
+    public void consumeMoistureAt(double x, double z, double timeSeconds, double amount) {
+        if (moistureSink != null) moistureSink.consume(x, z, amount);
     }
 
     public ClimateSample climateAt(double x, double z) {

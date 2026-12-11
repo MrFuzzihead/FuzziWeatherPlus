@@ -1,0 +1,119 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.sim;
+
+import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfile;
+import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfileFactory;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateTuning;
+import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
+
+/**
+ * Derives convective diagnostics from the same composed climate sample used by the rest of the storm environment.
+ *
+ * <p>
+ * The older {@link ConvectiveStormEnvironment} wraps a fixed sounding. This adapter builds a sounding at each point
+ * from the live atmospheric sample, so surface heating, fronts, pressure, moisture and wind shear all feed the
+ * CAPE/CIN and storm-mode decision through one path. A one-entry cache avoids rebuilding the profile several times
+ * during a single storm query.
+ * </p>
+ */
+public final class ClimateConvectiveEnvironment implements StormEnvironment {
+
+    private final ClimateStormEnvironment delegate;
+    private final AtmosphericProfileFactory profileFactory;
+    private final ClimateMode mode;
+    private final ClimateTuning.Storm tuning;
+
+    private boolean hasCache;
+    private double cacheX;
+    private double cacheZ;
+    private double cacheTimeSeconds;
+    private ConvectiveDiagnostics cacheDiagnostics;
+
+    public ClimateConvectiveEnvironment(ClimateStormEnvironment delegate, AtmosphericProfileFactory profileFactory) {
+        this(delegate, profileFactory, ClimateMode.SIMULATION, ClimateTuning.Storm.defaults());
+    }
+
+    public ClimateConvectiveEnvironment(ClimateStormEnvironment delegate, AtmosphericProfileFactory profileFactory,
+        ClimateMode mode, ClimateTuning.Storm tuning) {
+        if (delegate == null) throw new IllegalArgumentException("delegate");
+        if (profileFactory == null) throw new IllegalArgumentException("profileFactory");
+        if (tuning == null) throw new IllegalArgumentException("tuning");
+        this.delegate = delegate;
+        this.profileFactory = profileFactory;
+        this.mode = mode == null ? ClimateMode.SIMULATION : mode;
+        this.tuning = tuning;
+    }
+
+    @Override
+    public double windXMps(double x, double z, double timeSeconds) {
+        return delegate.windXMps(x, z, timeSeconds);
+    }
+
+    @Override
+    public double windZMps(double x, double z, double timeSeconds) {
+        return delegate.windZMps(x, z, timeSeconds);
+    }
+
+    @Override
+    public double moistureSupplyAt(double x, double z, double timeSeconds) {
+        return delegate.moistureSupplyAt(x, z, timeSeconds);
+    }
+
+    @Override
+    public double temperatureAt(double x, double z, double timeSeconds) {
+        return delegate.temperatureAt(x, z, timeSeconds);
+    }
+
+    @Override
+    public double instabilityAt(double x, double z, double timeSeconds) {
+        double sampled = delegate.instabilityAt(x, z, timeSeconds);
+        double profile = Math.min(1.0D, diagnosticsAt(x, z, timeSeconds).capeJPerKg / 3000.0D);
+        return Math.max(sampled, profile);
+    }
+
+    @Override
+    public double frontLiftAt(double x, double z, double timeSeconds) {
+        return delegate.frontLiftAt(x, z, timeSeconds);
+    }
+
+    @Override
+    public void consumeMoistureAt(double x, double z, double timeSeconds, double amount) {
+        delegate.consumeMoistureAt(x, z, timeSeconds, amount);
+    }
+
+    @Override
+    public double capeJPerKg(double x, double z, double timeSeconds) {
+        return diagnosticsAt(x, z, timeSeconds).capeJPerKg;
+    }
+
+    @Override
+    public double bulkShearMps(double x, double z, double timeSeconds) {
+        return diagnosticsAt(x, z, timeSeconds).bulkShearMps;
+    }
+
+    @Override
+    public StormMode preferredStormMode(double x, double z, double timeSeconds) {
+        if (mode == ClimateMode.SIMPLE) return StormMode.SINGLE_CELL;
+        ConvectiveDiagnostics diagnostics = diagnosticsAt(x, z, timeSeconds);
+        return StormModeSelector.select(diagnostics.capeJPerKg, diagnostics.bulkShearMps, tuning);
+    }
+
+    public ClimateSample climateAt(double x, double z) {
+        return delegate.climateAt(x, z);
+    }
+
+    public ConvectiveDiagnostics diagnosticsAt(double x, double z, double timeSeconds) {
+        if (hasCache && cacheX == x && cacheZ == z && cacheTimeSeconds == timeSeconds) {
+            return cacheDiagnostics;
+        }
+        ClimateSample sample = delegate.climateAt(x, z);
+        AtmosphericProfile profile = profileFactory.profileAt(sample, x, z, timeSeconds);
+        cacheDiagnostics = ConvectiveDiagnostics.analyze(profile, tuning.entrainmentFractionPerKm);
+        cacheX = x;
+        cacheZ = z;
+        cacheTimeSeconds = timeSeconds;
+        hasCache = true;
+        return cacheDiagnostics;
+    }
+}
