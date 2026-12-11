@@ -22,4 +22,18 @@ public interface StormEnvironment {
     default double instabilityAt(double x, double z, double timeSeconds) {
         return 0.5D;
     }
+
+    /** Sounding CAPE, or zero when the environment does not expose a profile. */
+    default double capeJPerKg(double x, double z, double timeSeconds) {
+        return 0.0D;
+    }
+
+    /** 0-6 km bulk shear, or zero when the environment does not expose a profile. */
+    default double bulkShearMps(double x, double z, double timeSeconds) {
+        return 0.0D;
+    }
+
+    default StormMode preferredStormMode(double x, double z, double timeSeconds) {
+        return StormModeSelector.select(capeJPerKg(x, z, timeSeconds), bulkShearMps(x, z, timeSeconds));
+    }
 }

@@ -1,0 +1,66 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.sim;
+
+import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfile;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
+
+/** Adds a sounding-based CAPE/shear/mode seam around an existing storm environment. */
+public final class ConvectiveStormEnvironment implements StormEnvironment {
+
+    private final StormEnvironment delegate;
+    private final ConvectiveDiagnostics diagnostics;
+    private final ClimateMode mode;
+
+    public ConvectiveStormEnvironment(StormEnvironment delegate, AtmosphericProfile profile, ClimateMode mode) {
+        if (delegate == null) throw new IllegalArgumentException("delegate");
+        if (profile == null) throw new IllegalArgumentException("profile");
+        this.delegate = delegate;
+        this.diagnostics = ConvectiveDiagnostics.analyze(profile);
+        this.mode = mode == null ? ClimateMode.SIMULATION : mode;
+    }
+
+    @Override
+    public double windXMps(double x, double z, double timeSeconds) {
+        return delegate.windXMps(x, z, timeSeconds);
+    }
+
+    @Override
+    public double windZMps(double x, double z, double timeSeconds) {
+        return delegate.windZMps(x, z, timeSeconds);
+    }
+
+    @Override
+    public double moistureSupplyAt(double x, double z, double timeSeconds) {
+        return delegate.moistureSupplyAt(x, z, timeSeconds);
+    }
+
+    @Override
+    public double temperatureAt(double x, double z, double timeSeconds) {
+        return delegate.temperatureAt(x, z, timeSeconds);
+    }
+
+    @Override
+    public double instabilityAt(double x, double z, double timeSeconds) {
+        return Math.max(delegate.instabilityAt(x, z, timeSeconds), Math.min(1.0D, diagnostics.capeJPerKg / 3000.0D));
+    }
+
+    @Override
+    public double capeJPerKg(double x, double z, double timeSeconds) {
+        return diagnostics.capeJPerKg;
+    }
+
+    @Override
+    public double bulkShearMps(double x, double z, double timeSeconds) {
+        return diagnostics.bulkShearMps;
+    }
+
+    @Override
+    public StormMode preferredStormMode(double x, double z, double timeSeconds) {
+        if (mode == ClimateMode.SIMPLE) return StormMode.SINGLE_CELL;
+        return StormModeSelector.select(diagnostics.capeJPerKg, diagnostics.bulkShearMps);
+    }
+
+    public ConvectiveDiagnostics diagnostics() {
+        return diagnostics;
+    }
+}

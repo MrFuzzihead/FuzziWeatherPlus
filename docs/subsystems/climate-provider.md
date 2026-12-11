@@ -49,6 +49,7 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `ClimateMode` | `SIMPLE` baseline vs `SIMULATION` advanced climate composition |
 | `AtmosphericLevel` / `AtmosphericProfile` | pure sounding levels with interpolation and bulk shear |
 | `ConvectiveDiagnostics` | simplified LCL/CAPE/CIN/bulk-Richardson parcel diagnostics |
+| `StormModeSelector` / `ConvectiveStormEnvironment` | CAPE/shear storm-mode seam; SIMPLE forces single-cell |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
@@ -193,6 +194,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `ClimateModeTest` — SIMPLE ignores advanced anomalies; default is SIMULATION.
 - `SeasonServiceTest` — northern/southern phases, temperature amplitude and seasonal humidity offset.
 - `ConvectiveDiagnosticsTest` — LCL, positive CAPE in an unstable profile, zero CAPE in a stable profile, interpolation and shear.
+- `StormModeSelectorTest` / `ConvectiveStormEnvironmentTest` — CAPE/shear mode selection and SIMPLE-mode forcing.
 - `StormClimateInfluenceTest` — unstable climate biases storm lifetime/intensity/radius upward within profile bounds
   and during the mature stage.
 - `StormColdPoolIntegrationTest` — storm-owned cold pools follow/clear with storms and rebuild on snapshot restore.

@@ -210,9 +210,6 @@ public final class WeatherSimulation {
     }
 
     private boolean trySpawn(List<WeatherObserver> observers) {
-        // ASSUMPTION: prototype 1 has no CAPE/shear diagnostics, so formation has a single mode.
-        StormMode mode = StormMode.SINGLE_CELL;
-        StormProfile profile = config.profileForMode(mode);
         double centerX = 0.0D;
         double centerZ = 0.0D;
         if (observers != null && !observers.isEmpty()) {
@@ -220,6 +217,9 @@ public final class WeatherSimulation {
             centerX = observer.x;
             centerZ = observer.z;
         }
+        StormMode mode = environment.preferredStormMode(centerX, centerZ, timeSeconds);
+        if (mode == null) mode = StormMode.SINGLE_CELL;
+        StormProfile profile = config.profileForMode(mode);
 
         // Put the new cell upwind and outside the observer's current storm footprint. Otherwise, every spawn
         // appears on top of the player and the weather feels global even though the field is local.

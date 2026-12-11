@@ -138,7 +138,7 @@ public final class SimulationConfig {
 
     public StormProfile profileForMode(StormMode mode) {
         if (mode == StormMode.SINGLE_CELL) return singleCellProfile;
-        throw new IllegalArgumentException("mode not implemented: " + mode);
+        return StormProfile.forMode(mode);
     }
 
     public static final class Builder {

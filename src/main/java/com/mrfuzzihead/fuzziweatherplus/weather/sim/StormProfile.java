@@ -5,15 +5,15 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
  * {@link SimulationConfig#secondsPerTick()}. Radius and intensity ranges are DESIGN values.
  *
  * <p>
- * Source: ordinary single cells usually last 20-30 minutes (UIUC single-cell guide). Supercells (1-4 hours,
- * NWS Louisville) are deliberately not part of prototype 1 because rotation, deviant motion and hooks are absent.
- * Radius is compressed for Minecraft playability rather than claiming a 10-15 km real cell. See
- * {@code docs/meteorology/lifecycle.md} and {@code docs/CONFIGURATION.md}.
+ * Source: ordinary single cells usually last 20-30 minutes; multicells are longer-lived clusters; supercells commonly
+ * last 1-4 hours (NWS Louisville). The multicell duration is an ASSUMPTION until a dedicated source is selected.
+ * See {@code docs/meteorology/lifecycle.md} and {@code docs/CONFIGURATION.md}.
  * </p>
  */
 public final class StormProfile {
 
-    public static final StormProfile SINGLE_CELL = singleCell(
+    public static final StormProfile SINGLE_CELL = new StormProfile(
+        StormMode.SINGLE_CELL,
         20.0D * 60.0D,
         30.0D * 60.0D,
         0.20D,
@@ -23,21 +23,27 @@ public final class StormProfile {
         0.45D,
         0.80D);
 
-    /** Builds a configured ordinary single-cell profile. Values are validated by {@link SimulationConfig}. */
-    public static StormProfile singleCell(double minLifetimeSeconds, double maxLifetimeSeconds,
-        double formingEndFraction, double matureEndFraction, double minRadiusMeters, double maxRadiusMeters,
-        double minPeakIntensity, double maxPeakIntensity) {
-        return new StormProfile(
-            StormMode.SINGLE_CELL,
-            minLifetimeSeconds,
-            maxLifetimeSeconds,
-            formingEndFraction,
-            matureEndFraction,
-            minRadiusMeters,
-            maxRadiusMeters,
-            minPeakIntensity,
-            maxPeakIntensity);
-    }
+    public static final StormProfile MULTICELL = new StormProfile(
+        StormMode.MULTICELL,
+        45.0D * 60.0D,
+        75.0D * 60.0D,
+        0.15D,
+        0.80D,
+        180.0D,
+        320.0D,
+        0.55D,
+        0.85D);
+
+    public static final StormProfile SUPERCELL = new StormProfile(
+        StormMode.SUPERCELL,
+        60.0D * 60.0D,
+        4.0D * 60.0D * 60.0D,
+        0.12D,
+        0.77D,
+        240.0D,
+        420.0D,
+        0.70D,
+        1.00D);
 
     private final StormMode mode;
     private final double minLifetimeSeconds;
@@ -64,8 +70,32 @@ public final class StormProfile {
     }
 
     public static StormProfile forMode(StormMode mode) {
-        if (mode == StormMode.SINGLE_CELL) return SINGLE_CELL;
-        throw new IllegalArgumentException("mode not implemented in prototype 1: " + mode);
+        switch (mode) {
+            case SINGLE_CELL:
+                return SINGLE_CELL;
+            case MULTICELL:
+                return MULTICELL;
+            case SUPERCELL:
+                return SUPERCELL;
+            default:
+                throw new IllegalArgumentException("unknown storm mode: " + mode);
+        }
+    }
+
+    /** Builds a configured ordinary single-cell profile. Values are validated by {@link SimulationConfig}. */
+    public static StormProfile singleCell(double minLifetimeSeconds, double maxLifetimeSeconds,
+        double formingEndFraction, double matureEndFraction, double minRadiusMeters, double maxRadiusMeters,
+        double minPeakIntensity, double maxPeakIntensity) {
+        return new StormProfile(
+            StormMode.SINGLE_CELL,
+            minLifetimeSeconds,
+            maxLifetimeSeconds,
+            formingEndFraction,
+            matureEndFraction,
+            minRadiusMeters,
+            maxRadiusMeters,
+            minPeakIntensity,
+            maxPeakIntensity);
     }
 
     public StormMode mode() {
