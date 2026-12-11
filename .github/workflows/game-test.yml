@@ -110,7 +110,7 @@ jobs:
       - name: Run the client world dry run
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
-        run: xvfb-run -a ./gradlew gameTestClientWorld --stacktrace
+        run: xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render" ./gradlew gameTestClientWorld --stacktrace
 
       - name: Check the marker
         run: |

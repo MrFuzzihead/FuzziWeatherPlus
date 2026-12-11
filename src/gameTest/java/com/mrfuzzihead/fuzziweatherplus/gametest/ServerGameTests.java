@@ -285,12 +285,17 @@ public final class ServerGameTests {
         int probeY = 120;
         world.setBlock(0, probeY, 0, probeBlock);
         world.setBlock(100, probeY, 0, probeBlock);
-        world.scheduleBlockUpdate(0, probeY, 0, probeBlock, 1);
-        world.scheduleBlockUpdate(100, probeY, 0, probeBlock, 1);
-        boolean blockProbe = waitFor(
-            world,
-            3000L,
-            () -> ContextProbeBlock.hasResult(0, probeY, 0) && ContextProbeBlock.hasResult(100, probeY, 0));
+        boolean blockProbe = false;
+        // Scheduling from the async test worker can race with the server's tick list on a busy CI
+        // runner. Retry the schedule instead of assuming one call wins.
+        for (int attempt = 0; attempt < 4 && !blockProbe; attempt++) {
+            world.scheduleBlockUpdate(0, probeY, 0, probeBlock, 1);
+            world.scheduleBlockUpdate(100, probeY, 0, probeBlock, 1);
+            blockProbe = waitFor(
+                world,
+                2000L,
+                () -> ContextProbeBlock.hasResult(0, probeY, 0) && ContextProbeBlock.hasResult(100, probeY, 0));
+        }
         check("block context probe ran", blockProbe, totals);
         if (blockProbe) {
             check("block inside the blob sees local rain", ContextProbeBlock.rainAt(0, probeY, 0), totals);
