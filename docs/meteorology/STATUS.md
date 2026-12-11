@@ -48,7 +48,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | E6 | todo | Lightning (S5) | — | Deferred. |
 | E7 | todo | Flash flooding (S1) | — | Deferred. |
 | F1 | simplified | Mergers can strengthen or weaken (S11) | `WeatherSimulation.mergeOverlappingStorms`, `Storm.absorb` | Object absorption only, always combines; outcome geometry deferred. |
-| F2 | todo | Outflow cuts inflow and dissipates older cell (S11) | — | No cold pool/outflow. |
+| F2 | simplified | Outflow cuts inflow and dissipates older cell (S11) | `ColdPoolFrontSource`, `StormClimateRuntime` | A gust-front ring and lift bias exist in pure core; no inflow-cutoff/dissipation feedback yet. |
 | F3 | todo | New updrafts in merger bridge (S11) | — | Deferred. |
 | F4 | todo | Merger duration/timing matters (S11) | — | Deferred. |
 | F5 | todo | Outflow boundary collisions trigger cells (S10, S11) | — | Deferred. |

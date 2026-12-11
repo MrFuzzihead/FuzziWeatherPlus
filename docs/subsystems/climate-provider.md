@@ -52,6 +52,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `AtmosphericLevel` / `AtmosphericProfile` | pure sounding levels with interpolation and bulk shear |
 | `ConvectiveDiagnostics` | simplified LCL/CAPE/CIN/bulk-Richardson parcel diagnostics with virtual-temperature buoyancy and entrainment |
 | `StormModeSelector` / `ConvectiveStormEnvironment` | CAPE/shear storm-mode seam; SIMPLE forces single-cell |
+| `StormClimateRuntime` | pure assembly of provider, shared cold pools, gust fronts and simulation |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
@@ -182,7 +183,7 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 - `MoistureGrid` is a transport prototype (semi-Lagrangian, normalized humidity), not a Kessler/cloud microphysics
   model, and is not yet wired into the runtime.
 - The front field and `ColdPoolFrontSource` are pure core only; they are not yet wired into the Minecraft adapter or
-  client sync.
+  client sync. The pure `StormClimateRuntime` assembles them with a shared cold-pool field for headless tests.
 - CAPE/CIN/shear and CAPE/shear storm-mode selection exist in pure core; buoyancy uses virtual temperature and a
   configurable entrainment rate, but the Minecraft adapter still uses the climate-instability path and has not been
   switched to `ConvectiveStormEnvironment`.
@@ -220,6 +221,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `ColdPoolFrontSourceTest` — gust-front ring falloff, strongest-edge selection, lift, tuning and composite composition.
 - `ClimateGustFrontTest` — a gust front sharpens the cold-pool edge, raises instability and does not double-cool the center.
 - `StormColdPoolIntegrationTest` — a storm's pool reaches a shared climate provider and the runtime can share its field.
+- `StormClimateRuntimeTest` — gust fronts raise environmental instability and bias storm spawn at the pool edge; SIMPLE ignores them.
 - `TemperatureUnitTest` — Fahrenheit/Celsius, dew point and pressure formulas.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.
 - `ConfigSimulationMappingTest` — Forge climate values map into `ClimateConfig`.

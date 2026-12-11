@@ -286,8 +286,9 @@ scattered through constructors:
 
 `ClimateTuning.defaults()` is the reference model. The storm group is already consumed by `StormModeSelector`,
 `ConvectiveStormEnvironment`, and the headless `WeatherSimulation` (spawn bias, maturity weight, cold-pool
-geometry/thermodynamics). The front, pressure, and moisture groups are the intended homes for the matching
-constructor values; wiring them into one runtime object comes with the Forge config pass.
+geometry/thermodynamics). The front group feeds `ColdPoolFrontSource`; `StormClimateRuntime` assembles it with
+shared cold pools for headless tests. The pressure and moisture groups are the intended homes for the matching
+constructor values; wiring all three into the Minecraft runtime object comes with the Forge config pass.
 
 This is deliberately **not** a flat player-facing wall of numbers. When it is exposed, it belongs in an `advanced`
 category with a warning such as:

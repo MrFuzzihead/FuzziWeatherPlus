@@ -1797,6 +1797,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D65 | `ConvectiveDiagnostics` uses virtual-temperature buoyancy, moist parcel mixing above the LCL and configurable entrainment; exposed through `ClimateTuning.Storm` | Implemented (prototype) |
 | D66 | `ColdPoolFrontSource` derives a narrow gust-front ring from each storm cold pool; `CompositeFrontSource` composes independent front sources; tuning is in `ClimateTuning.Front` | Implemented (prototype) |
 | D67 | `FrontSample` carries normalized lift; gust fronts contribute lift and `Instability` includes a bounded convergence term | Implemented (prototype) |
+| D68 | `StormClimateRuntime` shares one cold-pool field across provider, gust-front source and simulation; tests show edge lift raises instability and biases spawn | Implemented (prototype) |
 
 ---
 
