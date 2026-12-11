@@ -116,7 +116,7 @@ public final class WeatherSimulation {
                 storm.markInInterest();
                 storm.tick(dtSeconds, environment, config);
                 storm.applyOutflowCutoff(
-                    coldPools.influenceAt(storm.x(), storm.z(), storm.id()),
+                    coldPools.inflowCutoffAt(storm.x(), storm.z(), storm.id(), storm.windXMps(), storm.windZMps()),
                     dtSeconds,
                     stormTuning.outflowCutoffMoisturePerSecond,
                     stormTuning.outflowCollapseThreshold01,

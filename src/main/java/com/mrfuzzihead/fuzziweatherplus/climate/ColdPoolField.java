@@ -51,6 +51,31 @@ public final class ColdPoolField implements AirMassSource {
         return strongest == null ? 0.0D : strongest.influenceAt(x, z);
     }
 
+    /**
+     * Directional outflow influence for inflow cutoff. A pool directly upwind has full weight, a pool directly
+     * downwind has zero weight, and a side-on pool is half weight. A zero wind vector falls back to the isotropic
+     * overlap value.
+     */
+    public double inflowCutoffAt(double x, double z, long ignoredStormId, double windXMps, double windZMps) {
+        double windLength = Math.sqrt(windXMps * windXMps + windZMps * windZMps);
+        if (windLength <= 1.0E-9D) return influenceAt(x, z, ignoredStormId);
+        double best = 0.0D;
+        for (ColdPool pool : pools) {
+            if (pool.stormId() == ignoredStormId) continue;
+            double dx = pool.x() - x;
+            double dz = pool.z() - z;
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance <= 1.0E-9D) {
+                best = Math.max(best, pool.influenceAt(x, z));
+                continue;
+            }
+            double alignment = -(dx * windXMps + dz * windZMps) / (distance * windLength);
+            double directionWeight = 0.5D * (1.0D + alignment);
+            best = Math.max(best, pool.influenceAt(x, z) * directionWeight);
+        }
+        return best;
+    }
+
     private ColdPool strongestAt(double x, double z, long ignoredStormId) {
         ColdPool strongest = null;
         double influence = 0.0D;

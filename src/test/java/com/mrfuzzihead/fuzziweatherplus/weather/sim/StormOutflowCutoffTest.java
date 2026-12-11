@@ -31,6 +31,28 @@ public class StormOutflowCutoffTest {
         assertTrue(plain.lifetimeSeconds() > plain.ageSeconds() + 90.0D);
     }
 
+    @Test
+    public void upwindOutflowSuppressesMoreThanDownwindOutflow() {
+        WeatherSimulation baseline = simulation();
+        WeatherSimulation upwind = simulation();
+        WeatherSimulation downwind = simulation();
+        upwind.coldPools()
+            .add(new ColdPool(99L, -60.0D, 0.0D, 100.0D, -6.0D, 0.1D, 1.0D, 0.0D, 0.0D));
+        downwind.coldPools()
+            .add(new ColdPool(98L, 60.0D, 0.0D, 100.0D, -6.0D, 0.1D, 1.0D, 0.0D, 0.0D));
+
+        Storm plain = baseline.spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+        Storm upwindStorm = upwind.spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+        Storm downwindStorm = downwind.spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+
+        baseline.tickSeconds(1.0D);
+        upwind.tickSeconds(1.0D);
+        downwind.tickSeconds(1.0D);
+
+        assertTrue(upwindStorm.moisture() < downwindStorm.moisture());
+        assertTrue(Math.abs(downwindStorm.moisture() - plain.moisture()) < 1.0E-9D);
+    }
+
     private static WeatherSimulation simulation() {
         return new WeatherSimulation(
             17L,

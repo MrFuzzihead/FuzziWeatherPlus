@@ -31,6 +31,20 @@ public class ColdPoolTest {
     }
 
     @Test
+    public void inflowCutoffWeightsUpwindPoolsMoreThanDownwindPools() {
+        ColdPoolField upwind = new ColdPoolField();
+        upwind.add(new ColdPool(1L, -50.0D, 0.0D, 100.0D, -8.0D, 0.0D, 0.0D, 0.0D, 0.0D));
+        ColdPoolField downwind = new ColdPoolField();
+        downwind.add(new ColdPool(1L, 50.0D, 0.0D, 100.0D, -8.0D, 0.0D, 0.0D, 0.0D, 0.0D));
+        ColdPoolField sideOn = new ColdPoolField();
+        sideOn.add(new ColdPool(1L, 0.0D, 50.0D, 100.0D, -8.0D, 0.0D, 0.0D, 0.0D, 0.0D));
+
+        assertEquals(0.5D, upwind.inflowCutoffAt(0.0D, 0.0D, -1L, 1.0D, 0.0D), 1.0E-9D);
+        assertEquals(0.0D, downwind.inflowCutoffAt(0.0D, 0.0D, -1L, 1.0D, 0.0D), 1.0E-9D);
+        assertEquals(0.25D, sideOn.inflowCutoffAt(0.0D, 0.0D, -1L, 1.0D, 0.0D), 1.0E-9D);
+    }
+
+    @Test
     public void strongestColdPoolWins() {
         ColdPoolField field = new ColdPoolField();
         field.add(new ColdPool(1L, 0.0D, 0.0D, 100.0D, -4.0D, 0.0D, 0.0D, 0.0D, 0.0D));
