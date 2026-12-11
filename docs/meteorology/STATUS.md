@@ -10,7 +10,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 |----|--------|--------------------------|----------------------------------------|----------------------|
 | A1 | simplified | Moisture has sources and sinks (S5, S7) | `ClimateProvider`/`Humidity`, `MoistureGrid`, `Storm.moisture` | Vapour/mixing ratio and advected humidity grid exist; storm budget remains normalized and no microphysics. |
 | A2 | simplified | Temperature/stability layers (S7) | `ClimateProvider`, `SeasonService` | Surface temperature uses biome/elevation/diurnal/season; no vertical stability profile yet. |
-| A3 | simplified | CAPE-like instability (S7, R1) | `Instability`, `ClimateMode`, `WeatherSimulation` | Normalized proxy feeds spawn-time storm bias; not parcel CAPE/CIN or lifecycle forcing. |
+| A3 | simplified | CAPE-like instability (S7, R1) | `Instability`, `ConvectiveDiagnostics`, `ClimateMode`, `WeatherSimulation` | Simplified parcel CAPE/CIN exists; surface proxy feeds storm bias; neither drives mode selection yet. |
 | A4 | todo | Cap/CIN suppresses initiation (S6, S7) | — | No cap. |
 | A5 | todo | Lift mechanisms/fronts/drylines (S5, S7) | — | Spawner is seeded random, not lift-based. |
 | A6 | simplified | Vertical wind profile (S7, S8) | `StormEnvironment`, `JetStreamWindSource`, `PressureWindSource`, `PressureJetWindSource` | Surface/point wind, jet band, geostrophic pressure wind and a low-pressure jet coupling; no shear/hodograph. |

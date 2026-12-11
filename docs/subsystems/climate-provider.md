@@ -47,6 +47,8 @@ does not claim those exist; it creates the interface and the testable baseline.
 | `Front` lifecycle | strength, age, decay, expiry, kind and occlusion merge; `FrontField` removes dead fronts |
 | `Instability` | normalized warmth/moisture/low-pressure proxy and a CAPE-like display value |
 | `ClimateMode` | `SIMPLE` baseline vs `SIMULATION` advanced climate composition |
+| `AtmosphericLevel` / `AtmosphericProfile` | pure sounding levels with interpolation and bulk shear |
+| `ConvectiveDiagnostics` | simplified LCL/CAPE/CIN/bulk-Richardson parcel diagnostics |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
@@ -190,6 +192,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `InstabilityTest` — warmth/moisture/pressure proxy ordering and CAPE-display conversion.
 - `ClimateModeTest` — SIMPLE ignores advanced anomalies; default is SIMULATION.
 - `SeasonServiceTest` — northern/southern phases, temperature amplitude and seasonal humidity offset.
+- `ConvectiveDiagnosticsTest` — LCL, positive CAPE in an unstable profile, zero CAPE in a stable profile, interpolation and shear.
 - `StormClimateInfluenceTest` — unstable climate biases storm lifetime/intensity/radius upward within profile bounds
   and during the mature stage.
 - `StormColdPoolIntegrationTest` — storm-owned cold pools follow/clear with storms and rebuild on snapshot restore.
