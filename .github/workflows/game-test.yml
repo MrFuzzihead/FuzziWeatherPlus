@@ -5,12 +5,11 @@ name: Game tests
 # in-game layer:
 #
 #   ./gradlew gameTestServer  -> src/gameTest server assertions, exits with its result
-#   ./gradlew gameTestClient  -> src/gameTest client startup assertions, exits with its result
-#   ./gradlew gameTestClientWorld -> integrated world sync/render dry run, exits with its result
 #   ./gradlew runServer -PsmokeTest -> production classpath boots and exits
 #
-# The client run is non-blocking because it depends on graphics drivers that the runner image does not
-# guarantee; a failure there is reported but does not block a merge.
+# The client-world test is intentionally local-only. LWJGL 2 on the GitHub Ubuntu image has no usable
+# Xvfb/GLX display modes, so the job fails before Minecraft starts. Run `./gradlew gameTestClientWorld`
+# on a machine with a real display or a working Xvfb/Mesa setup.
 
 on:
   pull_request:
@@ -85,45 +84,4 @@ jobs:
         with:
           name: server-smoke-log
           path: run/server/logs/
-          if-no-files-found: warn
-
-  client-world-game-test:
-    name: Client world dry run (Xvfb)
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Install Xvfb and Mesa
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb libgl1 libglx-mesa0 libgl1-mesa-dri libglu1-mesa
-
-      - name: Run the client world dry run
-        env:
-          LIBGL_ALWAYS_SOFTWARE: '1'
-        run: xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render" ./gradlew gameTestClientWorld --stacktrace
-
-      - name: Check the marker
-        run: |
-          ls -l run/client/logs/ || true
-          test -n "$(ls run/client/logs/*.log 2>/dev/null)" || { echo "no client log was written"; exit 1; }
-          grep -hE "FWP-GAMETEST\] [0-9]+/[0-9]+ client-world checks passed" run/client/logs/*.log || true
-          grep -hq "FWP_GAMETEST_OK" run/client/logs/*.log
-          ! grep -hq "FWP_GAMETEST_FAILED" run/client/logs/*.log
-
-      - name: Upload the client log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: client-world-game-test-log
-          path: run/client/logs/
           if-no-files-found: warn
