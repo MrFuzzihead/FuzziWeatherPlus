@@ -21,7 +21,7 @@ public class ColdPoolFrontSourceTest {
 
     @Test
     public void frontTuningControlsTheGustFrontSource() {
-        ClimateTuning.Front tuning = new ClimateTuning.Front(50.0D, 700.0D, 100.0D, 40.0D, 0.5D, 0.0D, 1.0D);
+        ClimateTuning.Front tuning = new ClimateTuning.Front(50.0D, 700.0D, 100.0D, 40.0D, 0.5D, 0.0D, 1.0D, 0.8D);
         ColdPoolField pools = new ColdPoolField();
         pools.add(new ColdPool(1L, 0.0D, 0.0D, 100.0D, -8.0D, 0.2D, 2.0D, 0.0D, 0.0D));
         ColdPoolFrontSource source = new ColdPoolFrontSource(pools, tuning);
@@ -29,6 +29,7 @@ public class ColdPoolFrontSourceTest {
         assertEquals(40.0D, source.widthMeters(), 0.0D);
         assertEquals(-4.0D, source.sample(100.0D, 0.0D, 0.0D).temperatureOffsetCelsius, 1.0E-9D);
         assertEquals(0.0D, source.sample(100.0D, 0.0D, 0.0D).humidityOffset, 1.0E-9D);
+        assertEquals(0.8D, source.sample(100.0D, 0.0D, 0.0D).lift01, 1.0E-9D);
     }
 
     @Test

@@ -280,7 +280,7 @@ The pure core now has a typed `ClimateTuning` schema so the major cogs have one 
 scattered through constructors:
 
 - `storm` — instability spawn/maturity weights, entrainment rate, CAPE/shear mode thresholds, cold-pool coefficients;
-- `front` — front width, pairing distance, occlusion distance, gust-front width and anomaly fractions;
+- `front` — front width, pairing distance, occlusion distance, gust-front width, anomaly fractions and lift fraction;
 - `pressure` — pressure sampling step, Coriolis parameter, air density, wind cap, jet weight, low-pressure boost;
 - `moisture` — grid cell size, integration step, source relaxation.
 

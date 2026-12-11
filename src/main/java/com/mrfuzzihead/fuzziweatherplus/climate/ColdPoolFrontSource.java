@@ -11,12 +11,14 @@ public final class ColdPoolFrontSource implements FrontSource {
     private static final double DEFAULT_TEMPERATURE_FRACTION = 0.35D;
     private static final double DEFAULT_HUMIDITY_FRACTION = 0.35D;
     private static final double DEFAULT_PRESSURE_FRACTION = 0.50D;
+    private static final double DEFAULT_LIFT_FRACTION = 0.80D;
 
     private final ColdPoolField pools;
     private final double widthMeters;
     private final double temperatureFraction;
     private final double humidityFraction;
     private final double pressureFraction;
+    private final double liftFraction;
 
     public ColdPoolFrontSource(ColdPoolField pools) {
         this(pools, DEFAULT_WIDTH_METERS);
@@ -28,15 +30,27 @@ public final class ColdPoolFrontSource implements FrontSource {
             tuning.gustFrontWidthMeters,
             tuning.gustFrontTemperatureFraction,
             tuning.gustFrontHumidityFraction,
-            tuning.gustFrontPressureFraction);
+            tuning.gustFrontPressureFraction,
+            tuning.gustFrontLiftFraction);
     }
 
     public ColdPoolFrontSource(ColdPoolField pools, double widthMeters) {
-        this(pools, widthMeters, DEFAULT_TEMPERATURE_FRACTION, DEFAULT_HUMIDITY_FRACTION, DEFAULT_PRESSURE_FRACTION);
+        this(
+            pools,
+            widthMeters,
+            DEFAULT_TEMPERATURE_FRACTION,
+            DEFAULT_HUMIDITY_FRACTION,
+            DEFAULT_PRESSURE_FRACTION,
+            DEFAULT_LIFT_FRACTION);
     }
 
     public ColdPoolFrontSource(ColdPoolField pools, double widthMeters, double temperatureFraction,
         double humidityFraction, double pressureFraction) {
+        this(pools, widthMeters, temperatureFraction, humidityFraction, pressureFraction, DEFAULT_LIFT_FRACTION);
+    }
+
+    public ColdPoolFrontSource(ColdPoolField pools, double widthMeters, double temperatureFraction,
+        double humidityFraction, double pressureFraction, double liftFraction) {
         if (pools == null) throw new IllegalArgumentException("pools");
         if (widthMeters <= 0.0D || !Double.isFinite(widthMeters)) {
             throw new IllegalArgumentException("widthMeters must be finite and positive");
@@ -46,6 +60,7 @@ public final class ColdPoolFrontSource implements FrontSource {
         this.temperatureFraction = Math.max(0.0D, temperatureFraction);
         this.humidityFraction = Math.max(0.0D, humidityFraction);
         this.pressureFraction = Math.max(0.0D, pressureFraction);
+        this.liftFraction = Math.max(0.0D, liftFraction);
     }
 
     @Override
@@ -63,7 +78,8 @@ public final class ColdPoolFrontSource implements FrontSource {
         return new FrontSample(
             strongest.temperatureOffsetCelsius() * temperatureFraction * influence,
             strongest.humidityOffset() * humidityFraction * influence,
-            strongest.pressureOffsetHpa() * pressureFraction * influence);
+            strongest.pressureOffsetHpa() * pressureFraction * influence,
+            influence * liftFraction);
     }
 
     private double boundaryInfluence(ColdPool pool, double x, double z) {

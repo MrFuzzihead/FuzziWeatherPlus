@@ -165,7 +165,8 @@ public final class Front {
             (warmTemperatureOffsetCelsius + (coldTemperatureOffsetCelsius - warmTemperatureOffsetCelsius) * t)
                 * strength,
             coldHumidityOffset * t * strength,
-            coldPressureOffsetHpa * t * strength);
+            coldPressureOffsetHpa * t * strength,
+            strength);
     }
 
     public double x() {

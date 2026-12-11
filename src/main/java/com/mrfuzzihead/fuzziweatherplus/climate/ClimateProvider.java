@@ -115,9 +115,11 @@ public final class ClimateProvider {
             + season.temperatureOffsetCelsius;
         double humidity = clamp01(base.relativeHumidity + season.humidityOffset);
         double pressure = Temperature.pressureHpaAtElevation(base.elevationMeters, config.seaLevelPressureHpa());
+        double lift = 0.0D;
 
         if (mode == ClimateMode.SIMULATION) {
             FrontSample front = frontSource == null ? FrontSample.NONE : frontSource.sample(x, z, worldSeconds);
+            lift = front.lift01;
             AirMassSample airMass = airMassSource == null ? AirMassSample.NONE
                 : airMassSource.sample(x, z, worldSeconds);
             AirMassSample outflow = stormOutflowSource == null ? AirMassSample.NONE
@@ -145,7 +147,8 @@ public final class ClimateProvider {
             windSource.windXMps(x, z, worldSeconds),
             windSource.windZMps(x, z, worldSeconds),
             Humidity.vapourPressureHpa(temperature, humidity),
-            Humidity.mixingRatioGPerKg(temperature, humidity, pressure));
+            Humidity.mixingRatioGPerKg(temperature, humidity, pressure),
+            lift);
     }
 
     public ClimateMode mode() {

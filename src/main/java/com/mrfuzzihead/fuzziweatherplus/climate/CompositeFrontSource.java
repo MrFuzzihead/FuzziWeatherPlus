@@ -24,13 +24,15 @@ public final class CompositeFrontSource implements FrontSource {
         double temperature = 0.0D;
         double humidity = 0.0D;
         double pressure = 0.0D;
+        double lift = 0.0D;
         for (FrontSource source : sources) {
             FrontSample sample = source.sample(x, z, timeSeconds);
             temperature += sample.temperatureOffsetCelsius;
             humidity += sample.humidityOffset;
             pressure += sample.pressureOffsetHpa;
+            lift += sample.lift01;
         }
-        return new FrontSample(temperature, humidity, pressure);
+        return new FrontSample(temperature, humidity, pressure, lift);
     }
 
     public List<FrontSource> sources() {

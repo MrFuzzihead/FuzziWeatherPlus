@@ -15,6 +15,7 @@ public final class ClimateSample {
     public final double mixingRatioGPerKg;
     public final double instability01;
     public final double capeProxyJPerKg;
+    public final double lift01;
 
     public ClimateSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
         double elevationMeters) {
@@ -41,12 +42,30 @@ public final class ClimateSample {
             windXMps,
             windZMps,
             Humidity.vapourPressureHpa(temperatureCelsius, relativeHumidity),
-            Humidity.mixingRatioGPerKg(temperatureCelsius, relativeHumidity, pressureHpa));
+            Humidity.mixingRatioGPerKg(temperatureCelsius, relativeHumidity, pressureHpa),
+            0.0D);
     }
 
     public ClimateSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
         double elevationMeters, double dewPointCelsius, double pressureHpa, double windXMps, double windZMps,
         double vapourPressureHpa, double mixingRatioGPerKg) {
+        this(
+            temperatureCelsius,
+            normalizedTemperature,
+            relativeHumidity,
+            elevationMeters,
+            dewPointCelsius,
+            pressureHpa,
+            windXMps,
+            windZMps,
+            vapourPressureHpa,
+            mixingRatioGPerKg,
+            0.0D);
+    }
+
+    public ClimateSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
+        double elevationMeters, double dewPointCelsius, double pressureHpa, double windXMps, double windZMps,
+        double vapourPressureHpa, double mixingRatioGPerKg, double lift01) {
         this.temperatureCelsius = temperatureCelsius;
         this.normalizedTemperature = clamp(normalizedTemperature);
         this.relativeHumidity = clamp(relativeHumidity);
@@ -57,7 +76,9 @@ public final class ClimateSample {
         this.windZMps = windZMps;
         this.vapourPressureHpa = vapourPressureHpa;
         this.mixingRatioGPerKg = mixingRatioGPerKg;
-        this.instability01 = Instability.instability01(temperatureCelsius, this.relativeHumidity, pressureHpa);
+        this.lift01 = clamp(lift01);
+        this.instability01 = Instability
+            .instability01(temperatureCelsius, this.relativeHumidity, pressureHpa, this.lift01);
         this.capeProxyJPerKg = Instability.capeProxyJPerKg(this.instability01);
     }
 

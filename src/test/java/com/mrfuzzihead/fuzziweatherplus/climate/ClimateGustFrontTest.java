@@ -19,6 +19,8 @@ public class ClimateGustFrontTest {
         assertTrue(edge.temperatureCelsius < edgeWithout.temperatureCelsius - 1.0D);
         assertTrue(edge.relativeHumidity > edgeWithout.relativeHumidity);
         assertTrue(edge.pressureHpa > edgeWithout.pressureHpa);
+        assertTrue(edge.lift01 > 0.0D);
+        assertTrue(edge.instability01 > edgeWithout.instability01);
     }
 
     @Test

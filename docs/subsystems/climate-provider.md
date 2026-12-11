@@ -34,7 +34,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `SinusoidalWindSource` | temporary wind implementation retained from the prototype |
 | `Humidity` | saturation vapour pressure, vapour pressure and mixing ratio |
 | `Front` / `FrontField` | pure moving frontal boundary and additive anomaly field |
-| `FrontSample` | temperature/humidity/pressure offsets from fronts |
+| `FrontSample` | temperature/humidity/pressure offsets and normalized lift from fronts |
 | `AirMass` / `AirMassField` | moving circular air-mass regions with type-based offsets |
 | `PressureSystem` / `PressureField` | moving high/low pressure anomalies |
 | `JetStreamWindSource` | pure fast-band wind prototype |
@@ -47,7 +47,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `ColdPoolFrontSource` | narrow gust-front anomaly at each cold-pool edge, optionally combined with other fronts |
 | `CompositeFrontSource` | additive composition of independent front sources |
 | `Front` lifecycle | strength, age, decay, expiry, kind and occlusion merge; `FrontField` removes dead fronts |
-| `Instability` | normalized warmth/moisture/low-pressure proxy and a CAPE-like display value |
+| `Instability` | normalized warmth/moisture/low-pressure/lift proxy and a CAPE-like display value |
 | `ClimateMode` | `SIMPLE` baseline vs `SIMULATION` advanced climate composition |
 | `AtmosphericLevel` / `AtmosphericProfile` | pure sounding levels with interpolation and bulk shear |
 | `ConvectiveDiagnostics` | simplified LCL/CAPE/CIN/bulk-Richardson parcel diagnostics with virtual-temperature buoyancy and entrainment |
@@ -217,8 +217,8 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `AirMassFrontFieldTest` / `FrontogenesisTest` — cross-front creation, distance rejection and proximity-based strength.
 - `ColdPoolTest` / `ClimateColdPoolTest` — cold-pool falloff, strongest-pool selection and temperate-column cooling.
 - `ClimateProviderColdPoolTest` — storm outflow changes simulation samples but is ignored in SIMPLE mode.
-- `ColdPoolFrontSourceTest` — gust-front ring falloff, strongest-edge selection, tuning and composite composition.
-- `ClimateGustFrontTest` — a gust front sharpens the cold-pool edge without double-cooling the center.
+- `ColdPoolFrontSourceTest` — gust-front ring falloff, strongest-edge selection, lift, tuning and composite composition.
+- `ClimateGustFrontTest` — a gust front sharpens the cold-pool edge, raises instability and does not double-cool the center.
 - `StormColdPoolIntegrationTest` — a storm's pool reaches a shared climate provider and the runtime can share its field.
 - `TemperatureUnitTest` — Fahrenheit/Celsius, dew point and pressure formulas.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.

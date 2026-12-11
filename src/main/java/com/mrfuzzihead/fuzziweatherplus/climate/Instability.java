@@ -9,10 +9,19 @@ public final class Instability {
     private Instability() {}
 
     public static double instability01(double temperatureCelsius, double relativeHumidity, double pressureHpa) {
+        return instability01(temperatureCelsius, relativeHumidity, pressureHpa, 0.0D);
+    }
+
+    /**
+     * @param lift01 normalized frontal/outflow lift. It is a small additive convergence term, not a full lifting
+     *               parcel calculation.
+     */
+    public static double instability01(double temperatureCelsius, double relativeHumidity, double pressureHpa,
+        double lift01) {
         double warmth = clamp01((temperatureCelsius - 0.0D) / 30.0D);
         double moisture = clamp01(relativeHumidity);
         double lowPressure = clamp01((1013.25D - pressureHpa) / 30.0D);
-        return clamp01(0.45D * warmth + 0.35D * moisture + 0.20D * lowPressure);
+        return clamp01(0.45D * warmth + 0.35D * moisture + 0.20D * lowPressure + 0.25D * clamp01(lift01));
     }
 
     public static double capeProxyJPerKg(double instability01) {
