@@ -221,6 +221,10 @@ public final class Front {
         return widthMeters;
     }
 
+    public double decayPerSecond() {
+        return decayPerSecond;
+    }
+
     public double velocityXMps() {
         return velocityXMps;
     }
@@ -245,8 +249,100 @@ public final class Front {
         return ageSeconds;
     }
 
+    void setAgeSeconds(double ageSeconds) {
+        this.ageSeconds = Math.max(0.0D, ageSeconds);
+    }
+
     public double lifetimeSeconds() {
         return lifetimeSeconds;
+    }
+
+    public Snapshot snapshot() {
+        return new Snapshot(
+            x,
+            z,
+            directionX,
+            directionZ,
+            widthMeters,
+            warmTemperatureOffsetCelsius,
+            coldTemperatureOffsetCelsius,
+            coldHumidityOffset,
+            coldPressureOffsetHpa,
+            velocityXMps,
+            velocityZMps,
+            strength,
+            decayPerSecond,
+            lifetimeSeconds,
+            kind,
+            halfLengthMeters,
+            ageSeconds);
+    }
+
+    public static Front fromSnapshot(Snapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        Front front = new Front(
+            snapshot.x,
+            snapshot.z,
+            snapshot.directionX,
+            snapshot.directionZ,
+            snapshot.widthMeters,
+            snapshot.warmTemperatureOffsetCelsius,
+            snapshot.coldTemperatureOffsetCelsius,
+            snapshot.coldHumidityOffset,
+            snapshot.coldPressureOffsetHpa,
+            snapshot.velocityXMps,
+            snapshot.velocityZMps,
+            snapshot.strength,
+            snapshot.decayPerSecond,
+            snapshot.lifetimeSeconds,
+            snapshot.kind,
+            snapshot.halfLengthMeters);
+        front.setAgeSeconds(snapshot.ageSeconds);
+        return front;
+    }
+
+    public static final class Snapshot {
+
+        public final double x;
+        public final double z;
+        public final double directionX;
+        public final double directionZ;
+        public final double widthMeters;
+        public final double warmTemperatureOffsetCelsius;
+        public final double coldTemperatureOffsetCelsius;
+        public final double coldHumidityOffset;
+        public final double coldPressureOffsetHpa;
+        public final double velocityXMps;
+        public final double velocityZMps;
+        public final double strength;
+        public final double decayPerSecond;
+        public final double lifetimeSeconds;
+        public final FrontKind kind;
+        public final double halfLengthMeters;
+        public final double ageSeconds;
+
+        public Snapshot(double x, double z, double directionX, double directionZ, double widthMeters,
+            double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
+            double coldPressureOffsetHpa, double velocityXMps, double velocityZMps, double strength,
+            double decayPerSecond, double lifetimeSeconds, FrontKind kind, double halfLengthMeters, double ageSeconds) {
+            this.x = x;
+            this.z = z;
+            this.directionX = directionX;
+            this.directionZ = directionZ;
+            this.widthMeters = widthMeters;
+            this.warmTemperatureOffsetCelsius = warmTemperatureOffsetCelsius;
+            this.coldTemperatureOffsetCelsius = coldTemperatureOffsetCelsius;
+            this.coldHumidityOffset = coldHumidityOffset;
+            this.coldPressureOffsetHpa = coldPressureOffsetHpa;
+            this.velocityXMps = velocityXMps;
+            this.velocityZMps = velocityZMps;
+            this.strength = strength;
+            this.decayPerSecond = decayPerSecond;
+            this.lifetimeSeconds = lifetimeSeconds;
+            this.kind = kind;
+            this.halfLengthMeters = halfLengthMeters;
+            this.ageSeconds = ageSeconds;
+        }
     }
 
     public boolean isAlive() {

@@ -17,8 +17,8 @@ This file documents the pure-core milestone. It does not describe a Minecraft ad
 | Gust fronts | `ColdPoolFrontSource` | Narrow radial outflow boundary around each storm cold pool. |
 | Pressure | `PressureField` | Additive moving high/low anomalies. |
 | Wind | `PressureWindSource` + `LayeredWindSource` | Geostrophic surface anomaly blended with an upper jet. |
-| Moisture | `MoistureGrid` | Semi-Lagrangian humidity transport with a front-aware source target. |
-| Cold pools | `ColdPoolField` | Shared by climate and storm simulation; outflow edges extend beyond the precipitation radius by default. |
+| Moisture | `MoistureGrid` | Semi-Lagrangian humidity transport with a front-aware source target and storm sink. |
+| Cold pools | `ColdPoolField` | Shared by climate and storm simulation; outflow edges extend beyond the precipitation radius by default (1.25x). |
 | Convection | `ClimateConvectiveEnvironment` | Live sounding, LCL, CAPE/CIN, shear and mode selection. |
 | Storms | `WeatherSimulation` | Spawn, lifecycle, merging, outflow cutoff and cold-pool updates. |
 
@@ -55,7 +55,8 @@ entire cold-side half-plane. This keeps moisture convergence, instability and st
 4. advances pressure systems;
 5. advances the moisture grid with the wind field;
 6. advances the storm simulation and its shared cold pools;
-7. checks colliding outflow boundaries and can initiate a new cell on the boundary bridge.
+7. removes storm-consumed moisture from the shared grid;
+8. checks colliding outflow boundaries and can initiate a new cell on the boundary bridge.
 
 The same clock feeds the storm environment through `ClimateStormEnvironment.WorldTimeSupplier`, so diurnal and
 seasonal terms do not drift between the climate sample and the storm model.
@@ -85,15 +86,18 @@ contribution from local front lift. The grid advects with the same pressure/jet 
 Storm moisture consumption remains inside `WeatherSimulation`; the grid supplies the environmental humidity sample.
 
 The grid is finite. Samples outside it use edge cells. A future world adapter must size or tile the grid for its
-simulation radius.
+simulation radius. Active storms call `consumeMoistureAt` through the storm environment, so their moisture demand is
+removed from the shared grid rather than existing only inside the storm object.
 
 ## Tests
 
 - `AtmosphericRuntimeTest` covers ownership and composition, pressure/wind coupling, `SIMPLE` baseline behavior, front
   moisture/lift, storm gust fronts, live convective diagnostics, bounded humidity, cold-front passage, air-mass
   convergence, and a two-run multi-hour determinism check.
-- `BoundaryCollisionTest` covers deterministic initiation at colliding outflow boundaries, separation rejection and
-  the minimum cooldown.
+- `BoundaryCollisionTest` covers deterministic initiation at colliding outflow boundaries, separation rejection,
+  the minimum cooldown, and cooldown snapshot round-trip.
+- `StormMoistureFeedbackTest` verifies that an active storm calls the environmental moisture sink.
+- `AtmosphericRuntimeTest` also verifies synoptic snapshot/restore determinism, including derived fronts and moisture.
 - Existing climate tests cover the individual front, air-mass, pressure, moisture, wind, profile and diagnostics
   classes.
 - Existing storm tests cover cold-pool sharing, outflow cutoff, initiation lift bias and merge behavior.
@@ -108,12 +112,11 @@ Run:
 
 ## Known gaps
 
-- Derived fronts are rebuilt from air masses and have no independent age, decay or identity yet.
-- Front occlusion is a geometric cold/warm merge, not a full frontogenesis solver.
+- Derived fronts have tracked pair identity, age, formation and decay, but occlusion is still a geometric cold/warm
+  merge, not a full frontogenesis solver.
 - Pressure systems move on their own velocity; they are not yet advected or mass-balanced with the wind.
-- The moisture source uses local front lift but no convergence-divergence mass balance or storm write-back.
+- The moisture source uses local front lift and a storm sink, but no convergence-divergence mass balance.
 - The convective profile is a four-level diagnostic, not a full sounding or microphysics model.
-- The runtime has no serialized snapshot for fronts, pressure or moisture yet. The storm snapshot now includes the
-  boundary-collision cooldown, but synoptic fields are not persisted.
+- `AtmosphericSnapshot` is an in-memory pure-core snapshot. NBT persistence for synoptic fields is not wired yet.
 
 These are the remaining M2 gaps, not hidden assumptions.

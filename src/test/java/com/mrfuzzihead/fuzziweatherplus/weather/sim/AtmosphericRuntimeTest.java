@@ -225,6 +225,54 @@ public class AtmosphericRuntimeTest {
     }
 
     @Test
+    public void synopticSnapshotRestoresDeterministicFuture() {
+        AtmosphericRuntime original = runtime(ClimateMode.SIMULATION, zeroWind());
+        AtmosphericRuntime restored = runtime(ClimateMode.SIMULATION, zeroWind());
+        for (AtmosphericRuntime runtime : new AtmosphericRuntime[] { original, restored }) {
+            runtime.addAirMass(new AirMass(1L, AirMassType.POLAR_CONTINENTAL, -400.0D, 0.0D, 500.0D, 2.0D, 0.0D));
+            runtime.addAirMass(new AirMass(2L, AirMassType.TROPICAL_MARITIME, 400.0D, 0.0D, 500.0D, -2.0D, 0.0D));
+            runtime.addFront(new Front(-100.0D, 0.0D, 0.0D, 1.0D, 100.0D, 0.0D, -4.0D, 0.0D, 0.0D, 2.0D, 0.0D));
+            runtime.addPressureSystem(new PressureSystem(1L, PressureKind.LOW, 0.0D, 0.0D, 500.0D, -10.0D, 0.5D, 0.0D));
+            runtime.spawnMatureStorm(StormMode.SINGLE_CELL, 200.0D, 0.0D);
+        }
+
+        original.advance(600.0D);
+        AtmosphericSnapshot snapshot = original.snapshot();
+        restored.restore(snapshot);
+        original.advance(600.0D);
+        restored.advance(600.0D);
+
+        ClimateSample expected = original.sample(150.0D, 50.0D);
+        ClimateSample actual = restored.sample(150.0D, 50.0D);
+        assertEquals(expected.temperatureCelsius, actual.temperatureCelsius, 0.0D);
+        assertEquals(expected.relativeHumidity, actual.relativeHumidity, 0.0D);
+        assertEquals(expected.pressureHpa, actual.pressureHpa, 0.0D);
+        assertEquals(expected.windXMps, actual.windXMps, 0.0D);
+        assertEquals(expected.windZMps, actual.windZMps, 0.0D);
+        assertEquals(original.timeSeconds(), restored.timeSeconds(), 0.0D);
+        assertEquals(
+            original.moisture()
+                .timeSeconds(),
+            restored.moisture()
+                .timeSeconds(),
+            0.0D);
+        assertEquals(
+            original.simulation()
+                .field()
+                .size(),
+            restored.simulation()
+                .field()
+                .size());
+        assertEquals(
+            original.explicitFronts()
+                .fronts()
+                .size(),
+            restored.explicitFronts()
+                .fronts()
+                .size());
+    }
+
+    @Test
     public void unknownMoistureSourceWithDefaultGridStaysBounded() {
         AtmosphericRuntime runtime = runtime(ClimateMode.SIMULATION, new SinusoidalWindSource());
 

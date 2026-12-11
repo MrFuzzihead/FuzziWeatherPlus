@@ -517,6 +517,10 @@ public final class WeatherSimulation {
         if (pool == null) return;
         pool.setPosition(storm.x(), storm.z());
         pool.setRadiusMeters(Math.max(32.0D, storm.radiusMeters() * stormTuning.coldPoolRadiusFraction));
+        pool.setAnomalies(
+            stormTuning.coldPoolTemperaturePerIntensity * storm.peakIntensity(),
+            stormTuning.coldPoolHumidityPerMoisture * storm.moisture(),
+            stormTuning.coldPoolPressureHpa);
     }
 
     private static double shiftTowardRange(double value, double min, double max, double bias, double weight) {

@@ -8,9 +8,9 @@ public final class ColdPool {
 
     private final long stormId;
     private double radiusMeters;
-    private final double temperatureOffsetCelsius;
-    private final double humidityOffset;
-    private final double pressureOffsetHpa;
+    private double temperatureOffsetCelsius;
+    private double humidityOffset;
+    private double pressureOffsetHpa;
     private final double velocityXMps;
     private final double velocityZMps;
 
@@ -43,6 +43,12 @@ public final class ColdPool {
 
     public void setRadiusMeters(double radiusMeters) {
         if (radiusMeters > 0.0D) this.radiusMeters = radiusMeters;
+    }
+
+    public void setAnomalies(double temperatureOffsetCelsius, double humidityOffset, double pressureOffsetHpa) {
+        this.temperatureOffsetCelsius = temperatureOffsetCelsius;
+        this.humidityOffset = humidityOffset;
+        this.pressureOffsetHpa = pressureOffsetHpa;
     }
 
     public double influenceAt(double sampleX, double sampleZ) {

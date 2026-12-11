@@ -104,8 +104,10 @@ public final class Storm {
         z += vzBlocksPerSecond * dtSeconds;
 
         double supply = environment.moistureSupplyAt(x, z, ageSeconds);
-        double netMoisture = supply - config.moistureConsumptionFactor() * intensity;
+        double demand = config.moistureConsumptionFactor() * intensity;
+        double netMoisture = supply - demand;
         moisture = clamp(moisture + netMoisture * dtSeconds / config.moistureRelaxationSeconds());
+        environment.consumeMoistureAt(x, z, ageSeconds, demand * dtSeconds / config.moistureRelaxationSeconds());
         precipitationType = PrecipitationType.fromTemperature(environment.temperatureAt(x, z, ageSeconds));
 
         // ASSUMPTION: a storm that stays below the moisture floor for 60 s collapses its remaining lifetime

@@ -28,6 +28,9 @@ public interface StormEnvironment {
         return 0.0D;
     }
 
+    /** Optional environmental moisture sink for storm consumption. */
+    default void consumeMoistureAt(double x, double z, double timeSeconds, double amount) {}
+
     /** Sounding CAPE, or zero when the environment does not expose a profile. */
     default double capeJPerKg(double x, double z, double timeSeconds) {
         return 0.0D;

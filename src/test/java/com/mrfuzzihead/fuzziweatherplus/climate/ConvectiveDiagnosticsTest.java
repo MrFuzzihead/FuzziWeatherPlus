@@ -42,6 +42,33 @@ public class ConvectiveDiagnosticsTest {
     }
 
     @Test
+    public void stableMarginalAndUnstableProfilesHaveOrderedCape() {
+        AtmosphericProfile stable = profile(
+            new AtmosphericLevel(0.0D, 10.0D, 5.0D, 1000.0D, 2.0D, 0.0D),
+            new AtmosphericLevel(1000.0D, 20.0D, 10.0D, 900.0D, 2.0D, 0.0D),
+            new AtmosphericLevel(3000.0D, 25.0D, 15.0D, 700.0D, 2.0D, 0.0D),
+            new AtmosphericLevel(6000.0D, 10.0D, 0.0D, 500.0D, 2.0D, 0.0D));
+        AtmosphericProfile marginal = profile(
+            new AtmosphericLevel(0.0D, 22.0D, 17.0D, 1000.0D, 2.0D, 0.0D),
+            new AtmosphericLevel(1000.0D, 16.0D, 11.0D, 900.0D, 8.0D, 0.0D),
+            new AtmosphericLevel(3000.0D, 8.0D, 2.0D, 700.0D, 16.0D, 0.0D),
+            new AtmosphericLevel(6000.0D, -12.0D, -25.0D, 500.0D, 24.0D, 0.0D));
+        AtmosphericProfile unstable = profile(
+            new AtmosphericLevel(0.0D, 25.0D, 20.0D, 1000.0D, 0.0D, 0.0D),
+            new AtmosphericLevel(1000.0D, 15.0D, 10.0D, 900.0D, 10.0D, 0.0D),
+            new AtmosphericLevel(3000.0D, 5.0D, 0.0D, 700.0D, 20.0D, 0.0D),
+            new AtmosphericLevel(6000.0D, -20.0D, -30.0D, 500.0D, 30.0D, 0.0D));
+
+        double stableCape = ConvectiveDiagnostics.analyze(stable).capeJPerKg;
+        double marginalCape = ConvectiveDiagnostics.analyze(marginal).capeJPerKg;
+        double unstableCape = ConvectiveDiagnostics.analyze(unstable).capeJPerKg;
+
+        assertTrue(stableCape <= marginalCape);
+        assertTrue(marginalCape <= unstableCape);
+        assertTrue(unstableCape > 0.0D);
+    }
+
+    @Test
     public void entrainmentReducesCape() {
         AtmosphericProfile profile = profile(
             new AtmosphericLevel(0.0D, 28.0D, 23.0D, 1000.0D, 0.0D, 0.0D),

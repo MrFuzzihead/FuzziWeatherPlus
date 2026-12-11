@@ -92,6 +92,19 @@ public final class MoistureGrid implements HumiditySource {
         return sampleArray(humidity, x, z);
     }
 
+    /**
+     * Removes moisture from the nearest cell. Storm consumption is a local sink; the normal source relaxation
+     * restores the environmental target on later steps.
+     */
+    public void consume(double x, double z, double amount) {
+        if (!(amount > 0.0D) || !Double.isFinite(amount)) return;
+        int xIndex = (int) Math.floor((x - originX) / cellSizeMeters);
+        int zIndex = (int) Math.floor((z - originZ) / cellSizeMeters);
+        if (xIndex < 0 || zIndex < 0 || xIndex >= width || zIndex >= height) return;
+        int index = zIndex * width + xIndex;
+        humidity[index] = clamp01(humidity[index] - amount);
+    }
+
     /** Sets the nearest cell; intended for tests, sources and debug setup. */
     public void set(double x, double z, double value) {
         int xIndex = (int) Math.floor((x - originX) / cellSizeMeters);
@@ -114,6 +127,35 @@ public final class MoistureGrid implements HumiditySource {
 
     public double cellSizeMeters() {
         return cellSizeMeters;
+    }
+
+    public Snapshot snapshot() {
+        return new Snapshot(humidity.clone(), timeSeconds);
+    }
+
+    public void restore(Snapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        if (snapshot.humidity.length != humidity.length) {
+            throw new IllegalArgumentException("moisture snapshot dimensions do not match");
+        }
+        for (int i = 0; i < humidity.length; i++) {
+            humidity[i] = clamp01(snapshot.humidity[i]);
+        }
+        for (int i = 0; i < next.length; i++) {
+            next[i] = 0.0D;
+        }
+        timeSeconds = snapshot.timeSeconds;
+    }
+
+    public static final class Snapshot {
+
+        public final double[] humidity;
+        public final double timeSeconds;
+
+        public Snapshot(double[] humidity, double timeSeconds) {
+            this.humidity = humidity.clone();
+            this.timeSeconds = timeSeconds;
+        }
     }
 
     private double sampleArray(double[] values, double x, double z) {

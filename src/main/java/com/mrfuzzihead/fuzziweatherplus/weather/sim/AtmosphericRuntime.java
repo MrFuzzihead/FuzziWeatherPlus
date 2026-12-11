@@ -144,7 +144,7 @@ public final class AtmosphericRuntime {
             public long nowTicks() {
                 return worldTimeTicks;
             }
-        });
+        }, moisture);
         AtmosphericProfileFactory profileFactory = builder.profileFactory == null
             ? new StandardAtmosphericProfileFactory(upperWind)
             : builder.profileFactory;
@@ -189,10 +189,45 @@ public final class AtmosphericRuntime {
         airMasses.advance(dtSeconds, wind, 1.0D);
         explicitFronts.advance(dtSeconds, wind, 1.0D);
         explicitFronts.mergeCollidingFronts(tuning.front.occlusionDistanceMeters);
-        derivedFronts.rebuild();
+        derivedFronts.rebuild(dtSeconds);
         pressureSystems.advance(dtSeconds);
         moisture.advance(dtSeconds, wind);
         simulation.tickSeconds(dtSeconds, observers);
+    }
+
+    public AtmosphericSnapshot snapshot() {
+        java.util.List<AirMass.Snapshot> airMassSnapshots = new java.util.ArrayList<AirMass.Snapshot>();
+        for (AirMass mass : airMasses.masses()) airMassSnapshots.add(mass.snapshot());
+        java.util.List<Front.Snapshot> frontSnapshots = new java.util.ArrayList<Front.Snapshot>();
+        for (Front front : explicitFronts.fronts()) frontSnapshots.add(front.snapshot());
+        java.util.List<PressureSystem.Snapshot> pressureSnapshots = new java.util.ArrayList<PressureSystem.Snapshot>();
+        for (PressureSystem system : pressureSystems.systems()) pressureSnapshots.add(system.snapshot());
+        return new AtmosphericSnapshot(
+            timeSeconds,
+            worldTimeTicks,
+            airMassSnapshots,
+            frontSnapshots,
+            derivedFronts.snapshot(),
+            pressureSnapshots,
+            moisture.snapshot(),
+            simulation.snapshot());
+    }
+
+    public void restore(AtmosphericSnapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        timeSeconds = snapshot.timeSeconds;
+        worldTimeTicks = snapshot.worldTimeTicks;
+        airMasses.clear();
+        for (AirMass.Snapshot mass : snapshot.airMasses) airMasses.add(AirMass.fromSnapshot(mass));
+        explicitFronts.clear();
+        for (Front.Snapshot front : snapshot.fronts) explicitFronts.add(Front.fromSnapshot(front));
+        pressureSystems.clear();
+        for (PressureSystem.Snapshot system : snapshot.pressureSystems) {
+            pressureSystems.add(PressureSystem.fromSnapshot(system));
+        }
+        moisture.restore(snapshot.moisture);
+        derivedFronts.restore(snapshot.derivedFronts);
+        simulation.restore(snapshot.simulation);
     }
 
     public ClimateSample sample(double x, double z) {

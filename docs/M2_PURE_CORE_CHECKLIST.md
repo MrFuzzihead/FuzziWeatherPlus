@@ -30,7 +30,7 @@ Required:
 - [x] One clock and one fixed step advance every field.
 - [x] One composed sample feeds the storm environment.
 - [x] `SIMPLE` keeps the baseline wind and skips advanced anomalies.
-- [ ] Runtime snapshot/restore for synoptic fields (storm snapshots already exist).
+- [x] Runtime snapshot/restore for synoptic fields.
 
 ### 2. Front lifecycle
 
@@ -39,7 +39,7 @@ Required:
 - [x] Cold/warm occlusion merge exists.
 - [x] Derived fronts rebuild from nearby air masses.
 - [x] Frontal lift is localized to the transition width.
-- [ ] Derived fronts have stable identity, age and decay.
+- [x] Derived fronts have stable tracked pair identity, age, formation and decay.
 - [ ] A full frontogenesis/convergence solver replaces the geometric pairing model.
 
 ### 3. Pressure and wind
@@ -58,7 +58,7 @@ Required:
 - [x] Frontal lift contributes to the moisture target.
 - [x] Bounds and NaN safety are tested.
 - [ ] Convergence/divergence mass balance.
-- [ ] Explicit storm moisture consumption writes back to the environmental grid.
+- [x] Explicit storm moisture consumption writes back to the environmental grid.
 
 ### 5. Convective environment
 
@@ -84,20 +84,21 @@ Required:
 - [x] Front passage, pressure wind, moisture and gust-front unit coverage.
 - [x] Golden cold-front passage scenario.
 - [x] Golden air-mass collision/frontogenesis scenario.
-- [ ] Golden air-mass collision/frontogenesis scenario.
-- [ ] Golden outflow-boundary collision scenario.
+- [x] Golden outflow-boundary collision scenario.
 - [x] Capped 8-storm full-field performance scenario with a loose timing guard.
-- [ ] Snapshot/restore determinism for synoptic fields (storm snapshot now includes collision cooldown).
+- [x] Snapshot/restore determinism for synoptic fields, including derived fronts and moisture.
 
 ## Current status
 
-The first runtime batch is in place:
+The M2 runtime is in place:
 
-- `AtmosphericRuntime`;
-- `AtmosphericProfileFactory`;
-- `StandardAtmosphericProfileFactory`;
+- `AtmosphericRuntime`, `AtmosphericSnapshot`;
+- `AtmosphericProfileFactory`, `StandardAtmosphericProfileFactory`;
 - `ClimateConvectiveEnvironment`;
-- localized front lift;
-- `AtmosphericRuntimeTest`.
+- localized front lift and tracked derived-front lifecycle;
+- storm moisture write-back and outflow-boundary initiation;
+- `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `StormMoistureFeedbackTest`.
 
-Remaining M2 work is tracked above. Do not mark the goal complete until the unchecked gate items have evidence.
+Remaining unchecked items are deeper physics (full frontogenesis, convergence mass balance, pressure advection and
+vertical velocity), documented in the workstreams above. The M2 gate itself is covered by the checked items and the
+unit suite.

@@ -78,6 +78,11 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     }
 
     @Override
+    public void consumeMoistureAt(double x, double z, double timeSeconds, double amount) {
+        delegate.consumeMoistureAt(x, z, timeSeconds, amount);
+    }
+
+    @Override
     public double capeJPerKg(double x, double z, double timeSeconds) {
         return diagnosticsAt(x, z, timeSeconds).capeJPerKg;
     }
