@@ -82,6 +82,18 @@ Required:
       fronts, cold pools and local intensity.
 - [ ] Manual visual pass for front approach, wind shift, line organization, lightning, hail, and fog.
 
+## Manual test recipe
+
+```text
+/fw status
+/fw weather status
+/fw weather spawn SQUALL_LINE
+```
+
+Watch for the boundary line and gust-front rings, wind-slanted precipitation, the cloud deck and fog, hail in the
+strong core, and a lightning flash/thunder. Use `/fw weather clear` when done. The automatic spawner also produces
+environment-selected modes without commands.
+
 ## Current status
 
 The code and automated gates are implemented on `feature-M3-atmosphere-you-can-see`. The manual visual gate still

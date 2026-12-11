@@ -77,15 +77,16 @@ Stage 1 + Stage 2, the tick-position context, thunder context, and a temporary c
 /fw status
 /fw climate
 /fw weather status
-/fw weather spawn
+/fw weather spawn [SINGLE_CELL|MULTICELL|SQUALL_LINE|SUPERCELL]
 /fw weather clear
 /fw debug rain start <radius> <intensity> [global] [thunder]
 /fw debug rain stop
 /fw debug rain status
 ```
 
-`/fw weather spawn` creates a mature test storm at the player, `/fw weather clear` removes runtime storms, and
-`/fw status` prints separate human-readable runtime/debug/local-field lines.
+`/fw weather spawn [mode]` creates a mature test storm at the player, `/fw weather clear` removes runtime storms, and
+`/fw status` prints separate human-readable runtime/debug/local-field lines. Use `SQUALL_LINE` or `MULTICELL` to
+exercise the M3 severe-weather presentation quickly.
 
 It drives the vanilla global rain/thunder flags from a circular local field, patches the main positional consumers
 (`canLightningStrikeAt`, `canSnowAtBody`, cauldron fill) through early mixins, and syncs the blob to a temporary

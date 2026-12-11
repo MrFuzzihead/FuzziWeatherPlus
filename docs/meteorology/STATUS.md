@@ -24,7 +24,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | B5 | todo | Precipitation loading/evaporative cooling/cold pool (S6, S7) | — | Deferred. |
 | B6 | simplified | Ordinary cells ~20-30 min; supercells 1-4 h (S1, S2) | `StormProfile.SINGLE_CELL` | Prototype 1 uses ordinary cells only; supercell range is future work. |
 | B7 | done | Time-compression factor (DESIGN) | `SimulationConfig.secondsPerTick` | Default 0.05 simulated seconds per game tick (1:1 real time); configurable for pack compression. |
-| C1 | simplified | Mode chosen by environment, not random (S8) | `StormModeSelector`, `ConvectiveStormEnvironment` | CAPE/shear guidance selects single/multicell/supercell; thresholds are design guidance. |
+| C1 | simplified | Mode chosen by environment, not random (S8) | `StormModeSelector`, `ConvectiveStormEnvironment` | CAPE/shear plus resolved lift selects single/multicell/squall-line/supercell; thresholds are design guidance. |
 | C2 | simplified | Single-cell/pulse storms (S1) | `StormProfile.SINGLE_CELL` | One profile; no pulse splitting. |
 | C3 | simplified | Multicell clusters/gust front (S1, S10) | `StormMode.MULTICELL`, `StormProfile.MULTICELL`, `StormModeSelector` | Multicell mode is selected from CAPE/shear/lift and has a longer, wider envelope; gust-front interaction remains simplified. |
 | C4 | simplified | Squall line/bow echo (S1, S10) | `StormMode.SQUALL_LINE`, `StormProfile.SQUALL_LINE`, anisotropic `Storm.distanceTo` | Squall lines use a line-shaped field oriented across the wind; bow echo and rear-inflow notch are deferred. |
