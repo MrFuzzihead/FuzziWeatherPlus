@@ -192,12 +192,13 @@ public final class Front {
         double normalZ = directionX;
         double signedDistance = (sampleX - x) * normalX + (sampleZ - z) * normalZ;
         double t = smoothstep((signedDistance + widthMeters * 0.5D) / widthMeters);
+        double boundary = 1.0D - Math.min(1.0D, Math.abs(signedDistance) / widthMeters);
         return new FrontSample(
             (warmTemperatureOffsetCelsius + (coldTemperatureOffsetCelsius - warmTemperatureOffsetCelsius) * t)
                 * strength,
             coldHumidityOffset * t * strength,
             coldPressureOffsetHpa * t * strength,
-            strength);
+            smoothstep(boundary) * strength);
     }
 
     public double x() {

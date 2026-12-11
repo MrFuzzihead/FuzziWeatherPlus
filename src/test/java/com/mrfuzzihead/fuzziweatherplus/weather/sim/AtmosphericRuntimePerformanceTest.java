@@ -1,0 +1,63 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.sim;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.ConstantClimateSource;
+import com.mrfuzzihead.fuzziweatherplus.climate.WindSource;
+
+/** Loose guard for the full M2 assembly: eight storms, fronts, pressure and the moisture grid. */
+public class AtmosphericRuntimePerformanceTest {
+
+    @Test
+    public void cappedFullFieldRuntimeStaysInsideALooseBudget() {
+        AtmosphericRuntime runtime = AtmosphericRuntime
+            .builder(
+                99L,
+                new ConstantClimateSource(0.6D, 0.7D, 64.0D),
+                new ClimateConfig(-20.0D, 40.0D, 64.0D, 0.0D, 0.0D, 0.0D, 7.0D),
+                SimulationConfig.builder()
+                    .autoSpawn(false)
+                    .maxStorms(8)
+                    .build())
+            .mode(ClimateMode.SIMULATION)
+            .baseWind(zeroWind())
+            .maxStepSeconds(1.0D)
+            .build();
+
+        for (int i = 0; i < 8; i++) {
+            runtime.spawnMatureStorm(StormMode.SINGLE_CELL, i * 1200.0D, 0.0D);
+        }
+
+        long start = System.nanoTime();
+        runtime.advance(300.0D);
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+
+        assertEquals(
+            8,
+            runtime.simulation()
+                .field()
+                .size());
+        assertTrue("300s with 8 storms and a moisture grid took " + elapsedMs + "ms", elapsedMs < 10_000L);
+        assertTrue(Double.isFinite(runtime.sample(0.0D, 0.0D).temperatureCelsius));
+    }
+
+    private static WindSource zeroWind() {
+        return new WindSource() {
+
+            @Override
+            public double windXMps(double x, double z, double timeSeconds) {
+                return 0.0D;
+            }
+
+            @Override
+            public double windZMps(double x, double z, double timeSeconds) {
+                return 0.0D;
+            }
+        };
+    }
+}
