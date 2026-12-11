@@ -294,7 +294,8 @@ public class CommandFuzziWeather extends CommandBase {
                         new ChatComponentText(
                             "  local at you: " + formatPercent(local)
                                 + " ("
-                                + (local >= 0.05F ? "raining" : "dry")
+                                + (local >= 0.05F ? "raining, " + runtime.precipitationTypeAt(player.posX, player.posZ)
+                                    : "dry")
                                 + ")"));
                 }
             }
