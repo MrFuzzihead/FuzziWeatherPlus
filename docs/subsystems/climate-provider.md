@@ -48,7 +48,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `Instability` | normalized warmth/moisture/low-pressure proxy and a CAPE-like display value |
 | `ClimateMode` | `SIMPLE` baseline vs `SIMULATION` advanced climate composition |
 | `AtmosphericLevel` / `AtmosphericProfile` | pure sounding levels with interpolation and bulk shear |
-| `ConvectiveDiagnostics` | simplified LCL/CAPE/CIN/bulk-Richardson parcel diagnostics |
+| `ConvectiveDiagnostics` | simplified LCL/CAPE/CIN/bulk-Richardson parcel diagnostics with virtual-temperature buoyancy and entrainment |
 | `StormModeSelector` / `ConvectiveStormEnvironment` | CAPE/shear storm-mode seam; SIMPLE forces single-cell |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
@@ -180,8 +180,9 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 - `MoistureGrid` is a transport prototype (semi-Lagrangian, normalized humidity), not a Kessler/cloud microphysics
   model, and is not yet wired into the runtime.
 - The front field is pure core only; it is not yet wired into the Minecraft adapter or client sync.
-- CAPE/CIN/shear and CAPE/shear storm-mode selection exist in pure core; the Minecraft adapter still uses the
-  climate-instability path and has not been switched to `ConvectiveStormEnvironment`.
+- CAPE/CIN/shear and CAPE/shear storm-mode selection exist in pure core; buoyancy uses virtual temperature and a
+  configurable entrainment rate, but the Minecraft adapter still uses the climate-instability path and has not been
+  switched to `ConvectiveStormEnvironment`.
 - Storm strength/lifecycle use the moisture/lifecycle model plus climate instability, not a full CAPE-driven
   lifecycle.
 - Wind is still the sinusoidal placeholder.
@@ -202,7 +203,7 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `InstabilityTest` — warmth/moisture/pressure proxy ordering and CAPE-display conversion.
 - `ClimateModeTest` — SIMPLE ignores advanced anomalies; default is SIMULATION.
 - `SeasonServiceTest` — northern/southern phases, temperature amplitude and seasonal humidity offset.
-- `ConvectiveDiagnosticsTest` — LCL, positive CAPE in an unstable profile, zero CAPE in a stable profile, interpolation and shear.
+- `ConvectiveDiagnosticsTest` — LCL, virtual-temperature moisture buoyancy, entrainment damping, stable-profile CAPE, interpolation and shear.
 - `StormModeSelectorTest` / `ConvectiveStormEnvironmentTest` — CAPE/shear mode selection and SIMPLE-mode forcing.
 - `StormClimateInfluenceTest` — unstable climate biases storm lifetime/intensity/radius upward within profile bounds
   and during the mature stage.

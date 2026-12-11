@@ -12,6 +12,7 @@ public class ClimateTuningTest {
     public void defaultsMatchTheCoreModel() {
         ClimateTuning tuning = ClimateTuning.defaults();
         assertEquals(0.25D, tuning.storm.instabilitySpawnBias, 1.0E-9D);
+        assertEquals(0.05D, tuning.storm.entrainmentFractionPerKm, 1.0E-9D);
         assertEquals(500.0D, tuning.storm.singleMaxCapeJPerKg, 1.0E-9D);
         assertEquals(50.0D, tuning.front.defaultWidthMeters, 1.0E-9D);
         assertEquals(32.0D, tuning.pressure.sampleStepMeters, 1.0E-9D);
@@ -23,6 +24,7 @@ public class ClimateTuningTest {
         ClimateTuning.Storm storm = new ClimateTuning.Storm(
             0.1D,
             0.2D,
+            0.1D,
             100.0D,
             200.0D,
             5.0D,

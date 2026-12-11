@@ -27,6 +27,7 @@ public final class ClimateTuning {
 
         public final double instabilitySpawnBias;
         public final double instabilityMaturityWeight;
+        public final double entrainmentFractionPerKm;
         public final double singleMaxCapeJPerKg;
         public final double multicellMinCapeJPerKg;
         public final double multicellMinShearMps;
@@ -37,12 +38,13 @@ public final class ClimateTuning {
         public final double coldPoolHumidityPerMoisture;
         public final double coldPoolPressureHpa;
 
-        public Storm(double instabilitySpawnBias, double instabilityMaturityWeight, double singleMaxCapeJPerKg,
-            double multicellMinCapeJPerKg, double multicellMinShearMps, double supercellMinCapeJPerKg,
-            double supercellMinShearMps, double coldPoolTemperaturePerIntensity, double coldPoolRadiusFraction,
-            double coldPoolHumidityPerMoisture, double coldPoolPressureHpa) {
+        public Storm(double instabilitySpawnBias, double instabilityMaturityWeight, double entrainmentFractionPerKm,
+            double singleMaxCapeJPerKg, double multicellMinCapeJPerKg, double multicellMinShearMps,
+            double supercellMinCapeJPerKg, double supercellMinShearMps, double coldPoolTemperaturePerIntensity,
+            double coldPoolRadiusFraction, double coldPoolHumidityPerMoisture, double coldPoolPressureHpa) {
             this.instabilitySpawnBias = instabilitySpawnBias;
             this.instabilityMaturityWeight = instabilityMaturityWeight;
+            this.entrainmentFractionPerKm = entrainmentFractionPerKm;
             this.singleMaxCapeJPerKg = singleMaxCapeJPerKg;
             this.multicellMinCapeJPerKg = multicellMinCapeJPerKg;
             this.multicellMinShearMps = multicellMinShearMps;
@@ -55,7 +57,7 @@ public final class ClimateTuning {
         }
 
         public static Storm defaults() {
-            return new Storm(0.25D, 0.50D, 500.0D, 700.0D, 15.0D, 1200.0D, 20.0D, -6.0D, 0.5D, 0.08D, 1.5D);
+            return new Storm(0.25D, 0.50D, 0.05D, 500.0D, 700.0D, 15.0D, 1200.0D, 20.0D, -6.0D, 0.5D, 0.08D, 1.5D);
         }
     }
 

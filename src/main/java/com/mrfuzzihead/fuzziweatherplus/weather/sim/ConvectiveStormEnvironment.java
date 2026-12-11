@@ -23,7 +23,7 @@ public final class ConvectiveStormEnvironment implements StormEnvironment {
         if (profile == null) throw new IllegalArgumentException("profile");
         if (tuning == null) throw new IllegalArgumentException("tuning");
         this.delegate = delegate;
-        this.diagnostics = ConvectiveDiagnostics.analyze(profile);
+        this.diagnostics = ConvectiveDiagnostics.analyze(profile, tuning.entrainmentFractionPerKm);
         this.mode = mode == null ? ClimateMode.SIMULATION : mode;
         this.tuning = tuning;
     }
