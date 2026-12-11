@@ -15,10 +15,10 @@ The full analysis, architecture, feature design, compatibility strategy, and roa
 
 ## Status
 
-Early planning / foundation. The test harness, debug localized-weather probe (server truth, client sync, and a
-temporary localized rain renderer), and a gated headless multi-storm runtime prototype are running. The production
-season/climate, final weather simulation and wind layers are not implemented yet. See the roadmap in the plan for
-milestones M0–M8.
+M1 prototype: localized storm simulation, server-authoritative rain/snow truth, client storm-shape sync and a
+localized renderer are running. The runtime is deterministic, persistent and configurable, with a headless unit/game
+test suite. Climate, fronts, cold pools and the advanced wind/weather layers are prototypes rather than a completed
+physical model; see the roadmap and `docs/M1_RELEASE_CHECKLIST.md` for the current release scope.
 
 ## Design in one paragraph
 
