@@ -1,5 +1,11 @@
 # FuzziWeatherPlus
 
+[![](https://img.shields.io/badge/Minecraft-1.7.10-62a34a)](https://minecraft.wiki/w/Java_Edition_1.7.10)
+[![](https://img.shields.io/badge/Forge-10.13.4.1614-1e2b4f)](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.7.10.html)
+[![](https://img.shields.io/badge/Java-8-orange)](https://adoptium.net/temurin/releases/?version=8)
+[![Game tests](https://github.com/MrFuzzihead/FuzziWeatherPlus/actions/workflows/game-test.yml/badge.svg?branch=main)](https://github.com/MrFuzzihead/FuzziWeatherPlus/actions/workflows/game-test.yml)
+[![](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+
 A unified seasons, localized-weather, and wind mod for Minecraft 1.7.10 (GTNH toolchain).
 
 The goal is not to be a drop-in replacement for any single mod, but to build one coherent system from the best ideas

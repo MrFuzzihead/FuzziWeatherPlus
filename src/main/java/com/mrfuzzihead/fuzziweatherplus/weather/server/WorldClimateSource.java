@@ -20,10 +20,17 @@ public final class WorldClimateSource implements ClimateSource {
     public BiomeClimate sample(double x, double z) {
         int blockX = MathHelper.floor_double(x);
         int blockZ = MathHelper.floor_double(z);
-        BiomeGenBase biome = world.getBiomeGenForCoords(blockX, blockZ);
+        BiomeGenBase biome = null;
+        double elevation = 64.0D;
+        try {
+            biome = world.getBiomeGenForCoords(blockX, blockZ);
+            elevation = world.getHeightValue(blockX, blockZ);
+        } catch (RuntimeException ignored) {
+            // A client can still ask for a sample while the old world is being unloaded and its chunk
+            // cache is already empty. Use the neutral baseline instead of crashing the render thread.
+        }
         double temperature = biome == null ? 0.5D : biome.temperature;
         double humidity = biome == null ? 0.5D : biome.rainfall;
-        double elevation = world.getHeightValue(blockX, blockZ);
         return new BiomeClimate(temperature, humidity, elevation);
     }
 }
