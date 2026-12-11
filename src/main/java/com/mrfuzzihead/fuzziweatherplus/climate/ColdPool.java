@@ -83,4 +83,20 @@ public final class ColdPool {
     public double temperatureOffsetCelsius() {
         return temperatureOffsetCelsius;
     }
+
+    public double humidityOffset() {
+        return humidityOffset;
+    }
+
+    public double pressureOffsetHpa() {
+        return pressureOffsetHpa;
+    }
+
+    public double velocityXMps() {
+        return velocityXMps;
+    }
+
+    public double velocityZMps() {
+        return velocityZMps;
+    }
 }

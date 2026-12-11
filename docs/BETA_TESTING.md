@@ -88,6 +88,7 @@ Run a dedicated server and connect a client. Set the **same** `Climate Mode` on 
 ## Known beta limitations
 
 - Cold pools affect server climate truth, but the client still uses its local baseline for per-column rain/snow.
+- Gust-front rings exist in pure core but are not yet wired into the Minecraft runtime or client sync.
 - Fronts, air masses, pressure systems and moisture transport are not synced to the client or fully wired into the
   Minecraft runtime.
 - Advanced Forge tuning is not exposed yet; `ClimateTuning` is the pure-core home for those values.

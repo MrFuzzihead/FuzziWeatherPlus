@@ -44,6 +44,8 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `LayeredWindSource` | blends a surface wind with a jet/upper wind |
 | `AirMassFrontField` | derives straight fronts from nearby cold/warm air masses, with distance-based strength |
 | `ColdPool` / `ColdPoolField` | storm-scale cold-pool anomaly; strongest pool wins and can be shared with `ClimateProvider` as storm outflow |
+| `ColdPoolFrontSource` | narrow gust-front anomaly at each cold-pool edge, optionally combined with other fronts |
+| `CompositeFrontSource` | additive composition of independent front sources |
 | `Front` lifecycle | strength, age, decay, expiry, kind and occlusion merge; `FrontField` removes dead fronts |
 | `Instability` | normalized warmth/moisture/low-pressure proxy and a CAPE-like display value |
 | `ClimateMode` | `SIMPLE` baseline vs `SIMULATION` advanced climate composition |
@@ -179,7 +181,8 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 - Air masses/fronts/pressure systems are not yet wired into the Minecraft adapter or client sync.
 - `MoistureGrid` is a transport prototype (semi-Lagrangian, normalized humidity), not a Kessler/cloud microphysics
   model, and is not yet wired into the runtime.
-- The front field is pure core only; it is not yet wired into the Minecraft adapter or client sync.
+- The front field and `ColdPoolFrontSource` are pure core only; they are not yet wired into the Minecraft adapter or
+  client sync.
 - CAPE/CIN/shear and CAPE/shear storm-mode selection exist in pure core; buoyancy uses virtual temperature and a
   configurable entrainment rate, but the Minecraft adapter still uses the climate-instability path and has not been
   switched to `ConvectiveStormEnvironment`.
@@ -214,6 +217,8 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `AirMassFrontFieldTest` / `FrontogenesisTest` — cross-front creation, distance rejection and proximity-based strength.
 - `ColdPoolTest` / `ClimateColdPoolTest` — cold-pool falloff, strongest-pool selection and temperate-column cooling.
 - `ClimateProviderColdPoolTest` — storm outflow changes simulation samples but is ignored in SIMPLE mode.
+- `ColdPoolFrontSourceTest` — gust-front ring falloff, strongest-edge selection, tuning and composite composition.
+- `ClimateGustFrontTest` — a gust front sharpens the cold-pool edge without double-cooling the center.
 - `StormColdPoolIntegrationTest` — a storm's pool reaches a shared climate provider and the runtime can share its field.
 - `TemperatureUnitTest` — Fahrenheit/Celsius, dew point and pressure formulas.
 - `ClimateStormEnvironmentTest` — adapter temperature/humidity and cold-climate snow.

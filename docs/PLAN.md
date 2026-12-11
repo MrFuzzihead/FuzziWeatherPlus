@@ -1795,6 +1795,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D63 | Pure `AtmosphericProfile` and simplified `ConvectiveDiagnostics` add LCL, CAPE/CIN, bulk shear and bulk Richardson diagnostics; `StormModeSelector` consumes CAPE/shear | Implemented (prototype) |
 | D64 | `StormModeSelector` maps CAPE/shear to single/multicell/supercell; `ConvectiveStormEnvironment` feeds the mode into `WeatherSimulation`; SIMPLE forces single-cell | Implemented (prototype) |
 | D65 | `ConvectiveDiagnostics` uses virtual-temperature buoyancy, moist parcel mixing above the LCL and configurable entrainment; exposed through `ClimateTuning.Storm` | Implemented (prototype) |
+| D66 | `ColdPoolFrontSource` derives a narrow gust-front ring from each storm cold pool; `CompositeFrontSource` composes independent front sources; tuning is in `ClimateTuning.Front` | Implemented (prototype) |
 
 ---
 

@@ -66,15 +66,25 @@ public final class ClimateTuning {
         public final double defaultWidthMeters;
         public final double maxPairDistanceMeters;
         public final double occlusionDistanceMeters;
+        public final double gustFrontWidthMeters;
+        public final double gustFrontTemperatureFraction;
+        public final double gustFrontHumidityFraction;
+        public final double gustFrontPressureFraction;
 
-        public Front(double defaultWidthMeters, double maxPairDistanceMeters, double occlusionDistanceMeters) {
+        public Front(double defaultWidthMeters, double maxPairDistanceMeters, double occlusionDistanceMeters,
+            double gustFrontWidthMeters, double gustFrontTemperatureFraction, double gustFrontHumidityFraction,
+            double gustFrontPressureFraction) {
             this.defaultWidthMeters = defaultWidthMeters;
             this.maxPairDistanceMeters = maxPairDistanceMeters;
             this.occlusionDistanceMeters = occlusionDistanceMeters;
+            this.gustFrontWidthMeters = gustFrontWidthMeters;
+            this.gustFrontTemperatureFraction = gustFrontTemperatureFraction;
+            this.gustFrontHumidityFraction = gustFrontHumidityFraction;
+            this.gustFrontPressureFraction = gustFrontPressureFraction;
         }
 
         public static Front defaults() {
-            return new Front(50.0D, 700.0D, 100.0D);
+            return new Front(50.0D, 700.0D, 100.0D, 48.0D, 0.35D, 0.35D, 0.5D);
         }
     }
 
