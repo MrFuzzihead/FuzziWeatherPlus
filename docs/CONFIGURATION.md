@@ -180,9 +180,8 @@ These are live under `weather.climate`:
 | `Temperature Unit` | `FAHRENHEIT` | Display/query unit. The core always stores Celsius; default is Fahrenheit. |
 | `Sea Level Pressure HPA` | `1013.25` | Reference pressure for the elevation barometric approximation. |
 
-The server uses the climate sample for rain/snow type and truth. The client builds the same Phase 1 climate
-approximation locally and caches per-column types for 20 ticks; syncing the full climate sample/fronts/cold pools is a
-later phase. `Climate Mode` is read by both sides from the local Forge config, so client and server must use the same
+The server uses the climate sample for rain/snow type and truth. The client uses the synced storm type rather than
+recomputing a per-column climate type; syncing the full climate sample/fronts/cold pools is a later phase. `Climate Mode` is read by both sides from the local Forge config, so client and server must use the same
 value. In pure core, a `ColdPoolField` can be shared by `ClimateProvider` and `WeatherSimulation`; the server runtime
 now does this, so a storm's outflow cools, moistens and raises pressure in later climate samples. See
 `docs/subsystems/climate-provider.md`.
@@ -217,7 +216,7 @@ These are in code and will need promotion to config or profiles before a pack ca
 | Offscreen event cap | `4096` | `WeatherSimulation` | Event log memory bound. |
 | Persistence snapshot interval | `200 ticks` | `ServerWeatherRuntime` | How often the live runtime marks a snapshot dirty; NBT is written by normal MapStorage save. |
 | Snow temperature threshold | `0.25` | `PrecipitationType.fromTemperature` | Normalised biome temperature at or below this spawns a snow storm. |
-| Storm type selection | Every tick / per column | `Storm.tick`, `WeatherTruth`/`WeatherRenderer` | Storm centre type is diagnostic; truth and rendering choose rain/snow from the local column biome temperature. |
+| Storm type selection | Every tick / per storm | `Storm.tick`, `WeatherTruth`/`WeatherRenderer` | Server type is authoritative and replicated per storm; client rendering follows the synced type. |
 
 ---
 

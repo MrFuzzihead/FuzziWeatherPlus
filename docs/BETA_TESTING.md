@@ -50,8 +50,8 @@ Run a dedicated server and connect a client. Set the **same** `Climate Mode` on 
 2. Compare the rain/snow particles with `/fw status` and `/fw climate`.
 3. Repeat at a cold biome edge and a warm biome edge.
 4. **Expected:** storm shape, interpolated movement, surface rain and local rain/snow classification agree well
-   enough for beta. Remember that fronts and cold pools are not yet synced as climate fields; the client uses its
-   local baseline climate. Record any visible rain/snow disagreement at a storm edge.
+   enough for beta. Fronts and cold pools are not synced as climate fields; the client uses the synced storm
+   precipitation type, so edges inherit the storm type. Record any visible rain/snow disagreement.
 5. Repeat with `Climate Mode=SIMPLE`.
 
 ### 3. Lifecycle and movement
@@ -88,7 +88,7 @@ Run a dedicated server and connect a client. Set the **same** `Climate Mode` on 
 
 ## Known beta limitations
 
-- Cold pools affect server climate truth, but the client still uses its local baseline for per-column rain/snow.
+- Cold pools affect server climate truth; the client uses the synced storm precipitation type rather than a local per-column climate sample.
 - Gust-front rings exist in pure core but are not yet wired into the Minecraft runtime or client sync.
 - Fronts, air masses, pressure systems and moisture transport are not synced to the client or fully wired into the
   Minecraft runtime.

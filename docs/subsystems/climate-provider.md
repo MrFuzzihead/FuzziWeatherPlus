@@ -144,8 +144,8 @@ Invalid ranges fall back to `ClimateConfig.defaults()` with a warning.
 
 `ClimateSample` also carries dew point, pressure and wind. The first wind source is still the sinusoidal placeholder.
 
-It is used by the server runtime and by the client's local Phase 1 climate approximation. The client caches
-per-column type results for 20 ticks to keep the render pass cheap.
+It is used by the server runtime. The client uses the synced storm precipitation type rather than a local
+per-column climate sample; syncing climate fields as well is future work.
 
 `ClimateStormEnvironment` adapts `ClimateProvider` to the existing `StormEnvironment` contract:
 
@@ -176,7 +176,7 @@ unit is Fahrenheit, humidity, pressure, elevation and wind. The default display 
 
 ## What this phase does not change
 
-- Client-side type now builds the same Phase 1 climate approximation locally (biome/elevation/diurnal/season), with a small per-column cache. Server-only fronts/cold pools are not synced yet.
+- Client-side type follows the synced server storm type. Server-only fronts/cold pools are not synced yet.
 - `Climate Mode` is a live Forge config switch. Both sides read it locally; keep the client and server values equal. The
   server runtime passes the field to `ClimateProvider` and `WeatherSimulation`, so `SIMPLE` ignores cold-pool feedback.
 - Season adaptation to SereneSeasons is not implemented.

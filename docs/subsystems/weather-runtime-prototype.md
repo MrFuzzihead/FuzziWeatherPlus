@@ -78,8 +78,8 @@ small and contains only the client-relevant shape: dimension, core fraction, and
 intensity and centre precipitation type. It is not a full simulation snapshot. The type in the packet is diagnostic;
 client truth and rendering use the local column biome temperature.
 
-The truth/renderer selects rain or snow **per column** from the local biome temperature (`BiomeGenBase.temperature`,
-threshold `0.25`). The server runtime and client renderer therefore use the temperature at the sampled column, not the
+The server selects rain or snow from the climate sample; the client uses the synced storm type. The old local
+per-column biome-temperature classification is no longer the production client path. The server runtime and client renderer therefore use the temperature at the sampled column, not the
 storm’s dead centre. A storm can snow on a cold edge and rain on a warm edge. The synced storm type remains useful for
 diagnostics, but is no longer the sole truth source. The client renderer uses separate rain and snow textures (snow
 uses a camera-facing billboard); there is still no separate snow microphysics or snowflake particle model.

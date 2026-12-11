@@ -10,7 +10,7 @@ Included:
 
 - deterministic localized storm runtime;
 - storm lifecycle, movement, merging and dissipation;
-- per-column rain/snow type at the server and client;
+- server-authoritative rain/snow type replicated to the client per storm;
 - local/global rain projection;
 - client shape sync with interpolation;
 - per-dimension NBT persistence;
@@ -108,7 +108,7 @@ Use a disposable world and default config first. Restart after config changes ma
 
 ## Known M1 limitations
 
-- Client-side fronts/cold pools are not synced; the client uses its local baseline climate for per-column type.
+- Client-side fronts/cold pools are not synced; the client uses the synced storm type, so a storm edge inherits the storm type instead of doing independent per-column climate classification.
 - Gust fronts and advanced wind are pure-core only; the normal runtime provider has no front source.
 - No lightning/thunder, cloud microphysics, rotation or hazards.
 - The client renderer is intentionally simple.
