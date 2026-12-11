@@ -5,8 +5,8 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
  *
  * <p>
  * This is a prototype state machine, not a full cloud model. Lifecycle duration comes from the profile; growth,
- * shrink and intensity pulses are DESIGN curves chosen to exercise the field and merge contracts. CAPE, shear,
- * cold pools and microphysics are deliberately absent until the field shape is proven.
+ * shrink and intensity pulses are DESIGN curves chosen to exercise the field and merge contracts. Instability,
+ * cold-pool outflow and moisture cutoff are present; shear, rotation, microphysics and a full updraft are not.
  * </p>
  */
 public final class Storm {
@@ -121,6 +121,12 @@ public final class Storm {
         }
 
         updateAppearance();
+    }
+
+    /** Outflow from another storm cuts the low-level inflow and removes moisture from this cell. */
+    void applyOutflowCutoff(double outflow01, double dtSeconds, double moisturePerSecond) {
+        if (!active || dtSeconds <= 0.0D || outflow01 <= 0.0D || moisturePerSecond <= 0.0D) return;
+        moisture = clamp(moisture - outflow01 * moisturePerSecond * dtSeconds);
     }
 
     /** Absorbs another active storm, weighted by current influence mass. */

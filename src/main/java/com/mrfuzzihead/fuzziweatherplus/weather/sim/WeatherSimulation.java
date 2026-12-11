@@ -115,6 +115,10 @@ public final class WeatherSimulation {
             if (shouldSimulate(storm, observers)) {
                 storm.markInInterest();
                 storm.tick(dtSeconds, environment, config);
+                storm.applyOutflowCutoff(
+                    coldPools.influenceAt(storm.x(), storm.z(), storm.id()),
+                    dtSeconds,
+                    stormTuning.outflowCutoffMoisturePerSecond);
                 updateColdPool(storm);
             } else {
                 storm.markOffscreen(dtSeconds);

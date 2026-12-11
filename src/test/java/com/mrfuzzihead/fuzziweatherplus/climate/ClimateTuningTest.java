@@ -13,6 +13,7 @@ public class ClimateTuningTest {
         ClimateTuning tuning = ClimateTuning.defaults();
         assertEquals(0.25D, tuning.storm.instabilitySpawnBias, 1.0E-9D);
         assertEquals(0.05D, tuning.storm.entrainmentFractionPerKm, 1.0E-9D);
+        assertEquals(0.12D, tuning.storm.outflowCutoffMoisturePerSecond, 1.0E-9D);
         assertEquals(500.0D, tuning.storm.singleMaxCapeJPerKg, 1.0E-9D);
         assertEquals(50.0D, tuning.front.defaultWidthMeters, 1.0E-9D);
         assertEquals(48.0D, tuning.front.gustFrontWidthMeters, 1.0E-9D);
@@ -35,7 +36,8 @@ public class ClimateTuningTest {
             -4.0D,
             0.4D,
             0.05D,
-            1.0D);
+            1.0D,
+            0.12D);
         assertEquals(
             com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode.SINGLE_CELL,
             StormModeSelector.select(150.0D, 0.0D, storm));

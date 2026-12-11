@@ -37,11 +37,13 @@ public final class ClimateTuning {
         public final double coldPoolRadiusFraction;
         public final double coldPoolHumidityPerMoisture;
         public final double coldPoolPressureHpa;
+        public final double outflowCutoffMoisturePerSecond;
 
         public Storm(double instabilitySpawnBias, double instabilityMaturityWeight, double entrainmentFractionPerKm,
             double singleMaxCapeJPerKg, double multicellMinCapeJPerKg, double multicellMinShearMps,
             double supercellMinCapeJPerKg, double supercellMinShearMps, double coldPoolTemperaturePerIntensity,
-            double coldPoolRadiusFraction, double coldPoolHumidityPerMoisture, double coldPoolPressureHpa) {
+            double coldPoolRadiusFraction, double coldPoolHumidityPerMoisture, double coldPoolPressureHpa,
+            double outflowCutoffMoisturePerSecond) {
             this.instabilitySpawnBias = instabilitySpawnBias;
             this.instabilityMaturityWeight = instabilityMaturityWeight;
             this.entrainmentFractionPerKm = entrainmentFractionPerKm;
@@ -54,10 +56,24 @@ public final class ClimateTuning {
             this.coldPoolRadiusFraction = coldPoolRadiusFraction;
             this.coldPoolHumidityPerMoisture = coldPoolHumidityPerMoisture;
             this.coldPoolPressureHpa = coldPoolPressureHpa;
+            this.outflowCutoffMoisturePerSecond = outflowCutoffMoisturePerSecond;
         }
 
         public static Storm defaults() {
-            return new Storm(0.25D, 0.50D, 0.05D, 500.0D, 700.0D, 15.0D, 1200.0D, 20.0D, -6.0D, 0.5D, 0.08D, 1.5D);
+            return new Storm(
+                0.25D,
+                0.50D,
+                0.05D,
+                500.0D,
+                700.0D,
+                15.0D,
+                1200.0D,
+                20.0D,
+                -6.0D,
+                0.5D,
+                0.08D,
+                1.5D,
+                0.12D);
         }
     }
 

@@ -21,6 +21,16 @@ public class ColdPoolTest {
     }
 
     @Test
+    public void influenceCanIgnoreTheOwningStorm() {
+        ColdPoolField field = new ColdPoolField();
+        field.add(new ColdPool(1L, 0.0D, 0.0D, 100.0D, -4.0D, 0.0D, 0.0D, 0.0D, 0.0D));
+        field.add(new ColdPool(2L, 50.0D, 0.0D, 100.0D, -8.0D, 0.0D, 0.0D, 0.0D, 0.0D));
+
+        assertEquals(0.5D, field.influenceAt(0.0D, 0.0D, 1L), 1.0E-9D);
+        assertEquals(1.0D, field.influenceAt(0.0D, 0.0D, 2L), 1.0E-9D);
+    }
+
+    @Test
     public void strongestColdPoolWins() {
         ColdPoolField field = new ColdPoolField();
         field.add(new ColdPool(1L, 0.0D, 0.0D, 100.0D, -4.0D, 0.0D, 0.0D, 0.0D, 0.0D));
