@@ -21,12 +21,13 @@ The full analysis, architecture, feature design, compatibility strategy, and roa
 
 ## Status
 
-M1 beta plus the M2/M3 playable-weather slice: the server drives one deterministic atmospheric runtime with air
+M1 beta plus the M2/M3/M3.5 playable-weather slice: the server drives one deterministic atmospheric runtime with air
 masses, fronts, pressure, moisture, layered wind, cold pools and storms. The client receives bounded storm and
-atmosphere snapshots and renders localized rain/snow, wind-slanted precipitation, fronts, gust fronts, cloud/fog cues,
-hail and lightning. The runtime is persistent and configurable, with a headless unit/game test suite. Supercell
-rotation, tornadoes and full 3D microphysics remain future work; see `docs/M3_ATMOSPHERE_YOU_CAN_SEE.md` and the
-roadmap in `docs/PLAN.md`.
+atmosphere snapshots and renders localized rain/snow, wind-slanted precipitation, fronts, gust fronts, fog, hail,
+lightning, placeholder box-cloud storm bodies and distant precipitation shafts. The runtime is persistent and
+configurable, with a headless unit/game test suite. The box clouds are a readability placeholder, not final art;
+supercell rotation, tornadoes and full 3D microphysics remain future work. See
+`docs/M3_ATMOSPHERE_YOU_CAN_SEE.md` and the roadmap in `docs/PLAN.md`.
 
 ## Design in one paragraph
 

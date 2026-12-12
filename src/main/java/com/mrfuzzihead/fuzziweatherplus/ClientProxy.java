@@ -6,6 +6,7 @@ import net.minecraftforge.common.MinecraftForge;
 
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWindAudio;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.DebugWeatherRenderer;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherRenderer;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
@@ -28,6 +29,9 @@ public class ClientProxy extends CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(ClientWeatherState.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(ClientWindAudio.INSTANCE);
     }
 
     @Override

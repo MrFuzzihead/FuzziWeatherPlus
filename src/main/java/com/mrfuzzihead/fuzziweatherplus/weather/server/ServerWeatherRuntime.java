@@ -120,8 +120,10 @@ public final class ServerWeatherRuntime {
 
     /** Test/manual entry point: run one server tick with explicit observer positions. */
     public void tick(List<WeatherObserver> observers) {
-        observerBuffer.clear();
-        if (observers != null) observerBuffer.addAll(observers);
+        if (observers != observerBuffer) {
+            observerBuffer.clear();
+            if (observers != null) observerBuffer.addAll(observers);
+        }
         long tickStart = System.nanoTime();
         atmosphere.advance(
             simulation.config()

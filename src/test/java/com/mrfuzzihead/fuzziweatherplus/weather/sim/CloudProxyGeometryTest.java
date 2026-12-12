@@ -1,0 +1,195 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.sim;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.List;
+
+import org.junit.Test;
+
+public class CloudProxyGeometryTest {
+
+    private static final double GROUND_Y = 64.0D;
+
+    @Test
+    public void singleCellBuildsBaseTowerAndTop() {
+        List<CloudProxyGeometry.Box> boxes = CloudProxyGeometry.boxesFor(storm(StormMode.SINGLE_CELL, 0.5F), GROUND_Y);
+
+        assertEquals(3, boxes.size());
+
+        CloudProxyGeometry.Box base = box(boxes, CloudProxyGeometry.Part.BASE);
+        CloudProxyGeometry.Box tower = box(boxes, CloudProxyGeometry.Part.TOWER);
+        CloudProxyGeometry.Box top = box(boxes, CloudProxyGeometry.Part.TOP);
+        assertNotNull(base);
+        assertNotNull(tower);
+        assertNotNull(top);
+
+        assertEquals(GROUND_Y + 72.0D, base.y, 1.0E-9D);
+        assertTrue("tower starts above the base", tower.y > base.y);
+        assertTrue("top sits above the tower", top.y >= tower.y);
+
+        for (CloudProxyGeometry.Box box : boxes) {
+            assertPositiveSize(box);
+            assertTrue("alpha too strong: " + box, box.alpha >= 0.10F && box.alpha <= 0.24F);
+        }
+        assertNull("calm storm has no anvil", findBox(boxes, CloudProxyGeometry.Part.ANVIL));
+    }
+
+    @Test
+    public void matureStormGrowsAWideThinAnvil() {
+        List<CloudProxyGeometry.Box> boxes = CloudProxyGeometry.boxesFor(storm(StormMode.SINGLE_CELL, 0.9F), GROUND_Y);
+
+        CloudProxyGeometry.Box base = box(boxes, CloudProxyGeometry.Part.BASE);
+        CloudProxyGeometry.Box anvil = box(boxes, CloudProxyGeometry.Part.ANVIL);
+        assertNotNull(anvil);
+        assertPositiveSize(anvil);
+        assertTrue("anvil is wide", anvil.sizeX > base.sizeX);
+        assertTrue("anvil is thin", anvil.sizeY < base.sizeY);
+        assertTrue("anvil sits high", anvil.y > base.y);
+        assertTrue(boxes.size() <= CloudProxyGeometry.MAX_BOXES);
+    }
+
+    @Test
+    public void squallLineIsMuchLongerThanASingleCell() {
+        SyncedStorm single = storm(StormMode.SINGLE_CELL, 0.5F);
+        SyncedStorm line = storm(StormMode.SQUALL_LINE, 0.5F);
+
+        double singleExtent = extentX(CloudProxyGeometry.boxesFor(single, GROUND_Y));
+        List<CloudProxyGeometry.Box> lineBoxes = CloudProxyGeometry.boxesFor(line, GROUND_Y);
+        double lineExtent = extentX(lineBoxes);
+
+        assertEquals(4, countPart(lineBoxes, CloudProxyGeometry.Part.LINE));
+        assertTrue("squall line spans a row, not a blob", lineExtent >= 1.5D * singleExtent);
+        for (CloudProxyGeometry.Box box : lineBoxes) {
+            assertPositiveSize(box);
+            assertTrue("line cells stay low", box.sizeY <= 25.0D);
+        }
+    }
+
+    @Test
+    public void multicellBuildsSeveralOffsetBases() {
+        List<CloudProxyGeometry.Box> boxes = CloudProxyGeometry.boxesFor(storm(StormMode.MULTICELL, 0.7F), GROUND_Y);
+
+        assertEquals(3, countPart(boxes, CloudProxyGeometry.Part.BASE));
+        assertEquals(1, countPart(boxes, CloudProxyGeometry.Part.TOWER));
+        assertTrue(boxes.size() > 3);
+
+        double minX = Double.MAX_VALUE;
+        double maxX = -Double.MAX_VALUE;
+        double minZ = Double.MAX_VALUE;
+        double maxZ = -Double.MAX_VALUE;
+        for (CloudProxyGeometry.Box box : boxes) {
+            if (box.part != CloudProxyGeometry.Part.BASE) continue;
+            minX = Math.min(minX, box.x);
+            maxX = Math.max(maxX, box.x);
+            minZ = Math.min(minZ, box.z);
+            maxZ = Math.max(maxZ, box.z);
+        }
+        assertTrue("bases are offset across the storm", Math.max(maxX - minX, maxZ - minZ) > 0.0D);
+    }
+
+    @Test
+    public void noModeExceedsTheBoxCap() {
+        for (StormMode mode : StormMode.values()) {
+            for (float intensity : new float[] { 0.0F, 0.5F, 1.0F }) {
+                List<CloudProxyGeometry.Box> boxes = CloudProxyGeometry.boxesFor(storm(mode, intensity), GROUND_Y);
+                assertTrue(mode + " produced no boxes", !boxes.isEmpty());
+                assertTrue(
+                    mode + " at " + intensity + " produced " + boxes.size() + " boxes",
+                    boxes.size() <= CloudProxyGeometry.MAX_BOXES);
+                for (CloudProxyGeometry.Box box : boxes) {
+                    assertPositiveSize(box);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void eightStormsStayUnderTheProxyCap() {
+        int total = 0;
+        StormMode[] modes = new StormMode[] { StormMode.SINGLE_CELL, StormMode.MULTICELL, StormMode.SQUALL_LINE,
+            StormMode.SUPERCELL };
+        for (int i = 0; i < 8; i++) {
+            SyncedStorm storm = new SyncedStorm(
+                i,
+                i * 100.0D,
+                0.0D,
+                60.0D,
+                0.8F,
+                PrecipitationType.RAIN,
+                modes[i % modes.length],
+                0.0F,
+                3.0F,
+                i * 0.3F);
+            List<CloudProxyGeometry.Box> boxes = CloudProxyGeometry.boxesFor(storm, GROUND_Y);
+            total += boxes.size();
+            assertTrue(boxes.size() <= CloudProxyGeometry.MAX_BOXES);
+        }
+        assertTrue("eight storms should stay cheap", total <= 8 * CloudProxyGeometry.MAX_BOXES);
+    }
+
+    @Test
+    public void invalidInputsProduceAnEmptyList() {
+        SyncedStorm ok = storm(StormMode.SINGLE_CELL, 0.5F);
+
+        assertEmpty(null, GROUND_Y);
+        assertEmpty(syncedStorm(0.0D, 0.5F), GROUND_Y);
+        assertEmpty(syncedStorm(-12.0D, 0.5F), GROUND_Y);
+        assertEmpty(syncedStorm(Double.NaN, 0.5F), GROUND_Y);
+        assertEmpty(syncedStorm(Double.POSITIVE_INFINITY, 0.5F), GROUND_Y);
+        assertEmpty(ok, Double.NaN);
+        assertEmpty(ok, Double.POSITIVE_INFINITY);
+        assertEmpty(new SyncedStorm(1L, 0.0D, 0.0D, 60.0D, Float.NaN), GROUND_Y);
+        assertEmpty(new SyncedStorm(1L, Double.NaN, 0.0D, 60.0D, 0.5F), GROUND_Y);
+    }
+
+    private static void assertEmpty(SyncedStorm storm, double groundY) {
+        assertTrue(
+            "expected no boxes for " + storm,
+            CloudProxyGeometry.boxesFor(storm, groundY)
+                .isEmpty());
+    }
+
+    private static SyncedStorm storm(StormMode mode, float intensity) {
+        return new SyncedStorm(1L, 0.0D, 0.0D, 60.0D, intensity, PrecipitationType.RAIN, mode, 0.0F, 1.0F, 0.0F);
+    }
+
+    private static SyncedStorm syncedStorm(double radius, float intensity) {
+        return new SyncedStorm(2L, 0.0D, 0.0D, radius, intensity);
+    }
+
+    private static CloudProxyGeometry.Box box(List<CloudProxyGeometry.Box> boxes, CloudProxyGeometry.Part part) {
+        return findBox(boxes, part);
+    }
+
+    private static CloudProxyGeometry.Box findBox(List<CloudProxyGeometry.Box> boxes, CloudProxyGeometry.Part part) {
+        for (CloudProxyGeometry.Box box : boxes) {
+            if (box.part == part) return box;
+        }
+        return null;
+    }
+
+    private static int countPart(List<CloudProxyGeometry.Box> boxes, CloudProxyGeometry.Part part) {
+        int count = 0;
+        for (CloudProxyGeometry.Box box : boxes) {
+            if (box.part == part) count++;
+        }
+        return count;
+    }
+
+    private static double extentX(List<CloudProxyGeometry.Box> boxes) {
+        double min = Double.MAX_VALUE;
+        double max = -Double.MAX_VALUE;
+        for (CloudProxyGeometry.Box box : boxes) {
+            min = Math.min(min, box.x - box.sizeX * 0.5D);
+            max = Math.max(max, box.x + box.sizeX * 0.5D);
+        }
+        return max - min;
+    }
+
+    private static void assertPositiveSize(CloudProxyGeometry.Box box) {
+        assertTrue("non-positive size: " + box, box.sizeX > 0.0D && box.sizeY > 0.0D && box.sizeZ > 0.0D);
+    }
+}

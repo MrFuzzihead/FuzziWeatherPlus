@@ -1,8 +1,9 @@
 # Weather runtime prototype 2
 
-Status: M3 player-visible slice. The gated `WorldServer` adapter now drives the M2 `AtmosphericRuntime`, persists
+Status: M3/M3.5 player-visible slice. The gated `WorldServer` adapter drives the M2 `AtmosphericRuntime`, persists
 storm state, and synchronizes a bounded atmosphere/lightning payload. The client presents fronts, gust fronts,
-wind-slanted precipitation, cloud/fog cues, hail, and lightning. Tornado/rotation work remains deferred.
+wind-slanted precipitation, fog, hail, lightning, placeholder box-cloud storm bodies and distant precipitation shafts.
+These cloud/shaft cues are readability placeholders, not final art. Tornado/rotation work remains deferred.
 
 Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side contracts that production weather needs:
 
@@ -29,7 +30,9 @@ Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side con
 | `SyncedAtmosphere` / `SyncedStorm` / `SyncedLightning` | bounded client-visible atmosphere, storm and strike state |
 | `MessageWeatherSync` | compact S2C storm + atmosphere + lightning snapshot |
 | `ClientWeatherState` / `SyncedWeatherField` | client-thread mirror, interpolation and smooth field sampling |
-| `WeatherRenderer` | rain/snow, wind slant, fronts, gust fronts, cloud deck, fog, hail and lightning presentation |
+| `CloudProxyGeometry` / `PrecipitationShaftGeometry` | pure client-side silhouette and shaft geometry |
+| `WeatherRenderer` | rain/snow, wind slant, fronts, gust fronts, box-cloud bodies, shafts, fog, hail and lightning presentation |
+| `ClientWindAudio` | placeholder wind/weather ambience |
 
 ## Interest management
 
@@ -90,12 +93,14 @@ uses a camera-facing billboard); there is still no separate snow microphysics or
 `ClientWeatherState` applies packets on the client thread. It keeps current/target shapes and interpolates storm
 position/radius/intensity and the atmosphere lists over the 10-tick sync window. New storms fade in from zero
 intensity; removed storms fade out. `SyncedWeatherField` mirrors the server core/fade math, including the anisotropic
-squall-line footprint and hail field. `WeatherRenderer` draws rain/snow with wind slant, fronts, gust-front rings, a
-storm cloud deck, localized fog, hail, and a lightning flash. Thunder uses the client presentation path.
+squall-line footprint and hail field. `WeatherRenderer` draws rain/snow with wind slant, fronts, gust-front bands and
+rings, capped translucent cloud bodies, distant precipitation shafts, localized fog, hail, wind particles and a
+lightning bolt/flash. Thunder uses the client presentation path, and `ClientWindAudio` provides placeholder wind
+ambience.
 
-Limits: no delta compression, no snow-specific particle model, no splash particles, and no tornado/rotation. Hail is
-cosmetic. Interpolation is a fixed 10-tick window matching the current 2 Hz sync; packet loss still causes visible
-catch-up.
+Limits: the cloud bodies are deliberately crude boxes; no textures, volumetric clouds, delta compression, snow
+particle model, splash particles, or tornado/rotation. Hail is cosmetic. Interpolation is a fixed 10-tick window
+matching the current 2 Hz sync; packet loss still causes visible catch-up.
 
 ## Persistence
 
@@ -150,6 +155,8 @@ knob. Existing config files retain their previous value; reset the config to ado
 - `MessageWeatherSyncTest`: codec round-trip for storms, modes, hail, atmosphere fields and lightning.
 - `ClientWeatherStateTest`: client mirror activation, atmosphere/wind sync, lightning flash decay, dimension
   filtering, clear, interpolation and fade-out.
+- `CloudProxyGeometryTest`: single/multicell/squall silhouettes, anvil growth, eight-storm cap and invalid input.
+- `PrecipitationShaftGeometryTest`: visibility, width, distance fade and cloud base.
 - `SyncedWeatherFieldTest`: client shape math, squall-line anisotropy, hail, overlap maximum and clear.
 - `StormSevereWeatherTest`: squall-line orientation, hail and deterministic lightning.
 - `ServerRuntimeGameTests`: synoptic seeding, fronts/pressure, truth projection, persistence and bounded runtime ticks.

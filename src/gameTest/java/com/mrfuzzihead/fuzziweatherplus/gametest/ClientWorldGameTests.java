@@ -12,7 +12,10 @@ import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.CloudProxyGeometry;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationShaftGeometry;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -160,6 +163,18 @@ public final class ClientWorldGameTests {
             "production atmosphere exposes synced cold pools",
             !ClientWeatherState.atmosphere().coldPools.isEmpty(),
             totals);
+        boolean cloudProxy = false;
+        boolean distantShaft = false;
+        for (SyncedStorm storm : ClientWeatherState.field()
+            .storms()) {
+            int ground = mc.theWorld.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z));
+            cloudProxy |= !CloudProxyGeometry.boxesFor(storm, ground)
+                .isEmpty();
+            distantShaft |= PrecipitationShaftGeometry.isVisible(storm, mc.thePlayer.posX, mc.thePlayer.posZ);
+        }
+        check("production cloud proxies have readable geometry", cloudProxy, totals);
+        check("production distant precipitation shaft is visible", distantShaft, totals);
+        check("production atmosphere exposes wind samples", !ClientWeatherState.atmosphere().winds.isEmpty(), totals);
         ServerDriver.requestClear = true;
         return totals;
     }
