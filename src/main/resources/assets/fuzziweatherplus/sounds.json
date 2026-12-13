@@ -1,0 +1,11 @@
+{
+  "ambient.wind": {
+    "category": "weather",
+    "sounds": [
+      {
+        "name": "fuzziweatherplus:ambient/wind",
+        "stream": true
+      }
+    ]
+  }
+}

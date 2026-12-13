@@ -58,6 +58,7 @@ public final class ClientWorldGameTests {
     private static int dryTicks;
     private static boolean checksRun;
     private static boolean productionPhase;
+    private static boolean debugClearChecked;
     private static int productionTicks;
     private static int[] totals;
 
@@ -126,7 +127,10 @@ public final class ClientWorldGameTests {
 
         if (++dryTicks < DRY_TIMEOUT_TICKS && ClientDebugWeather.isActive(mc.theWorld)) return null;
 
-        check("debug blob cleared on the client after stop", !ClientDebugWeather.isActive(mc.theWorld), totals);
+        if (!debugClearChecked) {
+            debugClearChecked = true;
+            check("debug blob cleared on the client after stop", !ClientDebugWeather.isActive(mc.theWorld), totals);
+        }
 
         if (!productionPhase) {
             productionPhase = true;

@@ -16,9 +16,8 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * Placeholder looping wind/weather ambience. It intentionally uses a vanilla rain loop because 1.7.10 has no suitable
- * wind loop asset yet; the sound only starts when an active storm is near the player and stops when it leaves. This
- * avoids the short, random clips from the first placeholder implementation.
+ * Looping wind/weather ambience. It uses the generated local wind loop, starts only when an active storm is near the
+ * player and stops when it leaves. This avoids the short, random rain clips from the first placeholder implementation.
  */
 @SideOnly(Side.CLIENT)
 public final class ClientWindAudio {
@@ -75,7 +74,7 @@ public final class ClientWindAudio {
         }
 
         private WindLoopSound() {
-            super(new ResourceLocation("ambient.weather.rain"));
+            super(new ResourceLocation("fuzziweatherplus:ambient.wind"));
             this.repeat = true;
             this.volume = 0.0F;
             this.field_147663_c = 0.65F;

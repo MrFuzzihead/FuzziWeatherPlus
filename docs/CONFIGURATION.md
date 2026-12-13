@@ -53,7 +53,7 @@ These are in the `weather` / `debug` categories today, including the nested `wea
 | `Enable Cloud Proxies` | `true` | Draws temporary translucent box-cloud bodies over storms. | Boolean; readability placeholder. |
 | `Enable Distant Precipitation Shafts` | `true` | Draws visible rain/snow/hail shafts beneath cloud bases. | Boolean. |
 | `Enable Wind Particles` | `true` | Draws small wind-driven debris particles near the player. | Boolean. |
-| `Enable Wind Audio` | `true` | Plays a continuous low-volume placeholder loop only while an active storm is near the player. | Boolean; temporary vanilla rain loop, no custom wind asset yet. |
+| `Enable Wind Audio` | `true` | Plays a continuous low-volume generated wind loop only while an active storm is near the player. | Boolean; local generated asset. |
 
 ### What is still code-only
 
@@ -145,7 +145,7 @@ The `weather.visuals` category controls the temporary readability layer:
 | `Enable Cloud Proxies` | `true` | Six-box maximum translucent cloud silhouette per storm. |
 | `Enable Distant Precipitation Shafts` | `true` | One visible precipitation shaft per storm. |
 | `Enable Wind Particles` | `true` | Small near-player wind debris quads. |
-| `Enable Wind Audio` | `true` | Continuous low-volume loop while a storm is within 600 blocks; no custom wind asset yet. |
+| `Enable Wind Audio` | `true` | Continuous low-volume wind loop while a storm is within 600 blocks. |
 
 These are presentation toggles only. They do not change server weather truth or the moisture field.
 
