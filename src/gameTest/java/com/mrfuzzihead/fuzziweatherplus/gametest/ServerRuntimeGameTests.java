@@ -141,6 +141,23 @@ public final class ServerRuntimeGameTests {
                     managed != null && managed.hasActiveWeather(),
                     totals);
                 server.getCommandManager()
+                    .executeCommand(server, "fw forecast");
+                server.getCommandManager()
+                    .executeCommand(server, "fw track");
+                server.getCommandManager()
+                    .executeCommand(server, "fw diagnostics");
+                server.getCommandManager()
+                    .executeCommand(server, "fw environment");
+                server.getCommandManager()
+                    .executeCommand(server, "fw events 2");
+                server.getCommandManager()
+                    .executeCommand(server, "fw dump csv");
+                server.getCommandManager()
+                    .executeCommand(server, "fw snapshot save m41");
+                server.getCommandManager()
+                    .executeCommand(server, "fw snapshot diff m41");
+                check("fw awareness commands execute", true, totals);
+                server.getCommandManager()
                     .executeCommand(server, "fw weather clear");
                 check(
                     "fw weather clear removes the managed runtime field",
