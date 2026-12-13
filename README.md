@@ -27,7 +27,9 @@ atmosphere snapshots and renders localized rain/snow, wind-slanted precipitation
 lightning, placeholder box-cloud storm bodies and distant precipitation shafts. The runtime is persistent and
 configurable, with a headless unit/game test suite. The box clouds are a readability placeholder, not final art;
 supercell rotation, tornadoes and full 3D microphysics remain future work. See
-`docs/M3_ATMOSPHERE_YOU_CAN_SEE.md` and the roadmap in `docs/PLAN.md`.
+`docs/M3_ATMOSPHERE_YOU_CAN_SEE.md` and the current execution roadmap in `docs/PLAN.md`. The next planned milestone is
+M4: weather awareness and organized convection, described in
+`docs/M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md`.
 
 ## Weather visual language (M3.5 placeholder)
 
@@ -133,6 +135,8 @@ The simulation tuning categories are also live in Forge config:
 - `weather.movement` — motion scale and speed cap.
 - `weather.merging` — merge contact fraction.
 - `weather.interest` — simulation radius, despawn radius, offscreen timeout.
+- `weather.severe` — lightning and hail.
+- `weather.visuals` — placeholder cloud bodies, shafts, wind particles and wind audio.
 - `weather.profile.single_cell` — lifetime, radius, intensity and stage envelope.
 
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.

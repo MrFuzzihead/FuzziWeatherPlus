@@ -177,5 +177,5 @@ Run:
 
 ## Next
 
-M3 is complete when the manual visual pass confirms the front approach, wind shift, line organization, lightning,
-hail and fog cues. M4 is the supercell/rotation/tornado milestone.
+M3/M3.5 is accepted as an experimental readability milestone with manual visual/audio validation deferred. M4 is the
+weather-awareness/observability plus organized-convection milestone; supercells, rotation and tornadoes are M5.

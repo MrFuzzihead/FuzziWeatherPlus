@@ -66,7 +66,7 @@ Required:
 - [x] Squall lines use an anisotropic field footprint and orient across the wind.
 - [x] Existing `SINGLE_CELL` behavior remains unchanged.
 - [x] `MULTICELL` has a distinct elongated envelope from `SINGLE_CELL`.
-- [ ] A full mesocyclone/rotation model and tornado are explicitly deferred to M4.
+- [ ] A full mesocyclone/rotation model and tornado are explicitly deferred to M5.
 
 ### 4. Severe weather v1
 
@@ -112,8 +112,9 @@ bands, wind-slanted precipitation, fog, hail in the strong core, and a lightning
 
 ## Current status
 
-The code and automated gates are implemented on `feature-M3.5-weather-readability`. The manual visual gate still
-needs a client run; that is the only unchecked item. The box clouds are intentionally temporary art.
+The code and automated gates are implemented and merged into `feature-M3-atmosphere-you-can-see` at `6b95dbc`.
+The manual visual/audio gate is explicitly deferred for this experimental milestone; the box clouds are temporary art.
+The next planned work is M4.1 weather awareness, followed by M4.2 organized convection.
 
 ## Deferred
 
