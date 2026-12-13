@@ -69,7 +69,7 @@ public class Config {
     public static double sirenRadiusBlocks = 256.0D;
     public static int sirenCooldownTicks = 1200;
     public static double awarenessRangeBlocks = 2048.0D;
-    public static double forecastHorizonSeconds = 900.0D;
+    public static double forecastHorizonSeconds = 1800.0D;
 
     public static boolean enableLocalizedWeather = true;
     public static boolean enableSimulationRuntime = true;

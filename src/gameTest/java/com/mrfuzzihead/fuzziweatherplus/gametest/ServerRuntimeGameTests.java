@@ -156,6 +156,8 @@ public final class ServerRuntimeGameTests {
                     .executeCommand(server, "fw snapshot save m41");
                 server.getCommandManager()
                     .executeCommand(server, "fw snapshot diff m41");
+                server.getCommandManager()
+                    .executeCommand(server, "fw snapshot load m41");
                 check("fw awareness commands execute", true, totals);
                 server.getCommandManager()
                     .executeCommand(server, "fw weather clear");

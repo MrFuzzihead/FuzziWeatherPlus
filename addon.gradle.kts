@@ -126,6 +126,14 @@ val weatherLab = tasks.register<JavaExec>("weatherLab") {
     mainClass.set("com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherLab")
 }
 
+val weatherReport = tasks.register<JavaExec>("weatherReport") {
+    group = "verification"
+    description = "Generates deterministic text/CSV/JSON weather reports without booting Minecraft"
+    dependsOn(tasks.named("testClasses"))
+    classpath = project.extensions.getByType(SourceSetContainer::class.java).getByName("test").runtimeClasspath
+    mainClass.set("com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReportCli")
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // In-game test mod (never shipped)
 // ---------------------------------------------------------------------------------------------------------

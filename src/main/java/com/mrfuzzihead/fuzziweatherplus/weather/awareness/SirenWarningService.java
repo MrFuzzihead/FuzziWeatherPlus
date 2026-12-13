@@ -1,8 +1,6 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.awareness;
 
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ChatComponentText;
@@ -17,7 +15,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 /** Local, throttled siren warning. It never changes weather or damages blocks/entities. */
 public final class SirenWarningService {
 
-    private static final Map<String, Long> LAST_TRIGGER = new HashMap<String, Long>();
+    private static final WarningThrottle THROTTLE = new WarningThrottle();
 
     private SirenWarningService() {}
 
@@ -25,9 +23,7 @@ public final class SirenWarningService {
         if (!(world instanceof WorldServer) || !Config.enableSirenBlock) return;
         long now = world.getTotalWorldTime();
         String key = world.provider.dimensionId + ":" + x + ":" + y + ":" + z;
-        Long last = LAST_TRIGGER.get(key);
-        if (last != null && now - last < Config.sirenCooldownTicks) return;
-        LAST_TRIGGER.put(key, now);
+        if (!THROTTLE.shouldTrigger(key, now, Config.sirenCooldownTicks)) return;
 
         ServerWeatherRuntime runtime = WeatherRuntimeManager.runtime(world);
         if (runtime == null) runtime = WeatherRuntimeManager.ensureRuntime((WorldServer) world);
