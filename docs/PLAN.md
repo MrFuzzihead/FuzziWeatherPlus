@@ -37,8 +37,8 @@ mods, and scope creep into a full Dynamic Surroundings replacement. The mitigati
 1. Resolve Q1–Q12 (or accept the recommendations).
 2. M0 leftovers: add `core/math`; the config schema, API skeleton, mixins/UniMixins, test harness, and debug probe are in place.
 3. M1: implement the season clock, climate profiles, sync, and `/fw status` before touching weather rendering.
-4. M3: port the wind model early; it is self-contained and immediately visible.
-5. M4: ship one weather type (rain) end-to-end, including the truth bridge, before adding severe types.
+4. M3/M3.5 are implemented in the execution track; see the current roadmap in §11.
+5. M4 starts with weather awareness/observability, then organized-convection mechanics.
 
 ---
 
@@ -191,7 +191,8 @@ implementation. The dossiers are a map, not a proof.
 
 ## 3. Current repository state
 
-The repo is the GTNH "ExampleMod" boilerplate, minimally renamed:
+FuzziWeatherPlus is no longer the example-mod skeleton. The M1/M2/M3 execution track is implemented on the M3
+integration branch; the M3.5 readability placeholder is merged into it and the branch is awaiting PR/CI to `main`.
 
 | Item | State |
 |---|---|
@@ -199,78 +200,44 @@ The repo is the GTNH "ExampleMod" boilerplate, minimally renamed:
 | Mod name | `FuzziWeatherPlus` |
 | Root package | `com.mrfuzzihead.fuzziweatherplus` |
 | Java | Jabel syntax, Java 8 bytecode |
-| Mixins | enabled (`usesMixins = true`, early loader, positional-truth seams) |
-| API package | none configured |
-| Content | `FuzziWeatherPlus.java`, proxies, real weather config, public API, debug weather/context/bridge |
-| Testing | JUnit 4 + Mockito 4 + JaCoCo unit tests; non-shipped `gameTest` source set; client/server game-test tasks; smoke-test hook |
-| `migrate/` | git-ignored; holds the SereneSeasons reference source |
+| Mixins | enabled; early positional-truth and client presentation seams |
+| Simulation | deterministic `AtmosphericRuntime` with air masses, fronts, pressure, moisture, layered wind, cold pools, storms and snapshots |
+| Server adapter | one `ServerWeatherRuntime` per dimension, persistence and bounded truth projection |
+| Client | storm/atmosphere/lightning sync, local rain/snow, fronts, gust fronts, fog, hail, wind particles, placeholder cloud bodies and shafts |
+| Gameplay safety | no block grief, crop death or unavoidable damage by default; lightning/hail presentation is non-destructive |
+| API | public `WeatherAPI` positional query surface |
+| Testing | JUnit 4 + Mockito 4 + JaCoCo; non-shipped `gameTest` server/client/client-world suites |
+| Visual validation | M3.5 manual visual/audio pass explicitly deferred; box clouds are temporary art |
 
-Issues to fix as part of milestone 0:
+### Current milestone state
 
-- **D0.1 (fixed in working tree):** `FuzziWeatherPlus.java` used
-  `clientSide = "com.mrfuzzihead.FuzziWeatherPlus.ClientProxy"` (capital `FuzziWeatherPlus` in the package path). It
-  is now `com.mrfuzzihead.fuzziweatherplus.ClientProxy`; the same correction applies to the server proxy.
-- **D0.2 (done):** Mixins are enabled (`usesMixins = true`, `mixinsPackage = mixins`, `coreModClass = mixins.EarlyMixinsLoader`). The early loader installs the positional-truth seams; a separate mixin source set is still not used.
-- **D0.3 (initial version done):** Real config schema and feature flags are in place (weather enable/ownership/projection/writer/debug); logging categories still to be expanded.
-- **D0.4 (done):** Unit-test source set, JaCoCo, and the non-shipped `gameTest` source set are wired up. See
-  "Test harness (implemented)" below. The reference DS repository shows how much confidence this buys for a mod
-  of this size (60+ batches of fixes backed by tests).
+- **M1** localized-weather beta is merged and tagged `0.0.1`.
+- **M2** coherent pure-core atmosphere is merged to `main` (PR #2).
+- **M3** atmosphere sync, storm modes, severe weather and client presentation are implemented on
+  `feature-M3-atmosphere-you-can-see`.
+- **M3.5** weather readability is merged into that branch as `6b95dbc`. It is experimental and has no final visual
+  claim.
+- **M4** is planned as two sub-milestones: weather awareness/observability, then organized convection. See
+  [`docs/M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md`](M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md).
 
-### Test harness (implemented)
-
-The harness is intentionally in place before the first weather system, so the truth-bridge work starts with a
-regression net rather than adding one after the fact.
+### Test harness
 
 | Command | What it does |
 |---|---|
-| `./gradlew test` | JUnit 4 + Mockito 4 unit tests on a Java 8 launcher. |
-| `./gradlew jacocoTestReport` | HTML/XML coverage for the unit-test run (`build/reports/jacoco/`). |
-| `./gradlew jacocoTestCoverageVerification` | Coverage floor; currently `0.00` because the project is a skeleton. Raise it as subsystems land. |
-| `./gradlew check` | Unit tests, Spotless/Checkstyle, coverage verification, and compiles the game-test source set. |
-| `./gradlew gameTestServer` | Boots a dedicated server with the non-shipped `src/gameTest` mod, runs 64 server assertions (positional, tile, entity, block, thunder, bridge, sleep, API, Forestry, IC2), prints `FWP_GAMETEST_OK`/`FWP_GAMETEST_FAILED`, and exits with the result. Creates `run/server/eula.txt` automatically. |
-| `./gradlew gameTestClient` | Boots the client with the same test mod, runs client startup/proxy assertions, and exits with the result. |
-| `./gradlew gameTestClientWorld` | Boots an integrated world on the client, starts a debug blob, verifies the packet/render path and client field, then exits. |
-| `./gradlew runServer -PsmokeTest` | Boots the production server classpath, waits for the overworld, prints `FUZZIWEATHERPLUS_SMOKE_TEST_OK`, and exits. |
-| `./gradlew runClient -PsmokeTest` | Boots the production client classpath, waits for FML load complete, prints the marker, and exits. |
-| `/fw debug rain start <radius> <intensity> [global]` | Starts a Stage-1/2 debug rain blob, drives the vanilla global flag, and gates the positional truth seams. See `docs/subsystems/debug-weather.md`. |
-| `/fw debug rain stop` / `status` | Stops the probe (restoring vanilla weather) / reports blob count, local intensity, global flag and strength. |
+| `./gradlew test` | Unit tests on a Java 8 launcher. |
+| `./gradlew check` | Unit tests, Spotless/Checkstyle, JaCoCo floor and game-test compilation. |
+| `./gradlew gameTestServer` | Dedicated-server in-game assertions and truth/context checks. |
+| `./gradlew gameTestClient` | Main-menu client startup and proxy assertions. |
+| `./gradlew gameTestClientWorld` | Integrated client-world sync/render dry run. Run sequentially, not in parallel with another game test. |
+| `./gradlew runServer -PsmokeTest` | Production server boot and smoke marker. |
+| `./gradlew runClient -PsmokeTest` | Production client boot and smoke marker. |
 
-Files:
+The `src/gameTest` source set is never shipped. Current suites include the atmospheric runtime, storm lifecycle,
+merging, outflow, severe-weather sync, client mirror, server adapter, truth bridge and M3.5 cloud/shaft geometry.
+Test coverage and the current milestone gates are recorded in `docs/M1_RELEASE_CHECKLIST.md`,
+`docs/M2_PURE_CORE_CHECKLIST.md` and `docs/M3_ATMOSPHERE_YOU_CAN_SEE.md`.
 
-- `src/test/java/.../HarnessSmokeTest.java` — proves JUnit, generated `Tags`, and mockito-inline on Java 8.
-- `src/gameTest/java/.../gametest/GameTestMod.java` — the non-shipped `@Mod` that dispatches to the side-specific suites.
-- `src/gameTest/java/.../gametest/ServerGameTests.java` — live-world server assertions.
-- `src/gameTest/java/.../gametest/ClientGameTests.java` — main-menu client startup assertions.
-- `src/gameTest/java/.../gametest/ClientWorldGameTests.java` — integrated client-world sync/render dry run.
-- `src/gameTest/java/.../gametest/ForestryGameTests.java` — apiary inside/outside context test.
-- `src/gameTest/java/.../gametest/IC2SolarGameTests.java` — IC2 solar panel inside/outside context test.
-- `src/gameTest/java/.../gametest/ContextProbeBlock.java`, `ContextProbeEntity.java` — generic block/entity context probes.
-- `src/test/java/.../weather/WeatherContextTest.java` — context stack/nesting unit tests.
-- `docs/subsystems/compat-audit.md` — audited mods, call contexts, and residual work.
-- `src/main/java/.../SmokeTestHook.java` — property-gated CI boot hook; no-op in normal gameplay.
-- `addon.gradle.kts` — JaCoCo, Java 8 test launcher, source set, run-task wiring, EULA task.
-- `.github/workflows/game-test.yml` — server game tests, server smoke, and optional Xvfb client startup.
-- `src/main/java/.../weather/DebugWeather.java` — Stage-1/2 localized-weather field (server-authoritative, command-driven).
-- `src/main/java/.../weather/WeatherContext.java` — per-thread tick-position stack used by the global-method context shim.
-- `src/main/java/.../weather/WeatherTruth.java` — side-neutral local-field facade, including thunder.
-- `src/main/java/.../weather/WeatherTruth.java` — side-neutral local-field facade.
-- `src/main/java/.../client/weather/ClientDebugWeather.java`, `DebugWeatherRenderer.java` — client mirror and temporary renderer.
-- `src/main/java/.../command/CommandFuzziWeather.java` — `/fw` debug commands.
-- `src/main/java/.../mixins/EarlyMixinsLoader.java`, `Mixins.java`, `mixins/early/*` — positional-truth, tick-context, and debug-render seams.
-- `src/main/resources/mixins.fuzziweatherplus.early.json` — early mixin config.
-- `src/main/java/.../network/MessageDebugWeather.java` — debug blob sync packet.
-- `src/main/java/.../client/weather/ClientDebugWeather.java`, `DebugWeatherRenderer.java` — client mirror and temporary localized rain/ring renderer.
-- `docs/subsystems/debug-weather.md` — probe usage and the compatibility checklist.
-
-Known limit: client game tests currently run at the main menu, not in a world. That is deliberate until the first
-client renderer exists; a world-based client test is part of the weather-renderer milestone. In-game JaCoCo data is
-not merged into the unit report because a Forge dev launch rewrites class ids through the LaunchClassLoader (the
-same limitation the reference PeripheralsPlusPlus harness documents).
-
-> Note: the boilerplate README content is still being replaced as the architecture settles. The README claim ("Cleanroom implementation of Dynamic Surroundings, Coro's Weather, and
-> Serene Seasons") is accurate as an intent, but the mod's actual identity should be broader: **seasons + local
-> weather + wind**, with atmosphere as a supporting layer.
-
+---
 ---
 
 ## 4. Cleanroom and licensing posture
@@ -1425,88 +1392,55 @@ friendliness). This is a deliberate departure from vanilla's "can't sleep during
 
 ## 11. Roadmap and milestones
 
-Each milestone should be shippable (or at least testable) on its own. Do not build the whole cathedral before the
-first rain.
+This section is the **current execution roadmap**. Earlier versions of this document used M1–M8 as capability phases
+(season clock, seasonal gameplay, wind, localized weather, severe weather, forecast, compatibility, stretch). Those
+phases have been superseded by the shipped and planned execution milestones below. Keep detailed subsystem notes in
+`docs/subsystems/` and milestone checklists at the repository root `docs/`.
 
-### M0 — Foundation (1–2 days)
+Each milestone must be shippable or testable on its own, and each PR must leave the existing gates green.
 
-- Proxy path, mixins/UniMixins, JaCoCo/JUnit/Mockito, the game-test harness, and the debug probe are in place.
-- Add `core/math` (noise, hashing, interpolation) with unit tests.
-- Add `api` skeleton and `docs/subsystems/` placeholders.
-- Add a `/fw status` command that reports the real subsystem state (the debug commands exist).
-- **Acceptance:** builds, runs client/server, no mixin errors, `/fw status` works, tests pass.
+| Milestone | Status | Scope |
+|---|---|---|
+| M0 — Foundation | complete | Proxies, mixins, test harness, debug probe, API skeleton. |
+| M1 — Localized weather beta | complete / `0.0.1` | Server-authoritative local rain/snow, truth bridge, storm shape sync, persistence, basic renderer. |
+| M2 — Coherent Atmosphere | complete / merged PR #2 | `AtmosphericRuntime`, fronts, pressure, layered wind, moisture, cold pools, convection, snapshots. |
+| M3 — Atmosphere You Can See | implemented / experimental | Bounded atmosphere sync, storm modes, lightning/hail, client presentation, production integration. |
+| M3.5 — Weather Readability | merged into M3 / experimental | Placeholder cloud bodies, distant shafts, leading-edge bands, visible lightning, wind cues. Manual validation deferred. |
+| M4 — Weather Awareness & Organized Convection | planned | M4.1 tracking/forecast/observability and debug reports; M4.2 environment-driven organized convection. |
+| M5 — Supercells and Rotation | deferred | Mesocyclone, hook echo, tornado lifecycle and hazards. |
+| M6 — Compatibility and performance polish | deferred | Renderer/mod compatibility matrix, performance audit, client smoke coverage. |
+| M7 — Stretch | deferred | Advanced clouds, shaders, aurora, wind power, historical weather, deeper gameplay hooks. |
 
-### M1 — Season clock and climate (3–5 days)
+Current M4 planning detail lives in
+[`docs/M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md`](M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md).
 
-- `SeasonClock`, `SeasonSavedData`, `SeasonService`, sync packet, client mirror.
-- `ClimateProfile` resolution from biome/tags/JSON; `ClimateSampler` with caching.
-- `/fw season` commands; HUD line; almanac skeleton.
-- **Acceptance:** clock persists, sleeps advance, client syncs, sampler returns plausible temperature for Overworld,
-  Nether is `NONE`, unit tests for calendar math and profile resolution.
+### M4.1 — Weather Awareness & Observability
 
-### M2 — Seasonal gameplay (4–6 days)
+- Track/forecast/query data in `SyncedStorm` and versioned packets.
+- Pure `ForecastEngine`, `StormTrack`, `WeatherForecast`, `HazardLevel`.
+- Barometer/HUD/warnings for non-opped players; coarse permission-0 tracking.
+- Structured `/fw` diagnostics, trace, snapshot inspection.
+- Scenario/golden runner with text/CSV/JSON reports in CI.
+- **Gate:** forecast honesty under interest management, bounded packets, no-op access, deterministic reports.
 
-- Temperature mixin seam; snow/ice formation/melting (event/random-tick, budgeted).
-- Crop fertility + greenhouse + AppleCore optional; no-break default.
-- Grass/foliage colour interpolation; lazy re-bake; client toggle.
-- **Acceptance:** winter snows in cold biomes, melts in spring; crops slow off-season but do not die; colours change
-  without a multi-second freeze; tests for crop rules and temperature.
+### M4.2 — Organized Convection
 
-### M3 — Wind (3–4 days)
+- Bulk condensate/precipitation budget, loading, evaporation and downdraft.
+- Dynamic cold pools and density-current propagation.
+- Environment-driven mode evolution with dwell/hysteresis.
+- Bow-echo/MCS footprints, line motion and wind-swath tracking.
+- **Gate:** deterministic mode sequences, mass closure, bow/MCS goldens, persistence and performance.
 
-- Port/reimplement `WindNoise`, `WindClimate`, `WindField`, `WindAdvection` into `core`/`wind`.
-- Client particle hook + config + dimension filter + `/fw wind`.
-- Server snapshot (climate/gust/seed) and client reconstruction.
-- **Acceptance:** particles curve and drift; explosion momentum preserved; sleep does not snap the field; budget and
-  class filters work; unit tests for advection invariants and noise determinism.
-
-### M4 — Localized weather v1 (5–7 days)
-
-- `WeatherSystem`, `WeatherField`, lifecycle, moisture/temperature, spawn/despawn, persistence.
-- **Stage 1 + Stage 2 + context + debug renderer already implemented:** a debug rain blob (`DebugWeather`) drives the
-  global vanilla flag from a local field; early mixins make the main positional rain consumers respect it; a
-  tick-position context makes `World.isRaining()` local for tile/entity/block ticks; and `MessageDebugWeather` +
-  `ClientDebugWeather` + a temporary `DebugWeatherRenderer` make the rain visible only in the blob. It exists to run
-  the compatibility checklist before the real simulation is written. See `docs/subsystems/debug-weather.md`.
-- Global flag policy + the tick-position context + vanilla positional patches. Confirm the remaining non-tick
-  global consumers and add adapters only where the false positive is visible.
-- Client: column cache, rain/snow quads, wind slant, splashes, fog.
-- `/fw weather` commands; ownership matrix (vanilla/ours only).
-- **Acceptance:** a storm forms upwind, moves, rains locally, ends; a player outside stays dry; cauldron/crop checks
-  are local; no double rain; tick budget met; unit tests for field sampling and lifecycle.
-
-### M5 — Severe weather and atmosphere (4–6 days)
-
-- Thunder/lightning, hail (cosmetic), blizzard, dust, fog systems.
-- Weather fog composition, rain sounds, sky darkening, lightning flash.
-- Warnings/siren; sleep rule.
-- **Acceptance:** each type is visually distinct and has a counter; no damage by default; fog composes with NotFine;
-  tests for warning throttling and truth transitions.
-
-### M6 — Forecast, almanac, and polish (3–4 days)
-
-- Deterministic forecast; almanac GUI; barometer/clock items; HUD polish.
-- `/fw forecast`; config GUI; presets; docs.
-- **Acceptance:** forecast matches actual weather within its confidence; GUI usable; no HUD spam; docs complete.
-
-### M7 — Compatibility and performance (4–6 days)
-
-- Angelica/NotFine/Better Rain/Weather2 defer/bridge; BoP/AppleCore/Agricraft/Forestry checks.
-- Performance pass: tick budgets, allocation audit, packet sizes, cache sizes.
-- Client smoke test (rain/fog/ownership/GL errors).
-- **Acceptance:** compatibility matrix passes; no regression in tick time; packets within budget; smoke test green.
-
-### M8 — Stretch (post-1.0)
-
-- Angelica instanced weather provider.
-- Wind power API/turbine; sails/airships.
-- Seasonal mob/behaviour hooks.
-- Aurora, advanced clouds, shader integration.
-- Weather fronts/pressure visualization; historical weather log.
+Tornadoes and supercell rotation move to M5. Visual art is not an M4 gate; the M3.5 placeholder presentation remains
+explicitly temporary.
 
 ---
 
 ## 12. Test and performance plan
+
+> This section preserves the original capability-phase test plan. Some planned class names below were superseded by
+> the execution-track packages. Current implemented suites and milestone gates are listed in the milestone checklists;
+> use this section for coverage intent and future test targets, not as a current class inventory.
 
 ### 12.1 Unit tests (no Minecraft)
 

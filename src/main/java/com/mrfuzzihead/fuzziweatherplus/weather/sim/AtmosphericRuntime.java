@@ -230,6 +230,14 @@ public final class AtmosphericRuntime {
         simulation.restore(snapshot.simulation);
     }
 
+    /** Restores only the storm field, used by the Minecraft persistence adapter while synoptic fields restart. */
+    public void restoreSimulation(WeatherSnapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        simulation.restore(snapshot);
+        timeSeconds = snapshot.timeSeconds;
+        worldTimeTicks = Math.round(timeSeconds * 20.0D);
+    }
+
     public ClimateSample sample(double x, double z) {
         return climate.sample(x, z, worldTimeTicks);
     }

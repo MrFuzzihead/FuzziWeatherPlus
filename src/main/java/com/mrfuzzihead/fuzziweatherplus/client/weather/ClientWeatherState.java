@@ -1,13 +1,19 @@
 package com.mrfuzzihead.fuzziweatherplus.client.weather;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.World;
 
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedWeatherField;
 
@@ -34,6 +40,11 @@ public final class ClientWeatherState {
     private static final SyncedWeatherField FIELD = new SyncedWeatherField();
     private static final Map<Long, SyncedStorm> CURRENT = new LinkedHashMap<Long, SyncedStorm>();
     private static final Map<Long, SyncedStorm> TARGET = new LinkedHashMap<Long, SyncedStorm>();
+    private static final List<SyncedLightning> LIGHTNING = new ArrayList<SyncedLightning>();
+    private static final Set<String> SEEN_LIGHTNING = new HashSet<String>();
+    private static SyncedAtmosphere atmosphere = SyncedAtmosphere.empty();
+    private static SyncedAtmosphere targetAtmosphere = SyncedAtmosphere.empty();
+    private static float flashStrength;
     private static int dimension = Integer.MIN_VALUE;
     private static double coreFraction = 0.55D;
     private static int interpolationTicks;
@@ -58,6 +69,16 @@ public final class ClientWeatherState {
             dimension = message.dimension;
         }
         coreFraction = message.coreFraction;
+        targetAtmosphere = message.atmosphere == null ? SyncedAtmosphere.empty() : message.atmosphere;
+        LIGHTNING.clear();
+        LIGHTNING.addAll(message.lightning);
+        for (SyncedLightning strike : message.lightning) {
+            String key = strike.stormId + ":" + strike.timeSeconds;
+            if (SEEN_LIGHTNING.add(key)) {
+                flashStrength = Math.max(flashStrength, (float) strike.power);
+                playThunder(strike);
+            }
+        }
 
         Map<Long, SyncedStorm> nextTargets = new LinkedHashMap<Long, SyncedStorm>();
         for (SyncedStorm storm : message.storms) {
@@ -71,6 +92,7 @@ public final class ClientWeatherState {
             TARGET.putAll(nextTargets);
             interpolationTicks = INTERPOLATION_TICKS;
             hasSnapshot = true;
+            atmosphere = targetAtmosphere;
             FIELD.update(new ArrayList<SyncedStorm>(CURRENT.values()), coreFraction);
             return;
         }
@@ -80,7 +102,17 @@ public final class ClientWeatherState {
             if (!CURRENT.containsKey(target.id)) {
                 CURRENT.put(
                     target.id,
-                    new SyncedStorm(target.id, target.x, target.z, target.radius, 0.0F, target.precipitationType));
+                    new SyncedStorm(
+                        target.id,
+                        target.x,
+                        target.z,
+                        target.radius,
+                        0.0F,
+                        target.precipitationType,
+                        target.mode,
+                        target.hail,
+                        target.elongation,
+                        target.orientation));
             }
         }
         TARGET.clear();
@@ -91,6 +123,8 @@ public final class ClientWeatherState {
     /** Advances interpolation. Called from the client tick; exposed for deterministic tests. */
     static void tick() {
         if (!hasSnapshot) return;
+        flashStrength *= 0.82F;
+        if (flashStrength < 0.01F) flashStrength = 0.0F;
         if (interpolationTicks < INTERPOLATION_TICKS) interpolationTicks++;
         double alpha = interpolationTicks / (double) INTERPOLATION_TICKS;
 
@@ -98,7 +132,17 @@ public final class ClientWeatherState {
         for (SyncedStorm target : TARGET.values()) {
             SyncedStorm old = CURRENT.get(target.id);
             if (old == null) {
-                old = new SyncedStorm(target.id, target.x, target.z, target.radius, 0.0F, target.precipitationType);
+                old = new SyncedStorm(
+                    target.id,
+                    target.x,
+                    target.z,
+                    target.radius,
+                    0.0F,
+                    target.precipitationType,
+                    target.mode,
+                    target.hail,
+                    target.elongation,
+                    target.orientation);
             }
             next.put(target.id, lerp(old, target, alpha));
         }
@@ -112,6 +156,7 @@ public final class ClientWeatherState {
 
         CURRENT.clear();
         CURRENT.putAll(next);
+        atmosphere = SyncedAtmosphere.interpolate(atmosphere, targetAtmosphere, alpha);
         FIELD.update(new ArrayList<SyncedStorm>(CURRENT.values()), coreFraction);
         if (alpha >= 1.0D) {
             TARGET.clear();
@@ -123,6 +168,11 @@ public final class ClientWeatherState {
         CURRENT.clear();
         TARGET.clear();
         FIELD.clear();
+        LIGHTNING.clear();
+        SEEN_LIGHTNING.clear();
+        atmosphere = SyncedAtmosphere.empty();
+        targetAtmosphere = SyncedAtmosphere.empty();
+        flashStrength = 0.0F;
         dimension = Integer.MIN_VALUE;
         interpolationTicks = 0;
         hasSnapshot = false;
@@ -149,6 +199,59 @@ public final class ClientWeatherState {
         return FIELD;
     }
 
+    public static SyncedAtmosphere atmosphere() {
+        return atmosphere;
+    }
+
+    public static boolean hasAtmosphere() {
+        return !atmosphere.fronts.isEmpty() || !atmosphere.coldPools.isEmpty() || !atmosphere.pressures.isEmpty();
+    }
+
+    public static List<SyncedLightning> lightning() {
+        return LIGHTNING;
+    }
+
+    public static float lightningFlash() {
+        return flashStrength;
+    }
+
+    public static float thunderStrengthAt(int dimensionId) {
+        if (!isActive(dimensionId)) return 0.0F;
+        return Math.max(flashStrength, LIGHTNING.isEmpty() ? 0.0F : 1.0F);
+    }
+
+    public static SyncedAtmosphere.Wind nearestWind(double x, double z) {
+        SyncedAtmosphere.Wind nearest = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (SyncedAtmosphere.Wind wind : atmosphere.winds) {
+            double dx = wind.x - x;
+            double dz = wind.z - z;
+            double distance = dx * dx + dz * dz;
+            if (distance < best) {
+                best = distance;
+                nearest = wind;
+            }
+        }
+        return nearest;
+    }
+
+    private static void playThunder(SyncedLightning strike) {
+        try {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc == null || mc.theWorld == null || mc.thePlayer == null) return;
+            mc.theWorld.playSound(
+                strike.x,
+                mc.thePlayer.posY + 32.0D,
+                strike.z,
+                "ambient.weather.thunder",
+                1.0F,
+                0.7F + 0.2F * (float) strike.power,
+                false);
+        } catch (Throwable ignored) {
+            // Headless unit tests and a client that is still loading do not have an audio device yet.
+        }
+    }
+
     static PrecipitationType typeAt(int dimensionId, double x, double z) {
         if (!isActive(dimensionId)) return PrecipitationType.RAIN;
         return FIELD.typeAt(x, z);
@@ -161,12 +264,22 @@ public final class ClientWeatherState {
 
     private static SyncedStorm lerp(SyncedStorm from, SyncedStorm to, double alpha) {
         double t = Math.max(0.0D, Math.min(1.0D, alpha));
+        float orientation = (float) interpolateAngle(from.orientation, to.orientation, t);
         return new SyncedStorm(
             to.id,
             from.x + (to.x - from.x) * t,
             from.z + (to.z - from.z) * t,
             from.radius + (to.radius - from.radius) * t,
             (float) (from.intensity + (to.intensity - from.intensity) * t),
-            to.precipitationType);
+            to.precipitationType,
+            to.mode,
+            (float) (from.hail + (to.hail - from.hail) * t),
+            (float) (from.elongation + (to.elongation - from.elongation) * t),
+            orientation);
+    }
+
+    private static double interpolateAngle(float from, float to, double t) {
+        double delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+        return from + delta * t;
     }
 }

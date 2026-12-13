@@ -38,7 +38,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | /fw climate | /fw weather status|spawn|clear | /fw debug rain start|stop|status ...";
+        return "/fw status | /fw climate | /fw weather status|spawn [SINGLE_CELL|MULTICELL|SQUALL_LINE|SUPERCELL]|clear | /fw debug rain start|stop|status ...";
     }
 
     @Override
@@ -54,6 +54,9 @@ public class CommandFuzziWeather extends CommandBase {
                 return getListOfStringsMatchingLastWord(args, "status", "spawn", "clear");
             }
             return getListOfStringsMatchingLastWord(args, "rain");
+        }
+        if (args.length == 3 && "weather".equalsIgnoreCase(args[0]) && "spawn".equalsIgnoreCase(args[1])) {
+            return getListOfStringsMatchingLastWord(args, "SINGLE_CELL", "MULTICELL", "SQUALL_LINE", "SUPERCELL");
         }
         if (args.length == 3 && "debug".equalsIgnoreCase(args[0])) {
             return getListOfStringsMatchingLastWord(args, "start", "stop", "status");
@@ -157,6 +160,14 @@ public class CommandFuzziWeather extends CommandBase {
         }
 
         if ("spawn".equalsIgnoreCase(action)) {
+            StormMode mode = StormMode.SINGLE_CELL;
+            if (args.length >= 3) {
+                try {
+                    mode = StormMode.valueOf(args[2].toUpperCase(java.util.Locale.ROOT));
+                } catch (IllegalArgumentException e) {
+                    throw new CommandException("Unknown storm mode: " + args[2]);
+                }
+            }
             double x;
             double z;
             if (sender instanceof EntityPlayer) {
@@ -168,19 +179,21 @@ public class CommandFuzziWeather extends CommandBase {
                 x = coordinates == null ? 0.0D : coordinates.posX;
                 z = coordinates == null ? 0.0D : coordinates.posZ;
             }
-            Storm storm = runtime.spawnTestStorm(StormMode.SINGLE_CELL, x, z);
+            Storm storm = runtime.spawnTestStorm(mode, x, z);
             if (storm == null) {
                 // The auto-spawner may already have filled the cap. For a debug spawn, replace the current
                 // field with the requested test storm instead of failing the command.
                 runtime.clearWeather();
-                storm = runtime.spawnTestStorm(StormMode.SINGLE_CELL, x, z);
+                storm = runtime.spawnTestStorm(mode, x, z);
             }
             if (storm == null) {
                 throw new CommandException("Could not spawn a test storm (storm cap/config).");
             }
             sender.addChatMessage(
                 new ChatComponentText(
-                    "Spawned mature storm #" + storm.id()
+                    "Spawned mature " + mode
+                        + " storm #"
+                        + storm.id()
                         + " at "
                         + MathHelper.floor_double(storm.x())
                         + ", "

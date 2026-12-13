@@ -8,6 +8,9 @@ import java.util.Arrays;
 import org.junit.Test;
 
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 import io.netty.buffer.ByteBuf;
@@ -41,6 +44,78 @@ public class MessageWeatherSyncTest {
         assertEquals(PrecipitationType.SNOW, decoded.storms.get(0).precipitationType);
         assertEquals(PrecipitationType.RAIN, decoded.storms.get(1).precipitationType);
         assertEquals(2L, decoded.storms.get(1).id);
+    }
+
+    @Test
+    public void codecRoundTripsAtmosphereAndLightning() {
+        SyncedAtmosphere atmosphere = new SyncedAtmosphere(
+            Arrays.asList(new SyncedAtmosphere.Front(9L, 1.0D, 2.0D, 0.0D, 1.0D, 32.0D, 120.0D, 0.7D, true)),
+            Arrays.asList(new SyncedAtmosphere.ColdPool(1L, 3.0D, 4.0D, 90.0D, 0.5D)),
+            Arrays.asList(new SyncedAtmosphere.Pressure(2L, 5.0D, 6.0D, 800.0D, -8.0D)),
+            Arrays.asList(new SyncedAtmosphere.Wind(3L, 7.0D, 8.0D, 4.0D, -2.0D)));
+        MessageWeatherSync original = new MessageWeatherSync(
+            MessageWeatherSync.SNAPSHOT,
+            0,
+            0.55F,
+            Arrays.asList(
+                new SyncedStorm(
+                    1L,
+                    10.0D,
+                    20.0D,
+                    400.0D,
+                    0.8F,
+                    PrecipitationType.RAIN,
+                    StormMode.SQUALL_LINE,
+                    0.6F,
+                    2.6F,
+                    1.2F)),
+            atmosphere,
+            Arrays.asList(new SyncedLightning(1L, 10.0D, 20.0D, 0.9D, 123.0D)));
+
+        ByteBuf buffer = Unpooled.buffer();
+        original.toBytes(buffer);
+        MessageWeatherSync decoded = new MessageWeatherSync();
+        decoded.fromBytes(buffer);
+
+        assertEquals(StormMode.SQUALL_LINE, decoded.storms.get(0).mode);
+        assertEquals(0.6F, decoded.storms.get(0).hail, 0.0F);
+        assertEquals(2.6F, decoded.storms.get(0).elongation, 0.0F);
+        assertEquals(1, decoded.atmosphere.fronts.size());
+        assertEquals(1, decoded.atmosphere.coldPools.size());
+        assertEquals(1, decoded.atmosphere.pressures.size());
+        assertEquals(1, decoded.atmosphere.winds.size());
+        assertEquals(0.9D, decoded.lightning.get(0).power, 0.0D);
+    }
+
+    @Test
+    public void maximumAtmospherePayloadStaysBounded() {
+        java.util.List<SyncedAtmosphere.Front> fronts = new java.util.ArrayList<SyncedAtmosphere.Front>();
+        for (int i = 0; i < SyncedAtmosphere.MAX_FRONTS; i++) {
+            fronts.add(new SyncedAtmosphere.Front(i, i, i, 0.0D, 1.0D, 48.0D, 500.0D, 0.8D, i % 2 == 0));
+        }
+        java.util.List<SyncedAtmosphere.ColdPool> pools = new java.util.ArrayList<SyncedAtmosphere.ColdPool>();
+        for (int i = 0; i < SyncedAtmosphere.MAX_COLD_POOLS; i++) {
+            pools.add(new SyncedAtmosphere.ColdPool(i, i, i, 180.0D, 0.5D));
+        }
+        java.util.List<SyncedAtmosphere.Pressure> pressures = new java.util.ArrayList<SyncedAtmosphere.Pressure>();
+        for (int i = 0; i < SyncedAtmosphere.MAX_PRESSURE_SYSTEMS; i++) {
+            pressures.add(new SyncedAtmosphere.Pressure(i, i, i, 1200.0D, -8.0D));
+        }
+        java.util.List<SyncedAtmosphere.Wind> winds = new java.util.ArrayList<SyncedAtmosphere.Wind>();
+        for (int i = 0; i < SyncedAtmosphere.MAX_WIND_SAMPLES; i++) {
+            winds.add(new SyncedAtmosphere.Wind(i, i, i, 8.0D, 2.0D));
+        }
+        MessageWeatherSync message = new MessageWeatherSync(
+            MessageWeatherSync.SNAPSHOT,
+            0,
+            0.55F,
+            java.util.Collections.singletonList(new SyncedStorm(1L, 0.0D, 0.0D, 400.0D, 0.8F)),
+            new SyncedAtmosphere(fronts, pools, pressures, winds),
+            java.util.Collections.<SyncedLightning>emptyList());
+
+        ByteBuf buffer = Unpooled.buffer();
+        message.toBytes(buffer);
+        assertTrue("sync payload bytes=" + buffer.readableBytes(), buffer.readableBytes() < 8192);
     }
 
     @Test

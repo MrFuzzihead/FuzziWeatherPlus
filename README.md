@@ -21,10 +21,27 @@ The full analysis, architecture, feature design, compatibility strategy, and roa
 
 ## Status
 
-M1 prototype: localized storm simulation, server-authoritative rain/snow truth, client storm-shape sync and a
-localized renderer are running. The runtime is deterministic, persistent and configurable, with a headless unit/game
-test suite. Climate, fronts, cold pools and the advanced wind/weather layers are prototypes rather than a completed
-physical model; see the roadmap and `docs/M1_RELEASE_CHECKLIST.md` for the current release scope.
+M1 beta plus the M2/M3/M3.5 playable-weather slice: the server drives one deterministic atmospheric runtime with air
+masses, fronts, pressure, moisture, layered wind, cold pools and storms. The client receives bounded storm and
+atmosphere snapshots and renders localized rain/snow, wind-slanted precipitation, fronts, gust fronts, fog, hail,
+lightning, placeholder box-cloud storm bodies and distant precipitation shafts. The runtime is persistent and
+configurable, with a headless unit/game test suite. The box clouds are a readability placeholder, not final art;
+supercell rotation, tornadoes and full 3D microphysics remain future work. See
+`docs/M3_ATMOSPHERE_YOU_CAN_SEE.md` and the current execution roadmap in `docs/PLAN.md`. The next planned milestone is
+M4: weather awareness and organized convection, described in
+`docs/M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md`.
+
+## Weather visual language (M3.5 placeholder)
+
+- **Translucent gray boxes above a storm:** the temporary cloud body. A tall stack is a cell; a wider cluster is
+  multicell; a low row is a squall line; a wide thin slab is an anvil.
+- **Blue-gray vertical shaft:** rain. **White shaft:** snow. **Pale blue shaft:** hail.
+- **Blue or orange ground/leading-edge band:** cold or warm front. **Light-blue ring/band:** cold-pool gust front.
+- **White flash/bolt and thunder:** lightning. Small moving tan flecks: wind-driven debris.
+- **Haze and darker sky:** local fog/cloud shading.
+
+These are readability placeholders, not final art. The final cloud renderer will keep the same server state but use
+textured billboards or meshes.
 
 ## Design in one paragraph
 
@@ -75,15 +92,16 @@ Stage 1 + Stage 2, the tick-position context, thunder context, and a temporary c
 /fw status
 /fw climate
 /fw weather status
-/fw weather spawn
+/fw weather spawn [SINGLE_CELL|MULTICELL|SQUALL_LINE|SUPERCELL]
 /fw weather clear
 /fw debug rain start <radius> <intensity> [global] [thunder]
 /fw debug rain stop
 /fw debug rain status
 ```
 
-`/fw weather spawn` creates a mature test storm at the player, `/fw weather clear` removes runtime storms, and
-`/fw status` prints separate human-readable runtime/debug/local-field lines.
+`/fw weather spawn [mode]` creates a mature test storm at the player, `/fw weather clear` removes runtime storms, and
+`/fw status` prints separate human-readable runtime/debug/local-field lines. Use `SQUALL_LINE` or `MULTICELL` to
+exercise the M3 severe-weather presentation quickly.
 
 It drives the vanilla global rain/thunder flags from a circular local field, patches the main positional consumers
 (`canLightningStrikeAt`, `canSnowAtBody`, cauldron fill) through early mixins, and syncs the blob to a temporary
@@ -117,6 +135,8 @@ The simulation tuning categories are also live in Forge config:
 - `weather.movement` — motion scale and speed cap.
 - `weather.merging` — merge contact fraction.
 - `weather.interest` — simulation radius, despawn radius, offscreen timeout.
+- `weather.severe` — lightning and hail.
+- `weather.visuals` — placeholder cloud bodies, shafts, wind particles and wind audio.
 - `weather.profile.single_cell` — lifetime, radius, intensity and stage envelope.
 
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.

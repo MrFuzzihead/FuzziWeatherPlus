@@ -4,5 +4,6 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 public enum StormMode {
     SINGLE_CELL,
     MULTICELL,
-    SUPERCELL
+    SUPERCELL,
+    SQUALL_LINE
 }

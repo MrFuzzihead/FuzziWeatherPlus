@@ -39,6 +39,11 @@ public final class Storm {
     private double offscreenSeconds;
     private double instability = 0.5D;
     private double instabilityWeight = 0.5D;
+    private final double elongation;
+    private double orientationRadians;
+    private double hailIntensity;
+    private double lightningCooldownSeconds;
+    private boolean lightningPending;
 
     Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
         double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction) {
@@ -70,6 +75,9 @@ public final class Storm {
         this.phaseOffset = phaseOffset;
         this.coreFraction = coreFraction;
         this.precipitationType = precipitationType == null ? PrecipitationType.RAIN : precipitationType;
+        this.elongation = profile.mode() == StormMode.SQUALL_LINE ? 2.6D
+            : profile.mode() == StormMode.MULTICELL ? 1.35D : 1.0D;
+        this.lightningCooldownSeconds = 8.0D + Math.abs(Math.sin(phaseOffset * 1.7D)) * 18.0D;
         this.stage = LifecycleStage.FORMING;
         updateAppearance();
     }
@@ -100,6 +108,9 @@ public final class Storm {
         }
         vxBlocksPerSecond = targetVx;
         vzBlocksPerSecond = targetVz;
+        if (mode() != StormMode.SINGLE_CELL) {
+            orientationRadians = Math.atan2(windZMps, windXMps) + Math.PI * 0.5D;
+        }
         x += vxBlocksPerSecond * dtSeconds;
         z += vzBlocksPerSecond * dtSeconds;
 
@@ -123,6 +134,7 @@ public final class Storm {
         }
 
         updateAppearance();
+        updateSevereWeather(dtSeconds);
     }
 
     /**
@@ -213,6 +225,21 @@ public final class Storm {
 
         radiusMeters = clampRange(radiusBase * moistureFactor * instabilityFactor, 0.0D, profile.maxRadiusMeters());
         intensity = clamp(intensityBase * moistureFactor * instabilityFactor);
+    }
+
+    private void updateSevereWeather(double dtSeconds) {
+        double updraft = clamp((intensity - 0.50D) / 0.50D);
+        hailIntensity = clamp(
+            updraft * (0.45D + 0.55D * instability) * (mode() == StormMode.SQUALL_LINE ? 0.9D : 1.0D));
+        if (stage == LifecycleStage.MATURE && intensity >= 0.35D && moisture > 0.20D) {
+            lightningCooldownSeconds -= dtSeconds;
+            if (lightningCooldownSeconds <= 0.0D) {
+                lightningPending = true;
+                lightningCooldownSeconds = 8.0D + 18.0D * Math.abs(Math.sin(ageSeconds * 0.017D + phaseOffset));
+            }
+        } else if (lightningCooldownSeconds < 4.0D) {
+            lightningCooldownSeconds = 4.0D;
+        }
     }
 
     private static double smoothstep(double value) {
@@ -352,6 +379,36 @@ public final class Storm {
 
     public double windZMps() {
         return windZMps;
+    }
+
+    public double elongation() {
+        return elongation;
+    }
+
+    public double orientationRadians() {
+        return orientationRadians;
+    }
+
+    public double hailIntensity() {
+        return hailIntensity;
+    }
+
+    /** Returns and clears a pending lightning strike. The simulation owns the actual strike record. */
+    public boolean consumeLightningStrike() {
+        if (!lightningPending) return false;
+        lightningPending = false;
+        return true;
+    }
+
+    public double distanceTo(double x, double z) {
+        double dx = x - this.x;
+        double dz = z - this.z;
+        if (elongation <= 1.0001D) return Math.sqrt(dx * dx + dz * dz);
+        double cos = Math.cos(orientationRadians);
+        double sin = Math.sin(orientationRadians);
+        double along = dx * cos + dz * sin;
+        double cross = -dx * sin + dz * cos;
+        return Math.sqrt((along / elongation) * (along / elongation) + cross * cross);
     }
 
     public double ageSeconds() {

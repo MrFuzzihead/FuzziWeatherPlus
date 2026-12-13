@@ -34,6 +34,17 @@ public final class StormProfile {
         0.55D,
         0.85D);
 
+    public static final StormProfile SQUALL_LINE = new StormProfile(
+        StormMode.SQUALL_LINE,
+        60.0D * 60.0D,
+        2.0D * 60.0D * 60.0D,
+        0.14D,
+        0.82D,
+        260.0D,
+        620.0D,
+        0.60D,
+        0.95D);
+
     public static final StormProfile SUPERCELL = new StormProfile(
         StormMode.SUPERCELL,
         60.0D * 60.0D,
@@ -75,6 +86,8 @@ public final class StormProfile {
                 return SINGLE_CELL;
             case MULTICELL:
                 return MULTICELL;
+            case SQUALL_LINE:
+                return SQUALL_LINE;
             case SUPERCELL:
                 return SUPERCELL;
             default:

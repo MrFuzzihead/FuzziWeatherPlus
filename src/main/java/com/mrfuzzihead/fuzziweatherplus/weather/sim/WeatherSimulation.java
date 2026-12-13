@@ -39,11 +39,13 @@ public final class WeatherSimulation {
     private final ClimateTuning.Storm stormTuning;
     private SeededRandom spawnRandom;
     private final List<SimulationEvent> events = new ArrayList<SimulationEvent>();
+    private final List<LightningStrike> lightningStrikes = new ArrayList<LightningStrike>();
 
     private long nextStormId = 1L;
     private double timeSeconds;
     private double secondsUntilSpawn;
     private double boundaryCollisionCooldownSeconds;
+    private long lightningCount;
 
     public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment) {
         this(seed, config, environment, ClimateTuning.Storm.defaults(), new ColdPoolField());
@@ -119,6 +121,11 @@ public final class WeatherSimulation {
             if (shouldSimulate(storm, observers)) {
                 storm.markInInterest();
                 storm.tick(dtSeconds, environment, config);
+                if (storm.consumeLightningStrike()) {
+                    lightningCount++;
+                    lightningStrikes
+                        .add(new LightningStrike(storm.id(), storm.x(), storm.z(), timeSeconds, storm.intensity()));
+                }
                 storm.applyOutflowCutoff(
                     coldPools.inflowCutoffAt(storm.x(), storm.z(), storm.id(), storm.windXMps(), storm.windZMps()),
                     dtSeconds,
@@ -137,7 +144,15 @@ public final class WeatherSimulation {
 
         mergeOverlappingStorms();
         removeInactiveStorms();
+        pruneLightning();
         maybeSpawn(dtSeconds, observers);
+    }
+
+    private void pruneLightning() {
+        for (int i = lightningStrikes.size() - 1; i >= 0; i--) {
+            if (!lightningStrikes.get(i)
+                .isVisibleAt(timeSeconds)) lightningStrikes.remove(i);
+        }
     }
 
     private boolean shouldSimulate(Storm storm, List<WeatherObserver> observers) {
@@ -457,6 +472,8 @@ public final class WeatherSimulation {
         field.clear();
         coldPools.clear();
         events.clear();
+        lightningStrikes.clear();
+        lightningCount = 0L;
         timeSeconds = snapshot.timeSeconds;
         nextStormId = snapshot.nextStormId;
         secondsUntilSpawn = snapshot.secondsUntilSpawn;
@@ -477,6 +494,8 @@ public final class WeatherSimulation {
         field.clear();
         coldPools.clear();
         events.clear();
+        lightningStrikes.clear();
+        lightningCount = 0L;
         timeSeconds = 0.0D;
         nextStormId = 1L;
         spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
@@ -557,6 +576,14 @@ public final class WeatherSimulation {
 
     public ColdPoolField coldPools() {
         return coldPools;
+    }
+
+    public List<LightningStrike> lightningStrikes() {
+        return Collections.unmodifiableList(lightningStrikes);
+    }
+
+    public long lightningCount() {
+        return lightningCount;
     }
 
     public double timeSeconds() {

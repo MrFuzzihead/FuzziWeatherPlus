@@ -38,6 +38,8 @@ public class Config {
     public static final String CATEGORY_WEATHER_MERGING = "weather.merging";
     public static final String CATEGORY_WEATHER_INTEREST = "weather.interest";
     public static final String CATEGORY_WEATHER_PROFILE = "weather.profile.single_cell";
+    public static final String CATEGORY_WEATHER_SEVERE = "weather.severe";
+    public static final String CATEGORY_WEATHER_VISUALS = "weather.visuals";
     public static final String CATEGORY_CLIMATE = "weather.climate";
     public static final String CATEGORY_DEBUG = "debug";
 
@@ -56,6 +58,12 @@ public class Config {
 
     public static boolean debug = false;
     public static boolean debugStormOutlines = false;
+    public static boolean enableLightning = true;
+    public static boolean enableHail = true;
+    public static boolean enableCloudProxies = true;
+    public static boolean enableDistantPrecipitation = true;
+    public static boolean enableWindParticles = true;
+    public static boolean enableWindAudio = true;
 
     public static boolean enableLocalizedWeather = true;
     public static boolean enableSimulationRuntime = true;
@@ -356,6 +364,47 @@ public class Config {
             0.95F,
             "Inner fraction of a storm radius with full intensity. Outside it a smoothstep fades to zero. Lower "
                 + "values give softer edges; higher values give sharper edges.");
+
+        enableLightning = configuration.getBoolean(
+            "Enable Lightning",
+            CATEGORY_WEATHER_SEVERE,
+            enableLightning,
+            "Server-authoritative lightning flashes and thunder. Disable for a calmer presentation; lightning does not "
+                + "start fires or create vanilla lightning damage by default.");
+
+        enableHail = configuration.getBoolean(
+            "Enable Hail",
+            CATEGORY_WEATHER_SEVERE,
+            enableHail,
+            "Render cosmetic hail inside strong updraft cores. Hail is visual only and does not damage blocks or "
+                + "entities by default.");
+
+        enableCloudProxies = configuration.getBoolean(
+            "Enable Cloud Proxies",
+            CATEGORY_WEATHER_VISUALS,
+            enableCloudProxies,
+            "Draw the temporary translucent box-cloud bodies over active storms. These are readability placeholders, "
+                + "not the final cloud renderer.");
+
+        enableDistantPrecipitation = configuration.getBoolean(
+            "Enable Distant Precipitation Shafts",
+            CATEGORY_WEATHER_VISUALS,
+            enableDistantPrecipitation,
+            "Draw visible rain, snow or hail shafts beneath storm cloud bases so players can see precipitation from "
+                + "outside the local rain area.");
+
+        enableWindParticles = configuration.getBoolean(
+            "Enable Wind Particles",
+            CATEGORY_WEATHER_VISUALS,
+            enableWindParticles,
+            "Draw small wind-driven debris/leaf particles near the player. This is a readability cue, not a full "
+                + "particle system.");
+
+        enableWindAudio = configuration.getBoolean(
+            "Enable Wind Audio",
+            CATEGORY_WEATHER_VISUALS,
+            enableWindAudio,
+            "Play a low-volume weather ambience that scales with the local synced wind speed.");
 
         simMergeContactFraction = configuration.getFloat(
             "Merge Contact Fraction",

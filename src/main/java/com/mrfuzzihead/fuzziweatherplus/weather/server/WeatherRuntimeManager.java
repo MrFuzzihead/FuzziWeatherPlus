@@ -88,6 +88,11 @@ public final class WeatherRuntimeManager {
         return runtime == null ? PrecipitationType.RAIN : runtime.precipitationTypeAt(x, z);
     }
 
+    public static float thunderStrengthAt(World world, double x, double z) {
+        ServerWeatherRuntime runtime = runtime(world);
+        return runtime == null ? 0.0F : runtime.thunderStrengthAt(x, z);
+    }
+
     public static void stopAll() {
         for (ServerWeatherRuntime runtime : INSTANCE.runtimes.values()) {
             runtime.shutdown();

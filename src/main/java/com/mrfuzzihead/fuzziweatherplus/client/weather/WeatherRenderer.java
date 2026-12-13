@@ -1,18 +1,25 @@
 package com.mrfuzzihead.fuzziweatherplus.client.weather;
 
+import java.util.List;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.client.event.EntityViewRenderEvent;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
 import org.lwjgl.opengl.GL11;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.CloudProxyGeometry;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -40,7 +47,7 @@ public final class WeatherRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         WorldClient world = mc.theWorld;
         if (world == null || mc.thePlayer == null || mc.renderViewEntity == null) return;
-        if (!ClientWeatherState.isActive(world)) return;
+        if (!ClientWeatherState.isActive(world) && !ClientWeatherState.hasAtmosphere()) return;
         if (ClientDebugWeather.isActive(world)) return;
 
         EntityLivingBase view = mc.renderViewEntity;
@@ -61,6 +68,12 @@ public final class WeatherRenderer {
 
         renderPass(mc, world, viewX, viewY, viewZ, playerX, playerZ, PrecipitationType.RAIN);
         renderPass(mc, world, viewX, viewY, viewZ, playerX, playerZ, PrecipitationType.SNOW);
+        if (Config.enableHail) renderHail(world, viewX, viewY, viewZ, playerX, playerZ);
+        if (Config.enableCloudProxies) renderCloudProxies(world, viewX, viewY, viewZ);
+        if (Config.enableDistantPrecipitation) renderShafts(world, viewX, viewY, viewZ);
+        renderAtmosphere(world, viewX, viewY, viewZ);
+        renderLightning(world, viewX, viewY, viewZ);
+        if (Config.enableWindParticles) renderWindParticles(world, viewX, viewY, viewZ);
 
         if (Config.debugStormOutlines) renderStormOutlines(world, viewX, viewY, viewZ);
 
@@ -84,6 +97,9 @@ public final class WeatherRenderer {
         float yaw = mc.thePlayer.rotationYaw * (float) Math.PI / 180.0F;
         float rightX = -MathHelper.cos(yaw);
         float rightZ = -MathHelper.sin(yaw);
+        SyncedAtmosphere.Wind wind = ClientWeatherState.nearestWind(viewX, viewZ);
+        float slantX = wind == null ? 0.0F : (float) wind.windXMps * 0.55F;
+        float slantZ = wind == null ? 0.0F : (float) wind.windZMps * 0.55F;
 
         for (int x = playerX - RAIN_RADIUS; x <= playerX + RAIN_RADIUS; x++) {
             for (int z = playerZ - RAIN_RADIUS; z <= playerZ + RAIN_RADIUS; z++) {
@@ -109,19 +125,453 @@ public final class WeatherRenderer {
                 } else {
                     tessellator.addVertexWithUV(cx - 0.4F, ground, cz, 0.0D, v0);
                     tessellator.addVertexWithUV(cx + 0.4F, ground, cz, 1.0D, v0);
-                    tessellator.addVertexWithUV(cx + 0.4F, top, cz, 1.0D, v1);
-                    tessellator.addVertexWithUV(cx - 0.4F, top, cz, 0.0D, v1);
+                    tessellator.addVertexWithUV(cx + 0.4F + slantX, top, cz + slantZ, 1.0D, v1);
+                    tessellator.addVertexWithUV(cx - 0.4F + slantX, top, cz + slantZ, 0.0D, v1);
 
                     tessellator.addVertexWithUV(cx, ground, cz - 0.4F, 0.0D, v0);
                     tessellator.addVertexWithUV(cx, ground, cz + 0.4F, 1.0D, v0);
-                    tessellator.addVertexWithUV(cx, top, cz + 0.4F, 1.0D, v1);
-                    tessellator.addVertexWithUV(cx, top, cz - 0.4F, 0.0D, v1);
+                    tessellator.addVertexWithUV(cx + slantX, top, cz + 0.4F + slantZ, 1.0D, v1);
+                    tessellator.addVertexWithUV(cx + slantX, top, cz - 0.4F + slantZ, 0.0D, v1);
                 }
             }
         }
 
         tessellator.setTranslation(0.0D, 0.0D, 0.0D);
         tessellator.draw();
+    }
+
+    private void renderHail(WorldClient world, double viewX, double viewY, double viewZ, int playerX, int playerZ) {
+        Tessellator tessellator = Tessellator.instance;
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        tessellator.startDrawingQuads();
+        tessellator.setTranslation(-viewX, -viewY, -viewZ);
+        for (int x = playerX - RAIN_RADIUS; x <= playerX + RAIN_RADIUS; x++) {
+            for (int z = playerZ - RAIN_RADIUS; z <= playerZ + RAIN_RADIUS; z++) {
+                double hail = ClientWeatherState.field()
+                    .hailAt(x + 0.5D, z + 0.5D);
+                if (hail <= 0.08D) continue;
+                int ground = world.getPrecipitationHeight(x, z);
+                float top = Math.max(ground + 6.0F, (float) viewY + 3.0F);
+                float cx = x + 0.5F;
+                float cz = z + 0.5F;
+                tessellator.setColorRGBA_F(0.92F, 0.96F, 1.0F, Math.min(0.7F, 0.25F + (float) hail * 0.45F));
+                tessellator.addVertex(cx - 0.18F, ground, cz);
+                tessellator.addVertex(cx + 0.18F, ground, cz);
+                tessellator.addVertex(cx + 0.18F, top, cz);
+                tessellator.addVertex(cx - 0.18F, top, cz);
+            }
+        }
+        tessellator.setTranslation(0.0D, 0.0D, 0.0D);
+        tessellator.draw();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+    }
+
+    private void renderAtmosphere(WorldClient world, double viewX, double viewY, double viewZ) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glLineWidth(2.0F);
+        Tessellator tessellator = Tessellator.instance;
+        renderBoundaryBands(tessellator, world, viewX, viewY, viewZ);
+        for (SyncedAtmosphere.Front front : ClientWeatherState.atmosphere().fronts) {
+            int ground = world.getHeightValue((int) Math.floor(front.x), (int) Math.floor(front.z)) + 2;
+            if (front.cold) {
+                GL11.glColor4f(0.35F, 0.55F, 1.0F, Math.min(0.75F, (float) front.strength));
+            } else {
+                GL11.glColor4f(1.0F, 0.65F, 0.25F, Math.min(0.75F, (float) front.strength));
+            }
+            tessellator.startDrawing(GL11.GL_LINES);
+            tessellator.setTranslation(-viewX, -viewY, -viewZ);
+            tessellator.addVertex(
+                front.x - front.directionX * front.halfLengthMeters,
+                ground,
+                front.z - front.directionZ * front.halfLengthMeters);
+            tessellator.addVertex(
+                front.x + front.directionX * front.halfLengthMeters,
+                ground,
+                front.z + front.directionZ * front.halfLengthMeters);
+            tessellator.draw();
+        }
+        for (SyncedAtmosphere.ColdPool pool : ClientWeatherState.atmosphere().coldPools) {
+            int ground = world.getHeightValue((int) Math.floor(pool.x), (int) Math.floor(pool.z)) + 2;
+            GL11.glColor4f(0.45F, 0.8F, 1.0F, 0.22F);
+            tessellator.startDrawing(GL11.GL_LINE_LOOP);
+            tessellator.setTranslation(-viewX, -viewY, -viewZ);
+            for (int i = 0; i < 32; i++) {
+                double angle = i * Math.PI * 2.0D / 32.0D;
+                tessellator.addVertex(
+                    pool.x + Math.cos(angle) * pool.radiusMeters,
+                    ground,
+                    pool.z + Math.sin(angle) * pool.radiusMeters);
+            }
+            tessellator.draw();
+        }
+        tessellator.setTranslation(0.0D, 0.0D, 0.0D);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+    }
+
+    private void renderBoundaryBands(Tessellator tessellator, WorldClient world, double viewX, double viewY,
+        double viewZ) {
+        tessellator.startDrawingQuads();
+        tessellator.setTranslation(-viewX, -viewY, -viewZ);
+        for (SyncedAtmosphere.Front front : ClientWeatherState.atmosphere().fronts) {
+            int ground = world.getHeightValue((int) Math.floor(front.x), (int) Math.floor(front.z)) + 1;
+            double half = front.halfLengthMeters;
+            double tangentX = front.directionX;
+            double tangentZ = front.directionZ;
+            double thickness = Math.max(2.0D, Math.min(12.0D, front.widthMeters * 0.25D));
+            double normalX = -tangentZ * thickness;
+            double normalZ = tangentX * thickness;
+            float alpha = Math.min(0.16F, Math.max(0.03F, (float) front.strength * 0.10F));
+            if (front.cold) {
+                tessellator.setColorRGBA_F(0.25F, 0.48F, 0.95F, alpha);
+            } else {
+                tessellator.setColorRGBA_F(0.95F, 0.55F, 0.18F, alpha);
+            }
+            double x0 = front.x - tangentX * half;
+            double z0 = front.z - tangentZ * half;
+            double x1 = front.x + tangentX * half;
+            double z1 = front.z + tangentZ * half;
+            double top = ground + 11.0D;
+            // Two faces keep the ribbon visible from either side without sorting the translucent plane.
+            addVerticalRibbon(tessellator, x0, z0, x1, z1, ground, top, normalX, normalZ);
+            addVerticalRibbon(tessellator, x0, z0, x1, z1, ground, top, -normalX, -normalZ);
+        }
+        for (SyncedAtmosphere.ColdPool pool : ClientWeatherState.atmosphere().coldPools) {
+            if (pool.strength < 0.18D) continue;
+            int ground = world.getHeightValue((int) Math.floor(pool.x), (int) Math.floor(pool.z)) + 1;
+            float alpha = Math.min(0.20F, (float) pool.strength * 0.16F);
+            tessellator.setColorRGBA_F(0.35F, 0.65F, 0.85F, alpha);
+            double inner = pool.radiusMeters;
+            double outer = inner + Math.max(4.0D, Math.min(18.0D, pool.radiusMeters * 0.08D));
+            for (int i = 0; i < 32; i++) {
+                double angle0 = i * Math.PI * 2.0D / 32.0D;
+                double angle1 = (i + 1) * Math.PI * 2.0D / 32.0D;
+                addRingWall(
+                    tessellator,
+                    pool.x,
+                    pool.z,
+                    Math.cos(angle0) * inner,
+                    Math.sin(angle0) * inner,
+                    Math.cos(angle1) * inner,
+                    Math.sin(angle1) * inner,
+                    Math.cos(angle0) * outer,
+                    Math.sin(angle0) * outer,
+                    Math.cos(angle1) * outer,
+                    Math.sin(angle1) * outer,
+                    ground,
+                    ground + 7.0D);
+            }
+        }
+        tessellator.setTranslation(0.0D, 0.0D, 0.0D);
+        tessellator.draw();
+    }
+
+    private static void addVerticalRibbon(Tessellator tessellator, double x0, double z0, double x1, double z1,
+        double bottom, double top, double offsetX, double offsetZ) {
+        tessellator.addVertex(x0 + offsetX, bottom, z0 + offsetZ);
+        tessellator.addVertex(x1 + offsetX, bottom, z1 + offsetZ);
+        tessellator.addVertex(x1 + offsetX, top, z1 + offsetZ);
+        tessellator.addVertex(x0 + offsetX, top, z0 + offsetZ);
+    }
+
+    private static void addRingWall(Tessellator tessellator, double centerX, double centerZ, double innerX0,
+        double innerZ0, double innerX1, double innerZ1, double outerX0, double outerZ0, double outerX1, double outerZ1,
+        double bottom, double top) {
+        tessellator.addVertex(centerX + innerX0, bottom, centerZ + innerZ0);
+        tessellator.addVertex(centerX + innerX1, bottom, centerZ + innerZ1);
+        tessellator.addVertex(centerX + outerX1, top, centerZ + outerZ1);
+        tessellator.addVertex(centerX + outerX0, top, centerZ + outerZ0);
+    }
+
+    private void renderCloudProxies(WorldClient world, double viewX, double viewY, double viewZ) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glDepthMask(false);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        tessellator.setTranslation(-viewX, -viewY, -viewZ);
+        tessellator.setBrightness(15728880);
+        for (SyncedStorm storm : ClientWeatherState.field()
+            .storms()) {
+            double dx = storm.x - viewX;
+            double dz = storm.z - viewZ;
+            double distanceSq = dx * dx + dz * dz;
+            double visible = 700.0D + storm.radius;
+            if (distanceSq > visible * visible) continue;
+            int ground = world.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z));
+            List<CloudProxyGeometry.Box> boxes = CloudProxyGeometry.boxesFor(storm, ground);
+            float distanceFade = (float) Math.max(0.30D, 1.0D - Math.sqrt(distanceSq) / visible);
+            for (CloudProxyGeometry.Box box : boxes) {
+                addBoxFaces(tessellator, storm, box, box.alpha * distanceFade);
+            }
+        }
+        tessellator.setTranslation(0.0D, 0.0D, 0.0D);
+        tessellator.draw();
+
+        // Bright edges make the crude boxes readable through alpha and against the sky.
+        tessellator.startDrawing(GL11.GL_LINES);
+        tessellator.setTranslation(-viewX, -viewY, -viewZ);
+        for (SyncedStorm storm : ClientWeatherState.field()
+            .storms()) {
+            double dx = storm.x - viewX;
+            double dz = storm.z - viewZ;
+            double visible = 700.0D + storm.radius;
+            if (dx * dx + dz * dz > visible * visible) continue;
+            int ground = world.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z));
+            for (CloudProxyGeometry.Box box : CloudProxyGeometry.boxesFor(storm, ground)) {
+                addBoxEdges(tessellator, box, Math.min(0.55F, box.alpha * 2.4F));
+            }
+        }
+        tessellator.setTranslation(0.0D, 0.0D, 0.0D);
+        tessellator.draw();
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+    }
+
+    private static void addBoxFaces(Tessellator tessellator, SyncedStorm storm, CloudProxyGeometry.Box box,
+        float alpha) {
+        double x0 = box.x - box.sizeX * 0.5D;
+        double x1 = box.x + box.sizeX * 0.5D;
+        double z0 = box.z - box.sizeZ * 0.5D;
+        double z1 = box.z + box.sizeZ * 0.5D;
+        double y0 = box.y;
+        double y1 = box.y + box.sizeY;
+        float red = 0.22F;
+        float green = 0.25F;
+        float blue = 0.32F;
+        if (box.part == CloudProxyGeometry.Part.ANVIL) {
+            red = 0.36F;
+            green = 0.39F;
+            blue = 0.46F;
+        } else if (box.part == CloudProxyGeometry.Part.TOWER) {
+            red = 0.27F;
+            green = 0.30F;
+            blue = 0.38F;
+        }
+        if (storm.precipitationType == PrecipitationType.SNOW) {
+            red += 0.20F;
+            green += 0.20F;
+            blue += 0.16F;
+        }
+        if (storm.hail > 0.20F) blue += 0.08F;
+        tessellator.setColorRGBA_F(red, green, blue, alpha);
+        // bottom and top
+        tessellator.addVertex(x0, y0, z0);
+        tessellator.addVertex(x1, y0, z0);
+        tessellator.addVertex(x1, y0, z1);
+        tessellator.addVertex(x0, y0, z1);
+        tessellator.addVertex(x0, y1, z0);
+        tessellator.addVertex(x0, y1, z1);
+        tessellator.addVertex(x1, y1, z1);
+        tessellator.addVertex(x1, y1, z0);
+        // four sides
+        tessellator.addVertex(x0, y0, z0);
+        tessellator.addVertex(x0, y1, z0);
+        tessellator.addVertex(x1, y1, z0);
+        tessellator.addVertex(x1, y0, z0);
+        tessellator.addVertex(x1, y0, z0);
+        tessellator.addVertex(x1, y1, z0);
+        tessellator.addVertex(x1, y1, z1);
+        tessellator.addVertex(x1, y0, z1);
+        tessellator.addVertex(x1, y0, z1);
+        tessellator.addVertex(x1, y1, z1);
+        tessellator.addVertex(x0, y1, z1);
+        tessellator.addVertex(x0, y0, z1);
+        tessellator.addVertex(x0, y0, z1);
+        tessellator.addVertex(x0, y1, z1);
+        tessellator.addVertex(x0, y1, z0);
+        tessellator.addVertex(x0, y0, z0);
+    }
+
+    private static void addBoxEdges(Tessellator tessellator, CloudProxyGeometry.Box box, float alpha) {
+        double x0 = box.x - box.sizeX * 0.5D;
+        double x1 = box.x + box.sizeX * 0.5D;
+        double z0 = box.z - box.sizeZ * 0.5D;
+        double z1 = box.z + box.sizeZ * 0.5D;
+        double y0 = box.y;
+        double y1 = box.y + box.sizeY;
+        tessellator.setColorRGBA_F(0.55F, 0.62F, 0.72F, alpha);
+        addLine(tessellator, x0, y0, z0, x1, y0, z0);
+        addLine(tessellator, x1, y0, z0, x1, y0, z1);
+        addLine(tessellator, x1, y0, z1, x0, y0, z1);
+        addLine(tessellator, x0, y0, z1, x0, y0, z0);
+        addLine(tessellator, x0, y1, z0, x1, y1, z0);
+        addLine(tessellator, x1, y1, z0, x1, y1, z1);
+        addLine(tessellator, x1, y1, z1, x0, y1, z1);
+        addLine(tessellator, x0, y1, z1, x0, y1, z0);
+        addLine(tessellator, x0, y0, z0, x0, y1, z0);
+        addLine(tessellator, x1, y0, z0, x1, y1, z0);
+        addLine(tessellator, x1, y0, z1, x1, y1, z1);
+        addLine(tessellator, x0, y0, z1, x0, y1, z1);
+    }
+
+    private static void addLine(Tessellator tessellator, double x0, double y0, double z0, double x1, double y1,
+        double z1) {
+        tessellator.addVertex(x0, y0, z0);
+        tessellator.addVertex(x1, y1, z1);
+    }
+
+    private void renderShafts(WorldClient world, double viewX, double viewY, double viewZ) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glDepthMask(false);
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        tessellator.setTranslation(-viewX, -viewY, -viewZ);
+        for (SyncedStorm storm : ClientWeatherState.field()
+            .storms()) {
+            if (storm.intensity <= 0.10F) continue;
+            double dx = storm.x - viewX;
+            double dz = storm.z - viewZ;
+            double distanceSq = dx * dx + dz * dz;
+            double visible = 700.0D;
+            if (distanceSq > visible * visible) continue;
+            int ground = world.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z));
+            double base = ground + 72.0D;
+            if (base <= ground + 4.0D) continue;
+            double width = Math.max(6.0D, Math.min(80.0D, storm.radius * 0.35D));
+            float distanceFade = (float) Math.max(0.20D, 1.0D - Math.sqrt(distanceSq) / visible);
+            float alpha = Math.min(0.20F, (0.04F + storm.intensity * 0.16F) * distanceFade);
+            if (storm.hail > 0.20F) {
+                tessellator.setColorRGBA_F(0.72F, 0.86F, 1.0F, alpha);
+            } else if (storm.precipitationType == PrecipitationType.SNOW) {
+                tessellator.setColorRGBA_F(0.90F, 0.95F, 1.0F, alpha);
+            } else {
+                tessellator.setColorRGBA_F(0.36F, 0.46F, 0.62F, alpha);
+            }
+            addShaft(tessellator, storm.x, storm.z, width, ground + 1.0D, base);
+        }
+        tessellator.setTranslation(0.0D, 0.0D, 0.0D);
+        tessellator.draw();
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+    }
+
+    private static void addShaft(Tessellator tessellator, double x, double z, double width, double bottom, double top) {
+        double half = width * 0.5D;
+        tessellator.addVertex(x - half, bottom, z - half);
+        tessellator.addVertex(x + half, bottom, z - half);
+        tessellator.addVertex(x + half, top, z - half);
+        tessellator.addVertex(x - half, top, z - half);
+        tessellator.addVertex(x + half, bottom, z + half);
+        tessellator.addVertex(x - half, bottom, z + half);
+        tessellator.addVertex(x - half, top, z + half);
+        tessellator.addVertex(x + half, top, z + half);
+        tessellator.addVertex(x - half, bottom, z - half);
+        tessellator.addVertex(x - half, bottom, z + half);
+        tessellator.addVertex(x - half, top, z + half);
+        tessellator.addVertex(x - half, top, z - half);
+        tessellator.addVertex(x + half, bottom, z + half);
+        tessellator.addVertex(x + half, bottom, z - half);
+        tessellator.addVertex(x + half, top, z - half);
+        tessellator.addVertex(x + half, top, z + half);
+    }
+
+    private void renderLightning(WorldClient world, double viewX, double viewY, double viewZ) {
+        List<SyncedLightning> strikes = ClientWeatherState.lightning();
+        float flash = ClientWeatherState.lightningFlash();
+        if (strikes.isEmpty() || flash <= 0.01F) return;
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glDepthMask(false);
+        GL11.glLineWidth(2.5F);
+        Tessellator tessellator = Tessellator.instance;
+        for (SyncedLightning strike : strikes) {
+            double dx = strike.x - viewX;
+            double dz = strike.z - viewZ;
+            if (dx * dx + dz * dz > 700.0D * 700.0D) continue;
+            int ground = world.getHeightValue((int) Math.floor(strike.x), (int) Math.floor(strike.z));
+            double cloudBase = ground + 72.0D;
+            tessellator.startDrawing(GL11.GL_LINES);
+            tessellator.setTranslation(-viewX, -viewY, -viewZ);
+            tessellator.setColorRGBA_F(0.92F, 0.96F, 1.0F, Math.min(0.85F, flash * 1.2F));
+            double previousX = strike.x;
+            double previousZ = strike.z;
+            for (int segment = 1; segment <= 7; segment++) {
+                double fraction = segment / 7.0D;
+                double y = cloudBase + (ground + 1.0D - cloudBase) * fraction;
+                double wobble = Math.sin(strike.stormId * 0.73D + segment * 1.91D) * (1.0D - fraction) * 5.0D;
+                double nextX = strike.x + wobble;
+                double nextZ = strike.z + Math.cos(strike.stormId * 0.51D + segment * 2.17D) * (1.0D - fraction) * 5.0D;
+                tessellator.addVertex(previousX, y, previousZ);
+                tessellator.addVertex(nextX, y - (ground + 1.0D - cloudBase) / 7.0D, nextZ);
+                previousX = nextX;
+                previousZ = nextZ;
+            }
+            tessellator.draw();
+        }
+        tessellator.setTranslation(0.0D, 0.0D, 0.0D);
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+    }
+
+    private void renderWindParticles(WorldClient world, double viewX, double viewY, double viewZ) {
+        SyncedAtmosphere.Wind wind = ClientWeatherState.nearestWind(viewX, viewZ);
+        if (wind == null) return;
+        double speed = Math.hypot(wind.windXMps, wind.windZMps);
+        if (speed < 3.0D) return;
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glDepthMask(false);
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        tessellator.setTranslation(-viewX, -viewY, -viewZ);
+        tessellator.setColorRGBA_F(0.72F, 0.68F, 0.54F, 0.16F);
+        double stepX = wind.windXMps / speed;
+        double stepZ = wind.windZMps / speed;
+        long time = world.getTotalWorldTime();
+        for (int i = 0; i < 32; i++) {
+            double phase = ((time % 100L) / 100.0D + i * 0.173D) % 1.0D;
+            double x = viewX + Math.sin(i * 1.31D) * 9.0D + stepX * (phase - 0.5D) * 8.0D;
+            double z = viewZ + Math.cos(i * 1.77D) * 9.0D + stepZ * (phase - 0.5D) * 8.0D;
+            double y = viewY + 0.8D + (i % 5) * 0.55D;
+            double half = 0.035D;
+            tessellator.addVertex(x - stepZ * half, y, z + stepX * half);
+            tessellator.addVertex(x + stepZ * half, y, z - stepX * half);
+            tessellator.addVertex(x + stepZ * half + stepX * 0.35D, y + 0.04D, z - stepX * half + stepZ * 0.35D);
+            tessellator.addVertex(x - stepZ * half + stepX * 0.35D, y + 0.04D, z + stepX * half + stepZ * 0.35D);
+        }
+        tessellator.setTranslation(0.0D, 0.0D, 0.0D);
+        tessellator.draw();
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+    }
+
+    @SubscribeEvent
+    public void onFogDensity(EntityViewRenderEvent.FogDensity event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld == null || mc.thePlayer == null) return;
+        float intensity = ClientWeatherState.intensityAt(mc.theWorld, mc.thePlayer.posX, mc.thePlayer.posZ);
+        if (intensity <= 0.05F) return;
+        event.density = Math.min(0.18F, 0.02F + intensity * 0.12F);
+    }
+
+    @SubscribeEvent
+    public void onRenderOverlay(RenderGameOverlayEvent.Post event) {
+        if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
+        float flash = ClientWeatherState.lightningFlash();
+        if (flash <= 0.0F) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, Math.min(0.55F, flash * 0.55F));
+        tessellator.addVertex(0.0D, 0.0D, 0.0D);
+        tessellator.addVertex(mc.displayWidth, 0.0D, 0.0D);
+        tessellator.addVertex(mc.displayWidth, mc.displayHeight, 0.0D);
+        tessellator.addVertex(0.0D, mc.displayHeight, 0.0D);
+        tessellator.draw();
+        GL11.glPopAttrib();
     }
 
     private void renderStormOutlines(WorldClient world, double viewX, double viewY, double viewZ) {
