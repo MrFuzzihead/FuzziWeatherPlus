@@ -1,7 +1,9 @@
-# M3 — Atmosphere You Can See checklist
+# M3 + M3.5 — Atmosphere You Can See checklist
 
-M3 turns the merged M2 pure-core atmosphere into a player-visible severe-weather slice. It is deliberately not a
-tornado or supercell milestone: rotation, mesocyclones, hook echoes, and full 3D microphysics stay deferred.
+M3 turns the merged M2 pure-core atmosphere into a player-visible severe-weather slice. M3.5 adds the readability
+layer: crude translucent cloud bodies, distant precipitation shafts, leading-edge bands, visible lightning and wind
+cues. It is deliberately not a tornado or supercell milestone: rotation, mesocyclones, hook echoes, and full 3D
+microphysics stay deferred.
 
 ## Gate
 
@@ -40,9 +42,21 @@ Required:
 - [x] Fronts render as cold/warm boundary lines.
 - [x] Cold pools render as gust-front rings.
 - [x] Rain uses the synced wind sample for slant.
-- [x] Local fog density and a cloud deck respond to the synced storm field.
+- [x] Local fog density responds to the synced storm field.
 - [x] Hail renders in strong updraft cores.
 - [x] Lightning produces a screen flash and thunder uses the client presentation path.
+
+### 2.5 M3.5 weather readability
+
+- [x] `CloudProxyGeometry` builds capped translucent base/tower/top/anvil boxes for single-cell, multicell and squall-line storms.
+- [x] The client renderer draws placeholder cloud bodies instead of a flat cloud plate.
+- [x] Distant rain, snow and hail shafts render beneath cloud bases and are visible from outside the local rain area.
+- [x] Fronts and strong cold pools expose low translucent leading-edge bands in addition to diagnostic ground lines.
+- [x] Recent lightning strikes render a visible bolt/cloud flash with the existing screen flash and thunder.
+- [x] Local wind samples drive wind particles, rain slant and a continuous generated wind loop only while a storm is near.
+- [x] Cloud proxy count is capped at six boxes per storm; shafts are capped to one per storm.
+- [x] `weather.visuals` config toggles control cloud proxies, shafts, particles and wind audio.
+- [ ] Final visual pass with a human client to confirm the silhouettes read at distance.
 
 ### 3. Storm organization
 
@@ -79,8 +93,10 @@ Required:
       bounded 100-tick runtime loop.
 - [x] Eight-storm pure-core performance coverage remains in `AtmosphericRuntimePerformanceTest`.
 - [x] Client-world game test syncs the production atmosphere, spawns a production storm at the player, and checks
-      fronts, cold pools and local intensity.
-- [ ] Manual visual pass for front approach, wind shift, line organization, lightning, hail, and fog.
+      fronts, cold pools, local intensity, cloud-proxy geometry, distant-shaft visibility and wind samples.
+- [x] `CloudProxyGeometryTest` covers mode silhouettes, anvil growth, box caps and invalid input.
+- [x] `PrecipitationShaftGeometryTest` covers visibility, width, distance fade and cloud base.
+- [ ] Manual visual pass for front approach, wind shift, cloud silhouettes, shafts, lightning, hail, and fog.
 
 ## Manual test recipe
 
@@ -90,14 +106,14 @@ Required:
 /fw weather spawn SQUALL_LINE
 ```
 
-Watch for the boundary line and gust-front rings, wind-slanted precipitation, the cloud deck and fog, hail in the
-strong core, and a lightning flash/thunder. Use `/fw weather clear` when done. The automatic spawner also produces
-environment-selected modes without commands.
+Watch for the box-cloud body and anvil/line silhouette, the distant precipitation shaft, the boundary/gust-front
+bands, wind-slanted precipitation, fog, hail in the strong core, and a lightning flash/bolt/thunder. Use
+`/fw weather clear` when done. The automatic spawner also produces environment-selected modes without commands.
 
 ## Current status
 
-The code and automated gates are implemented on `feature-M3-atmosphere-you-can-see`. The manual visual gate still
-needs a client run; that is the only unchecked item.
+The code and automated gates are implemented on `feature-M3.5-weather-readability`. The manual visual gate still
+needs a client run; that is the only unchecked item. The box clouds are intentionally temporary art.
 
 ## Deferred
 

@@ -61,8 +61,8 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | G3 | todo | Rain-cooled stabilization (S7) | — | Deferred. |
 | H1 | todo | Reflectivity-derived hook/BWER/bow (S2, S3) | — | No radar yet. |
 | H2 | todo | Velocity/rotation view (S2) | — | Deferred. |
-| H3 | simplified | State-driven clouds (S14) | `WeatherRenderer.renderCloudDeck` | A simple dark cloud deck follows storm intensity; no volumetric cloud model. |
-| H4 | todo | Particle budget (DESIGN) | — | Deferred. |
+| H3 | simplified | State-driven clouds (S14) | `WeatherRenderer.renderCloudProxies`, `CloudProxyGeometry` | Capped translucent box clouds provide a readable storm silhouette and mode shape; no volumetric or textured cloud model. |
+| H4 | simplified | Particle budget (DESIGN) | `WeatherRenderer`, `ClientWindAudio` | Cloud boxes are capped at six per storm, shafts at one per storm, wind particles at 32; no detailed particle budget test yet. |
 | I1 | done | Tick budget and storm cap (DESIGN) | `SimulationConfig.maxStorms` | Cap exists; budget measured in unit perf test only. |
 | I2 | simplified | Spatial resolution: per chunk vs per storm | `Storm`, `WeatherField` | Storm objects with analytic falloff; no chunk grid. |
 | I3 | done | Deterministic seeding (DESIGN) | `SeededRandom`, `WeatherSimulation` | SplitMix64 seed + storm id. |
@@ -72,7 +72,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | I7 | todo | 1.7.10 / Forge limits | — | No adapter yet. |
 | J1 | done | Every rule cites a source | `docs/meteorology/*.md` | Prototype scope only. |
 | J2 | simplified | Golden numeric tests | `docs/meteorology/merging.md` | No MetPy/CAPE tests yet. |
-| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `StormMoistureFeedbackTest`, `StormSevereWeatherTest`, `MessageWeatherSyncTest`, `ClientWeatherStateTest`, `ServerRuntimeGameTests` | Headless multi-field, multi-hour, boundary, severe-weather sync, storm-moisture and synoptic snapshot scenarios exist. |
+| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `StormMoistureFeedbackTest`, `StormSevereWeatherTest`, `MessageWeatherSyncTest`, `ClientWeatherStateTest`, `CloudProxyGeometryTest`, `PrecipitationShaftGeometryTest`, `ServerRuntimeGameTests` | Headless multi-field, multi-hour, boundary, severe-weather sync, cloud/shaft geometry, storm-moisture and synoptic snapshot scenarios exist. |
 | J4 | todo | Final review of simplified/skipped items | — | Prototype 1 review still open. |
 
 ## Assumptions

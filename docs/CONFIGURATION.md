@@ -7,8 +7,8 @@ There are currently **two layers of configuration**:
 
 1. **Forge config** in `Config.java` — real user-facing settings written to `config/fuzziweatherplus.cfg`. This now
    includes the simulation categories (`weather.frequency`, `weather.lifecycle`, `weather.size`,
-   `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, and
-   `weather.profile.single_cell`).
+   `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`,
+   `weather.visuals`, and `weather.profile.single_cell`).
 2. **SimulationConfig builder** — the typed object those values map into, also used directly by the headless tests
    and trace lab. The defaults are the same as the Forge defaults.
 3. **ClimateTuning** — the pure-core advanced schema for model coefficients that are not ready for a player-facing
@@ -33,7 +33,7 @@ Source files:
 
 ## 1. Live Forge config knobs
 
-These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe` and `weather.profile.single_cell` sections.
+These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, `weather.visuals` and `weather.profile.single_cell` sections.
 
 | Config name | Default | What it actually does | Safe range / notes |
 |---|---:|---|---|
@@ -50,6 +50,10 @@ These are in the `weather` / `debug` categories today, including the nested `wea
 | `Show Storm Outlines` | `false` | Draws a teal ring around every synced production storm. | Boolean; diagnostic only. |
 | `Enable Lightning` | `true` | Server-authoritative lightning flashes and thunder. Lightning is presentation/truth only; it does not start fires or create vanilla lightning damage by default. | Boolean. |
 | `Enable Hail` | `true` | Renders cosmetic hail inside strong updraft cores. Hail does not damage blocks or entities by default. | Boolean. |
+| `Enable Cloud Proxies` | `true` | Draws temporary translucent box-cloud bodies over storms. | Boolean; readability placeholder. |
+| `Enable Distant Precipitation Shafts` | `true` | Draws visible rain/snow/hail shafts beneath cloud bases. | Boolean. |
+| `Enable Wind Particles` | `true` | Draws small wind-driven debris particles near the player. | Boolean. |
+| `Enable Wind Audio` | `true` | Plays a continuous low-volume generated wind loop only while an active storm is near the player. | Boolean; local generated asset. |
 
 ### What is still code-only
 
@@ -131,6 +135,19 @@ falls back to `SINGLE_CELL`. Rotation, hook echoes and mesocyclone visuals remai
 | `Moisture Relaxation Seconds` (`moistureRelaxationSeconds`) | `600` | simulated seconds | Time scale for moisture source/sink changes. Larger = slower wetting/drying. | 60–3600. |
 | `Moisture Consumption Factor` (`moistureConsumptionFactor`) | `0.8` | multiplier | How strongly storm intensity consumes moisture. Higher = faster drying/weakening. | 0–10. |
 | `Merge Contact Fraction` (`mergeContactFraction`) | `0.5` | multiplier | Merge when centre distance < fraction × (r₁ + r₂). Higher = more merging. | 0.05–1.0. |
+
+### M3.5 visual readability
+
+The `weather.visuals` category controls the temporary readability layer:
+
+| Knob | Default | What it does |
+|---|---:|---|
+| `Enable Cloud Proxies` | `true` | Six-box maximum translucent cloud silhouette per storm. |
+| `Enable Distant Precipitation Shafts` | `true` | One visible precipitation shaft per storm. |
+| `Enable Wind Particles` | `true` | Small near-player wind debris quads. |
+| `Enable Wind Audio` | `true` | Continuous low-volume wind loop while a storm is within 600 blocks. |
+
+These are presentation toggles only. They do not change server weather truth or the moisture field.
 
 ### Time-scale warning
 

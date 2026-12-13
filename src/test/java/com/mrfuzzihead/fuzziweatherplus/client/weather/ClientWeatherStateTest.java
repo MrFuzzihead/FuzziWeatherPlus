@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
@@ -68,6 +69,54 @@ public class ClientWeatherStateTest {
             .storms()
             .get(0);
         assertTrue(Math.abs(end.x - 100.0D) < 1.0E-6D);
+        ClientWeatherState.clear();
+    }
+
+    @Test
+    public void interpolationPreservesModeAndSquallOrientation() {
+        ClientWeatherState.clear();
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                0,
+                0.55F,
+                Collections.singletonList(
+                    new SyncedStorm(
+                        1L,
+                        0.0D,
+                        0.0D,
+                        300.0D,
+                        0.8F,
+                        PrecipitationType.RAIN,
+                        StormMode.SQUALL_LINE,
+                        0.4F,
+                        2.6F,
+                        1.2F))));
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                0,
+                0.55F,
+                Collections.singletonList(
+                    new SyncedStorm(
+                        1L,
+                        100.0D,
+                        0.0D,
+                        300.0D,
+                        0.8F,
+                        PrecipitationType.RAIN,
+                        StormMode.SQUALL_LINE,
+                        0.4F,
+                        2.6F,
+                        1.8F))));
+
+        for (int i = 0; i < 5; i++) ClientWeatherState.tick();
+        SyncedStorm mid = ClientWeatherState.field()
+            .storms()
+            .get(0);
+        assertTrue(mid.mode == StormMode.SQUALL_LINE);
+        assertTrue(mid.elongation > 2.0F);
+        assertTrue(mid.orientation > 1.2F && mid.orientation < 1.8F);
         ClientWeatherState.clear();
     }
 

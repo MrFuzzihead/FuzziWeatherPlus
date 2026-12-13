@@ -120,8 +120,10 @@ public final class ServerWeatherRuntime {
 
     /** Test/manual entry point: run one server tick with explicit observer positions. */
     public void tick(List<WeatherObserver> observers) {
-        observerBuffer.clear();
-        if (observers != null) observerBuffer.addAll(observers);
+        if (observers != observerBuffer) {
+            observerBuffer.clear();
+            if (observers != null) observerBuffer.addAll(observers);
+        }
         long tickStart = System.nanoTime();
         atmosphere.advance(
             simulation.config()
@@ -385,10 +387,15 @@ public final class ServerWeatherRuntime {
                 .append(Math.round(storm.intensity() * 100.0D) / 100.0D)
                 .append(" hail=")
                 .append(Math.round(storm.hailIntensity() * 100.0D) / 100.0D)
-                .append(" ")
+                .append(" type=")
                 .append(storm.precipitationType())
-                .append(" ")
-                .append(storm.stage());
+                .append(" stage=")
+                .append(storm.stage())
+                .append(" age=")
+                .append(Math.round(storm.ageSeconds()))
+                .append("/")
+                .append(Math.round(storm.lifetimeSeconds()))
+                .append("s");
         }
         return builder.toString();
     }

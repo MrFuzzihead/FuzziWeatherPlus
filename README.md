@@ -21,12 +21,25 @@ The full analysis, architecture, feature design, compatibility strategy, and roa
 
 ## Status
 
-M1 beta plus the M2/M3 playable-weather slice: the server drives one deterministic atmospheric runtime with air
+M1 beta plus the M2/M3/M3.5 playable-weather slice: the server drives one deterministic atmospheric runtime with air
 masses, fronts, pressure, moisture, layered wind, cold pools and storms. The client receives bounded storm and
-atmosphere snapshots and renders localized rain/snow, wind-slanted precipitation, fronts, gust fronts, cloud/fog cues,
-hail and lightning. The runtime is persistent and configurable, with a headless unit/game test suite. Supercell
-rotation, tornadoes and full 3D microphysics remain future work; see `docs/M3_ATMOSPHERE_YOU_CAN_SEE.md` and the
-roadmap in `docs/PLAN.md`.
+atmosphere snapshots and renders localized rain/snow, wind-slanted precipitation, fronts, gust fronts, fog, hail,
+lightning, placeholder box-cloud storm bodies and distant precipitation shafts. The runtime is persistent and
+configurable, with a headless unit/game test suite. The box clouds are a readability placeholder, not final art;
+supercell rotation, tornadoes and full 3D microphysics remain future work. See
+`docs/M3_ATMOSPHERE_YOU_CAN_SEE.md` and the roadmap in `docs/PLAN.md`.
+
+## Weather visual language (M3.5 placeholder)
+
+- **Translucent gray boxes above a storm:** the temporary cloud body. A tall stack is a cell; a wider cluster is
+  multicell; a low row is a squall line; a wide thin slab is an anvil.
+- **Blue-gray vertical shaft:** rain. **White shaft:** snow. **Pale blue shaft:** hail.
+- **Blue or orange ground/leading-edge band:** cold or warm front. **Light-blue ring/band:** cold-pool gust front.
+- **White flash/bolt and thunder:** lightning. Small moving tan flecks: wind-driven debris.
+- **Haze and darker sky:** local fog/cloud shading.
+
+These are readability placeholders, not final art. The final cloud renderer will keep the same server state but use
+textured billboards or meshes.
 
 ## Design in one paragraph
 

@@ -12,7 +12,10 @@ import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.CloudProxyGeometry;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationShaftGeometry;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -55,6 +58,7 @@ public final class ClientWorldGameTests {
     private static int dryTicks;
     private static boolean checksRun;
     private static boolean productionPhase;
+    private static boolean debugClearChecked;
     private static int productionTicks;
     private static int[] totals;
 
@@ -123,7 +127,10 @@ public final class ClientWorldGameTests {
 
         if (++dryTicks < DRY_TIMEOUT_TICKS && ClientDebugWeather.isActive(mc.theWorld)) return null;
 
-        check("debug blob cleared on the client after stop", !ClientDebugWeather.isActive(mc.theWorld), totals);
+        if (!debugClearChecked) {
+            debugClearChecked = true;
+            check("debug blob cleared on the client after stop", !ClientDebugWeather.isActive(mc.theWorld), totals);
+        }
 
         if (!productionPhase) {
             productionPhase = true;
@@ -152,6 +159,12 @@ public final class ClientWorldGameTests {
         }
 
         check("production storm synced to the client", true, totals);
+        boolean squall = false;
+        for (SyncedStorm storm : ClientWeatherState.field()
+            .storms()) {
+            squall |= storm.mode == StormMode.SQUALL_LINE && storm.elongation > 1.0F;
+        }
+        check("production squall-line mode survives client interpolation", squall, totals);
         check(
             "production field is precipitating at the player",
             ClientWeatherState.intensityAt(mc.theWorld, mc.thePlayer.posX, mc.thePlayer.posZ) > 0.05F,
@@ -160,6 +173,18 @@ public final class ClientWorldGameTests {
             "production atmosphere exposes synced cold pools",
             !ClientWeatherState.atmosphere().coldPools.isEmpty(),
             totals);
+        boolean cloudProxy = false;
+        boolean distantShaft = false;
+        for (SyncedStorm storm : ClientWeatherState.field()
+            .storms()) {
+            int ground = mc.theWorld.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z));
+            cloudProxy |= !CloudProxyGeometry.boxesFor(storm, ground)
+                .isEmpty();
+            distantShaft |= PrecipitationShaftGeometry.isVisible(storm, mc.thePlayer.posX, mc.thePlayer.posZ);
+        }
+        check("production cloud proxies have readable geometry", cloudProxy, totals);
+        check("production distant precipitation shaft is visible", distantShaft, totals);
+        check("production atmosphere exposes wind samples", !ClientWeatherState.atmosphere().winds.isEmpty(), totals);
         ServerDriver.requestClear = true;
         return totals;
     }
@@ -217,7 +242,7 @@ public final class ClientWorldGameTests {
                 ServerWeatherRuntime runtime = WeatherRuntimeManager.ensureRuntime(world);
                 if (runtime != null) {
                     EntityPlayer player = world.playerEntities.get(0);
-                    runtime.spawnTestStorm(StormMode.SINGLE_CELL, player.posX, player.posZ);
+                    runtime.spawnTestStorm(StormMode.SQUALL_LINE, player.posX, player.posZ);
                     productionStarted = true;
                     requestProduction = false;
                 }
