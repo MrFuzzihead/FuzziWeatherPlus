@@ -29,6 +29,18 @@ configurable, with a headless unit/game test suite. The box clouds are a readabi
 supercell rotation, tornadoes and full 3D microphysics remain future work. See
 `docs/M3_ATMOSPHERE_YOU_CAN_SEE.md` and the roadmap in `docs/PLAN.md`.
 
+## Weather visual language (M3.5 placeholder)
+
+- **Translucent gray boxes above a storm:** the temporary cloud body. A tall stack is a cell; a wider cluster is
+  multicell; a low row is a squall line; a wide thin slab is an anvil.
+- **Blue-gray vertical shaft:** rain. **White shaft:** snow. **Pale blue shaft:** hail.
+- **Blue or orange ground/leading-edge band:** cold or warm front. **Light-blue ring/band:** cold-pool gust front.
+- **White flash/bolt and thunder:** lightning. Small moving tan flecks: wind-driven debris.
+- **Haze and darker sky:** local fog/cloud shading.
+
+These are readability placeholders, not final art. The final cloud renderer will keep the same server state but use
+textured billboards or meshes.
+
 ## Design in one paragraph
 
 Seasons drive a climate model; the climate drives deterministic, localized weather systems; the weather and climate

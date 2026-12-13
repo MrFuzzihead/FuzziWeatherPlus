@@ -7,7 +7,7 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 public final class PrecipitationShaftGeometry {
 
     public static final double MAX_VISIBLE_DISTANCE = 700.0D;
-    public static final double MIN_INTENSITY = 0.10D;
+    public static final double MIN_INTENSITY = 0.05D;
     public static final double CLOUD_BASE_OFFSET = 72.0D;
     public static final double MIN_CLOUD_BASE_Y = 80.0D;
 

@@ -102,7 +102,17 @@ public final class ClientWeatherState {
             if (!CURRENT.containsKey(target.id)) {
                 CURRENT.put(
                     target.id,
-                    new SyncedStorm(target.id, target.x, target.z, target.radius, 0.0F, target.precipitationType));
+                    new SyncedStorm(
+                        target.id,
+                        target.x,
+                        target.z,
+                        target.radius,
+                        0.0F,
+                        target.precipitationType,
+                        target.mode,
+                        target.hail,
+                        target.elongation,
+                        target.orientation));
             }
         }
         TARGET.clear();
@@ -122,7 +132,17 @@ public final class ClientWeatherState {
         for (SyncedStorm target : TARGET.values()) {
             SyncedStorm old = CURRENT.get(target.id);
             if (old == null) {
-                old = new SyncedStorm(target.id, target.x, target.z, target.radius, 0.0F, target.precipitationType);
+                old = new SyncedStorm(
+                    target.id,
+                    target.x,
+                    target.z,
+                    target.radius,
+                    0.0F,
+                    target.precipitationType,
+                    target.mode,
+                    target.hail,
+                    target.elongation,
+                    target.orientation);
             }
             next.put(target.id, lerp(old, target, alpha));
         }
@@ -244,12 +264,22 @@ public final class ClientWeatherState {
 
     private static SyncedStorm lerp(SyncedStorm from, SyncedStorm to, double alpha) {
         double t = Math.max(0.0D, Math.min(1.0D, alpha));
+        float orientation = (float) interpolateAngle(from.orientation, to.orientation, t);
         return new SyncedStorm(
             to.id,
             from.x + (to.x - from.x) * t,
             from.z + (to.z - from.z) * t,
             from.radius + (to.radius - from.radius) * t,
             (float) (from.intensity + (to.intensity - from.intensity) * t),
-            to.precipitationType);
+            to.precipitationType,
+            to.mode,
+            (float) (from.hail + (to.hail - from.hail) * t),
+            (float) (from.elongation + (to.elongation - from.elongation) * t),
+            orientation);
+    }
+
+    private static double interpolateAngle(float from, float to, double t) {
+        double delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+        return from + delta * t;
     }
 }

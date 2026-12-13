@@ -155,6 +155,12 @@ public final class ClientWorldGameTests {
         }
 
         check("production storm synced to the client", true, totals);
+        boolean squall = false;
+        for (SyncedStorm storm : ClientWeatherState.field()
+            .storms()) {
+            squall |= storm.mode == StormMode.SQUALL_LINE && storm.elongation > 1.0F;
+        }
+        check("production squall-line mode survives client interpolation", squall, totals);
         check(
             "production field is precipitating at the player",
             ClientWeatherState.intensityAt(mc.theWorld, mc.thePlayer.posX, mc.thePlayer.posZ) > 0.05F,
@@ -232,7 +238,7 @@ public final class ClientWorldGameTests {
                 ServerWeatherRuntime runtime = WeatherRuntimeManager.ensureRuntime(world);
                 if (runtime != null) {
                     EntityPlayer player = world.playerEntities.get(0);
-                    runtime.spawnTestStorm(StormMode.SINGLE_CELL, player.posX, player.posZ);
+                    runtime.spawnTestStorm(StormMode.SQUALL_LINE, player.posX, player.posZ);
                     productionStarted = true;
                     requestProduction = false;
                 }

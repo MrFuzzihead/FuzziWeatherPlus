@@ -1,10 +1,14 @@
 package com.mrfuzzihead.fuzziweatherplus.client.weather;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.ISound;
+import net.minecraft.client.audio.MovingSound;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.ResourceLocation;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -12,49 +16,90 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * Placeholder weather ambience. Vanilla has no dedicated wind loop in 1.7.10, so a low-volume rain ambience is used at
- * a wind-dependent cadence until the final sound pass. This is deliberately simple and disableable.
+ * Placeholder looping wind/weather ambience. It intentionally uses a vanilla rain loop because 1.7.10 has no suitable
+ * wind loop asset yet; the sound only starts when an active storm is near the player and stops when it leaves. This
+ * avoids the short, random clips from the first placeholder implementation.
  */
 @SideOnly(Side.CLIENT)
 public final class ClientWindAudio {
 
     public static final ClientWindAudio INSTANCE = new ClientWindAudio();
-    private static final int MIN_SPEED_MPS = 4;
-    private static final int SOUND_INTERVAL_TICKS = 60;
+    private static final double STORM_AUDIO_RADIUS = 600.0D;
 
-    private int ticks;
+    private WindLoopSound activeSound;
 
     private ClientWindAudio() {}
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !Config.enableWindAudio) return;
+        if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc == null || mc.theWorld == null || mc.thePlayer == null) return;
-        if (!ClientWeatherState.isActive(mc.theWorld) && !ClientWeatherState.hasAtmosphere()) return;
-
-        if (++ticks < SOUND_INTERVAL_TICKS) return;
-        ticks = 0;
-        SyncedAtmosphere.Wind wind = ClientWeatherState.nearestWind(mc.thePlayer.posX, mc.thePlayer.posZ);
-        if (wind == null) return;
-        double speed = Math.hypot(wind.windXMps, wind.windZMps);
-        if (speed < MIN_SPEED_MPS) return;
-        float volume = (float) Math.min(0.30D, 0.06D + speed * 0.012D);
-        playAtPlayer(mc.thePlayer, volume, speed);
+        if (mc == null || mc.theWorld == null || mc.thePlayer == null) {
+            stop();
+            return;
+        }
+        if (!Config.enableWindAudio || !hasAudibleStorm(mc.thePlayer)) {
+            stop();
+            return;
+        }
+        if (activeSound == null || activeSound.isDonePlaying()) {
+            activeSound = new WindLoopSound();
+            mc.getSoundHandler()
+                .playSound(activeSound);
+        }
     }
 
-    private static void playAtPlayer(EntityPlayer player, float volume, double speed) {
-        try {
-            player.worldObj.playSound(
-                player.posX,
-                player.posY,
-                player.posZ,
-                "ambient.weather.rain",
-                volume,
-                (float) (0.55D + Math.min(0.25D, speed * 0.01D)),
-                false);
-        } catch (Throwable ignored) {
-            // Headless or audio-less clients must not fail a render/tick path.
+    private boolean hasAudibleStorm(EntityPlayer player) {
+        if (!ClientWeatherState.isActive(player.worldObj)) return false;
+        SyncedAtmosphere.Wind wind = ClientWeatherState.nearestWind(player.posX, player.posZ);
+        if (wind == null || Math.hypot(wind.windXMps, wind.windZMps) < 4.0D) return false;
+        for (SyncedStorm storm : ClientWeatherState.field()
+            .storms()) {
+            double dx = storm.x - player.posX;
+            double dz = storm.z - player.posZ;
+            if (dx * dx + dz * dz <= STORM_AUDIO_RADIUS * STORM_AUDIO_RADIUS) return true;
+        }
+        return false;
+    }
+
+    private void stop() {
+        if (activeSound != null) activeSound.stopNow();
+        activeSound = null;
+    }
+
+    /** Continuous low-volume placeholder loop; position and volume follow the player and synced wind. */
+    private static final class WindLoopSound extends MovingSound {
+
+        private void stopNow() {
+            this.donePlaying = true;
+        }
+
+        private WindLoopSound() {
+            super(new ResourceLocation("ambient.weather.rain"));
+            this.repeat = true;
+            this.volume = 0.0F;
+            this.field_147663_c = 0.65F;
+            this.field_147666_i = ISound.AttenuationType.NONE;
+        }
+
+        @Override
+        public void update() {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc == null || mc.thePlayer == null || mc.theWorld == null || !Config.enableWindAudio) {
+                this.donePlaying = true;
+                return;
+            }
+            EntityPlayer player = mc.thePlayer;
+            SyncedAtmosphere.Wind wind = ClientWeatherState.nearestWind(player.posX, player.posZ);
+            double speed = wind == null ? 0.0D : Math.hypot(wind.windXMps, wind.windZMps);
+            if (speed < 4.0D || !ClientWeatherState.isActive(player.worldObj)) {
+                this.donePlaying = true;
+                return;
+            }
+            this.xPosF = (float) player.posX;
+            this.yPosF = (float) player.posY;
+            this.zPosF = (float) player.posZ;
+            this.volume = (float) Math.min(0.12D, 0.03D + speed * 0.006D);
         }
     }
 }

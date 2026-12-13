@@ -53,7 +53,7 @@ Required:
 - [x] Distant rain, snow and hail shafts render beneath cloud bases and are visible from outside the local rain area.
 - [x] Fronts and strong cold pools expose low translucent leading-edge bands in addition to diagnostic ground lines.
 - [x] Recent lightning strikes render a visible bolt/cloud flash with the existing screen flash and thunder.
-- [x] Local wind samples drive wind particles, rain slant and placeholder wind audio.
+- [x] Local wind samples drive wind particles, rain slant and a continuous placeholder audio loop only while a storm is near.
 - [x] Cloud proxy count is capped at six boxes per storm; shafts are capped to one per storm.
 - [x] `weather.visuals` config toggles control cloud proxies, shafts, particles and wind audio.
 - [ ] Final visual pass with a human client to confirm the silhouettes read at distance.

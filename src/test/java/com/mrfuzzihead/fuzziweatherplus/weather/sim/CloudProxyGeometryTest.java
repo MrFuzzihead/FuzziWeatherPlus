@@ -153,7 +153,8 @@ public class CloudProxyGeometryTest {
     }
 
     private static SyncedStorm storm(StormMode mode, float intensity) {
-        return new SyncedStorm(1L, 0.0D, 0.0D, 60.0D, intensity, PrecipitationType.RAIN, mode, 0.0F, 1.0F, 0.0F);
+        float elongation = mode == StormMode.SQUALL_LINE ? 2.6F : 1.0F;
+        return new SyncedStorm(1L, 0.0D, 0.0D, 60.0D, intensity, PrecipitationType.RAIN, mode, 0.0F, elongation, 0.0F);
     }
 
     private static SyncedStorm syncedStorm(double radius, float intensity) {

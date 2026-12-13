@@ -21,7 +21,7 @@ public class PrecipitationShaftGeometryTest {
 
     @Test
     public void weakOrDistantStormsDoNotProduceAShaft() {
-        SyncedStorm weak = new SyncedStorm(1L, 0.0D, 0.0D, 300.0D, 0.05F);
+        SyncedStorm weak = new SyncedStorm(1L, 0.0D, 0.0D, 300.0D, 0.02F);
         SyncedStorm distant = new SyncedStorm(2L, 900.0D, 0.0D, 300.0D, 0.8F);
 
         assertFalse(PrecipitationShaftGeometry.isVisible(weak, 0.0D, 0.0D));

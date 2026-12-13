@@ -155,7 +155,7 @@ public final class CloudProxyGeometry {
 
     private static void addSquallLine(List<Box> boxes, SyncedStorm storm, double base, double top, double radius,
         double intensity, double elongation, double orientation) {
-        double lineLength = clamp(radius * 3.0D * Math.min(elongation, 1.8D), 96.0D, 640.0D);
+        double lineLength = clamp(radius * Math.min(elongation, 2.6D), 96.0D, 640.0D);
         double spacing = lineLength / 4.0D;
         double segmentWidth = Math.max(28.0D, spacing * 1.2D);
         double cellHeight = 12.0D + 10.0D * intensity;
