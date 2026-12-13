@@ -2,6 +2,8 @@ package com.mrfuzzihead.fuzziweatherplus.gametest;
 
 import java.util.Arrays;
 
+import net.minecraft.block.Block;
+import net.minecraft.item.Item;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
@@ -23,6 +25,12 @@ public final class ServerRuntimeGameTests {
 
     public static int[] run(WorldServer world) {
         int[] totals = new int[] { 0, 0 };
+        check(
+            "barometer item is registered",
+            Item.getItemFromBlock(Block.getBlockFromName("fuzziweatherplus:barometer")) == null
+                && net.minecraft.item.Item.itemRegistry.getObject("fuzziweatherplus:barometer") != null,
+            totals);
+        check("siren block is registered", Block.getBlockFromName("fuzziweatherplus:siren") != null, totals);
         ServerWeatherRuntime runtime = new ServerWeatherRuntime(world);
         check(
             "server runtime seeds derived fronts from its synoptic air masses",

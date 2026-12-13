@@ -55,10 +55,23 @@ we have data from this probe.
 
 ```text
 /fw status
+/fw climate
+/fw forecast [minutes]
+/fw track [id]
+/fw diagnostics
+/fw environment
+/fw events [count]
+/fw dump [text|csv|json]
+/fw snapshot save|load|diff <name>
+/fw weather status|spawn [MODE]|clear
 /fw debug rain start <radius> <intensity> [global] [thunder]
 /fw debug rain stop
 /fw debug rain status
 ```
+
+M4.1 read-only awareness commands (`forecast`, `track`, `diagnostics`, `environment`) are available at permission level
+0; mutation/debug/snapshot commands require operator permission. `dump` renders the pure `WeatherReport` formatter in
+text, CSV or JSON. Forecasts intentionally return `OUTLOOK`/`UNKNOWN` for paused or offscreen storms.
 
 - `radius`: horizontal radius in blocks.
 - `intensity`: `0.0`–`1.0`; the global strength ramps toward it at `0.01`/tick.

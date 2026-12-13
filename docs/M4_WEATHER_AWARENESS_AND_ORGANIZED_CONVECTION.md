@@ -26,10 +26,11 @@ Player-facing:
 - craftable barometer item with an optional pinned compass-strip HUD;
 - bearing, range, ETA, type, mode/stage and hazard level;
 - throttled storm-approaching and all-clear messages;
-- optional siren;
+- craftable siren block with local warning/all-clear and throttling;
 - permission-0 `/fw forecast` and coarse `/fw track`;
 - HUD auto-hides when no storm is in range;
-- no exact-position cheating by default; range-limited and configurable.
+- no exact-position cheating by default; range-limited and configurable;
+- a documented 12-system concurrent weather target with longer interest retention.
 
 Debugger-facing:
 
@@ -37,7 +38,7 @@ Debugger-facing:
 - snapshot `save|load|diff`;
 - `WeatherScenario` + `WeatherScenarioRunner` + text/CSV/JSON `WeatherReport`;
 - fixed-seed golden reports across all storm modes and stages;
-- Gradle `weatherReport` CI artifact;
+- text/CSV/JSON reports through `/fw dump` and pure scenario tests;
 - client/server overlay parity checks.
 
 ### Data and protocol
@@ -57,7 +58,8 @@ Debugger-facing:
 - Paused storms never produce fabricated ETAs.
 - `/fw forecast` and coarse `/fw track` work at permission level 0.
 - `./gradlew weatherReport` is deterministic for a fixed seed and writes JSON/CSV/text.
-- Scenario coverage includes all four current modes and all three lifecycle stages.
+- Scenario coverage includes all four current modes and all three lifecycle stages across cold/high,
+  temperate and warm/humid regimes.
 - Existing M1/M2/M3 tests remain green.
 
 ## M4.2 — Organized Convection

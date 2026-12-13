@@ -159,6 +159,16 @@ public class ClientWeatherStateTest {
     }
 
     @Test
+    public void barometerToggleIsClientLocalAndClearsWithTheField() {
+        ClientWeatherState.clear();
+        assertFalse(ClientWeatherState.isBarometerPinned());
+        ClientWeatherState.toggleBarometer();
+        assertTrue(ClientWeatherState.isBarometerPinned());
+        ClientWeatherState.clear();
+        assertFalse(ClientWeatherState.isBarometerPinned());
+    }
+
+    @Test
     public void atmosphereAndLightningSyncIntoTheClient() {
         ClientWeatherState.clear();
         SyncedAtmosphere atmosphere = new SyncedAtmosphere(

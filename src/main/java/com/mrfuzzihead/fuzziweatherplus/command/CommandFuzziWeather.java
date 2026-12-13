@@ -14,10 +14,19 @@ import net.minecraft.world.WorldServer;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
+import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrack;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReport;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReportFactory;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReportFormatter;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 
@@ -38,22 +47,42 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | /fw climate | /fw weather status|spawn [SINGLE_CELL|MULTICELL|SQUALL_LINE|SUPERCELL]|clear | /fw debug rain start|stop|status ...";
+        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|spawn [MODE]|clear | debug rain ...";
     }
 
     @Override
     public int getRequiredPermissionLevel() {
-        return 2;
+        return 0;
     }
 
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
-        if (args.length == 1) return getListOfStringsMatchingLastWord(args, "status", "climate", "weather", "debug");
+        if (args.length == 1) return getListOfStringsMatchingLastWord(
+            args,
+            "status",
+            "climate",
+            "forecast",
+            "track",
+            "diagnostics",
+            "environment",
+            "events",
+            "dump",
+            "snapshot",
+            "weather",
+            "debug");
+        if (args.length == 2 && "dump".equalsIgnoreCase(args[0])) {
+            return getListOfStringsMatchingLastWord(args, "text", "csv", "json");
+        }
+        if (args.length == 2 && "snapshot".equalsIgnoreCase(args[0])) {
+            return getListOfStringsMatchingLastWord(args, "save", "load", "diff");
+        }
         if (args.length == 2) {
             if ("weather".equalsIgnoreCase(args[0])) {
-                return getListOfStringsMatchingLastWord(args, "status", "spawn", "clear");
+                return getListOfStringsMatchingLastWord(args, "status", "spawn", "clear", "track");
             }
-            return getListOfStringsMatchingLastWord(args, "rain");
+            if ("debug".equalsIgnoreCase(args[0])) {
+                return getListOfStringsMatchingLastWord(args, "rain");
+            }
         }
         if (args.length == 3 && "weather".equalsIgnoreCase(args[0]) && "spawn".equalsIgnoreCase(args[1])) {
             return getListOfStringsMatchingLastWord(args, "SINGLE_CELL", "MULTICELL", "SQUALL_LINE", "SUPERCELL");
@@ -82,6 +111,41 @@ public class CommandFuzziWeather extends CommandBase {
             return;
         }
 
+        if (args.length >= 1 && "forecast".equalsIgnoreCase(args[0])) {
+            processForecast(sender, world, args);
+            return;
+        }
+
+        if (args.length >= 1 && "track".equalsIgnoreCase(args[0])) {
+            processTrack(sender, world, args);
+            return;
+        }
+
+        if (args.length >= 1 && "diagnostics".equalsIgnoreCase(args[0])) {
+            processDiagnostics(sender, world);
+            return;
+        }
+
+        if (args.length >= 1 && "environment".equalsIgnoreCase(args[0])) {
+            processEnvironment(sender, world);
+            return;
+        }
+
+        if (args.length >= 1 && "events".equalsIgnoreCase(args[0])) {
+            processEvents(sender, world, args);
+            return;
+        }
+
+        if (args.length >= 1 && "dump".equalsIgnoreCase(args[0])) {
+            processDump(sender, world, args);
+            return;
+        }
+
+        if (args.length >= 1 && "snapshot".equalsIgnoreCase(args[0])) {
+            processSnapshot(sender, world, args);
+            return;
+        }
+
         if (args.length >= 1 && "climate".equalsIgnoreCase(args[0])) {
             processClimate(sender, world);
             return;
@@ -96,7 +160,197 @@ public class CommandFuzziWeather extends CommandBase {
             throw new CommandException(getCommandUsage(sender));
         }
 
+        requireOp(sender);
         processDebugRain(sender, world, args);
+    }
+
+    private static void requireOp(ICommandSender sender) {
+        if (!sender.canCommandSenderUseCommand(2, "fw")) {
+            throw new CommandException("This /fw action requires operator permission.");
+        }
+    }
+
+    private static double[] position(ICommandSender sender) {
+        if (sender instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer) sender;
+            return new double[] { player.posX, player.posZ };
+        }
+        ChunkCoordinates coordinates = sender.getPlayerCoordinates();
+        return coordinates == null ? new double[] { 0.0D, 0.0D } : new double[] { coordinates.posX, coordinates.posZ };
+    }
+
+    private static double bearing(double fromX, double fromZ, double toX, double toZ) {
+        return (Math.toDegrees(Math.atan2(toX - fromX, fromZ - toZ)) + 360.0D) % 360.0D;
+    }
+
+    private static String stormSummary(Storm storm, double x, double z, double horizonSeconds) {
+        StormTrack track = StormTrackFactory.fromStorm(storm);
+        WeatherForecast forecast = ForecastEngine.forecast(track, x, z, 0.0D, horizonSeconds);
+        String eta = forecast.etaSeconds == WeatherForecast.UNKNOWN_ETA_SECONDS ? forecast.basis.name()
+            : Math.round(forecast.etaSeconds) + "s";
+        return String.format(
+            java.util.Locale.ROOT,
+            "#%d %s %s %s %s hazard=%s bearing %.0f° range %.0fm eta %s conf %.0f%% remaining %.0fs",
+            storm.id(),
+            storm.mode(),
+            storm.stage(),
+            storm.precipitationType(),
+            forecast.basis,
+            forecast.hazard,
+            forecast.bearingDegrees,
+            forecast.rangeBlocks,
+            eta,
+            forecast.confidence01 * 100.0F,
+            storm.remainingSeconds());
+    }
+
+    private void processForecast(ICommandSender sender, World world, String[] args) {
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        double[] p = position(sender);
+        double horizon = Config.forecastHorizonSeconds;
+        if (args.length >= 2) {
+            horizon = Math.max(60.0D, Math.min(7200.0D, parseDouble(args[1], "minutes") * 60.0D));
+        }
+        Storm nearest = runtime.nearestStorm(p[0], p[1], Config.awarenessRangeBlocks);
+        if (nearest == null) {
+            sender.addChatMessage(
+                new ChatComponentText(
+                    "Forecast: no active storm within " + Math.round(Config.awarenessRangeBlocks) + " blocks."));
+            return;
+        }
+        sender.addChatMessage(new ChatComponentText("Forecast (next " + Math.round(horizon / 60.0D) + "m):"));
+        sender.addChatMessage(new ChatComponentText(stormSummary(nearest, p[0], p[1], horizon)));
+    }
+
+    private void processTrack(ICommandSender sender, World world, String[] args) {
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        double[] p = position(sender);
+        if (args.length >= 2) {
+            long id;
+            try {
+                id = Long.parseLong(args[1]);
+            } catch (NumberFormatException e) {
+                throw new CommandException("Track id must be a number.");
+            }
+            Storm storm = runtime.stormById(id);
+            if (storm == null) throw new CommandException("No storm with id " + id + ".");
+            sender
+                .addChatMessage(new ChatComponentText(stormSummary(storm, p[0], p[1], Config.forecastHorizonSeconds)));
+            return;
+        }
+        Storm nearest = runtime.nearestStorm(p[0], p[1], Config.awarenessRangeBlocks);
+        if (nearest == null) {
+            sender.addChatMessage(
+                new ChatComponentText(
+                    "Track: no active storm within " + Math.round(Config.awarenessRangeBlocks) + " blocks."));
+            return;
+        }
+        sender.addChatMessage(new ChatComponentText(stormSummary(nearest, p[0], p[1], Config.forecastHorizonSeconds)));
+    }
+
+    private void processDiagnostics(ICommandSender sender, World world) {
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        double[] p = position(sender);
+        ConvectiveDiagnostics diagnostics = runtime.diagnosticsAt(p[0], p[1]);
+        sender.addChatMessage(
+            new ChatComponentText(
+                String.format(
+                    java.util.Locale.ROOT,
+                    "Diagnostics at %.0f,%.0f: CAPE %.0f J/kg, CIN %.0f J/kg, shear %.1f m/s, LCL %.0fm, BRN %.1f",
+                    p[0],
+                    p[1],
+                    diagnostics.capeJPerKg,
+                    diagnostics.cinJPerKg,
+                    diagnostics.bulkShearMps,
+                    diagnostics.lclHeightMeters,
+                    diagnostics.bulkRichardsonNumber)));
+    }
+
+    private void processEnvironment(ICommandSender sender, World world) {
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        double[] p = position(sender);
+        ClimateSample sample = runtime.climateAt(p[0], p[1]);
+        sender.addChatMessage(
+            new ChatComponentText(
+                String.format(
+                    java.util.Locale.ROOT,
+                    "Environment at %.0f,%.0f: temp %.1fC, humidity %.0f%%, pressure %.1f hPa, lift %.2f, wind %.1f,%.1f m/s",
+                    p[0],
+                    p[1],
+                    sample.temperatureCelsius,
+                    sample.relativeHumidity * 100.0D,
+                    sample.pressureHpa,
+                    sample.lift01,
+                    sample.windXMps,
+                    sample.windZMps)));
+    }
+
+    private void processEvents(ICommandSender sender, World world, String[] args) {
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        int limit = args.length >= 2 ? Math.max(1, Math.min(64, parseInt(args[1], "count"))) : 8;
+        java.util.List<SimulationEvent> events = runtime.events();
+        int start = Math.max(0, events.size() - limit);
+        sender.addChatMessage(new ChatComponentText("Events: " + (events.size() - start) + " shown."));
+        for (int i = start; i < events.size(); i++) {
+            SimulationEvent event = events.get(i);
+            sender.addChatMessage(
+                new ChatComponentText(
+                    String.format(
+                        java.util.Locale.ROOT,
+                        "  t=%.1fs %s storm=%d other=%d at %.0f,%.0f %s",
+                        event.timeSeconds,
+                        event.type,
+                        event.stormId,
+                        event.otherStormId,
+                        event.x,
+                        event.z,
+                        event.detail)));
+        }
+    }
+
+    private void processDump(ICommandSender sender, World world, String[] args) {
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        WeatherReport report = WeatherReportFactory.fromRuntime(runtime);
+        WeatherReportFormatter formatter = new WeatherReportFormatter();
+        String format = args.length >= 2 ? args[1].toLowerCase(java.util.Locale.ROOT) : "text";
+        String output;
+        if ("csv".equals(format)) {
+            output = formatter.toCsv(report);
+        } else if ("json".equals(format)) {
+            output = formatter.toJson(report);
+        } else {
+            output = formatter.toText(report);
+        }
+        for (String line : output.split("\n")) {
+            sender.addChatMessage(new ChatComponentText(line));
+        }
+    }
+
+    private void processSnapshot(ICommandSender sender, World world, String[] args) {
+        requireOp(sender);
+        if (args.length < 3) throw new CommandException("Usage: /fw snapshot save|load|diff <name>");
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        String action = args[1].toLowerCase(java.util.Locale.ROOT);
+        String name = args[2];
+        String result;
+        if ("save".equals(action)) {
+            result = runtime.saveSnapshot(name);
+        } else if ("load".equals(action)) {
+            result = runtime.loadSnapshot(name);
+        } else if ("diff".equals(action)) {
+            result = runtime.snapshotDiff(name);
+        } else {
+            throw new CommandException("Usage: /fw snapshot save|load|diff <name>");
+        }
+        sender.addChatMessage(new ChatComponentText(result));
+    }
+
+    private static int parseInt(String value, String label) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            throw new CommandException("Invalid " + label + ": " + value);
+        }
     }
 
     private void processClimate(ICommandSender sender, World world) {
@@ -159,7 +413,13 @@ public class CommandFuzziWeather extends CommandBase {
             return;
         }
 
+        if ("track".equalsIgnoreCase(action)) {
+            processWeatherTrack(sender, runtime, args);
+            return;
+        }
+
         if ("spawn".equalsIgnoreCase(action)) {
+            requireOp(sender);
             StormMode mode = StormMode.SINGLE_CELL;
             if (args.length >= 3) {
                 try {
@@ -208,6 +468,7 @@ public class CommandFuzziWeather extends CommandBase {
         }
 
         if ("clear".equalsIgnoreCase(action) || "stop".equalsIgnoreCase(action)) {
+            requireOp(sender);
             runtime.clearWeather();
             sender.addChatMessage(new ChatComponentText("Weather runtime cleared; global projection set dry."));
             sendWeatherStatus(sender, runtime);
@@ -215,6 +476,29 @@ public class CommandFuzziWeather extends CommandBase {
         }
 
         throw new CommandException(getCommandUsage(sender));
+    }
+
+    private void processWeatherTrack(ICommandSender sender, ServerWeatherRuntime runtime, String[] args) {
+        double[] p = position(sender);
+        if (args.length >= 3) {
+            long id;
+            try {
+                id = Long.parseLong(args[2]);
+            } catch (NumberFormatException e) {
+                throw new CommandException("Track id must be a number.");
+            }
+            Storm storm = runtime.stormById(id);
+            if (storm == null) throw new CommandException("No storm with id " + id + ".");
+            sender
+                .addChatMessage(new ChatComponentText(stormSummary(storm, p[0], p[1], Config.forecastHorizonSeconds)));
+            return;
+        }
+        Storm nearest = runtime.nearestStorm(p[0], p[1], Config.awarenessRangeBlocks);
+        if (nearest == null) {
+            sender.addChatMessage(new ChatComponentText("No storm nearby."));
+            return;
+        }
+        sender.addChatMessage(new ChatComponentText(stormSummary(nearest, p[0], p[1], Config.forecastHorizonSeconds)));
     }
 
     private void processDebugRain(ICommandSender sender, World world, String[] args) {
@@ -320,6 +604,21 @@ public class CommandFuzziWeather extends CommandBase {
             sender.addChatMessage(new ChatComponentText("Debug probe: " + DebugWeather.status(world)));
         } else {
             sender.addChatMessage(new ChatComponentText("Debug probe: inactive."));
+        }
+    }
+
+    private static final class RuntimeAccess {
+
+        private RuntimeAccess() {}
+
+        private static ServerWeatherRuntime require(ICommandSender sender, World world) {
+            if (!(world instanceof WorldServer)) throw new CommandException("Weather runtime is server-only.");
+            ServerWeatherRuntime runtime = WeatherRuntimeManager.ensureRuntime((WorldServer) world);
+            if (runtime == null) {
+                throw new CommandException(
+                    "Simulation runtime is disabled or not ready. Set Enable Simulation Runtime=true and restart.");
+            }
+            return runtime;
         }
     }
 

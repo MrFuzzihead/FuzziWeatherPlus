@@ -3,7 +3,11 @@ package com.mrfuzzihead.fuzziweatherplus.api;
 import net.minecraft.world.World;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherTruth;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 
 /**
  * Public weather query API.
@@ -38,6 +42,19 @@ public final class WeatherAPI {
             rainStrength,
             thunderStrength,
             Config.isLocalizedWeatherEnabled() && WeatherTruth.isActive(world));
+    }
+
+    public static WeatherForecast forecastAt(World world, double x, double z) {
+        if (world == null) {
+            return ForecastEngine.forecast(null, x, z, 0.0D, 0.0D);
+        }
+        WeatherForecast forecast = WeatherRuntimeManager.forecastAt(world, x, z);
+        if (forecast != null) return forecast;
+        if (FuzziWeatherPlus.proxy != null) {
+            forecast = FuzziWeatherPlus.proxy.getWeatherForecastAt(world, x, z);
+            if (forecast != null) return forecast;
+        }
+        return ForecastEngine.forecast(null, x, z, 0.0D, 0.0D);
     }
 
     public static boolean isRainingAt(World world, double x, double z) {

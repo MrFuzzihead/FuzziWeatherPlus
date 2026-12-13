@@ -7,6 +7,7 @@ import java.util.Arrays;
 
 import org.junit.Test;
 
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
@@ -44,6 +45,45 @@ public class MessageWeatherSyncTest {
         assertEquals(PrecipitationType.SNOW, decoded.storms.get(0).precipitationType);
         assertEquals(PrecipitationType.RAIN, decoded.storms.get(1).precipitationType);
         assertEquals(2L, decoded.storms.get(1).id);
+    }
+
+    @Test
+    public void codecRoundTripsTrackState() {
+        MessageWeatherSync original = new MessageWeatherSync(
+            MessageWeatherSync.SNAPSHOT,
+            0,
+            0.55F,
+            Arrays.asList(
+                new SyncedStorm(
+                    7L,
+                    10.0D,
+                    20.0D,
+                    300.0D,
+                    0.7F,
+                    PrecipitationType.SNOW,
+                    StormMode.MULTICELL,
+                    0.3F,
+                    1.35F,
+                    0.8F,
+                    LifecycleStage.MATURE,
+                    1.5D,
+                    -0.5D,
+                    420.0D,
+                    0.65F,
+                    false)));
+        ByteBuf buffer = Unpooled.buffer();
+        original.toBytes(buffer);
+        MessageWeatherSync decoded = new MessageWeatherSync();
+        decoded.fromBytes(buffer);
+        SyncedStorm storm = decoded.storms.get(0);
+
+        assertEquals(StormMode.MULTICELL, storm.mode);
+        assertEquals(LifecycleStage.MATURE, storm.stage);
+        assertEquals(1.5D, storm.velocityXMps, 1.0E-6D);
+        assertEquals(-0.5D, storm.velocityZMps, 1.0E-6D);
+        assertEquals(420.0D, storm.remainingSeconds, 1.0E-6D);
+        assertEquals(0.65F, storm.hazard, 1.0E-6F);
+        assertTrue(!storm.simulated);
     }
 
     @Test

@@ -8,10 +8,15 @@ import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWindAudio;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.DebugWeatherRenderer;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherHudRenderer;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherRenderer;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -26,12 +31,31 @@ public class ClientProxy extends CommonProxy {
         super.init(event);
         MinecraftForge.EVENT_BUS.register(DebugWeatherRenderer.INSTANCE);
         MinecraftForge.EVENT_BUS.register(WeatherRenderer.INSTANCE);
+        MinecraftForge.EVENT_BUS.register(WeatherHudRenderer.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
             .register(ClientWeatherState.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
             .register(ClientWindAudio.INSTANCE);
+    }
+
+    @Override
+    public void toggleBarometerHud() {
+        ClientWeatherState.toggleBarometer();
+    }
+
+    @Override
+    public WeatherForecast getWeatherForecastAt(World world, double x, double z) {
+        if (world == null) return null;
+        SyncedStorm storm = ClientWeatherState.nearestStorm(x, z, Config.awarenessRangeBlocks);
+        if (storm == null) return null;
+        return ForecastEngine.forecast(
+            StormTrackFactory.fromSynced(storm),
+            x,
+            z,
+            world.getTotalWorldTime() / 20.0D,
+            Config.forecastHorizonSeconds);
     }
 
     @Override

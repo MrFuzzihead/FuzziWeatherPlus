@@ -8,7 +8,7 @@ There are currently **two layers of configuration**:
 1. **Forge config** in `Config.java` — real user-facing settings written to `config/fuzziweatherplus.cfg`. This now
    includes the simulation categories (`weather.frequency`, `weather.lifecycle`, `weather.size`,
    `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`,
-   `weather.visuals`, and `weather.profile.single_cell`).
+   `weather.visuals`, `weather.awareness`, and `weather.profile.single_cell`).
 2. **SimulationConfig builder** — the typed object those values map into, also used directly by the headless tests
    and trace lab. The defaults are the same as the Forge defaults.
 3. **ClimateTuning** — the pure-core advanced schema for model coefficients that are not ready for a player-facing
@@ -33,7 +33,7 @@ Source files:
 
 ## 1. Live Forge config knobs
 
-These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, `weather.visuals` and `weather.profile.single_cell` sections.
+These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, `weather.visuals`, `weather.awareness` and `weather.profile.single_cell` sections.
 
 | Config name | Default | What it actually does | Safe range / notes |
 |---|---:|---|---|
@@ -104,14 +104,14 @@ Live under `weather.frequency` / `weather.interest`, mapped to `SimulationConfig
 | Knob | Default | Units | What it does | Practical range |
 |---|---:|---|---|---|
 | `Auto Spawn` (`autoSpawn`) | `true` | boolean | Enables automatic formation. Turn off for scripted/test scenarios. | — |
-| `Max Storms` (`maxStorms`) | `8` | count | Hard cap on active storms per simulation/dimension. | 1–64 config; start at 8. |
+| `Max Storms` (`maxStorms`) | `12` | count | Hard cap on active storms per simulation/dimension. | 1–64 config; start at 12. |
 | `Spawn Interval Seconds` (`spawnIntervalSeconds`) | `300` | simulated seconds | Time between automatic spawn attempts. At 1:1 this is 5 real minutes (6 in-game hours); lower means more storms. | 60–1200. |
 | `Initial Spawn Delay Seconds` (`initialSpawnDelaySeconds`) | `0` | simulated seconds | Quiet period before the first spawn attempt. | 0–3600. |
 | `Spawn Radius Blocks` (`spawnRadiusBlocks`) | `512` | blocks | Minimum upwind lead distance from the selected observer. The actual lead is at least the profile max radius + 128 so a new storm does not spawn on top of the player. | 64–32768. |
 | `Spawn Separation Factor` (`spawnSeparationFactor`) | `0.8` | multiplier | Additional clearance beyond merge contact when choosing a spawn point. Higher = fewer close spawns. | 0–4. |
-| `Simulation Radius Blocks` (`simulationRadiusBlocks`) | `2048` | blocks | Storms within this distance of any observer tick; outside they pause. | 256–8192. |
-| `Despawn Radius Blocks` (`despawnRadiusBlocks`) | `4096` | blocks | Offscreen storms beyond this distance become eligible for removal. | ≥ simulation radius. |
-| `Offscreen Despawn Seconds` (`offscreenDespawnSeconds`) | `3600` | simulated seconds | Time an eligible offscreen storm is retained before removal. | 0–24,000. |
+| `Simulation Radius Blocks` (`simulationRadiusBlocks`) | `4096` | blocks | Storms within this distance of any observer tick; outside they pause. | 256–16384. |
+| `Despawn Radius Blocks` (`despawnRadiusBlocks`) | `8192` | blocks | Offscreen storms beyond this distance become eligible for removal. | ≥ simulation radius. |
+| `Offscreen Despawn Seconds` (`offscreenDespawnSeconds`) | `7200` | simulated seconds | Time an eligible offscreen storm is retained before removal. | 0–24,000. |
 
 ### Formation caveat
 
@@ -148,6 +148,21 @@ The `weather.visuals` category controls the temporary readability layer:
 | `Enable Wind Audio` | `true` | Continuous low-volume wind loop while a storm is within 600 blocks. |
 
 These are presentation toggles only. They do not change server weather truth or the moisture field.
+
+### M4.1 weather awareness
+
+Live under `weather.awareness`:
+
+| Knob | Default | What it does |
+|---|---:|---|
+| `Enable Siren Block` | `true` | Allows siren warnings and all-clear messages. |
+| `Siren Radius Blocks` | `256` | Storm and player range for a siren warning. |
+| `Siren Cooldown Ticks` | `1200` | Minimum ticks between warnings from the same siren block. |
+| `Awareness Range Blocks` | `2048` | Maximum distance for the barometer HUD, coarse track and forecast. |
+| `Forecast Horizon Seconds` | `900` | Maximum look-ahead used by the forecast engine. |
+
+The barometer is craftable from iron and redstone; right-click toggles the HUD. `/fw forecast` and `/fw track` are
+available at permission level 0. Debug commands (`dump`, `events`, `snapshot`, mutation) remain operator-gated.
 
 ### Time-scale warning
 

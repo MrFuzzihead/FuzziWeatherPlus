@@ -332,6 +332,11 @@ public final class Storm {
         return offscreenSeconds;
     }
 
+    /** True when the simulation is actively advancing this storm. */
+    public boolean simulated() {
+        return offscreenSeconds <= 0.0D && active;
+    }
+
     /** Debug/test helper: jump to the mature part of the lifecycle without changing position. */
     void forceMature() {
         ageSeconds = lifetimeSeconds * 0.45D;

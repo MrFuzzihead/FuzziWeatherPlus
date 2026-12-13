@@ -13,18 +13,78 @@ public final class SyncedStorm {
     public final float hail;
     public final float elongation;
     public final float orientation;
+    public final LifecycleStage stage;
+    public final double velocityXMps;
+    public final double velocityZMps;
+    public final double remainingSeconds;
+    public final float hazard;
+    public final boolean simulated;
 
     public SyncedStorm(long id, double x, double z, double radius, float intensity) {
-        this(id, x, z, radius, intensity, PrecipitationType.RAIN, StormMode.SINGLE_CELL, 0.0F, 1.0F, 0.0F);
+        this(
+            id,
+            x,
+            z,
+            radius,
+            intensity,
+            PrecipitationType.RAIN,
+            StormMode.SINGLE_CELL,
+            0.0F,
+            1.0F,
+            0.0F,
+            LifecycleStage.FORMING,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0F,
+            true);
     }
 
     public SyncedStorm(long id, double x, double z, double radius, float intensity,
         PrecipitationType precipitationType) {
-        this(id, x, z, radius, intensity, precipitationType, StormMode.SINGLE_CELL, 0.0F, 1.0F, 0.0F);
+        this(
+            id,
+            x,
+            z,
+            radius,
+            intensity,
+            precipitationType,
+            StormMode.SINGLE_CELL,
+            0.0F,
+            1.0F,
+            0.0F,
+            LifecycleStage.FORMING,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0F,
+            true);
     }
 
     public SyncedStorm(long id, double x, double z, double radius, float intensity, PrecipitationType precipitationType,
         StormMode mode, float hail, float elongation, float orientation) {
+        this(
+            id,
+            x,
+            z,
+            radius,
+            intensity,
+            precipitationType,
+            mode,
+            hail,
+            elongation,
+            orientation,
+            LifecycleStage.FORMING,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0F,
+            true);
+    }
+
+    public SyncedStorm(long id, double x, double z, double radius, float intensity, PrecipitationType precipitationType,
+        StormMode mode, float hail, float elongation, float orientation, LifecycleStage stage, double velocityXMps,
+        double velocityZMps, double remainingSeconds, float hazard, boolean simulated) {
         this.id = id;
         this.x = x;
         this.z = z;
@@ -35,6 +95,12 @@ public final class SyncedStorm {
         this.hail = Math.max(0.0F, Math.min(1.0F, hail));
         this.elongation = Math.max(1.0F, elongation);
         this.orientation = orientation;
+        this.stage = stage == null ? LifecycleStage.FORMING : stage;
+        this.velocityXMps = velocityXMps;
+        this.velocityZMps = velocityZMps;
+        this.remainingSeconds = Math.max(0.0D, remainingSeconds);
+        this.hazard = Math.max(0.0F, Math.min(1.0F, hazard));
+        this.simulated = simulated;
     }
 
     public double distanceTo(double sampleX, double sampleZ) {

@@ -1,0 +1,268 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.awareness;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Immutable, Minecraft-free debug snapshot of a weather scenario run.
+ *
+ * <p>
+ * The report is a plain value object: the runner fills it, {@link WeatherReportFormatter} renders it, and the
+ * command or CI adapter decides where the text goes. It deliberately contains no platform types, no clock and no
+ * random source, so the same row values always format to the same bytes.
+ * </p>
+ *
+ * <p>
+ * Row order is the caller's order. Rows are copied on construction and never sorted or rewritten, so a deterministic
+ * producer yields a deterministic report.
+ * </p>
+ */
+public final class WeatherReport {
+
+    private final long seed;
+    private final double simulatedSeconds;
+    private final List<StormRow> storms;
+    private final List<EventRow> events;
+    private final List<EnvironmentRow> environments;
+    private final List<String> notes;
+
+    public WeatherReport(long seed, double simulatedSeconds, List<StormRow> storms, List<EventRow> events,
+        List<EnvironmentRow> environments, List<String> notes) {
+        this.seed = seed;
+        this.simulatedSeconds = simulatedSeconds;
+        this.storms = copy(storms, "storms");
+        this.events = copy(events, "events");
+        this.environments = copy(environments, "environments");
+        this.notes = copy(notes, "notes");
+    }
+
+    /** Convenience constructor for reports without environment snapshots or notes. */
+    public WeatherReport(long seed, double simulatedSeconds, List<StormRow> storms, List<EventRow> events) {
+        this(seed, simulatedSeconds, storms, events, null, null);
+    }
+
+    public long seed() {
+        return seed;
+    }
+
+    public double simulatedSeconds() {
+        return simulatedSeconds;
+    }
+
+    public List<StormRow> storms() {
+        return storms;
+    }
+
+    public List<EventRow> events() {
+        return events;
+    }
+
+    public List<EnvironmentRow> environments() {
+        return environments;
+    }
+
+    public List<String> notes() {
+        return notes;
+    }
+
+    private static <T> List<T> copy(List<T> source, String name) {
+        if (source == null) return Collections.emptyList();
+        List<T> result = new ArrayList<T>(source.size());
+        for (T value : source) {
+            if (value == null) throw new IllegalArgumentException(name + " must not contain null");
+            result.add(value);
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    /** One storm row. Velocities are blocks per second and radii are blocks. */
+    public static final class StormRow {
+
+        private final long id;
+        private final String mode;
+        private final String stage;
+        private final double x;
+        private final double z;
+        private final double velocity;
+        private final double radius;
+        private final double intensity;
+        private final double remainingSeconds;
+        private final String type;
+        private final double hail;
+        private final boolean active;
+
+        public StormRow(long id, String mode, String stage, double x, double z, double velocity, double radius,
+            double intensity, double remainingSeconds, String type, double hail, boolean active) {
+            this.id = id;
+            this.mode = required(mode, "mode");
+            this.stage = required(stage, "stage");
+            this.x = x;
+            this.z = z;
+            this.velocity = velocity;
+            this.radius = radius;
+            this.intensity = intensity;
+            this.remainingSeconds = remainingSeconds;
+            this.type = required(type, "type");
+            this.hail = hail;
+            this.active = active;
+        }
+
+        public long id() {
+            return id;
+        }
+
+        public String mode() {
+            return mode;
+        }
+
+        public String stage() {
+            return stage;
+        }
+
+        public double x() {
+            return x;
+        }
+
+        public double z() {
+            return z;
+        }
+
+        /** Horizontal speed magnitude in blocks per second. */
+        public double velocity() {
+            return velocity;
+        }
+
+        public double radius() {
+            return radius;
+        }
+
+        public double intensity() {
+            return intensity;
+        }
+
+        public double remainingSeconds() {
+            return remainingSeconds;
+        }
+
+        /** Precipitation type name, such as {@code RAIN} or {@code SNOW}. */
+        public String type() {
+            return type;
+        }
+
+        public double hail() {
+            return hail;
+        }
+
+        public boolean active() {
+            return active;
+        }
+    }
+
+    /** One lifecycle event row, mirroring the pure simulation event stream. */
+    public static final class EventRow {
+
+        private final String type;
+        private final double timeSeconds;
+        private final long stormId;
+        private final long otherStormId;
+        private final double x;
+        private final double z;
+        private final String detail;
+
+        public EventRow(String type, double timeSeconds, long stormId, long otherStormId, double x, double z,
+            String detail) {
+            this.type = required(type, "type");
+            this.timeSeconds = timeSeconds;
+            this.stormId = stormId;
+            this.otherStormId = otherStormId;
+            this.x = x;
+            this.z = z;
+            this.detail = detail == null ? "" : detail;
+        }
+
+        public String type() {
+            return type;
+        }
+
+        public double timeSeconds() {
+            return timeSeconds;
+        }
+
+        public long stormId() {
+            return stormId;
+        }
+
+        public long otherStormId() {
+            return otherStormId;
+        }
+
+        public double x() {
+            return x;
+        }
+
+        public double z() {
+            return z;
+        }
+
+        public String detail() {
+            return detail;
+        }
+    }
+
+    /** One optional environment checkpoint taken during a scenario run. */
+    public static final class EnvironmentRow {
+
+        private final String label;
+        private final double timeSeconds;
+        private final int stormCount;
+        private final int activeStormCount;
+        private final double maxIntensity;
+        private final long lightningCount;
+        private final int eventCount;
+
+        public EnvironmentRow(String label, double timeSeconds, int stormCount, int activeStormCount,
+            double maxIntensity, long lightningCount, int eventCount) {
+            this.label = label == null ? "" : label;
+            this.timeSeconds = timeSeconds;
+            this.stormCount = stormCount;
+            this.activeStormCount = activeStormCount;
+            this.maxIntensity = maxIntensity;
+            this.lightningCount = lightningCount;
+            this.eventCount = eventCount;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public double timeSeconds() {
+            return timeSeconds;
+        }
+
+        public int stormCount() {
+            return stormCount;
+        }
+
+        public int activeStormCount() {
+            return activeStormCount;
+        }
+
+        public double maxIntensity() {
+            return maxIntensity;
+        }
+
+        public long lightningCount() {
+            return lightningCount;
+        }
+
+        public int eventCount() {
+            return eventCount;
+        }
+    }
+
+    private static String required(String value, String name) {
+        if (value == null) throw new IllegalArgumentException(name + " must not be null");
+        return value;
+    }
+}

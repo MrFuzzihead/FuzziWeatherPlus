@@ -150,16 +150,16 @@ public final class SimulationConfig {
         private double moistureConsumptionFactor = 0.8D;
         private double coreFraction = 0.55D;
         private double mergeContactFraction = 0.5D;
-        private int maxStorms = 8;
+        private int maxStorms = 12;
         private double spawnIntervalSeconds = 300.0D;
         private double initialSpawnDelaySeconds = 0.0D;
         private double spawnRadiusBlocks = 512.0D;
         private double spawnSeparationFactor = 0.8D;
         private double maxStepSeconds = SECONDS_PER_GAME_TICK;
         private boolean autoSpawn = true;
-        private double simulationRadiusBlocks = 2048.0D;
-        private double despawnRadiusBlocks = 4096.0D;
-        private double offscreenDespawnSeconds = 3600.0D;
+        private double simulationRadiusBlocks = 4096.0D;
+        private double despawnRadiusBlocks = 8192.0D;
+        private double offscreenDespawnSeconds = 7200.0D;
         private StormProfile singleCellProfile = StormProfile.SINGLE_CELL;
 
         private Builder() {}
