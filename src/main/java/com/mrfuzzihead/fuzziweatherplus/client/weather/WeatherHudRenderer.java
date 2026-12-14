@@ -62,4 +62,14 @@ public final class WeatherHudRenderer {
             storm.hazard > 0.7F ? 0xFF6B5A : 0xFFFFFF);
     }
 
+    private static String cardinal(double degrees) {
+        String[] cardinal = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+        return cardinal[(int) Math.round(degrees / 45.0D) % 8];
+    }
+
+    private static String rangeBand(double meters) {
+        if (meters < 300.0D) return "<300m";
+        if (meters < 1000.0D) return "~" + Math.round(meters / 100.0D) * 100.0D + "m";
+        return "~" + String.format(Locale.ROOT, "%.1fkm", meters / 1000.0D);
+    }
 }

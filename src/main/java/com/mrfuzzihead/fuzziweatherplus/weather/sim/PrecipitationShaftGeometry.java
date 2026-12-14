@@ -17,6 +17,8 @@ public final class PrecipitationShaftGeometry {
         if (storm == null || !finite(storm.x) || !finite(storm.z) || !finite(storm.radius) || !finite(storm.intensity))
             return false;
         if (storm.radius <= 0.0D || storm.intensity < MIN_INTENSITY) return false;
+        // The local rain/snow quads own the inside of the storm. A distant shaft is only useful from outside it.
+        if (storm.distanceTo(viewX, viewZ) <= storm.radius + 16.0D) return false;
         double dx = storm.x - viewX;
         double dz = storm.z - viewZ;
         return dx * dx + dz * dz <= MAX_VISIBLE_DISTANCE * MAX_VISIBLE_DISTANCE;
@@ -24,7 +26,7 @@ public final class PrecipitationShaftGeometry {
 
     public static double width(SyncedStorm storm) {
         if (storm == null || !finite(storm.radius)) return 0.0D;
-        return Math.max(6.0D, Math.min(80.0D, Math.max(0.0D, storm.radius) * 0.35D));
+        return Math.max(6.0D, Math.min(40.0D, Math.max(0.0D, storm.radius) * 0.18D));
     }
 
     public static double alpha(SyncedStorm storm, double distance) {

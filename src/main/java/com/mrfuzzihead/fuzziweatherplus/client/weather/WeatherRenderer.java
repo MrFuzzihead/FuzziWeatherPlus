@@ -110,7 +110,8 @@ public final class WeatherRenderer {
                 if (ClientWeatherState.typeAt(world, sampleX, sampleZ) != wantedType) continue;
 
                 int ground = world.getPrecipitationHeight(x, z);
-                float top = Math.max(ground + 8.0F, (float) viewY + 4.0F);
+                float cloudBase = ground + 72.0F;
+                float top = Math.max(ground + 8.0F, Math.min(cloudBase, (float) viewY + 4.0F));
                 float alpha = Math.min(0.75F, 0.25F + intensity * 0.5F);
                 float cx = x + 0.5F;
                 float cz = z + 0.5F;
@@ -151,7 +152,8 @@ public final class WeatherRenderer {
                     .hailAt(x + 0.5D, z + 0.5D);
                 if (hail <= 0.08D) continue;
                 int ground = world.getPrecipitationHeight(x, z);
-                float top = Math.max(ground + 6.0F, (float) viewY + 3.0F);
+                float cloudBase = ground + 72.0F;
+                float top = Math.max(ground + 6.0F, Math.min(cloudBase, (float) viewY + 3.0F));
                 float cx = x + 0.5F;
                 float cz = z + 0.5F;
                 tessellator.setColorRGBA_F(0.92F, 0.96F, 1.0F, Math.min(0.7F, 0.25F + (float) hail * 0.45F));
@@ -512,6 +514,8 @@ public final class WeatherRenderer {
     }
 
     private void renderWindParticles(WorldClient world, double viewX, double viewY, double viewZ) {
+        int ground = world.getHeightValue((int) Math.floor(viewX), (int) Math.floor(viewZ));
+        if (viewY > ground + 60.0D) return;
         SyncedAtmosphere.Wind wind = ClientWeatherState.nearestWind(viewX, viewZ);
         if (wind == null) return;
         double speed = Math.hypot(wind.windXMps, wind.windZMps);

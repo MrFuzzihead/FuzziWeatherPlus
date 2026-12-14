@@ -6,9 +6,12 @@ import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.WorldServer;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherSavedData;
@@ -31,6 +34,16 @@ public final class ServerRuntimeGameTests {
                 && net.minecraft.item.Item.itemRegistry.getObject("fuzziweatherplus:barometer") != null,
             totals);
         check("siren block is registered", Block.getBlockFromName("fuzziweatherplus:siren") != null, totals);
+        check(
+            "barometer has a localized name",
+            !"item.fuzziweatherplus.barometer.name"
+                .equals(StatCollector.translateToLocal("item.fuzziweatherplus.barometer.name")),
+            totals);
+        check(
+            "siren has a localized name",
+            !"tile.fuzziweatherplus.siren.name"
+                .equals(StatCollector.translateToLocal("tile.fuzziweatherplus.siren.name")),
+            totals);
         ServerWeatherRuntime runtime = new ServerWeatherRuntime(world);
         check(
             "server runtime seeds derived fronts from its synoptic air masses",
@@ -140,6 +153,21 @@ public final class ServerRuntimeGameTests {
                     "fw weather spawn creates a managed runtime storm",
                     managed != null && managed.hasActiveWeather(),
                     totals);
+                if (managed != null && !managed.simulation()
+                    .field()
+                    .storms()
+                    .isEmpty()) {
+                    com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm storm = managed.simulation()
+                        .field()
+                        .storms()
+                        .get(0);
+                    WeatherForecast forecast = managed.forecastAt(storm.x() - 400.0D, storm.z());
+                    check(
+                        "runtime forecast returns a finite awareness result",
+                        forecast.basis == ForecastBasis.NOWCAST && Double.isFinite(forecast.rangeBlocks)
+                            && Double.isFinite(forecast.etaSeconds),
+                        totals);
+                }
                 server.getCommandManager()
                     .executeCommand(server, "fw forecast");
                 server.getCommandManager()

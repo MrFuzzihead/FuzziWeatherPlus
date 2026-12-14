@@ -160,6 +160,7 @@ Live under `weather.awareness`:
 | `Siren Cooldown Ticks` | `1200` | Minimum ticks between warnings from the same siren block. |
 | `Awareness Range Blocks` | `2048` | Maximum distance for the barometer HUD, coarse track and forecast. |
 | `Forecast Horizon Seconds` | `1800` | Maximum look-ahead used by the forecast engine (30 simulated minutes). |
+| `Detailed Barometer` | `false` | Show exact bearing, range, ETA, mode and stage. Off by default; the normal HUD is deliberately coarse. |
 
 The barometer is craftable from iron and redstone; right-click toggles the HUD. `/fw forecast` and `/fw track` are
 available at permission level 0. Debug commands (`dump`, `events`, `snapshot`, mutation) remain operator-gated.
