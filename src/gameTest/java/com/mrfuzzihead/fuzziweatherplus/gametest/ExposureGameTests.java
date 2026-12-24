@@ -13,6 +13,7 @@ import net.minecraft.world.WorldServer;
 import com.mojang.authlib.GameProfile;
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.weather.WeatherTruth;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureReading;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ShelterClass;
@@ -24,6 +25,9 @@ import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.PlayerExposureMa
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.ShelterBlockRegistry;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.SnowAccumulationService;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.WorldShelterSampler;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 
 /** Real-world server assertions for the M5 shelter, heat, daylight and snow adapters. */
 public final class ExposureGameTests {
@@ -416,6 +420,53 @@ public final class ExposureGameTests {
                     "cleared player attribute has no exposure modifier",
                     speed != null && speed.getModifier(ExposureEffectApplier.MOVEMENT_MODIFIER_ID) == null,
                     totals);
+
+                boolean oldSimulationRuntime = Config.enableSimulationRuntime;
+                Config.enableSimulationRuntime = true;
+                try {
+                    ServerWeatherRuntime runtime = WeatherRuntimeManager.ensureRuntime(world);
+                    if (runtime != null) {
+                        runtime.clearWeather();
+                        runtime.spawnTestStorm(StormMode.SINGLE_CELL, sampleX, sampleZ);
+                        long deadline = System.currentTimeMillis() + 2000L;
+                        while (System.currentTimeMillis() < deadline) {
+                            if (WeatherTruth.isActive(world)
+                                && WeatherTruth.getIntensityAt(world, sampleX, sampleZ) > 0.05F) break;
+                            try {
+                                Thread.sleep(25L);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread()
+                                    .interrupt();
+                                break;
+                            }
+                        }
+                        float stormIntensity = WeatherTruth.getIntensityAt(world, sampleX, sampleZ);
+                        check(
+                            "runtime SINGLE_CELL is visible through server WeatherTruth at its center",
+                            WeatherTruth.isActive(world) && stormIntensity > 0.05F,
+                            totals);
+                        ExposureConfig liveConfig = Config.exposureConfig();
+                        for (int i = 0; i < 60; i++) {
+                            PlayerExposureManager.tickPlayerForTest(world, probe, i, liveConfig);
+                        }
+                        ExposureReading liveWet = PlayerExposureManager.getReading(probe);
+                        check(
+                            "runtime storm rain at cell center raises exposed wetness",
+                            liveWet != null && liveWet.getState()
+                                .getWetness01() > 0.01D
+                                && liveWet.getPrecipitationIntensity01() >= WeatherTruth.PRECIPITATION_THRESHOLD,
+                            totals);
+                        check(
+                            "runtime storm center sample is open sky",
+                            PlayerExposureManager.getSample(probe) != null && PlayerExposureManager.getSample(probe)
+                                .getShelterClass() == ShelterClass.OPEN,
+                            totals);
+                        WeatherRuntimeManager.stopAll();
+                        PlayerExposureManager.clearPlayer(probe, false);
+                    }
+                } finally {
+                    Config.enableSimulationRuntime = oldSimulationRuntime;
+                }
             }
         } finally {
             if (world != null && baseY >= 0) {

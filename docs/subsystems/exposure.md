@@ -69,8 +69,8 @@ opaque movement-blocking non-glass/non-leaf cubes are `SOLID`. Vanilla fire/lava
 - `effectiveTemp = airTemp - windChillC - wetEvapC + heatGainC`
 - `coldDrive = clamp01((20 - effectiveTemp) / 20)`
 - `chillTarget = clamp01(coldDrive * (0.55 + 0.45 * wetness))`
-- wet gain rate: `0.025` for `SNOW`, `0.070` for other types; `wetGain = exposedPrecip * rate`
-- dry rate: `0.012 + heat * 0.160 + sun * 0.045 + effectiveWind * 0.004`
+- wet gain rate: `0.045` for `SNOW`, `0.090` for other types; `wetGain = exposedPrecip * rate`
+- dry rate: `0.008 + heat * 0.160 + sun * 0.020 + effectiveWind * 0.0008`
 - `wetness = clamp01(wetness + dt * (wetGain - dryRate))`
 - chill gain rate `0.015 * (1 + 0.5 * wetness)`; recovery rate `0.025 + heat * 0.080 + sun * 0.015`
 - chill moves toward target, bounded by recovery/gain per step

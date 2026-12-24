@@ -393,7 +393,7 @@ public class CommandFuzziWeather extends CommandBase {
         }
     }
 
-    private static String formatTemperature(double celsius) {
+    static String formatTemperature(double celsius) {
         try {
             return Config.climateConfig()
                 .temperatureUnit()

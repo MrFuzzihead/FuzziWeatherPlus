@@ -43,9 +43,9 @@ public final class ExposureModel {
         double coldDrive = clamp01((20.0D - effectiveTemp) / 20.0D);
         double chillTarget = clamp01(coldDrive * (0.55D + 0.45D * wetness));
 
-        double wetGainRate = type == PrecipitationType.SNOW ? 0.025D : 0.070D;
+        double wetGainRate = type == PrecipitationType.SNOW ? 0.045D : 0.090D;
         double wetGain = exposedPrecip * wetGainRate;
-        double dryRate = 0.012D + heat * 0.160D + sun * 0.045D + effectiveWind * 0.004D;
+        double dryRate = 0.008D + heat * 0.160D + sun * 0.020D + effectiveWind * 0.0008D;
         double nextWetness = clamp01(wetness + dt * (wetGain - dryRate));
 
         double chillDelta = chillTarget - chill;

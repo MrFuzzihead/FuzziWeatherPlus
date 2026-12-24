@@ -130,10 +130,13 @@ not be reported as complete until a tester records the observations.
 
 ### 6. Tests and validation
 
-- [x] Unit suites for exposure model/config/effects, snow rules/planner and client exposure state.
+- [x] Unit suites for exposure model/config/effects (including moderate rain with wind/daylight and snow), snow
+      rules/planner, command temperature-unit formatting, packet codec and client exposure state.
 - [x] Server game tests (`ExposureGameTests` wired into the server suite) cover config defaults/live mapping, block
-      classification, shelter sampling (solid/glass/leaves/open/heat), movement modifier application/removal, and
-      snow placement/melt behavior.
+      classification, shelter sampling (solid/glass/leaves/open/heat), movement modifier application/removal, live
+      debug-field wetness rise/roof reversal, an actual runtime `SINGLE_CELL` storm at its open-sky center raising
+      wetness through `WeatherTruth`, runtime truth surviving another dimension's tick, and snow placement/melt
+      behavior.
 - [x] Existing M4.1/M4.2 barometer/siren tests remain untouched and passing as part of the gates.
 - [ ] Manual in-game validation on a client-capable machine (see below) — **not done**; this is the only remaining
       gate.

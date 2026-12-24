@@ -14,6 +14,9 @@ import net.minecraft.world.WorldServer;
 
 import org.junit.Test;
 
+import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
+
 public class CommandFuzziWeatherTest {
 
     @Test
@@ -33,6 +36,19 @@ public class CommandFuzziWeatherTest {
         assertTrue(
             command.getCommandUsage(sender)
                 .contains("exposure"));
+    }
+
+    @Test
+    public void temperatureFormattingFollowsConfiguredUnit() {
+        String oldUnit = Config.climateTemperatureUnit;
+        try {
+            Config.climateTemperatureUnit = TemperatureUnit.FAHRENHEIT.name();
+            assertEquals("32.0°F", CommandFuzziWeather.formatTemperature(0.0D));
+            Config.climateTemperatureUnit = TemperatureUnit.CELSIUS.name();
+            assertEquals("0.0°C", CommandFuzziWeather.formatTemperature(0.0D));
+        } finally {
+            Config.climateTemperatureUnit = oldUnit;
+        }
     }
 
     @Test

@@ -66,15 +66,44 @@ public class ExposureModelTest {
             snowReading.getState()
                 .getWetness01() > 0.0D);
         assertEquals(
-            0.8D * 0.070D - 0.012D,
+            0.8D * 0.090D - 0.008D,
             rainReading.getState()
                 .getWetness01(),
             1.0E-6D);
         assertEquals(
-            0.8D * 0.025D - 0.012D,
+            0.8D * 0.045D - 0.008D,
             snowReading.getState()
                 .getWetness01(),
             1.0E-6D);
+    }
+
+    @Test
+    public void moderateRainInWindAndDaylightStillWetsExposedPlayer() {
+        ExposureConfig config = ExposureConfig.defaults();
+        ExposureInput input = ExposureInput.of(12.0D, 8.0D, 0.4D, PrecipitationType.RAIN, ShelterSample.open(), 1.0D);
+        ExposureState state = ExposureState.neutral();
+        for (int i = 0; i < 200; i++) {
+            state = ExposureModel.step(state, input, config, 0.05D)
+                .getState();
+        }
+        assertTrue(
+            "moderate open rain must overcome daylight and wind drying; wetness=" + state.getWetness01(),
+            state.getWetness01() > 0.05D);
+        assertTrue(state.getWetness01() <= 1.0D);
+    }
+
+    @Test
+    public void snowyModerateExposureStillAccumulatesSomeWetness() {
+        ExposureConfig config = ExposureConfig.defaults();
+        ExposureInput input = ExposureInput.of(-2.0D, 6.0D, 0.5D, PrecipitationType.SNOW, ShelterSample.open(), 0.6D);
+        ExposureState state = ExposureState.neutral();
+        for (int i = 0; i < 200; i++) {
+            state = ExposureModel.step(state, input, config, 0.05D)
+                .getState();
+        }
+        assertTrue(
+            "moderate snow exposure must not be fully cancelled by wind/daylight; wetness=" + state.getWetness01(),
+            state.getWetness01() > 0.005D);
     }
 
     @Test

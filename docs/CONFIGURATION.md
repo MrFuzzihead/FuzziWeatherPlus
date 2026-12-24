@@ -258,7 +258,7 @@ The pure `ExposureConfig.Builder` used by tests/mod callers clamps wider interna
 
 These are deliberate internal constants, not Forge knobs:
 
-- wet gain rates (`0.025` snow, `0.070` other), base dry rate (`0.012`), heat/sun/wind dry coefficients and chill
+- wet gain rates (`0.045` snow, `0.090` other), base dry rate (`0.008`), heat/sun/wind dry coefficients and chill
   gain/recovery rates in `ExposureModel`;
 - wind-chill (`0.35`), evaporative cooling (`1.5 + 0.12 * wind`, capped at 8 C) and heat gain (`6 C`) coefficients;
 - shelter coefficients for `OPEN`, `LEAVES`, `GLASS`, `SOLID` in `ShelterClass`;
