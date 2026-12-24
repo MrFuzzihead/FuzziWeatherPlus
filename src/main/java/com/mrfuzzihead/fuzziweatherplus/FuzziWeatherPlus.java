@@ -15,11 +15,12 @@ import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 @Mod(
     modid = FuzziWeatherPlus.MODID,
     version = Tags.VERSION,
-    name = "FuzziWeatherPlus",
+    name = FuzziWeatherPlus.MODNAME,
     acceptedMinecraftVersions = "[1.7.10]")
 public class FuzziWeatherPlus {
 
     public static final String MODID = "fuzziweatherplus";
+    public static final String MODNAME = "FuzziWeather+";
     public static final Logger LOG = LogManager.getLogger(MODID);
 
     @SidedProxy(

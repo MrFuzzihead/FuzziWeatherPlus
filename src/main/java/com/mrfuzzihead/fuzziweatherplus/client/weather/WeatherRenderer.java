@@ -112,17 +112,18 @@ public final class WeatherRenderer {
                 int ground = world.getPrecipitationHeight(x, z);
                 float cloudBase = ground + 72.0F;
                 float top = Math.max(ground + 8.0F, Math.min(cloudBase, (float) viewY + 4.0F));
-                float alpha = Math.min(0.75F, 0.25F + intensity * 0.5F);
+                float alpha = wantedType == PrecipitationType.SNOW ? Math.min(0.48F, 0.14F + intensity * 0.32F)
+                    : Math.min(0.75F, 0.25F + intensity * 0.5F);
                 float cx = x + 0.5F;
                 float cz = z + 0.5F;
 
                 tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
                 if (wantedType == PrecipitationType.SNOW) {
                     // One camera-facing billboard reads much better than two crossed planes for flakes.
-                    tessellator.addVertexWithUV(cx - rightX * 0.45F, ground, cz - rightZ * 0.45F, 0.0D, v0);
-                    tessellator.addVertexWithUV(cx + rightX * 0.45F, ground, cz + rightZ * 0.45F, 1.0D, v0);
-                    tessellator.addVertexWithUV(cx + rightX * 0.45F, top, cz + rightZ * 0.45F, 1.0D, v1);
-                    tessellator.addVertexWithUV(cx - rightX * 0.45F, top, cz - rightZ * 0.45F, 0.0D, v1);
+                    tessellator.addVertexWithUV(cx - rightX * 0.22F, ground, cz - rightZ * 0.22F, 0.0D, v0);
+                    tessellator.addVertexWithUV(cx + rightX * 0.22F, ground, cz + rightZ * 0.22F, 1.0D, v0);
+                    tessellator.addVertexWithUV(cx + rightX * 0.22F, top, cz + rightZ * 0.22F, 1.0D, v1);
+                    tessellator.addVertexWithUV(cx - rightX * 0.22F, top, cz - rightZ * 0.22F, 0.0D, v1);
                 } else {
                     tessellator.addVertexWithUV(cx - 0.4F, ground, cz, 0.0D, v0);
                     tessellator.addVertexWithUV(cx + 0.4F, ground, cz, 1.0D, v0);
@@ -418,6 +419,9 @@ public final class WeatherRenderer {
     }
 
     private void renderShafts(WorldClient world, double viewX, double viewY, double viewZ) {
+        // Local rain/snow owns the view. Suppress remote shafts as soon as the player is inside any precipitation;
+        // otherwise mixed rain/snow storms produce white curtain artifacts over the local rain pass.
+        if (ClientWeatherState.intensityAt(world, viewX, viewZ) > 0.05F) return;
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -440,11 +444,11 @@ public final class WeatherRenderer {
             float distanceFade = (float) Math.max(0.20D, 1.0D - Math.sqrt(distanceSq) / visible);
             float alpha = Math.min(0.20F, (0.04F + storm.intensity * 0.16F) * distanceFade);
             if (storm.hail > 0.20F) {
-                tessellator.setColorRGBA_F(0.72F, 0.86F, 1.0F, alpha);
+                tessellator.setColorRGBA_F(0.62F, 0.76F, 0.90F, alpha);
             } else if (storm.precipitationType == PrecipitationType.SNOW) {
-                tessellator.setColorRGBA_F(0.90F, 0.95F, 1.0F, alpha);
+                tessellator.setColorRGBA_F(0.72F, 0.80F, 0.90F, alpha);
             } else {
-                tessellator.setColorRGBA_F(0.36F, 0.46F, 0.62F, alpha);
+                tessellator.setColorRGBA_F(0.30F, 0.40F, 0.55F, alpha);
             }
             addShaft(tessellator, storm.x, storm.z, width, ground + 1.0D, base);
         }

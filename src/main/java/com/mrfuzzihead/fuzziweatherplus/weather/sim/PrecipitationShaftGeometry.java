@@ -26,13 +26,13 @@ public final class PrecipitationShaftGeometry {
 
     public static double width(SyncedStorm storm) {
         if (storm == null || !finite(storm.radius)) return 0.0D;
-        return Math.max(6.0D, Math.min(40.0D, Math.max(0.0D, storm.radius) * 0.18D));
+        return Math.max(6.0D, Math.min(30.0D, Math.max(0.0D, storm.radius) * 0.15D));
     }
 
     public static double alpha(SyncedStorm storm, double distance) {
         if (storm == null || !finite(storm.intensity) || !finite(distance)) return 0.0D;
         double fade = Math.max(0.20D, 1.0D - Math.max(0.0D, distance) / MAX_VISIBLE_DISTANCE);
-        return Math.min(0.20D, (0.04D + Math.max(0.0D, Math.min(1.0D, storm.intensity)) * 0.16D) * fade);
+        return Math.min(0.14D, (0.03D + Math.max(0.0D, Math.min(1.0D, storm.intensity)) * 0.11D) * fade);
     }
 
     public static double cloudBaseY(double groundY) {
