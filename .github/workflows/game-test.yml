@@ -36,6 +36,12 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Configure deterministic test world
+        run: |
+          mkdir -p run/server
+          printf 'level-seed=-6202107849386030209\nonline-mode=false\n' > run/server.properties
+          printf 'level-seed=-6202107849386030209\nonline-mode=false\n' > run/server/server.properties
+
       - name: Run the server game tests
         run: ./gradlew gameTestServer --stacktrace
 
