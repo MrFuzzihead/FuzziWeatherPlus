@@ -69,6 +69,40 @@ public class CloudProxyGeometryTest {
     }
 
     @Test
+    public void bowAndMcsUseDistinctLineAndTowerGeometry() {
+        SyncedStorm bow = organizedStorm(StormMode.BOW_ECHO, 0.7F, 1.0F);
+        SyncedStorm mcs = organizedStorm(StormMode.MCS, 0.7F, 1.0F);
+        List<CloudProxyGeometry.Box> bowBoxes = CloudProxyGeometry.boxesFor(bow, GROUND_Y);
+        List<CloudProxyGeometry.Box> mcsBoxes = CloudProxyGeometry.boxesFor(mcs, GROUND_Y);
+
+        assertEquals(4, countPart(bowBoxes, CloudProxyGeometry.Part.LINE));
+        assertEquals(1, countPart(bowBoxes, CloudProxyGeometry.Part.TOWER));
+        assertEquals(5, countPart(mcsBoxes, CloudProxyGeometry.Part.LINE));
+        assertEquals(1, countPart(mcsBoxes, CloudProxyGeometry.Part.TOWER));
+        assertEquals(1, countPart(mcsBoxes, CloudProxyGeometry.Part.TOP));
+        assertTrue("bow has a tower at the apex", findBox(bowBoxes, CloudProxyGeometry.Part.TOWER).z < -1.0D);
+        assertTrue("MCS apex is also forwarded", findBox(mcsBoxes, CloudProxyGeometry.Part.TOWER).z < -1.0D);
+        assertTrue(bowBoxes.size() <= CloudProxyGeometry.MAX_BOXES);
+        assertTrue(mcsBoxes.size() <= CloudProxyGeometry.MAX_BOXES);
+    }
+
+    @Test
+    public void bowApexPushesTheCloudArcForward() {
+        SyncedStorm flat = organizedStorm(StormMode.BOW_ECHO, 0.5F, 0.0F);
+        SyncedStorm bowed = organizedStorm(StormMode.BOW_ECHO, 0.5F, 1.0F);
+        CloudProxyGeometry.Box flatTower = findBox(
+            CloudProxyGeometry.boxesFor(flat, GROUND_Y),
+            CloudProxyGeometry.Part.TOWER);
+        CloudProxyGeometry.Box bowedTower = findBox(
+            CloudProxyGeometry.boxesFor(bowed, GROUND_Y),
+            CloudProxyGeometry.Part.TOWER);
+        assertNotNull(flatTower);
+        assertNotNull(bowedTower);
+        assertEquals(0.0D, flatTower.z, 1.0E-9D);
+        assertTrue("bow apex moves along the forward axis", bowedTower.z < flatTower.z);
+    }
+
+    @Test
     public void multicellBuildsSeveralOffsetBases() {
         List<CloudProxyGeometry.Box> boxes = CloudProxyGeometry.boxesFor(storm(StormMode.MULTICELL, 0.7F), GROUND_Y);
 
@@ -109,8 +143,7 @@ public class CloudProxyGeometryTest {
     @Test
     public void eightStormsStayUnderTheProxyCap() {
         int total = 0;
-        StormMode[] modes = new StormMode[] { StormMode.SINGLE_CELL, StormMode.MULTICELL, StormMode.SQUALL_LINE,
-            StormMode.SUPERCELL };
+        StormMode[] modes = StormMode.values();
         for (int i = 0; i < 8; i++) {
             SyncedStorm storm = new SyncedStorm(
                 i,
@@ -155,6 +188,31 @@ public class CloudProxyGeometryTest {
     private static SyncedStorm storm(StormMode mode, float intensity) {
         float elongation = mode == StormMode.SQUALL_LINE ? 2.6F : 1.0F;
         return new SyncedStorm(1L, 0.0D, 0.0D, 60.0D, intensity, PrecipitationType.RAIN, mode, 0.0F, elongation, 0.0F);
+    }
+
+    private static SyncedStorm organizedStorm(StormMode mode, float intensity, float bowApex) {
+        return new SyncedStorm(
+            1L,
+            0.0D,
+            0.0D,
+            100.0D,
+            intensity,
+            PrecipitationType.RAIN,
+            mode,
+            0.0F,
+            2.6F,
+            0.0F,
+            LifecycleStage.MATURE,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0F,
+            true,
+            0.8F,
+            bowApex,
+            0.3F,
+            0.0D,
+            0.0D);
     }
 
     private static SyncedStorm syncedStorm(double radius, float intensity) {

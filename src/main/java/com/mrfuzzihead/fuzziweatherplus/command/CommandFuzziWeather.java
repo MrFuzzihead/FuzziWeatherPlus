@@ -85,7 +85,14 @@ public class CommandFuzziWeather extends CommandBase {
             }
         }
         if (args.length == 3 && "weather".equalsIgnoreCase(args[0]) && "spawn".equalsIgnoreCase(args[1])) {
-            return getListOfStringsMatchingLastWord(args, "SINGLE_CELL", "MULTICELL", "SQUALL_LINE", "SUPERCELL");
+            return getListOfStringsMatchingLastWord(
+                args,
+                "SINGLE_CELL",
+                "MULTICELL",
+                "SQUALL_LINE",
+                "BOW_ECHO",
+                "MCS",
+                "SUPERCELL");
         }
         if (args.length == 3 && "debug".equalsIgnoreCase(args[0])) {
             return getListOfStringsMatchingLastWord(args, "start", "stop", "status");

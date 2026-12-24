@@ -30,7 +30,7 @@ Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side con
 | `SyncedAtmosphere` / `SyncedStorm` / `SyncedLightning` | bounded client-visible atmosphere, storm and strike state |
 | `MessageWeatherSync` | compact S2C storm + atmosphere + lightning snapshot |
 | `ClientWeatherState` / `SyncedWeatherField` | client-thread mirror, interpolation and smooth field sampling |
-| `CloudProxyGeometry` / `PrecipitationShaftGeometry` | pure client-side silhouette and shaft geometry |
+| `CloudProxyGeometry` / `PrecipitationShaftGeometry` / `StormFootprintGeometry` | pure client-side silhouette, shaft and footprint outline geometry |
 | `WeatherRenderer` | rain/snow, wind slant, fronts, gust fronts, box-cloud bodies, shafts, fog, hail and lightning presentation |
 | `ClientWindAudio` | placeholder wind/weather ambience |
 
@@ -93,9 +93,10 @@ uses a camera-facing billboard); there is still no separate snow microphysics or
 `ClientWeatherState` applies packets on the client thread. It keeps current/target shapes and interpolates storm
 position/radius/intensity and the atmosphere lists over the 10-tick sync window. New storms fade in from zero
 intensity; removed storms fade out. `SyncedWeatherField` mirrors the server core/fade math, including the anisotropic
-squall-line footprint and hail field. `WeatherRenderer` draws rain/snow with wind slant, fronts, gust-front bands and
-rings, capped translucent cloud bodies, distant precipitation shafts, localized fog, hail, wind particles and a
-lightning bolt/flash. Thunder uses the client presentation path, and `ClientWindAudio` provides placeholder wind
+squall-line, bow-echo and MCS footprints and the hail field. `WeatherRenderer` draws rain/snow with wind slant,
+fronts, gust-front bands and rings, capped translucent cloud bodies, distributed precipitation shafts, localized fog,
+hail, wind particles and a lightning bolt/flash. Debug storm outlines use the same oriented, elongated and bowed
+footprint as the synced field. Thunder uses the client presentation path, and `ClientWindAudio` provides placeholder wind
 ambience.
 
 Limits: the cloud bodies are deliberately crude boxes; no textures, volumetric clouds, delta compression, snow
@@ -155,8 +156,9 @@ knob. Existing config files retain their previous value; reset the config to ado
 - `MessageWeatherSyncTest`: codec round-trip for storms, modes, hail, atmosphere fields and lightning.
 - `ClientWeatherStateTest`: client mirror activation, atmosphere/wind sync, lightning flash decay, dimension
   filtering, clear, interpolation and fade-out.
-- `CloudProxyGeometryTest`: single/multicell/squall silhouettes, anvil growth, eight-storm cap and invalid input.
-- `PrecipitationShaftGeometryTest`: visibility, width, distance fade and cloud base.
+- `CloudProxyGeometryTest`: single/multicell/squall/bow/MCS silhouettes, anvil growth, eight-storm cap and invalid input.
+- `PrecipitationShaftGeometryTest`: visibility, width, distance fade, cloud base and organized shaft footprints.
+- `StormFootprintGeometryTest`: outline parity with storm distance, elongation and bow-apex forward shift.
 - `SyncedWeatherFieldTest`: client shape math, squall-line anisotropy, hail, overlap maximum and clear.
 - `StormSevereWeatherTest`: squall-line orientation, hail and deterministic lightning.
 - `ServerRuntimeGameTests`: synoptic seeding, fronts/pressure, truth projection, persistence and bounded runtime ticks.
