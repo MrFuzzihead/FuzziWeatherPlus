@@ -26,6 +26,7 @@ WeatherAPI.getRainStrengthAt(world, x, z);
 WeatherAPI.isThunderingAt(world, x, z);
 WeatherAPI.getThunderStrengthAt(world, x, z);
 WeatherAPI.isLocalizedWeatherEnabled();
+WeatherAPI.forecastAt(world, x, z);     // pure WeatherForecast, never a fabricated ETA
 ```
 
 ## Semantics
@@ -35,6 +36,9 @@ WeatherAPI.isLocalizedWeatherEnabled();
 - When localized weather is disabled or ownership is `DEFER`/`VANILLA`, the API falls back to the vanilla global
   rain/thunder strength.
 - `WeatherSample.localized` tells a caller whether the answer came from the localized system.
+- `forecastAt` returns a `WeatherForecast` with basis (`NOWCAST`, `OUTLOOK`, `UNKNOWN`), hazard, bearing, range,
+  ETA, type, mode, stage, confidence and a short summary. Paused/offscreen storms report `OUTLOOK`/`UNKNOWN` instead
+  of inventing an arrival time.
 
 ## For mod authors
 

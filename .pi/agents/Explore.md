@@ -4,7 +4,7 @@ display_name: Explore
 tools: read, bash, grep, find, ls
 prompt_mode: replace
 model: opencode-go/deepseek-v4.1-flash
-thinking: off
+thinking: low
 ---
 
 # CRITICAL: READ-ONLY MODE - NO FILE MODIFICATIONS

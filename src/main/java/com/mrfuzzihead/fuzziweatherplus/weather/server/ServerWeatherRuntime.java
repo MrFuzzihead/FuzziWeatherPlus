@@ -1,7 +1,9 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.server;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -16,17 +18,22 @@ import com.mrfuzzihead.fuzziweatherplus.climate.AirMassType;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
+import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
 import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureKind;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.ClimateStormEnvironment;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
@@ -37,6 +44,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.TruthSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherField;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherObserver;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSimulation;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherTruthProjection;
 
 /**
@@ -56,6 +64,7 @@ public final class ServerWeatherRuntime {
     private final WeatherSimulation simulation;
     private final WeatherSavedData savedData;
     private final List<WeatherObserver> observerBuffer = new ArrayList<WeatherObserver>();
+    private final Map<String, WeatherSnapshot> snapshotCache = new LinkedHashMap<String, WeatherSnapshot>();
     private int ticksSinceSave;
     private int ticksSinceSync;
     private long lastTickNanos;
@@ -179,7 +188,13 @@ public final class ServerWeatherRuntime {
                     storm.mode(),
                     (float) storm.hailIntensity(),
                     (float) storm.elongation(),
-                    (float) storm.orientationRadians()));
+                    (float) storm.orientationRadians(),
+                    storm.stage(),
+                    storm.vxBlocksPerSecond(),
+                    storm.vzBlocksPerSecond(),
+                    storm.remainingSeconds(),
+                    (float) Math.max(storm.intensity(), storm.hailIntensity()),
+                    storm.simulated()));
         }
         SyncedAtmosphere syncedAtmosphere = buildSyncedAtmosphere();
         List<SyncedLightning> lightning = new ArrayList<SyncedLightning>();
@@ -190,18 +205,25 @@ public final class ServerWeatherRuntime {
                     .add(new SyncedLightning(strike.stormId, strike.x, strike.z, strike.power, strike.timeSeconds));
             }
         }
-        MessageWeatherSync message = new MessageWeatherSync(
-            MessageWeatherSync.SNAPSHOT,
-            world.provider.dimensionId,
-            (float) simulation.config()
-                .coreFraction(),
-            storms,
-            syncedAtmosphere,
-            lightning);
         for (EntityPlayer player : world.playerEntities) {
-            if (player instanceof EntityPlayerMP) {
-                CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
+            if (!(player instanceof EntityPlayerMP)) continue;
+            List<SyncedStorm> visibleStorms = new ArrayList<SyncedStorm>();
+            for (SyncedStorm storm : storms) {
+                double dx = storm.x - player.posX;
+                double dz = storm.z - player.posZ;
+                if (dx * dx + dz * dz <= Config.awarenessRangeBlocks * Config.awarenessRangeBlocks) {
+                    visibleStorms.add(storm);
+                }
             }
+            MessageWeatherSync message = new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                world.provider.dimensionId,
+                (float) simulation.config()
+                    .coreFraction(),
+                visibleStorms,
+                syncedAtmosphere,
+                lightning);
+            CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
         }
     }
 
@@ -325,6 +347,42 @@ public final class ServerWeatherRuntime {
         }
     }
 
+    public String saveSnapshot(String name) {
+        if (name == null || name.trim()
+            .isEmpty()) throw new IllegalArgumentException("name");
+        WeatherSnapshot snapshot = simulation.snapshot();
+        snapshotCache.put(name, snapshot);
+        return "Saved snapshot '" + name
+            + "' at t="
+            + Math.round(snapshot.timeSeconds)
+            + "s with "
+            + snapshot.storms.size()
+            + " storm(s).";
+    }
+
+    public String loadSnapshot(String name) {
+        WeatherSnapshot snapshot = snapshotCache.get(name);
+        if (snapshot == null) return "No snapshot named '" + name + "'.";
+        atmosphere.restoreSimulation(snapshot);
+        return "Loaded snapshot '" + name + "' at t=" + Math.round(snapshot.timeSeconds) + "s.";
+    }
+
+    public String snapshotDiff(String name) {
+        WeatherSnapshot snapshot = snapshotCache.get(name);
+        if (snapshot == null) return "No snapshot named '" + name + "'.";
+        WeatherSnapshot current = simulation.snapshot();
+        return "Snapshot '" + name
+            + "': t "
+            + Math.round(snapshot.timeSeconds)
+            + " -> "
+            + Math.round(current.timeSeconds)
+            + "s, storms "
+            + snapshot.storms.size()
+            + " -> "
+            + current.storms.size()
+            + ".";
+    }
+
     public WeatherField field() {
         return simulation.field();
     }
@@ -412,6 +470,49 @@ public final class ServerWeatherRuntime {
 
     public ClimateSample climateAt(double x, double z) {
         return environment.climateAt(x, z);
+    }
+
+    public Storm nearestStorm(double x, double z, double maxDistance) {
+        Storm nearest = null;
+        double best = maxDistance * maxDistance;
+        for (Storm storm : simulation.field()
+            .storms()) {
+            if (!storm.active()) continue;
+            double dx = storm.x() - x;
+            double dz = storm.z() - z;
+            double distance = dx * dx + dz * dz;
+            if (distance <= best) {
+                best = distance;
+                nearest = storm;
+            }
+        }
+        return nearest;
+    }
+
+    public WeatherForecast forecastAt(double x, double z) {
+        Storm nearest = nearestStorm(x, z, Config.awarenessRangeBlocks);
+        return ForecastEngine.forecast(
+            StormTrackFactory.fromStorm(nearest),
+            x,
+            z,
+            simulation.timeSeconds(),
+            Config.forecastHorizonSeconds);
+    }
+
+    public Storm stormById(long id) {
+        for (Storm storm : simulation.field()
+            .storms()) {
+            if (storm.id() == id) return storm;
+        }
+        return null;
+    }
+
+    public ConvectiveDiagnostics diagnosticsAt(double x, double z) {
+        return atmosphere.diagnosticsAt(x, z);
+    }
+
+    public java.util.List<SimulationEvent> events() {
+        return simulation.events();
     }
 
     public PrecipitationType precipitationTypeAt(double x, double z) {

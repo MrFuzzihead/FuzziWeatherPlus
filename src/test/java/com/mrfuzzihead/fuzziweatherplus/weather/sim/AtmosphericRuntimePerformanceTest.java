@@ -10,7 +10,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConstantClimateSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.WindSource;
 
-/** Loose guard for the full M2 assembly: eight storms, fronts, pressure and the moisture grid. */
+/** Loose guard for the full M2 assembly: twelve storms, fronts, pressure and the moisture grid. */
 public class AtmosphericRuntimePerformanceTest {
 
     @Test
@@ -22,14 +22,14 @@ public class AtmosphericRuntimePerformanceTest {
                 new ClimateConfig(-20.0D, 40.0D, 64.0D, 0.0D, 0.0D, 0.0D, 7.0D),
                 SimulationConfig.builder()
                     .autoSpawn(false)
-                    .maxStorms(8)
+                    .maxStorms(12)
                     .build())
             .mode(ClimateMode.SIMULATION)
             .baseWind(zeroWind())
             .maxStepSeconds(1.0D)
             .build();
 
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 12; i++) {
             runtime.spawnMatureStorm(StormMode.SINGLE_CELL, i * 1200.0D, 0.0D);
         }
 
@@ -38,11 +38,11 @@ public class AtmosphericRuntimePerformanceTest {
         long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
 
         assertEquals(
-            8,
+            12,
             runtime.simulation()
                 .field()
                 .size());
-        assertTrue("300s with 8 storms and a moisture grid took " + elapsedMs + "ms", elapsedMs < 10_000L);
+        assertTrue("300s with 12 storms and a moisture grid took " + elapsedMs + "ms", elapsedMs < 10_000L);
         assertTrue(Double.isFinite(runtime.sample(0.0D, 0.0D).temperatureCelsius));
     }
 

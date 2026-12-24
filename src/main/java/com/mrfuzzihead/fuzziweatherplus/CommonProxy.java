@@ -6,6 +6,8 @@ import com.mrfuzzihead.fuzziweatherplus.command.CommandFuzziWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherContent;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 
@@ -25,6 +27,7 @@ public class CommonProxy {
 
     public void preInit(FMLPreInitializationEvent event) {
         Config.synchronizeConfiguration(event.getSuggestedConfigurationFile());
+        WeatherContent.register();
 
         NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel(FuzziWeatherPlus.MODID);
         NETWORK.registerMessage(MessageDebugWeather.Handler.class, MessageDebugWeather.class, 0, Side.CLIENT);
@@ -55,6 +58,12 @@ public class CommonProxy {
 
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandFuzziWeather());
+    }
+
+    public void toggleBarometerHud() {}
+
+    public WeatherForecast getWeatherForecastAt(World world, double x, double z) {
+        return null;
     }
 
     public void serverStopping(FMLServerStoppingEvent event) {

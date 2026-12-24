@@ -8,6 +8,7 @@ import net.minecraft.world.WorldServer;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -91,6 +92,11 @@ public final class WeatherRuntimeManager {
     public static float thunderStrengthAt(World world, double x, double z) {
         ServerWeatherRuntime runtime = runtime(world);
         return runtime == null ? 0.0F : runtime.thunderStrengthAt(x, z);
+    }
+
+    public static WeatherForecast forecastAt(World world, double x, double z) {
+        ServerWeatherRuntime runtime = runtime(world);
+        return runtime == null ? null : runtime.forecastAt(x, z);
     }
 
     public static void stopAll() {

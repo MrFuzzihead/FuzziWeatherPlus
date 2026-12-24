@@ -1413,6 +1413,8 @@ Each milestone must be shippable or testable on its own, and each PR must leave 
 
 Current M4 planning detail lives in
 [`docs/M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md`](M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md).
+M4.1's implementation gate is tracked in
+[`docs/M4.1_WEATHER_AWARENESS_CHECKLIST.md`](M4.1_WEATHER_AWARENESS_CHECKLIST.md).
 
 ### M4.1 — Weather Awareness & Observability
 

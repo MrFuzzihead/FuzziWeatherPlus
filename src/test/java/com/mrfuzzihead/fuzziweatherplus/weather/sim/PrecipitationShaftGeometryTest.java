@@ -11,7 +11,10 @@ public class PrecipitationShaftGeometryTest {
     public void strongNearbyStormProducesAVisibleBoundedShaft() {
         SyncedStorm storm = new SyncedStorm(1L, 0.0D, 0.0D, 300.0D, 0.8F);
 
-        assertTrue(PrecipitationShaftGeometry.isVisible(storm, 100.0D, 0.0D));
+        assertTrue(PrecipitationShaftGeometry.isVisible(storm, 450.0D, 0.0D));
+        assertFalse(
+            "inside the storm uses local precipitation, not a distant shaft",
+            PrecipitationShaftGeometry.isVisible(storm, 100.0D, 0.0D));
         double width = PrecipitationShaftGeometry.width(storm);
         assertTrue(width >= 6.0D && width <= 80.0D);
         assertTrue(PrecipitationShaftGeometry.alpha(storm, 100.0D) > 0.0D);

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
@@ -65,7 +66,30 @@ public class MessageWeatherSync implements IMessage {
             float hail = buf.readFloat();
             float elongation = buf.readFloat();
             float orientation = buf.readFloat();
-            storms.add(new SyncedStorm(id, x, z, radius, intensity, type, mode, hail, elongation, orientation));
+            LifecycleStage stage = readEnum(buf, LifecycleStage.values());
+            double velocityX = buf.readFloat();
+            double velocityZ = buf.readFloat();
+            double remaining = buf.readFloat();
+            float hazard = buf.readFloat();
+            boolean simulated = buf.readBoolean();
+            storms.add(
+                new SyncedStorm(
+                    id,
+                    x,
+                    z,
+                    radius,
+                    intensity,
+                    type,
+                    mode,
+                    hail,
+                    elongation,
+                    orientation,
+                    stage,
+                    velocityX,
+                    velocityZ,
+                    remaining,
+                    hazard,
+                    simulated));
         }
         atmosphere = readAtmosphere(buf);
         int lightningCount = buf.readUnsignedByte();
@@ -103,6 +127,12 @@ public class MessageWeatherSync implements IMessage {
             buf.writeFloat(storm.hail);
             buf.writeFloat(storm.elongation);
             buf.writeFloat(storm.orientation);
+            buf.writeByte(storm.stage.ordinal());
+            buf.writeFloat((float) storm.velocityXMps);
+            buf.writeFloat((float) storm.velocityZMps);
+            buf.writeFloat((float) storm.remainingSeconds);
+            buf.writeFloat(storm.hazard);
+            buf.writeBoolean(storm.simulated);
         }
         writeAtmosphere(buf, atmosphere);
         int lightningCount = Math.min(MAX_LIGHTNING, lightning == null ? 0 : lightning.size());

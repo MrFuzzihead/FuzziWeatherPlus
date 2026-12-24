@@ -7,9 +7,12 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
 
+import com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.CloudProxyGeometry;
@@ -180,11 +183,20 @@ public final class ClientWorldGameTests {
             int ground = mc.theWorld.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z));
             cloudProxy |= !CloudProxyGeometry.boxesFor(storm, ground)
                 .isEmpty();
-            distantShaft |= PrecipitationShaftGeometry.isVisible(storm, mc.thePlayer.posX, mc.thePlayer.posZ);
+            // The player is inside this production storm, where local precipitation quads own the view.
+            // Validate the distant-shaft rule from just outside the storm instead.
+            double shaftX = storm.x - Math.sin(storm.orientation) * (storm.radius + 50.0D);
+            double shaftZ = storm.z + Math.cos(storm.orientation) * (storm.radius + 50.0D);
+            distantShaft |= PrecipitationShaftGeometry.isVisible(storm, shaftX, shaftZ);
         }
         check("production cloud proxies have readable geometry", cloudProxy, totals);
         check("production distant precipitation shaft is visible", distantShaft, totals);
         check("production atmosphere exposes wind samples", !ClientWeatherState.atmosphere().winds.isEmpty(), totals);
+        WeatherForecast forecast = WeatherAPI.forecastAt(mc.theWorld, mc.thePlayer.posX, mc.thePlayer.posZ);
+        check(
+            "client forecast API returns a finite awareness result",
+            forecast.basis != ForecastBasis.UNKNOWN && Double.isFinite(forecast.rangeBlocks),
+            totals);
         ServerDriver.requestClear = true;
         return totals;
     }

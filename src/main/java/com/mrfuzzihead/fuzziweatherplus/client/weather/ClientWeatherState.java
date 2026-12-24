@@ -45,6 +45,7 @@ public final class ClientWeatherState {
     private static SyncedAtmosphere atmosphere = SyncedAtmosphere.empty();
     private static SyncedAtmosphere targetAtmosphere = SyncedAtmosphere.empty();
     private static float flashStrength;
+    private static boolean barometerPinned;
     private static int dimension = Integer.MIN_VALUE;
     private static double coreFraction = 0.55D;
     private static int interpolationTicks;
@@ -112,7 +113,13 @@ public final class ClientWeatherState {
                         target.mode,
                         target.hail,
                         target.elongation,
-                        target.orientation));
+                        target.orientation,
+                        target.stage,
+                        target.velocityXMps,
+                        target.velocityZMps,
+                        target.remainingSeconds,
+                        target.hazard,
+                        target.simulated));
             }
         }
         TARGET.clear();
@@ -142,7 +149,13 @@ public final class ClientWeatherState {
                     target.mode,
                     target.hail,
                     target.elongation,
-                    target.orientation);
+                    target.orientation,
+                    target.stage,
+                    target.velocityXMps,
+                    target.velocityZMps,
+                    target.remainingSeconds,
+                    target.hazard,
+                    target.simulated);
             }
             next.put(target.id, lerp(old, target, alpha));
         }
@@ -173,6 +186,7 @@ public final class ClientWeatherState {
         atmosphere = SyncedAtmosphere.empty();
         targetAtmosphere = SyncedAtmosphere.empty();
         flashStrength = 0.0F;
+        barometerPinned = false;
         dimension = Integer.MIN_VALUE;
         interpolationTicks = 0;
         hasSnapshot = false;
@@ -207,6 +221,14 @@ public final class ClientWeatherState {
         return !atmosphere.fronts.isEmpty() || !atmosphere.coldPools.isEmpty() || !atmosphere.pressures.isEmpty();
     }
 
+    public static void toggleBarometer() {
+        barometerPinned = !barometerPinned;
+    }
+
+    public static boolean isBarometerPinned() {
+        return barometerPinned;
+    }
+
     public static List<SyncedLightning> lightning() {
         return LIGHTNING;
     }
@@ -218,6 +240,21 @@ public final class ClientWeatherState {
     public static float thunderStrengthAt(int dimensionId) {
         if (!isActive(dimensionId)) return 0.0F;
         return Math.max(flashStrength, LIGHTNING.isEmpty() ? 0.0F : 1.0F);
+    }
+
+    public static SyncedStorm nearestStorm(double x, double z, double maxDistance) {
+        SyncedStorm nearest = null;
+        double best = maxDistance * maxDistance;
+        for (SyncedStorm storm : FIELD.storms()) {
+            double dx = storm.x - x;
+            double dz = storm.z - z;
+            double distance = dx * dx + dz * dz;
+            if (distance <= best) {
+                best = distance;
+                nearest = storm;
+            }
+        }
+        return nearest;
     }
 
     public static SyncedAtmosphere.Wind nearestWind(double x, double z) {
@@ -275,7 +312,13 @@ public final class ClientWeatherState {
             to.mode,
             (float) (from.hail + (to.hail - from.hail) * t),
             (float) (from.elongation + (to.elongation - from.elongation) * t),
-            orientation);
+            orientation,
+            to.stage,
+            from.velocityXMps + (to.velocityXMps - from.velocityXMps) * t,
+            from.velocityZMps + (to.velocityZMps - from.velocityZMps) * t,
+            from.remainingSeconds + (to.remainingSeconds - from.remainingSeconds) * t,
+            (float) (from.hazard + (to.hazard - from.hazard) * t),
+            to.simulated);
     }
 
     private static double interpolateAngle(float from, float to, double t) {

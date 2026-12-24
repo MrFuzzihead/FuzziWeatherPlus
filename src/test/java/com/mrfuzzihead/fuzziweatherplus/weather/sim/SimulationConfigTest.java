@@ -40,11 +40,11 @@ public class SimulationConfigTest {
     public void defaultsMatchTheDocumentedSimulationEnvelope() {
         SimulationConfig config = SimulationConfig.defaults();
         assertEquals(0.05D, config.secondsPerTick(), 0.0D);
-        assertEquals(8, config.maxStorms());
+        assertEquals(12, config.maxStorms());
         assertEquals(300.0D, config.spawnIntervalSeconds(), 0.0D);
         assertEquals(512.0D, config.spawnRadiusBlocks(), 0.0D);
-        assertEquals(2048.0D, config.simulationRadiusBlocks(), 0.0D);
-        assertEquals(4096.0D, config.despawnRadiusBlocks(), 0.0D);
+        assertEquals(4096.0D, config.simulationRadiusBlocks(), 0.0D);
+        assertEquals(8192.0D, config.despawnRadiusBlocks(), 0.0D);
         assertEquals(
             120.0D,
             config.singleCellProfile()

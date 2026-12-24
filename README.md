@@ -21,15 +21,15 @@ The full analysis, architecture, feature design, compatibility strategy, and roa
 
 ## Status
 
-M1 beta plus the M2/M3/M3.5 playable-weather slice: the server drives one deterministic atmospheric runtime with air
-masses, fronts, pressure, moisture, layered wind, cold pools and storms. The client receives bounded storm and
-atmosphere snapshots and renders localized rain/snow, wind-slanted precipitation, fronts, gust fronts, fog, hail,
-lightning, placeholder box-cloud storm bodies and distant precipitation shafts. The runtime is persistent and
-configurable, with a headless unit/game test suite. The box clouds are a readability placeholder, not final art;
-supercell rotation, tornadoes and full 3D microphysics remain future work. See
-`docs/M3_ATMOSPHERE_YOU_CAN_SEE.md` and the current execution roadmap in `docs/PLAN.md`. The next planned milestone is
-M4: weather awareness and organized convection, described in
-`docs/M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md`.
+M1 beta plus the M2/M3/M3.5 slice, with M4.1 weather awareness in progress: the server drives one deterministic
+atmospheric runtime with air masses, fronts, pressure, moisture, layered wind, cold pools and storms. The client
+receives bounded storm and atmosphere snapshots and renders localized rain/snow, wind-slanted precipitation, fronts,
+gust fronts, fog, hail, lightning, placeholder box-cloud storm bodies and distant precipitation shafts. M4.1 adds
+storm track/forecast queries, a barometer HUD, a siren block, structured debug reports and a 12-storm breadth target.
+The runtime is persistent and configurable, with a headless unit/game test suite. Box clouds are readability
+placeholders, not final art; supercell rotation, tornadoes and full 3D microphysics remain future work. See
+`docs/M3_ATMOSPHERE_YOU_CAN_SEE.md`, `docs/M4.1_WEATHER_AWARENESS_CHECKLIST.md`, and the current execution roadmap in
+`docs/PLAN.md`.
 
 ## Weather visual language (M3.5 placeholder)
 
@@ -91,6 +91,13 @@ Stage 1 + Stage 2, the tick-position context, thunder context, and a temporary c
 ```text
 /fw status
 /fw climate
+/fw forecast [minutes]
+/fw track [id]
+/fw diagnostics
+/fw environment
+/fw events [count]
+/fw dump [text|csv|json]
+/fw snapshot save|load|diff <name>
 /fw weather status
 /fw weather spawn [SINGLE_CELL|MULTICELL|SQUALL_LINE|SUPERCELL]
 /fw weather clear
@@ -137,6 +144,7 @@ The simulation tuning categories are also live in Forge config:
 - `weather.interest` — simulation radius, despawn radius, offscreen timeout.
 - `weather.severe` — lightning and hail.
 - `weather.visuals` — placeholder cloud bodies, shafts, wind particles and wind audio.
+- `weather.awareness` — barometer range, siren radius/cooldown and forecast horizon.
 - `weather.profile.single_cell` — lifetime, radius, intensity and stage envelope.
 
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.

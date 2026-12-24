@@ -40,6 +40,7 @@ public class Config {
     public static final String CATEGORY_WEATHER_PROFILE = "weather.profile.single_cell";
     public static final String CATEGORY_WEATHER_SEVERE = "weather.severe";
     public static final String CATEGORY_WEATHER_VISUALS = "weather.visuals";
+    public static final String CATEGORY_WEATHER_AWARENESS = "weather.awareness";
     public static final String CATEGORY_CLIMATE = "weather.climate";
     public static final String CATEGORY_DEBUG = "debug";
 
@@ -61,9 +62,16 @@ public class Config {
     public static boolean enableLightning = true;
     public static boolean enableHail = true;
     public static boolean enableCloudProxies = true;
+    public static double cloudBaseY = 192.0D;
     public static boolean enableDistantPrecipitation = true;
     public static boolean enableWindParticles = true;
     public static boolean enableWindAudio = true;
+    public static boolean enableSirenBlock = true;
+    public static double sirenRadiusBlocks = 256.0D;
+    public static int sirenCooldownTicks = 1200;
+    public static double awarenessRangeBlocks = 2048.0D;
+    public static double forecastHorizonSeconds = 1800.0D;
+    public static boolean detailedBarometer = false;
 
     public static boolean enableLocalizedWeather = true;
     public static boolean enableSimulationRuntime = true;
@@ -78,14 +86,14 @@ public class Config {
 
     // Simulation knobs. These are loaded from Forge config and mapped to the headless weather runtime.
     public static boolean simAutoSpawn = true;
-    public static int simMaxStorms = 8;
+    public static int simMaxStorms = 12;
     public static double simSpawnIntervalSeconds = 300.0D;
     public static double simInitialSpawnDelaySeconds = 0.0D;
     public static double simSpawnRadiusBlocks = 512.0D;
     public static double simSpawnSeparationFactor = 0.8D;
-    public static double simSimulationRadiusBlocks = 2048.0D;
-    public static double simDespawnRadiusBlocks = 4096.0D;
-    public static double simOffscreenDespawnSeconds = 3600.0D;
+    public static double simSimulationRadiusBlocks = 4096.0D;
+    public static double simDespawnRadiusBlocks = 8192.0D;
+    public static double simOffscreenDespawnSeconds = 7200.0D;
     public static double simSecondsPerTick = SimulationConfig.SECONDS_PER_GAME_TICK;
     public static double simMaxStepSeconds = SimulationConfig.SECONDS_PER_GAME_TICK;
     public static double simMotionScale = 0.15D;
@@ -386,6 +394,15 @@ public class Config {
             "Draw the temporary translucent box-cloud bodies over active storms. These are readability placeholders, "
                 + "not the final cloud renderer.");
 
+        cloudBaseY = configuration.getFloat(
+            "Cloud Base Y",
+            CATEGORY_WEATHER_VISUALS,
+            (float) cloudBaseY,
+            80.0F,
+            240.0F,
+            "Fixed cloud-base altitude for placeholder storm clouds and shafts. Keeping this fixed prevents clouds "
+                + "from jumping vertically as a storm crosses hills or mountains.");
+
         enableDistantPrecipitation = configuration.getBoolean(
             "Enable Distant Precipitation Shafts",
             CATEGORY_WEATHER_VISUALS,
@@ -405,6 +422,44 @@ public class Config {
             CATEGORY_WEATHER_VISUALS,
             enableWindAudio,
             "Play a low-volume weather ambience that scales with the local synced wind speed.");
+
+        enableSirenBlock = configuration.getBoolean(
+            "Enable Siren Block",
+            CATEGORY_WEATHER_AWARENESS,
+            enableSirenBlock,
+            "Allow the craftable siren block to issue local storm warnings and all-clear messages.");
+
+        sirenRadiusBlocks = configuration.getFloat(
+            "Siren Radius Blocks",
+            CATEGORY_WEATHER_AWARENESS,
+            (float) sirenRadiusBlocks,
+            32.0F,
+            2048.0F,
+            "Maximum distance from a siren to a storm and to affected players.");
+
+        sirenCooldownTicks = configuration.getInt(
+            "Siren Cooldown Ticks",
+            CATEGORY_WEATHER_AWARENESS,
+            sirenCooldownTicks,
+            20,
+            24000,
+            "Minimum ticks between warnings from the same siren block.");
+
+        awarenessRangeBlocks = configuration.getFloat(
+            "Awareness Range Blocks",
+            CATEGORY_WEATHER_AWARENESS,
+            (float) awarenessRangeBlocks,
+            128.0F,
+            8192.0F,
+            "Maximum distance for player tracking and coarse forecast output.");
+
+        forecastHorizonSeconds = configuration.getFloat(
+            "Forecast Horizon Seconds",
+            CATEGORY_WEATHER_AWARENESS,
+            (float) forecastHorizonSeconds,
+            60.0F,
+            7200.0F,
+            "Maximum forecast look-ahead in simulated seconds.");
 
         simMergeContactFraction = configuration.getFloat(
             "Merge Contact Fraction",
