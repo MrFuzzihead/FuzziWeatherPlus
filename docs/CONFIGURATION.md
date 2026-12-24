@@ -51,6 +51,7 @@ These are in the `weather` / `debug` categories today, including the nested `wea
 | `Enable Lightning` | `true` | Server-authoritative lightning flashes and thunder. Lightning is presentation/truth only; it does not start fires or create vanilla lightning damage by default. | Boolean. |
 | `Enable Hail` | `true` | Renders cosmetic hail inside strong updraft cores. Hail does not damage blocks or entities by default. | Boolean. |
 | `Enable Cloud Proxies` | `true` | Draws temporary translucent box-cloud bodies over storms. | Boolean; readability placeholder. |
+| `Cloud Base Y` | `192` | Fixed cloud-base altitude for placeholder clouds, shafts, lightning and debug rings. | 80–240; prevents vertical storm jumping over terrain. |
 | `Enable Distant Precipitation Shafts` | `true` | Draws visible rain/snow/hail shafts beneath cloud bases. | Boolean. |
 | `Enable Wind Particles` | `true` | Draws small wind-driven debris particles near the player. | Boolean. |
 | `Enable Wind Audio` | `true` | Plays a continuous low-volume generated wind loop only while an active storm is near the player. | Boolean; local generated asset. |

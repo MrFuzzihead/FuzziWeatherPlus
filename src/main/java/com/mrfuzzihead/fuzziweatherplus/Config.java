@@ -62,6 +62,7 @@ public class Config {
     public static boolean enableLightning = true;
     public static boolean enableHail = true;
     public static boolean enableCloudProxies = true;
+    public static double cloudBaseY = 192.0D;
     public static boolean enableDistantPrecipitation = true;
     public static boolean enableWindParticles = true;
     public static boolean enableWindAudio = true;
@@ -392,6 +393,15 @@ public class Config {
             enableCloudProxies,
             "Draw the temporary translucent box-cloud bodies over active storms. These are readability placeholders, "
                 + "not the final cloud renderer.");
+
+        cloudBaseY = configuration.getFloat(
+            "Cloud Base Y",
+            CATEGORY_WEATHER_VISUALS,
+            (float) cloudBaseY,
+            80.0F,
+            240.0F,
+            "Fixed cloud-base altitude for placeholder storm clouds and shafts. Keeping this fixed prevents clouds "
+                + "from jumping vertically as a storm crosses hills or mountains.");
 
         enableDistantPrecipitation = configuration.getBoolean(
             "Enable Distant Precipitation Shafts",

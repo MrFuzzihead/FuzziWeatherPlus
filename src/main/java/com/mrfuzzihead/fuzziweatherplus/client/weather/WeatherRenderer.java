@@ -110,7 +110,7 @@ public final class WeatherRenderer {
                 if (ClientWeatherState.typeAt(world, sampleX, sampleZ) != wantedType) continue;
 
                 int ground = world.getPrecipitationHeight(x, z);
-                float cloudBase = ground + 72.0F;
+                float cloudBase = (float) Config.cloudBaseY;
                 float top = Math.max(ground + 8.0F, Math.min(cloudBase, (float) viewY + 4.0F));
                 float alpha = wantedType == PrecipitationType.SNOW ? Math.min(0.48F, 0.14F + intensity * 0.32F)
                     : Math.min(0.75F, 0.25F + intensity * 0.5F);
@@ -153,7 +153,7 @@ public final class WeatherRenderer {
                     .hailAt(x + 0.5D, z + 0.5D);
                 if (hail <= 0.08D) continue;
                 int ground = world.getPrecipitationHeight(x, z);
-                float cloudBase = ground + 72.0F;
+                float cloudBase = (float) Config.cloudBaseY;
                 float top = Math.max(ground + 6.0F, Math.min(cloudBase, (float) viewY + 3.0F));
                 float cx = x + 0.5F;
                 float cz = z + 0.5F;
@@ -305,8 +305,7 @@ public final class WeatherRenderer {
             double distanceSq = dx * dx + dz * dz;
             double visible = 700.0D + storm.radius;
             if (distanceSq > visible * visible) continue;
-            int ground = world.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z));
-            List<CloudProxyGeometry.Box> boxes = CloudProxyGeometry.boxesFor(storm, ground);
+            List<CloudProxyGeometry.Box> boxes = CloudProxyGeometry.boxesFor(storm, Config.cloudBaseY - 72.0D);
             float distanceFade = (float) Math.max(0.30D, 1.0D - Math.sqrt(distanceSq) / visible);
             for (CloudProxyGeometry.Box box : boxes) {
                 addBoxFaces(tessellator, storm, box, box.alpha * distanceFade);
@@ -324,8 +323,7 @@ public final class WeatherRenderer {
             double dz = storm.z - viewZ;
             double visible = 700.0D + storm.radius;
             if (dx * dx + dz * dz > visible * visible) continue;
-            int ground = world.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z));
-            for (CloudProxyGeometry.Box box : CloudProxyGeometry.boxesFor(storm, ground)) {
+            for (CloudProxyGeometry.Box box : CloudProxyGeometry.boxesFor(storm, Config.cloudBaseY - 72.0D)) {
                 addBoxEdges(tessellator, box, Math.min(0.55F, box.alpha * 2.4F));
             }
         }
@@ -493,7 +491,7 @@ public final class WeatherRenderer {
             double dz = strike.z - viewZ;
             if (dx * dx + dz * dz > 700.0D * 700.0D) continue;
             int ground = world.getHeightValue((int) Math.floor(strike.x), (int) Math.floor(strike.z));
-            double cloudBase = ground + 72.0D;
+            double cloudBase = Config.cloudBaseY;
             tessellator.startDrawing(GL11.GL_LINES);
             tessellator.setTranslation(-viewX, -viewY, -viewZ);
             tessellator.setColorRGBA_F(0.92F, 0.96F, 1.0F, Math.min(0.85F, flash * 1.2F));
@@ -591,7 +589,7 @@ public final class WeatherRenderer {
         Tessellator tessellator = Tessellator.instance;
         for (SyncedStorm storm : ClientWeatherState.field()
             .storms()) {
-            int ground = world.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z)) + 1;
+            int ground = (int) Math.round(Config.cloudBaseY - 8.0D);
             tessellator.startDrawing(GL11.GL_LINE_LOOP);
             tessellator.setTranslation(-viewX, -viewY, -viewZ);
             for (int i = 0; i < 48; i++) {
