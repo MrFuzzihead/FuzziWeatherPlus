@@ -98,7 +98,9 @@ public final class ClientWindAudio {
             this.xPosF = (float) player.posX;
             this.yPosF = (float) player.posY;
             this.zPosF = (float) player.posZ;
-            this.volume = (float) Math.min(0.12D, 0.03D + speed * 0.006D);
+            double targetVolume = Math.min(0.12D, 0.03D + speed * 0.006D);
+            targetVolume *= ClientExposureState.windAudioFactor();
+            this.volume = (float) Math.max(0.004D, targetVolume);
         }
     }
 }

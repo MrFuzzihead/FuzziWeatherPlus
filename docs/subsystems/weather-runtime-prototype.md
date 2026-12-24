@@ -180,4 +180,8 @@ Run:
 ## Next
 
 M3/M3.5 is accepted as an experimental readability milestone with manual visual/audio validation deferred. M4 is the
-weather-awareness/observability plus organized-convection milestone; supercells, rotation and tornadoes are M5.
+weather-awareness/observability plus organized-convection milestone. M5 is living weather interaction (exposure,
+shelter, HUD/audio, optional snow, API/commands); see
+[`docs/subsystems/exposure.md`](exposure.md) and
+[`docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md`](../M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md). Supercells,
+rotation and tornadoes are deferred to M6.

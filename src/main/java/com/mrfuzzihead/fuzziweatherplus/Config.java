@@ -8,6 +8,7 @@ import net.minecraftforge.common.config.Configuration;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
 
@@ -41,6 +42,8 @@ public class Config {
     public static final String CATEGORY_WEATHER_SEVERE = "weather.severe";
     public static final String CATEGORY_WEATHER_VISUALS = "weather.visuals";
     public static final String CATEGORY_WEATHER_AWARENESS = "weather.awareness";
+    public static final String CATEGORY_WEATHER_EXPOSURE = "weather.exposure";
+    public static final String CATEGORY_WEATHER_SNOW = "weather.snow";
     public static final String CATEGORY_CLIMATE = "weather.climate";
     public static final String CATEGORY_DEBUG = "debug";
 
@@ -72,6 +75,33 @@ public class Config {
     public static double awarenessRangeBlocks = 2048.0D;
     public static double forecastHorizonSeconds = 1800.0D;
     public static boolean detailedBarometer = false;
+
+    // M5 living weather interaction.
+    public static boolean enableExposure = true;
+    public static boolean enableExposureEffects = true;
+    public static boolean enableExposureHud = true;
+    public static boolean detailedExposureHud = false;
+    public static int exposureSampleIntervalTicks = 10;
+    public static int exposureSyncIntervalTicks = 10;
+    public static int exposureShelterScanHeight = 24;
+    public static int exposureHeatRadiusBlocks = 4;
+    public static int exposureMaxSamplingScansPerTick = 8;
+    public static double exposureChillEffectThreshold = 0.35D;
+    public static double exposureMovementPenaltyMax = 0.10D;
+    public static double exposureMiningPenaltyMax = 0.08D;
+    public static String exposureGlassBlockNames = ExposureConfig.DEFAULT_GLASS_BLOCK_NAMES;
+    public static String exposureHeatBlockNames = ExposureConfig.DEFAULT_HEAT_BLOCK_NAMES;
+
+    public static boolean enableSnowAccumulation = false;
+    public static boolean enableSnowMelt = true;
+    public static int snowTickIntervalTicks = 5;
+    public static int snowMaxOpsPerTick = 2;
+    public static int snowMeltMaxOpsPerTick = 2;
+    public static int snowRadiusBlocks = 32;
+    public static double snowMinIntensity = 0.35D;
+    public static double snowMaxTemperatureCelsius = 0.5D;
+    public static double snowMeltMinTemperatureCelsius = 1.0D;
+    public static int snowAttemptsPerOperation = 4;
 
     public static boolean enableLocalizedWeather = true;
     public static boolean enableSimulationRuntime = true;
@@ -229,6 +259,7 @@ public class Config {
                 + "loaded area.");
 
         loadSimulationConfig(configuration);
+        loadInteractionConfig(configuration);
 
         if (configuration.hasChanged()) {
             configuration.save();
@@ -471,6 +502,193 @@ public class Config {
 
         loadSingleCellProfile(configuration);
         loadClimateConfig(configuration);
+    }
+
+    private static void loadInteractionConfig(Configuration configuration) {
+        enableExposure = configuration.getBoolean(
+            "Enable Exposure",
+            CATEGORY_WEATHER_EXPOSURE,
+            enableExposure,
+            "Master switch for player wetness/chill exposure sampling, client sync and HUD state.");
+        enableExposureEffects = configuration.getBoolean(
+            "Enable Exposure Effects",
+            CATEGORY_WEATHER_EXPOSURE,
+            enableExposureEffects,
+            "Apply mild movement and mining slowdown when chilled. Exposure state and HUD still update when false.");
+        enableExposureHud = configuration.getBoolean(
+            "Enable Exposure HUD",
+            CATEGORY_WEATHER_EXPOSURE,
+            enableExposureHud,
+            "Show the compact wetness/chill/shelter HUD while the player is affected or sheltered.");
+        detailedExposureHud = configuration.getBoolean(
+            "Detailed Exposure HUD",
+            CATEGORY_WEATHER_EXPOSURE,
+            detailedExposureHud,
+            "Add exposed wind, sun dry, heat and penalty detail to the exposure HUD.");
+        exposureSampleIntervalTicks = configuration.getInt(
+            "Sample Interval Ticks",
+            CATEGORY_WEATHER_EXPOSURE,
+            exposureSampleIntervalTicks,
+            1,
+            200,
+            "Ticks between shelter/weather refresh scans for each player. Exposure still steps every game tick.");
+        exposureSyncIntervalTicks = configuration.getInt(
+            "Sync Interval Ticks",
+            CATEGORY_WEATHER_EXPOSURE,
+            exposureSyncIntervalTicks,
+            1,
+            200,
+            "Ticks between exposure state packets sent to the owning client.");
+        exposureShelterScanHeight = configuration.getInt(
+            "Shelter Scan Height",
+            CATEGORY_WEATHER_EXPOSURE,
+            exposureShelterScanHeight,
+            4,
+            128,
+            "Maximum blocks above the player scanned for a solid, glass or leaf roof.");
+        exposureHeatRadiusBlocks = configuration.getInt(
+            "Heat Radius Blocks",
+            CATEGORY_WEATHER_EXPOSURE,
+            exposureHeatRadiusBlocks,
+            0,
+            12,
+            "Radius around the player scanned for heat sources such as fire, lava and lit furnaces.");
+        exposureMaxSamplingScansPerTick = configuration.getInt(
+            "Max Sampling Scans Per Tick",
+            CATEGORY_WEATHER_EXPOSURE,
+            exposureMaxSamplingScansPerTick,
+            1,
+            64,
+            "Per-world budget for player shelter/weather scans; extra players defer to the next tick deterministically.");
+        exposureChillEffectThreshold = configuration.getFloat(
+            "Chill Effect Threshold",
+            CATEGORY_WEATHER_EXPOSURE,
+            (float) exposureChillEffectThreshold,
+            0.0F,
+            0.95F,
+            "Chill level above which mild movement/mining penalties begin.");
+        exposureMovementPenaltyMax = configuration.getFloat(
+            "Movement Penalty Max",
+            CATEGORY_WEATHER_EXPOSURE,
+            (float) exposureMovementPenaltyMax,
+            0.0F,
+            0.5F,
+            "Maximum movement speed reduction at full effect. 0.10 is a mild 10% slowdown.");
+        exposureMiningPenaltyMax = configuration.getFloat(
+            "Mining Penalty Max",
+            CATEGORY_WEATHER_EXPOSURE,
+            (float) exposureMiningPenaltyMax,
+            0.0F,
+            0.5F,
+            "Maximum mining speed reduction at full effect. 0.08 is a mild 8% slowdown.");
+        exposureGlassBlockNames = configuration.getString(
+            "Glass Block Names",
+            CATEGORY_WEATHER_EXPOSURE,
+            exposureGlassBlockNames,
+            "Comma-separated registry names treated as glass/greenhouse roofs in addition to vanilla glass.");
+        exposureHeatBlockNames = configuration.getString(
+            "Heat Block Names",
+            CATEGORY_WEATHER_EXPOSURE,
+            exposureHeatBlockNames,
+            "Comma-separated registry names treated as heat sources in addition to vanilla fire/lava/lit furnace.");
+
+        enableSnowAccumulation = configuration.getBoolean(
+            "Enable Snow Accumulation",
+            CATEGORY_WEATHER_SNOW,
+            enableSnowAccumulation,
+            "Opt-in terrain-changing M5 interaction. Places thin snow layers only in exposed cold precipitation "
+                + "columns near players; disabled by default and never replaces non-air blocks.");
+        enableSnowMelt = configuration.getBoolean(
+            "Enable Snow Melt",
+            CATEGORY_WEATHER_SNOW,
+            enableSnowMelt,
+            "Allow accumulated snow layers tracked by this service to melt in warm/non-snow conditions.");
+        snowTickIntervalTicks = configuration.getInt(
+            "Tick Interval Ticks",
+            CATEGORY_WEATHER_SNOW,
+            snowTickIntervalTicks,
+            1,
+            100,
+            "Ticks between snow accumulation/melt service runs.");
+        snowMaxOpsPerTick = configuration.getInt(
+            "Accumulation Max Ops Per Tick",
+            CATEGORY_WEATHER_SNOW,
+            snowMaxOpsPerTick,
+            0,
+            16,
+            "Maximum successful snow placement/increment operations per service run per dimension.");
+        snowMeltMaxOpsPerTick = configuration.getInt(
+            "Melt Max Ops Per Tick",
+            CATEGORY_WEATHER_SNOW,
+            snowMeltMaxOpsPerTick,
+            0,
+            16,
+            "Maximum successful snow melt operations per service run per dimension.");
+        snowRadiusBlocks = configuration.getInt(
+            "Radius Blocks",
+            CATEGORY_WEATHER_SNOW,
+            snowRadiusBlocks,
+            8,
+            128,
+            "Radius around players searched for snow candidate columns.");
+        snowMinIntensity = configuration.getFloat(
+            "Min Intensity",
+            CATEGORY_WEATHER_SNOW,
+            (float) snowMinIntensity,
+            0.0F,
+            1.0F,
+            "Minimum local snow precipitation intensity required for accumulation.");
+        snowMaxTemperatureCelsius = configuration.getFloat(
+            "Max Temperature Celsius",
+            CATEGORY_WEATHER_SNOW,
+            (float) snowMaxTemperatureCelsius,
+            -50.0F,
+            10.0F,
+            "Maximum local climate temperature at which snow accumulates.");
+        snowMeltMinTemperatureCelsius = configuration.getFloat(
+            "Melt Min Temperature Celsius",
+            CATEGORY_WEATHER_SNOW,
+            (float) snowMeltMinTemperatureCelsius,
+            -20.0F,
+            30.0F,
+            "Local climate temperature at or above which tracked snow layers melt.");
+        snowAttemptsPerOperation = configuration.getInt(
+            "Attempts Per Operation",
+            CATEGORY_WEATHER_SNOW,
+            snowAttemptsPerOperation,
+            1,
+            16,
+            "Candidate-column attempts allowed per successful snow operation.");
+    }
+
+    /** Builds the current validated exposure/snow interaction config from live Forge config values. */
+    public static ExposureConfig exposureConfig() {
+        ExposureConfig.Builder builder = ExposureConfig.builder();
+        builder.enabled = enableExposure;
+        builder.effectsEnabled = enableExposureEffects;
+        builder.hudEnabled = enableExposureHud;
+        builder.detailedHud = detailedExposureHud;
+        builder.sampleIntervalTicks = exposureSampleIntervalTicks;
+        builder.syncIntervalTicks = exposureSyncIntervalTicks;
+        builder.shelterScanHeight = exposureShelterScanHeight;
+        builder.heatRadiusBlocks = exposureHeatRadiusBlocks;
+        builder.maxSamplingScansPerTick = exposureMaxSamplingScansPerTick;
+        builder.chillEffectThreshold = exposureChillEffectThreshold;
+        builder.movementPenaltyMax = exposureMovementPenaltyMax;
+        builder.miningPenaltyMax = exposureMiningPenaltyMax;
+        builder.glassBlockNames = exposureGlassBlockNames;
+        builder.heatBlockNames = exposureHeatBlockNames;
+        builder.snowAccumulationEnabled = enableSnowAccumulation;
+        builder.snowMeltEnabled = enableSnowMelt;
+        builder.snowTickIntervalTicks = snowTickIntervalTicks;
+        builder.snowMaxOpsPerTick = snowMaxOpsPerTick;
+        builder.snowMeltMaxOpsPerTick = snowMeltMaxOpsPerTick;
+        builder.snowRadiusBlocks = snowRadiusBlocks;
+        builder.snowMinIntensity = snowMinIntensity;
+        builder.snowMaxTemperatureCelsius = snowMaxTemperatureCelsius;
+        builder.snowMeltMinTemperatureCelsius = snowMeltMinTemperatureCelsius;
+        builder.snowAttemptsPerOperation = snowAttemptsPerOperation;
+        return builder.build();
     }
 
     private static void loadClimateConfig(Configuration configuration) {

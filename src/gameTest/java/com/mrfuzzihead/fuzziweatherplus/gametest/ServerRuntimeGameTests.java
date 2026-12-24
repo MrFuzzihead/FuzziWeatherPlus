@@ -1,22 +1,35 @@
 package com.mrfuzzihead.fuzziweatherplus.gametest;
 
 import java.util.Arrays;
+import java.util.UUID;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.WorldServer;
 
+import com.mojang.authlib.GameProfile;
 import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI;
+import com.mrfuzzihead.fuzziweatherplus.weather.WeatherTruth;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureReading;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.ExposureEffectApplier;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherSavedData;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherObserver;
+
+import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.relauncher.Side;
 
 /** Exercises the prototype WorldServer adapter without enabling the global runtime config. */
 public final class ServerRuntimeGameTests {
@@ -169,6 +182,21 @@ public final class ServerRuntimeGameTests {
                             && Double.isFinite(forecast.etaSeconds),
                         totals);
                 }
+                WeatherRuntimeManager.INSTANCE
+                    .onWorldTick(new TickEvent.WorldTickEvent(Side.SERVER, TickEvent.Phase.END, world));
+                check(
+                    "runtime weather truth stays active in its storm dimension",
+                    WeatherTruth.isActive(world) && WeatherTruth.getIntensityAt(world, 0.0D, 0.0D) > 0.0F,
+                    totals);
+                WorldServer nether = server.worldServerForDimension(-1);
+                if (nether != null && nether != world) {
+                    WeatherRuntimeManager.INSTANCE
+                        .onWorldTick(new TickEvent.WorldTickEvent(Side.SERVER, TickEvent.Phase.END, nether));
+                    check(
+                        "another dimension ticking does not clear runtime weather truth",
+                        WeatherTruth.isActive(world),
+                        totals);
+                }
                 server.getCommandManager()
                     .executeCommand(server, "fw forecast");
                 server.getCommandManager()
@@ -193,6 +221,63 @@ public final class ServerRuntimeGameTests {
                 check(
                     "fw weather clear removes the managed runtime field",
                     managed == null || managed.intensityAt(0.0D, 0.0D) <= 0.0F,
+                    totals);
+                server.getCommandManager()
+                    .executeCommand(server, "fw exposure status");
+                server.getCommandManager()
+                    .executeCommand(server, "fw exposure sample");
+                server.getCommandManager()
+                    .executeCommand(server, "fw exposure clear");
+                check("fw exposure commands execute", true, totals);
+
+                check(
+                    "WeatherAPI wind query is finite",
+                    Double.isFinite(WeatherAPI.sampleWind(world, 0.5D, 64.0D, 0.5D).speedMps),
+                    totals);
+                check(
+                    "WeatherAPI shelter query is non-null",
+                    WeatherAPI.sampleShelter(world, 0.5D, 64.0D, 0.5D) != null,
+                    totals);
+                ExposureReading preview = WeatherAPI.sampleExposure(world, 0.5D, 64.0D, 0.5D);
+                check(
+                    "WeatherAPI exposure preview is finite and bounded",
+                    Double.isFinite(preview.getEffectiveTemperatureCelsius()) && preview.getState()
+                        .getWetness01() >= 0.0D
+                        && preview.getState()
+                            .getWetness01() <= 1.0D
+                        && preview.getState()
+                            .getChill01() >= 0.0D
+                        && preview.getState()
+                            .getChill01() <= 1.0D,
+                    totals);
+                check(
+                    "WeatherAPI untracked player exposure is neutral",
+                    WeatherAPI.getExposure(world, null)
+                        .getState()
+                        .getWetness01() == 0.0D,
+                    totals);
+
+                EntityPlayer probe = new EntityPlayerMP(
+                    server,
+                    world,
+                    new GameProfile(UUID.randomUUID(), "m5probe"),
+                    new ItemInWorldManager(world));
+                double baseSpeed = probe.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
+                    .getAttributeValue();
+                ExposureEffectApplier.applyMovement(probe, 0.10D);
+                double chilledSpeed = probe.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
+                    .getAttributeValue();
+                check(
+                    "exposure movement modifier slows a player attribute",
+                    chilledSpeed < baseSpeed - 1.0E-6D && ExposureEffectApplier.hasMovementModifier(probe),
+                    totals);
+                ExposureEffectApplier.removeMovement(probe);
+                check(
+                    "exposure movement modifier removes cleanly",
+                    !ExposureEffectApplier.hasMovementModifier(probe) && Math.abs(
+                        probe.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
+                            .getAttributeValue() - baseSpeed)
+                        < 1.0E-6D,
                     totals);
             }
         } finally {

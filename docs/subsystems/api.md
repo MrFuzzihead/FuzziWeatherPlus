@@ -27,6 +27,10 @@ WeatherAPI.isThunderingAt(world, x, z);
 WeatherAPI.getThunderStrengthAt(world, x, z);
 WeatherAPI.isLocalizedWeatherEnabled();
 WeatherAPI.forecastAt(world, x, z);     // pure WeatherForecast, never a fabricated ETA
+WindSample wind = WeatherAPI.sampleWind(world, x, y, z);
+ShelterSample shelter = WeatherAPI.sampleShelter(world, x, y, z);
+ExposureReading current = WeatherAPI.getExposure(world, player);
+ExposureReading preview = WeatherAPI.sampleExposure(world, x, y, z);
 ```
 
 ## Semantics
@@ -39,6 +43,13 @@ WeatherAPI.forecastAt(world, x, z);     // pure WeatherForecast, never a fabrica
 - `forecastAt` returns a `WeatherForecast` with basis (`NOWCAST`, `OUTLOOK`, `UNKNOWN`), hazard, bearing, range,
   ETA, type, mode, stage, confidence and a short summary. Paused/offscreen storms report `OUTLOOK`/`UNKNOWN` instead
   of inventing an arrival time.
+- `sampleWind` returns wind components, speed and bearing from the server runtime climate or the nearest synced
+  sample on the client; unavailable data returns a zero sample with `localized=false`.
+- `sampleShelter` queries live roof/heat shelter at a position, returning `ShelterSample.open()` on failure.
+- `getExposure` returns the authoritative latest per-player reading (server) or mirrored client reading, or a
+  neutral reading when untracked.
+- `sampleExposure` returns an instantaneous zero-history environmental preview; it does not replace per-player
+  exposure state. See `docs/subsystems/exposure.md` for shelter/exposure details.
 
 ## For mod authors
 

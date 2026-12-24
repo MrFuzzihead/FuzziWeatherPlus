@@ -9,10 +9,13 @@ import net.minecraft.world.WorldType;
 
 import com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientExposureState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureReading;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.PlayerExposureManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.CloudProxyGeometry;
@@ -115,6 +118,21 @@ public final class ClientWorldGameTests {
             activeTicks++;
             if (activeTicks < RENDER_WARMUP_TICKS) return null;
 
+            ExposureReading exposure = ClientExposureState.reading();
+            if (exposure == null || exposure.getState()
+                .getWetness01() < 0.01D) {
+                if (activeTicks < 100) return null;
+                check("client exposure state syncs in the integrated server", exposure != null, totals);
+                check(
+                    "debug rain raises client-synced exposure wetness in the integrated server",
+                    exposure != null && exposure.getState()
+                        .getWetness01() >= 0.01D,
+                    totals);
+            } else {
+                check("client exposure state syncs in the integrated server", true, totals);
+                check("debug rain raises client-synced exposure wetness in the integrated server", true, totals);
+            }
+
             check("client world is loaded", true, totals);
             check("client player is present", true, totals);
             check("debug blob synced to the client", true, totals);
@@ -197,6 +215,31 @@ public final class ClientWorldGameTests {
             "client forecast API returns a finite awareness result",
             forecast.basis != ForecastBasis.UNKNOWN && Double.isFinite(forecast.rangeBlocks),
             totals);
+        ExposureReading productionExposure = ClientExposureState.reading();
+        if (productionExposure == null || productionExposure.getState()
+            .getWetness01() < 0.01D) {
+            if (productionTicks < 200) return null;
+            System.out.println(
+                "[FWP-GAMETEST] info production exposure data=" + (productionExposure != null)
+                    + (productionExposure == null ? ""
+                        : " wet=" + productionExposure.getState()
+                            .getWetness01()
+                            + " precip="
+                            + productionExposure.getPrecipitationIntensity01()
+                            + " shelter="
+                            + productionExposure.getShelterClass()
+                            + " air="
+                            + productionExposure.getAirTemperatureCelsius()
+                            + " wind="
+                            + productionExposure.getExposedWindMps()));
+            check(
+                "production runtime storm raises client-synced exposure wetness",
+                productionExposure != null && productionExposure.getState()
+                    .getWetness01() >= 0.01D,
+                totals);
+        } else {
+            check("production runtime storm raises client-synced exposure wetness", true, totals);
+        }
         ServerDriver.requestClear = true;
         return totals;
     }
@@ -255,6 +298,7 @@ public final class ClientWorldGameTests {
                 if (runtime != null) {
                     EntityPlayer player = world.playerEntities.get(0);
                     runtime.spawnTestStorm(StormMode.SQUALL_LINE, player.posX, player.posZ);
+                    PlayerExposureManager.clearPlayer(player, true);
                     productionStarted = true;
                     requestProduction = false;
                 }

@@ -1,6 +1,8 @@
 package com.mrfuzzihead.fuzziweatherplus.command;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
@@ -13,9 +15,12 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI;
+import com.mrfuzzihead.fuzziweatherplus.api.WindSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.weather.WeatherTruth;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrack;
@@ -24,6 +29,13 @@ import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReport;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReportFactory;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReportFormatter;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureInput;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureModel;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureReading;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ShelterSample;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.PlayerExposureManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.WorldShelterSampler;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent;
@@ -47,7 +59,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|spawn [MODE]|clear | debug rain ...";
+        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|spawn [MODE]|clear | exposure status|sample [x y z]|clear | debug rain ...";
     }
 
     @Override
@@ -69,6 +81,7 @@ public class CommandFuzziWeather extends CommandBase {
             "dump",
             "snapshot",
             "weather",
+            "exposure",
             "debug");
         if (args.length == 2 && "dump".equalsIgnoreCase(args[0])) {
             return getListOfStringsMatchingLastWord(args, "text", "csv", "json");
@@ -79,6 +92,9 @@ public class CommandFuzziWeather extends CommandBase {
         if (args.length == 2) {
             if ("weather".equalsIgnoreCase(args[0])) {
                 return getListOfStringsMatchingLastWord(args, "status", "spawn", "clear", "track");
+            }
+            if ("exposure".equalsIgnoreCase(args[0])) {
+                return getListOfStringsMatchingLastWord(args, "status", "sample", "clear");
             }
             if ("debug".equalsIgnoreCase(args[0])) {
                 return getListOfStringsMatchingLastWord(args, "rain");
@@ -93,6 +109,18 @@ public class CommandFuzziWeather extends CommandBase {
                 "BOW_ECHO",
                 "MCS",
                 "SUPERCELL");
+        }
+        if (args.length == 3 && "exposure".equalsIgnoreCase(args[0])
+            && ("status".equalsIgnoreCase(args[1]) || "clear".equalsIgnoreCase(args[1]))) {
+            List<String> names = new ArrayList<String>();
+            if ("clear".equalsIgnoreCase(args[1])) names.add("all");
+            net.minecraft.server.MinecraftServer server = net.minecraft.server.MinecraftServer.getServer();
+            if (server != null) {
+                for (String name : server.getAllUsernames()) {
+                    if (name != null) names.add(name);
+                }
+            }
+            return getListOfStringsMatchingLastWord(args, names.toArray(new String[names.size()]));
         }
         if (args.length == 3 && "debug".equalsIgnoreCase(args[0])) {
             return getListOfStringsMatchingLastWord(args, "start", "stop", "status");
@@ -160,6 +188,11 @@ public class CommandFuzziWeather extends CommandBase {
 
         if (args.length >= 1 && "weather".equalsIgnoreCase(args[0])) {
             processWeather(sender, world, args);
+            return;
+        }
+
+        if (args.length >= 1 && "exposure".equalsIgnoreCase(args[0])) {
+            processExposure(sender, world, args);
             return;
         }
 
@@ -281,10 +314,10 @@ public class CommandFuzziWeather extends CommandBase {
             new ChatComponentText(
                 String.format(
                     java.util.Locale.ROOT,
-                    "Environment at %.0f,%.0f: temp %.1fC, humidity %.0f%%, pressure %.1f hPa, lift %.2f, wind %.1f,%.1f m/s",
+                    "Environment at %.0f,%.0f: temp %s, humidity %.0f%%, pressure %.1f hPa, lift %.2f, wind %.1f,%.1f m/s",
                     p[0],
                     p[1],
-                    sample.temperatureCelsius,
+                    formatTemperature(sample.temperatureCelsius),
                     sample.relativeHumidity * 100.0D,
                     sample.pressureHpa,
                     sample.lift01,
@@ -360,6 +393,16 @@ public class CommandFuzziWeather extends CommandBase {
         }
     }
 
+    static String formatTemperature(double celsius) {
+        try {
+            return Config.climateConfig()
+                .temperatureUnit()
+                .format(celsius);
+        } catch (RuntimeException e) {
+            return String.format(Locale.ROOT, "%.1f°C", celsius);
+        }
+    }
+
     private void processClimate(ICommandSender sender, World world) {
         if (!(world instanceof WorldServer)) {
             throw new CommandException("Climate runtime is server-only.");
@@ -402,6 +445,203 @@ public class CommandFuzziWeather extends CommandBase {
                     + Math.round(sample.elevationMeters)
                     + "m, wind "
                     + String.format(java.util.Locale.ROOT, "%.1f,%.1f m/s", sample.windXMps, sample.windZMps)));
+    }
+
+    private void processExposure(ICommandSender sender, World world, String[] args) {
+        String action = args.length >= 2 ? args[1] : "status";
+        if ("status".equalsIgnoreCase(action)) {
+            EntityPlayer target = resolveExposurePlayer(sender, world, args, 2);
+            if (target == null) {
+                if (sender instanceof EntityPlayer) {
+                    sender.addChatMessage(
+                        new ChatComponentText("No exposure state for " + sender.getCommandSenderName() + "."));
+                } else {
+                    sender.addChatMessage(
+                        new ChatComponentText(
+                            "Exposure: enabled=" + Config.enableExposure
+                                + " effects="
+                                + Config.enableExposureEffects
+                                + " trackedPlayers="
+                                + PlayerExposureManager.trackedCount(world)
+                                + " snowAccumulation="
+                                + Config.enableSnowAccumulation));
+                }
+                return;
+            }
+            ExposureReading reading = PlayerExposureManager.getReading(target);
+            ShelterSample sample = PlayerExposureManager.getSample(target);
+            if (reading == null) {
+                sender.addChatMessage(
+                    new ChatComponentText("No exposure state for " + target.getCommandSenderName() + "."));
+                return;
+            }
+            ExposureConfig config = Config.exposureConfig();
+            sender.addChatMessage(
+                new ChatComponentText(
+                    String.format(
+                        Locale.ROOT,
+                        "Exposure %s: wetness=%d%% chill=%d%% effective=%s air=%s",
+                        target.getCommandSenderName(),
+                        Math.round(
+                            reading.getState()
+                                .getWetness01() * 100.0D),
+                        Math.round(
+                            reading.getState()
+                                .getChill01() * 100.0D),
+                        formatTemperature(reading.getEffectiveTemperatureCelsius()),
+                        formatTemperature(reading.getAirTemperatureCelsius()))));
+            sender.addChatMessage(
+                new ChatComponentText(
+                    String.format(
+                        Locale.ROOT,
+                        "Shelter=%s rainBlock=%d%% windBlock=%d%% sun=%d%% heat=%d%%",
+                        reading.getShelterClass()
+                            .getLabel(),
+                        Math.round(reading.getShelterRainBlock01() * 100.0D),
+                        Math.round(reading.getWindBlock01() * 100.0D),
+                        Math.round(reading.getSunDry01() * 100.0D),
+                        Math.round(reading.getHeatSource01() * 100.0D))));
+            sender.addChatMessage(
+                new ChatComponentText(
+                    String.format(
+                        Locale.ROOT,
+                        "Effects: movement=x%.3f mining=x%.3f enabled=%s roof=%s",
+                        com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureEffects.movementScale(reading),
+                        com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureEffects.miningScale(reading),
+                        config.isEffectsEnabled(),
+                        sample == null ? "unknown"
+                            : sample.getRoofDistanceBlocks() < 0 ? "none" : "+" + sample.getRoofDistanceBlocks())));
+            return;
+        }
+
+        if ("sample".equalsIgnoreCase(action)) {
+            double x;
+            double y;
+            double z;
+            if (args.length >= 5) {
+                x = parseDouble(sender, args[2]);
+                y = parseDouble(sender, args[3]);
+                z = parseDouble(sender, args[4]);
+            } else {
+                double[] pos = position(sender);
+                x = pos[0];
+                z = pos[1];
+                y = sender instanceof EntityPlayer ? ((EntityPlayer) sender).posY
+                    : world.getHeightValue((int) Math.floor(x), (int) Math.floor(z));
+            }
+            ExposureConfig config = Config.exposureConfig();
+            ShelterSample shelter = WorldShelterSampler.sample(world, x, y, z, config);
+            ServerWeatherRuntime runtime = WeatherRuntimeManager.runtime(world);
+            double temp = 15.0D;
+            double wind = 0.0D;
+            if (runtime != null) {
+                ClimateSample climate = runtime.climateAt(x, z);
+                if (climate != null) {
+                    temp = climate.temperatureCelsius;
+                    wind = Math.hypot(climate.windXMps, climate.windZMps);
+                }
+            } else {
+                WindSample windSample = WeatherAPI.sampleWind(world, x, y, z);
+                wind = windSample.speedMps;
+            }
+            float intensity = WeatherTruth.getIntensityAt(world, x, z);
+            if (!Float.isFinite(intensity) || intensity < WeatherTruth.PRECIPITATION_THRESHOLD) intensity = 0.0F;
+            ExposureInput input = ExposureInput.of(
+                temp,
+                wind,
+                intensity,
+                WeatherTruth.getPrecipitationTypeAt(world, x, z),
+                shelter,
+                WorldShelterSampler.daylight01(world));
+            ExposureReading preview = ExposureModel.preview(input, config);
+            sender.addChatMessage(
+                new ChatComponentText(
+                    String.format(
+                        Locale.ROOT,
+                        "Exposure sample at %.0f, %.0f, %.0f: shelter=%s roof=%s block=%s rainBlock=%d%% windBlock=%d%% sun=%d%% heat=%d%%",
+                        x,
+                        y,
+                        z,
+                        shelter.getShelterClass(),
+                        shelter.getRoofDistanceBlocks() < 0 ? "none" : "+" + shelter.getRoofDistanceBlocks(),
+                        shelter.getRoofBlockName()
+                            .isEmpty() ? "none" : shelter.getRoofBlockName(),
+                        Math.round(shelter.getRainBlock01() * 100.0D),
+                        Math.round(shelter.getWindBlock01() * 100.0D),
+                        Math.round(shelter.getSunTransmission01() * 100.0D),
+                        Math.round(shelter.getHeatSource01() * 100.0D))));
+            sender.addChatMessage(
+                new ChatComponentText(
+                    String.format(
+                        Locale.ROOT,
+                        "weather: intensity=%d%% type=%s temp=%s wind=%.1f m/s daylight=%.2f",
+                        Math.round(intensity * 100.0F),
+                        WeatherTruth.getPrecipitationTypeAt(world, x, z),
+                        formatTemperature(temp),
+                        wind,
+                        WorldShelterSampler.daylight01(world))));
+            sender.addChatMessage(
+                new ChatComponentText(
+                    String.format(
+                        Locale.ROOT,
+                        "preview: effective=%s wetness=0%% chill=0%% (neutral-state preview)",
+                        formatTemperature(preview.getEffectiveTemperatureCelsius()))));
+            return;
+        }
+
+        if ("clear".equalsIgnoreCase(action)) {
+            requireOp(sender);
+            if (args.length >= 3 && !"all".equalsIgnoreCase(args[2])) {
+                EntityPlayer target = findPlayer(world, args[2]);
+                if (target == null) {
+                    sender.addChatMessage(new ChatComponentText("No online player named " + args[2] + "."));
+                    return;
+                }
+                boolean existed = PlayerExposureManager.clearPlayer(target, true);
+                sender.addChatMessage(
+                    new ChatComponentText(
+                        existed ? "Exposure state cleared for " + target.getCommandSenderName() + "."
+                            : "No exposure state for " + target.getCommandSenderName() + "; effects cleared."));
+                return;
+            }
+            if (args.length >= 3 && "all".equalsIgnoreCase(args[2])) {
+                int cleared = PlayerExposureManager.clearWorld((WorldServer) world, true);
+                sender.addChatMessage(new ChatComponentText("Exposure state cleared for " + cleared + " player(s)."));
+                return;
+            }
+            if (sender instanceof EntityPlayer) {
+                EntityPlayer target = (EntityPlayer) sender;
+                boolean existed = PlayerExposureManager.clearPlayer(target, true);
+                sender.addChatMessage(
+                    new ChatComponentText(
+                        existed ? "Exposure state cleared for " + target.getCommandSenderName() + "."
+                            : "No exposure state for " + target.getCommandSenderName() + "; effects cleared."));
+                return;
+            }
+            int cleared = PlayerExposureManager.clearWorld((WorldServer) world, true);
+            sender.addChatMessage(new ChatComponentText("Exposure state cleared for " + cleared + " player(s)."));
+            return;
+        }
+
+        throw new CommandException(getCommandUsage(sender));
+    }
+
+    private static EntityPlayer resolveExposurePlayer(ICommandSender sender, World world, String[] args, int index) {
+        if (args.length > index) {
+            if (args[index].equalsIgnoreCase(sender.getCommandSenderName()) && sender instanceof EntityPlayer) {
+                return (EntityPlayer) sender;
+            }
+            return findPlayer(world, args[index]);
+        }
+        return sender instanceof EntityPlayer ? (EntityPlayer) sender : null;
+    }
+
+    private static EntityPlayer findPlayer(World world, String name) {
+        for (EntityPlayer player : world.playerEntities) {
+            if (player.getCommandSenderName()
+                .equalsIgnoreCase(name)) return player;
+        }
+        return null;
     }
 
     private void processWeather(ICommandSender sender, World world, String[] args) {
@@ -612,6 +852,15 @@ public class CommandFuzziWeather extends CommandBase {
         } else {
             sender.addChatMessage(new ChatComponentText("Debug probe: inactive."));
         }
+        sender.addChatMessage(
+            new ChatComponentText(
+                "Exposure: enabled=" + Config.enableExposure
+                    + " effects="
+                    + Config.enableExposureEffects
+                    + " trackedPlayers="
+                    + PlayerExposureManager.trackedCount(world)
+                    + " snowAccumulation="
+                    + Config.enableSnowAccumulation));
     }
 
     private static final class RuntimeAccess {
