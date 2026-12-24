@@ -274,7 +274,7 @@ public class MessageWeatherSyncTest {
     public void oldConstructorsDefaultMesocycloneState() {
         SyncedStorm legacy = new SyncedStorm(1L, 0.0D, 0.0D, 300.0D, 0.5F);
         assertEquals(MoverHand.NONE, legacy.moverHand);
-        assertEquals(StormRotation.Stage.DECAYING, legacy.mesocycloneStage);
+        assertEquals(StormRotation.Stage.NASCENT, legacy.mesocycloneStage);
         assertEquals(0.0F, legacy.updraftRotation01, 0.0F);
         assertEquals(0.0F, legacy.mesocycloneRadiusMeters, 0.0F);
         assertEquals(0.0F, legacy.tiltX, 0.0F);
@@ -311,7 +311,7 @@ public class MessageWeatherSyncTest {
             mid.windSwathLengthMeters,
             mid.windSwathPeakMps);
         assertEquals(MoverHand.NONE, legacyPrefix.moverHand);
-        assertEquals(StormRotation.Stage.DECAYING, legacyPrefix.mesocycloneStage);
+        assertEquals(StormRotation.Stage.NASCENT, legacyPrefix.mesocycloneStage);
         assertEquals(0.9F, legacyPrefix.organization01, 0.0F);
         assertEquals(31.0D, legacyPrefix.windSwathPeakMps, 0.0D);
     }
@@ -354,7 +354,7 @@ public class MessageWeatherSyncTest {
             0.5F,
             1.5F);
         assertEquals(MoverHand.NONE, storm.moverHand);
-        assertEquals(StormRotation.Stage.DECAYING, storm.mesocycloneStage);
+        assertEquals(StormRotation.Stage.NASCENT, storm.mesocycloneStage);
         assertEquals(0.0F, storm.updraftRotation01, 0.0F);
         assertEquals(4.0F, storm.mesocycloneRadiusMeters, 0.0F);
         assertEquals(-2000.0F, storm.tiltX, 0.0F);

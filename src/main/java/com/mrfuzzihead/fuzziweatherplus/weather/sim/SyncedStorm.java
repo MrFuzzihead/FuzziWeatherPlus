@@ -62,7 +62,7 @@ public final class SyncedStorm {
             0.0D,
             0.0D,
             MoverHand.NONE,
-            StormRotation.Stage.DECAYING,
+            StormRotation.Stage.NASCENT,
             0.0F,
             0.0F,
             0.0F,
@@ -101,7 +101,7 @@ public final class SyncedStorm {
             0.0D,
             0.0D,
             MoverHand.NONE,
-            StormRotation.Stage.DECAYING,
+            StormRotation.Stage.NASCENT,
             0.0F,
             0.0F,
             0.0F,
@@ -140,7 +140,7 @@ public final class SyncedStorm {
             0.0D,
             0.0D,
             MoverHand.NONE,
-            StormRotation.Stage.DECAYING,
+            StormRotation.Stage.NASCENT,
             0.0F,
             0.0F,
             0.0F,
@@ -180,7 +180,7 @@ public final class SyncedStorm {
             0.0D,
             0.0D,
             MoverHand.NONE,
-            StormRotation.Stage.DECAYING,
+            StormRotation.Stage.NASCENT,
             0.0F,
             0.0F,
             0.0F,
@@ -221,7 +221,7 @@ public final class SyncedStorm {
             windSwathLengthMeters,
             windSwathPeakMps,
             MoverHand.NONE,
-            StormRotation.Stage.DECAYING,
+            StormRotation.Stage.NASCENT,
             0.0F,
             0.0F,
             0.0F,
@@ -264,7 +264,7 @@ public final class SyncedStorm {
         this.windSwathLengthMeters = Math.max(0.0D, windSwathLengthMeters);
         this.windSwathPeakMps = Math.max(0.0D, windSwathPeakMps);
         this.moverHand = moverHand == null ? MoverHand.NONE : moverHand;
-        this.mesocycloneStage = mesocycloneStage == null ? StormRotation.Stage.DECAYING : mesocycloneStage;
+        this.mesocycloneStage = mesocycloneStage == null ? StormRotation.Stage.NASCENT : mesocycloneStage;
         this.updraftRotation01 = sanitize01(updraftRotation01);
         this.mesocycloneRadiusMeters = Math.max(0.0F, sanitizeFinite(mesocycloneRadiusMeters));
         this.tiltX = sanitizeTilt(tiltX);

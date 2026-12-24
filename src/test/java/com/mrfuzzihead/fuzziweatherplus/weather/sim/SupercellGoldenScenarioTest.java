@@ -428,6 +428,9 @@ public class SupercellGoldenScenarioTest {
         static final double[] LOW_SRH_X = { 0.0D, 8.0D, 10.0D, 32.0D };
         static final double[] LOW_SRH_Z = { 30.0D, 30.0D, 18.0D, 30.0D };
 
+        static final double[] UNIFORM_X = { 5.0D, 5.0D, 5.0D, 5.0D };
+        static final double[] UNIFORM_Z = { 10.0D, 10.0D, 10.0D, 10.0D };
+
         private VerticalWindProfile profile;
         private double capeJPerKg;
         private double bulkShearMps;
@@ -502,6 +505,18 @@ public class SupercellGoldenScenarioTest {
             return new HodographEnvironment(
                 profile(WEAK_VEERING_X, WEAK_VEERING_Z),
                 3000.0D,
+                30.0D,
+                0.9D,
+                0.75D,
+                0.9D,
+                0.7D,
+                StormMode.SUPERCELL);
+        }
+
+        static HodographEnvironment uniform() {
+            return new HodographEnvironment(
+                profile(UNIFORM_X, UNIFORM_Z),
+                2200.0D,
                 30.0D,
                 0.9D,
                 0.75D,

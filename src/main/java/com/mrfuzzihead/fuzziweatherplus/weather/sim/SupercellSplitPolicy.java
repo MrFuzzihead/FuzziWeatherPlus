@@ -41,14 +41,12 @@ public final class SupercellSplitPolicy {
         if (kinematics == null || !kinematics.available()) return Decision.denied("kinematics-unavailable");
 
         MoverHand currentHand = hand == null ? MoverHand.NONE : hand;
-        MoverHand preferred = kinematics.preferredHand();
         if (currentHand == MoverHand.NONE) return Decision.denied("no-hand");
-        if (preferred == null || preferred == MoverHand.NONE) return Decision.denied("no-preferred-hand");
 
         double veering = Math.abs(kinematics.directionalShearDegrees());
         if (!(veering >= MIN_DIRECTIONAL_SHEAR_DEGREES)) return Decision.denied("directional-shear-too-low");
 
-        double srh0to3 = Math.max(kinematics.srh03ForHand(preferred), 0.0D);
+        double srh0to3 = Math.max(kinematics.srh03ForHand(currentHand), 0.0D);
         if (!(srh0to3 >= MIN_SRH_0TO3_M2S2)) return Decision.denied("srh-too-low");
         if (!(kinematics.bulkShear0to6Mps() >= MIN_BULK_SHEAR_MPS)) return Decision.denied("bulk-shear-too-low");
 
@@ -70,8 +68,8 @@ public final class SupercellSplitPolicy {
         if (generation >= generationCap) return Decision.denied("generation-cap");
         if (used >= perStormCap) return Decision.denied("split-cap");
 
-        MoverHand child = preferred.opposite();
-        return new Decision(true, preferred, child, REASON_ELIGIBLE);
+        MoverHand child = currentHand.opposite();
+        return new Decision(true, currentHand, child, REASON_ELIGIBLE);
     }
 
     /** Immutable result of one split policy evaluation. */

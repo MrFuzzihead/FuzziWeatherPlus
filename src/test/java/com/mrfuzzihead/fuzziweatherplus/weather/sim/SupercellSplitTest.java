@@ -102,6 +102,43 @@ public class SupercellSplitTest {
     }
 
     @Test
+    public void splitChildInheritsParentRemainingLifetimeNotFullLifetime() {
+        SimulationConfig config = matureSupercellConfig();
+        Storm parent = new Storm(
+            1L,
+            StormProfile.forMode(StormMode.SUPERCELL),
+            0.0D,
+            0.0D,
+            3600.0D,
+            0.85D,
+            300.0D,
+            0.85D,
+            0.0D,
+            0.5D);
+        parent.forceMature();
+        assertEquals(3600.0D * 0.45D, parent.ageSeconds(), 1.0E-9D);
+        assertTrue("parent must be old for this check", parent.ageSeconds() > 1000.0D);
+        double parentRemaining = parent.remainingSeconds();
+        assertTrue(parentRemaining < parent.lifetimeSeconds());
+
+        Storm child = Storm.createSplitChild(2L, parent, MoverHand.LEFT, 100.0D, 0.0D, config);
+
+        assertEquals(0.0D, child.ageSeconds(), 0.0D);
+        assertEquals(Math.max(60.0D, parentRemaining), child.lifetimeSeconds(), 1.0E-9D);
+        assertTrue(
+            "child lifetime must not exceed parent remaining plus tolerance",
+            child.lifetimeSeconds() <= parentRemaining + 1.0E-9D);
+        assertTrue(
+            "child remaining must not exceed parent remaining plus tolerance",
+            child.remainingSeconds() <= parentRemaining + 1.0E-9D);
+        assertTrue(
+            "old parent's child must not inherit the parent's full lifetime",
+            child.lifetimeSeconds() < parent.lifetimeSeconds());
+        assertEquals(MoverHand.LEFT, child.moverHand());
+        assertEquals(1, child.splitGeneration());
+    }
+
+    @Test
     public void splitChildIsPlacedOutsideMergeContactAndDoesNotMergeImmediately() {
         SimulationConfig config = matureSupercellConfig();
         WeatherSimulation simulation = new WeatherSimulation(SEED, config, HodographEnvironment.clockwise());

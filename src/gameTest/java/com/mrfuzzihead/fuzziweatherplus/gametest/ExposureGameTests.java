@@ -408,6 +408,9 @@ public final class ExposureGameTests {
                     probe.capabilities.disableDamage = oldDisableDamage;
                     probe.isDead = oldDead;
                 }
+                // Clear any leftover blocks above the probe from earlier runs before sampling open sky.
+                clearRegion(world, testX, testZ, baseY + 2, Math.min(255, baseY + 34));
+                probe.setPosition(sampleX, baseY + 1.0D, sampleZ);
                 ExposureConfig managerConfig = ExposureConfig.builder()
                     .withSampleIntervalTicks(1)
                     .withSyncIntervalTicks(1)
@@ -467,6 +470,10 @@ public final class ExposureGameTests {
                     speed != null && speed.getModifier(ExposureEffectApplier.MOVEMENT_MODIFIER_ID) == null,
                     totals);
 
+                // Make sure no prior debug/roof block remains above the probe before the runtime-storm check.
+                world.setBlockToAir(testX, baseY + 2, testZ);
+                clearRegion(world, testX, testZ, baseY + 2, Math.min(255, baseY + 34));
+                probe.setPosition(sampleX, baseY + 1.0D, sampleZ);
                 boolean oldSimulationRuntime = Config.enableSimulationRuntime;
                 Config.enableSimulationRuntime = true;
                 try {

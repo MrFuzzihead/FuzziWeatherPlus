@@ -245,6 +245,55 @@ public class SupercellEvolutionTest {
     }
 
     @Test
+    public void uniformProfileSupercellStaysSupercellWithoutRotationGrowth() {
+        HodographEnvironment environment = HodographEnvironment.uniform();
+        WeatherSimulation simulation = new WeatherSimulation(
+            42L,
+            SimulationConfig.builder()
+                .autoSpawn(false)
+                .maxStepSeconds(1.0D)
+                .build(),
+            environment);
+        Storm storm = simulation.spawnMatureStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+        assertNotNull(storm);
+        assertTrue("uniform profile still counts as a vertical wind profile", environment.hasVerticalWindProfile());
+        assertEquals(StormMode.SUPERCELL, storm.mode());
+        assertEquals(MoverHand.NONE, storm.moverHand());
+        // A 6 km deep profile is present, but with no wind shear the kinematics are unavailable.
+        assertTrue(
+            storm.kinematics()
+                .profileDepthMeters() >= 6000.0D);
+        assertFalse(
+            storm.kinematics()
+                .available());
+
+        for (int second = 0; second < 900; second++) {
+            simulation.tickSeconds(1.0D);
+            assertEquals("uniform-profile supercells keep their legacy mode", StormMode.SUPERCELL, storm.mode());
+        }
+        assertFalse(
+            storm.kinematics()
+                .available());
+        assertEquals(MoverHand.NONE, storm.moverHand());
+        assertEquals(
+            0.0D,
+            storm.rotation()
+                .strength(),
+            0.0D);
+        assertEquals(
+            0.0D,
+            storm.rotation()
+                .forcing01(),
+            0.0D);
+        assertEquals(0, storm.splitsUsed());
+        int splitEvents = 0;
+        for (SimulationEvent event : simulation.events()) {
+            if (event.type == SimulationEvent.Type.SPLIT) splitEvents++;
+        }
+        assertEquals(0, splitEvents);
+    }
+
+    @Test
     public void lineModesNeverPromoteToSupercell() {
         StormEvolution.EvolutionInput favorable = supercellInput(
             2200.0D,

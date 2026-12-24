@@ -842,6 +842,91 @@ public class StormRotationTest {
     }
 
     @Test
+    public void configuredMaxMesocycloneRadiusAboveDefaultIsHonoredAndDefaultStays600() {
+        assertEquals(600.0D, StormRotation.DEFAULT_MAX_MESOCYCLONE_RADIUS_METERS, 0.0D);
+        assertEquals(1500.0D, StormRotation.MAX_MESOCYCLONE_RADIUS_METERS, 0.0D);
+
+        StormRotation.Input wideInput = inputWithMaxRadius(5000.0D, 1200.0D);
+        assertEquals(
+            StormRotation.DEFAULT_MAX_MESOCYCLONE_RADIUS_METERS,
+            input(
+                true,
+                MoverHand.RIGHT,
+                2600.0D,
+                28.0D,
+                0.85D,
+                0.10D,
+                0.20D,
+                0.35D,
+                0.85D,
+                5000.0D,
+                LifecycleStage.MATURE,
+                favorableKinematics()).maxMesocycloneRadiusMeters,
+            0.0D);
+        assertEquals(1200.0D, wideInput.maxMesocycloneRadiusMeters, 0.0D);
+        assertEquals(1500.0D, inputWithMaxRadius(5000.0D, 9999.0D).maxMesocycloneRadiusMeters, 0.0D);
+        assertEquals(80.0D, inputWithMaxRadius(5000.0D, 10.0D).maxMesocycloneRadiusMeters, 0.0D);
+
+        StormRotation defaultRotation = new StormRotation();
+        for (int i = 0; i < 2000; i++) {
+            defaultRotation
+                .update(1.0D, inputWithMaxRadius(5000.0D, StormRotation.DEFAULT_MAX_MESOCYCLONE_RADIUS_METERS));
+        }
+        assertTrue(defaultRotation.mesocycloneRadiusMeters() > 500.0D);
+        assertTrue(defaultRotation.mesocycloneRadiusMeters() <= 600.0D + EPS);
+
+        StormRotation wideRotation = new StormRotation();
+        for (int i = 0; i < 2000; i++) {
+            wideRotation.update(1.0D, wideInput);
+        }
+        assertTrue(
+            "configured max radius above 600 should be honored: " + wideRotation.mesocycloneRadiusMeters(),
+            wideRotation.mesocycloneRadiusMeters() > 600.0D);
+        assertTrue(wideRotation.mesocycloneRadiusMeters() > 1000.0D);
+        assertTrue(wideRotation.mesocycloneRadiusMeters() <= 1200.0D + EPS);
+        assertBounds(wideRotation);
+
+        StormRotation restored = StormRotation.fromSnapshot(
+            new StormRotation.Snapshot(
+                StormRotation.Stage.MATURE,
+                0.70D,
+                1200.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                30.0D,
+                60.0D,
+                2));
+        assertEquals(1200.0D, restored.mesocycloneRadiusMeters(), 0.0D);
+        StormRotation capped = StormRotation.fromSnapshot(
+            new StormRotation.Snapshot(
+                StormRotation.Stage.MATURE,
+                0.70D,
+                9999.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                30.0D,
+                60.0D,
+                2));
+        assertEquals(1500.0D, capped.mesocycloneRadiusMeters(), 0.0D);
+    }
+
+    @Test
     public void splitChildIsBoundedReducedAndStartsNascent() {
         StormRotation parent = new StormRotation();
         StormRotation.Input strong = highMorphologyInput();
@@ -1075,6 +1160,23 @@ public class StormRotationTest {
                 srhLeft03,
                 preferred,
                 7.5D));
+    }
+
+    private static StormRotation.Input inputWithMaxRadius(double stormRadius, double maxMesocycloneRadiusMeters) {
+        return new StormRotation.Input(
+            true,
+            MoverHand.RIGHT,
+            2600.0D,
+            28.0D,
+            0.85D,
+            0.10D,
+            0.20D,
+            0.35D,
+            0.85D,
+            stormRadius,
+            LifecycleStage.MATURE,
+            favorableKinematics(),
+            maxMesocycloneRadiusMeters);
     }
 
     private static StormRotation.Input input(boolean supercell, MoverHand hand, double cape, double shear,

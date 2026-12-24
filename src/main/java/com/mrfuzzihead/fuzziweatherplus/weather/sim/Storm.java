@@ -130,10 +130,8 @@ public final class Storm {
         }
 
         double windLengthForDensity = Math.hypot(windXMps, windZMps);
-        boolean kinematicsAvailable = kinematics != null && kinematics.available();
-        boolean bunkersSupercell = mode() == StormMode.SUPERCELL && dynamicsEnabled
-            && kinematicsAvailable
-            && moverHand != MoverHand.NONE;
+        boolean dynamicsAvailable = dynamicsEnabled && kinematics != null && kinematics.available();
+        boolean bunkersSupercell = mode() == StormMode.SUPERCELL && dynamicsAvailable && moverHand != MoverHand.NONE;
         double targetVx;
         double targetVz;
         if (bunkersSupercell) {
@@ -210,13 +208,13 @@ public final class Storm {
                 condensate.precipitationFlux(),
                 (float) intensity01,
                 stage,
-                dynamicsEnabled,
+                dynamicsAvailable,
                 kinematics == null ? 0.0D : kinematics.directionalShearDegrees(),
                 srh0to1,
                 srh0to3,
                 rotation == null ? 0.0D : rotation.occlusion01()));
         if (evolved) applyEvolutionMode();
-        if (mode() == StormMode.SUPERCELL && dynamicsEnabled && kinematics != null && kinematics.available()) {
+        if (mode() == StormMode.SUPERCELL && dynamicsAvailable) {
             if (moverHand == MoverHand.NONE) {
                 MoverHand preferred = kinematics.preferredHand();
                 if (preferred != null && preferred != MoverHand.NONE) moverHand = preferred;
@@ -227,7 +225,7 @@ public final class Storm {
         }
         condensate.update(dtSeconds, Math.max(0.25D, intensity01), moisture, 1.0D - moisture);
         if (rotation == null) rotation = new StormRotation();
-        boolean rotatingSupercell = mode() == StormMode.SUPERCELL && dynamicsEnabled && kinematicsAvailable;
+        boolean rotatingSupercell = mode() == StormMode.SUPERCELL && dynamicsAvailable;
         rotation.update(
             dtSeconds,
             new StormRotation.Input(
@@ -242,17 +240,18 @@ public final class Storm {
                 intensity01,
                 radiusMeters,
                 stage,
-                kinematics));
+                kinematics,
+                config.maxMesocycloneRadiusMeters()));
         if (splitCooldownSeconds > 0.0D) {
             splitCooldownSeconds = Math.max(0.0D, splitCooldownSeconds - dtSeconds);
         }
-        if (dynamicsEnabled && mode() == StormMode.SUPERCELL
+        if (dynamicsAvailable && mode() == StormMode.SUPERCELL
             && pendingSplitDecision == null
             && rotation != null
             && kinematics != null
             && kinematics.available()) {
             SupercellSplitPolicy.Decision decision = SupercellSplitPolicy.evaluate(
-                dynamicsEnabled,
+                dynamicsAvailable,
                 mode(),
                 rotation,
                 kinematics,
@@ -378,7 +377,7 @@ public final class Storm {
             StormProfile.forMode(StormMode.SUPERCELL),
             x,
             z,
-            parent.lifetimeSeconds,
+            Math.max(60.0D, parent.remainingSeconds()),
             parent.peakIntensity,
             parent.targetRadiusMeters,
             parent.moisture,

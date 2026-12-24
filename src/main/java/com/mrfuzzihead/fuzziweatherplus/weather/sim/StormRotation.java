@@ -14,7 +14,8 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 public final class StormRotation {
 
     public static final double MIN_MESOCYCLONE_RADIUS_METERS = 80.0D;
-    public static final double MAX_MESOCYCLONE_RADIUS_METERS = 600.0D;
+    public static final double MAX_MESOCYCLONE_RADIUS_METERS = 1500.0D;
+    public static final double DEFAULT_MAX_MESOCYCLONE_RADIUS_METERS = 600.0D;
     public static final double MAX_TILT_METERS = 220.0D;
     public static final double DEFAULT_SPLIT_STRENGTH_SCALE = 0.35D;
     public static final double MIN_SPLIT_STRENGTH = 0.15D;
@@ -343,7 +344,7 @@ public final class StormRotation {
         double radiusTarget = clamp(
             stormRadius * (0.28D + 0.32D * updraftRotation01),
             MIN_MESOCYCLONE_RADIUS_METERS,
-            MAX_MESOCYCLONE_RADIUS_METERS);
+            input.maxMesocycloneRadiusMeters);
         mesocycloneRadiusMeters = clampRadius(relax(mesocycloneRadiusMeters, radiusTarget, TAU_RADIUS_SECONDS, dt));
 
         double tiltMax = Math.min(0.55D * stormRadius, MAX_TILT_METERS);
@@ -540,10 +541,30 @@ public final class StormRotation {
         public final double stormRadiusMeters;
         public final LifecycleStage stormStage;
         public final StormKinematics kinematics;
+        public final double maxMesocycloneRadiusMeters;
 
         public Input(boolean supercellMode, MoverHand hand, double capeJPerKg, double bulkShearMps, double moisture01,
             double coldPool01, double downdraft01, double precipitation01, double intensity01, double stormRadiusMeters,
             LifecycleStage stormStage, StormKinematics kinematics) {
+            this(
+                supercellMode,
+                hand,
+                capeJPerKg,
+                bulkShearMps,
+                moisture01,
+                coldPool01,
+                downdraft01,
+                precipitation01,
+                intensity01,
+                stormRadiusMeters,
+                stormStage,
+                kinematics,
+                DEFAULT_MAX_MESOCYCLONE_RADIUS_METERS);
+        }
+
+        public Input(boolean supercellMode, MoverHand hand, double capeJPerKg, double bulkShearMps, double moisture01,
+            double coldPool01, double downdraft01, double precipitation01, double intensity01, double stormRadiusMeters,
+            LifecycleStage stormStage, StormKinematics kinematics, double maxMesocycloneRadiusMeters) {
             this.supercellMode = supercellMode;
             this.hand = hand == null ? MoverHand.NONE : hand;
             this.capeJPerKg = Math.max(0.0D, finiteOrZero(capeJPerKg));
@@ -556,6 +577,9 @@ public final class StormRotation {
             this.stormRadiusMeters = Math.max(0.0D, finiteOrZero(stormRadiusMeters));
             this.stormStage = stormStage == null ? LifecycleStage.FORMING : stormStage;
             this.kinematics = kinematics == null ? StormKinematics.legacy(WindVector.ZERO) : kinematics;
+            this.maxMesocycloneRadiusMeters = Double.isFinite(maxMesocycloneRadiusMeters)
+                ? clamp(maxMesocycloneRadiusMeters, MIN_MESOCYCLONE_RADIUS_METERS, MAX_MESOCYCLONE_RADIUS_METERS)
+                : DEFAULT_MAX_MESOCYCLONE_RADIUS_METERS;
         }
     }
 

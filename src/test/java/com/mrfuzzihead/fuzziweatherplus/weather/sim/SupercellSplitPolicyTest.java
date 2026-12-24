@@ -29,7 +29,7 @@ public class SupercellSplitPolicyTest {
     }
 
     @Test
-    public void mirroredHandsFollowPreferredMover() {
+    public void mirroredHandsFollowLatchedHand() {
         StormRotation rotation = rotation(StormRotation.Stage.MATURE, 0.70D);
         SupercellSplitPolicy.Decision right = eligible(
             rotation,
@@ -113,8 +113,8 @@ public class SupercellSplitPolicyTest {
         assertFalse(eligible(mature, StormKinematics.legacy(new WindVector(5.0D, 0.0D)), MoverHand.RIGHT).eligible);
         assertFalse(eligible(mature, goodKin, MoverHand.NONE).eligible);
         assertFalse(eligible(mature, goodKin, null).eligible);
-        assertFalse(
-            eligible(mature, kinematics(MoverHand.NONE, 25.0D, 30.0D, 100.0D, 20.0D), MoverHand.RIGHT).eligible);
+        // A latched hand is sufficient even when the kinematics prefers no hand.
+        assertTrue(eligible(mature, kinematics(MoverHand.NONE, 25.0D, 30.0D, 100.0D, 20.0D), MoverHand.RIGHT).eligible);
 
         assertFalse(
             eligible(mature, kinematics(MoverHand.RIGHT, 19.9D, 30.0D, 100.0D, 20.0D), MoverHand.RIGHT).eligible);
@@ -643,13 +643,14 @@ public class SupercellSplitPolicyTest {
         assertEquals(MoverHand.NONE, noHand.favoredHand);
         assertEquals(MoverHand.NONE, noHand.childHand);
 
+        // No preferred hand in the kinematics does not deny a latched hand; the latched hand is favored.
         SupercellSplitPolicy.Decision noPreferred = eligible(
             mature,
             kinematics(MoverHand.NONE, 25.0D, 30.0D, 100.0D, 100.0D),
             MoverHand.RIGHT);
-        assertFalse(noPreferred.eligible);
-        assertEquals(MoverHand.NONE, noPreferred.favoredHand);
-        assertEquals(MoverHand.NONE, noPreferred.childHand);
+        assertTrue(noPreferred.eligible);
+        assertEquals(MoverHand.RIGHT, noPreferred.favoredHand);
+        assertEquals(MoverHand.LEFT, noPreferred.childHand);
 
         SupercellSplitPolicy.Decision noVeering = eligible(
             mature,
@@ -662,6 +663,38 @@ public class SupercellSplitPolicyTest {
             kinematics(MoverHand.RIGHT, 25.0D, 30.0D, 0.0D, 0.0D),
             MoverHand.RIGHT);
         assertFalse(noSrh.eligible);
+    }
+
+    @Test
+    public void latchedHandGovernsFavoredChildAndSrhWhenPreferredDiffers() {
+        StormRotation rotation = rotation(StormRotation.Stage.MATURE, 0.70D);
+        // Kinematics prefers LEFT, but the latched mover hand is RIGHT. The right-hand SRH (100) is sufficient
+        // while the left-hand SRH (20) would not be.
+        SupercellSplitPolicy.Decision rightLatched = eligible(
+            rotation,
+            kinematics(MoverHand.LEFT, 25.0D, 30.0D, 100.0D, 20.0D),
+            MoverHand.RIGHT);
+        assertTrue(rightLatched.eligible);
+        assertEquals(MoverHand.RIGHT, rightLatched.favoredHand);
+        assertEquals(MoverHand.LEFT, rightLatched.childHand);
+
+        // With the right-hand SRH just below the threshold, the much larger left-hand SRH must not rescue it.
+        SupercellSplitPolicy.Decision weakRight = eligible(
+            rotation,
+            kinematics(MoverHand.LEFT, 25.0D, 30.0D, 79.9D, 400.0D),
+            MoverHand.RIGHT);
+        assertFalse(weakRight.eligible);
+        assertEquals(MoverHand.NONE, weakRight.favoredHand);
+        assertEquals(MoverHand.NONE, weakRight.childHand);
+
+        // Mirrored: latched LEFT with a LEFT-preferring profile ignored in favor of the latch itself.
+        SupercellSplitPolicy.Decision leftLatched = eligible(
+            rotation,
+            kinematics(MoverHand.RIGHT, 25.0D, 30.0D, 20.0D, 110.0D),
+            MoverHand.LEFT);
+        assertTrue(leftLatched.eligible);
+        assertEquals(MoverHand.LEFT, leftLatched.favoredHand);
+        assertEquals(MoverHand.RIGHT, leftLatched.childHand);
     }
 
     @Test
