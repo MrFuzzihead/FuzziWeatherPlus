@@ -21,15 +21,15 @@ The full analysis, architecture, feature design, compatibility strategy, and roa
 
 ## Status
 
-M1 beta plus the M2/M3/M3.5 slice, with M4.1 weather awareness in progress: the server drives one deterministic
+M1 beta plus the M2/M3/M3.5 slice, with M4.1 merged and M4.2 organized convection in progress: the server drives one deterministic
 atmospheric runtime with air masses, fronts, pressure, moisture, layered wind, cold pools and storms. The client
 receives bounded storm and atmosphere snapshots and renders localized rain/snow, wind-slanted precipitation, fronts,
 gust fronts, fog, hail, lightning, placeholder box-cloud storm bodies and distant precipitation shafts. M4.1 adds
 storm track/forecast queries, a barometer HUD, a siren block, structured debug reports and a 12-storm breadth target.
 The runtime is persistent and configurable, with a headless unit/game test suite. Box clouds are readability
 placeholders, not final art; supercell rotation, tornadoes and full 3D microphysics remain future work. See
-`docs/M3_ATMOSPHERE_YOU_CAN_SEE.md`, `docs/M4.1_WEATHER_AWARENESS_CHECKLIST.md`, and the current execution roadmap in
-`docs/PLAN.md`.
+`docs/M3_ATMOSPHERE_YOU_CAN_SEE.md`, `docs/M4.1_WEATHER_AWARENESS_CHECKLIST.md`, `docs/M4.2_ORGANIZED_CONVECTION_CHECKLIST.md`,
+and the current execution roadmap in `docs/PLAN.md`.
 
 ## Weather visual language (M3.5 placeholder)
 

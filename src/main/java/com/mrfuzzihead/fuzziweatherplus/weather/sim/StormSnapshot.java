@@ -28,6 +28,8 @@ public final class StormSnapshot {
     public final boolean dryDissipationStarted;
     public final double offscreenSeconds;
     public final double instability;
+    public StormEvolution.Snapshot evolution;
+    public CondensateBudget.Snapshot condensate;
 
     public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
         double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
@@ -126,5 +128,43 @@ public final class StormSnapshot {
         this.dryDissipationStarted = dryDissipationStarted;
         this.offscreenSeconds = offscreenSeconds;
         this.instability = instability;
+        this.evolution = new StormEvolution(mode).snapshot();
+        this.condensate = new CondensateBudget().snapshot();
+    }
+
+    public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
+        double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
+        double targetRadiusMeters, double peakIntensity, double radiusMeters, double intensity, double moisture,
+        double phaseOffset, PrecipitationType precipitationType, LifecycleStage stage, int mergeCount, boolean active,
+        long mergedIntoId, double lowMoistureSeconds, boolean dryDissipationStarted, double offscreenSeconds,
+        double instability, StormEvolution.Snapshot evolution, CondensateBudget.Snapshot condensate) {
+        this(
+            id,
+            mode,
+            x,
+            z,
+            vxBlocksPerSecond,
+            vzBlocksPerSecond,
+            windXMps,
+            windZMps,
+            ageSeconds,
+            lifetimeSeconds,
+            targetRadiusMeters,
+            peakIntensity,
+            radiusMeters,
+            intensity,
+            moisture,
+            phaseOffset,
+            precipitationType,
+            stage,
+            mergeCount,
+            active,
+            mergedIntoId,
+            lowMoistureSeconds,
+            dryDissipationStarted,
+            offscreenSeconds,
+            instability);
+        if (evolution != null) this.evolution = evolution;
+        if (condensate != null) this.condensate = condensate;
     }
 }

@@ -194,7 +194,12 @@ public final class ServerWeatherRuntime {
                     storm.vzBlocksPerSecond(),
                     storm.remainingSeconds(),
                     (float) Math.max(storm.intensity(), storm.hailIntensity()),
-                    storm.simulated()));
+                    storm.simulated(),
+                    (float) storm.organization01(),
+                    (float) storm.bowApex01(),
+                    (float) storm.rearInflowNotch01(),
+                    storm.windSwathLengthMeters(),
+                    storm.windSwathPeakMps()));
         }
         SyncedAtmosphere syncedAtmosphere = buildSyncedAtmosphere();
         List<SyncedLightning> lightning = new ArrayList<SyncedLightning>();

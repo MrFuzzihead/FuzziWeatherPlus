@@ -5,5 +5,7 @@ public enum StormMode {
     SINGLE_CELL,
     MULTICELL,
     SUPERCELL,
-    SQUALL_LINE
+    SQUALL_LINE,
+    BOW_ECHO,
+    MCS
 }

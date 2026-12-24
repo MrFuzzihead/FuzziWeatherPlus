@@ -166,6 +166,19 @@ Live under `weather.awareness`:
 The barometer is craftable from iron and redstone; right-click toggles the HUD. `/fw forecast` and `/fw track` are
 available at permission level 0. Debug commands (`dump`, `events`, `snapshot`, mutation) remain operator-gated.
 
+### M4.2 organized convection tuning
+
+M4.2 physics constants are currently code-level prototype tuning, documented in `StormEvolution` and
+`CondensateBudget` rather than exposed as per-world Forge knobs:
+
+- mode dwell: 180 s minimum; MCS dwell 300 s;
+- transition inputs: CAPE, bulk shear, moisture, frontal lift and cold-pool strength;
+- RKW-like balance: `coldPool01 / max(0.15, shear/20)`, with upright/bow/undercut classifications;
+- condensate: one normalized bulk category, loading/evaporation/downdraft indices, explicit closure ledger;
+- cold pool: depth, buoyancy deficit, leading-edge speed and precipitation input with decay after rain stops.
+
+These are intentionally bounded prototype values and are not claimed as calibrated microphysics.
+
 ### Time-scale warning
 
 `secondsPerTick` is **not** the real-time length of a storm. A 20–30 minute storm is stored in real-world seconds in

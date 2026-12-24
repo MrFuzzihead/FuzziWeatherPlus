@@ -46,6 +46,46 @@ public class AtmosphericRuntimePerformanceTest {
         assertTrue(Double.isFinite(runtime.sample(0.0D, 0.0D).temperatureCelsius));
     }
 
+    @Test
+    public void organizedModesStayInsideTheTwelveStormBudget() {
+        AtmosphericRuntime runtime = AtmosphericRuntime
+            .builder(
+                100L,
+                new ConstantClimateSource(0.7D, 0.8D, 64.0D),
+                new ClimateConfig(-20.0D, 40.0D, 64.0D, 0.0D, 0.0D, 0.0D, 7.0D),
+                SimulationConfig.builder()
+                    .autoSpawn(false)
+                    .maxStorms(12)
+                    .build())
+            .mode(ClimateMode.SIMULATION)
+            .baseWind(zeroWind())
+            .maxStepSeconds(1.0D)
+            .build();
+
+        StormMode[] modes = new StormMode[] { StormMode.SINGLE_CELL, StormMode.MULTICELL, StormMode.SQUALL_LINE,
+            StormMode.BOW_ECHO, StormMode.MCS, StormMode.SUPERCELL };
+        for (int i = 0; i < 12; i++) {
+            runtime.spawnMatureStorm(modes[i % modes.length], i * 900.0D, 0.0D);
+        }
+
+        long start = System.nanoTime();
+        runtime.advance(300.0D);
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+
+        assertEquals(
+            12,
+            runtime.simulation()
+                .field()
+                .size());
+        assertTrue("12 organized storms took " + elapsedMs + "ms", elapsedMs < 15_000L);
+        for (Storm storm : runtime.simulation()
+            .field()
+            .storms()) {
+            assertTrue(Double.isFinite(storm.radiusMeters()));
+            assertTrue(Double.isFinite(storm.intensity()));
+        }
+    }
+
     private static WindSource zeroWind() {
         return new WindSource() {
 

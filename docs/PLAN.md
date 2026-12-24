@@ -1406,7 +1406,7 @@ Each milestone must be shippable or testable on its own, and each PR must leave 
 | M2 — Coherent Atmosphere | complete / merged PR #2 | `AtmosphericRuntime`, fronts, pressure, layered wind, moisture, cold pools, convection, snapshots. |
 | M3 — Atmosphere You Can See | implemented / experimental | Bounded atmosphere sync, storm modes, lightning/hail, client presentation, production integration. |
 | M3.5 — Weather Readability | merged into M3 / experimental | Placeholder cloud bodies, distant shafts, leading-edge bands, visible lightning, wind cues. Manual validation deferred. |
-| M4 — Weather Awareness & Organized Convection | planned | M4.1 tracking/forecast/observability and debug reports; M4.2 environment-driven organized convection. |
+| M4 — Weather Awareness & Organized Convection | M4.1 complete; M4.2 in progress | M4.1 tracking/forecast/observability; M4.2 environment-driven organized convection. |
 | M5 — Supercells and Rotation | deferred | Mesocyclone, hook echo, tornado lifecycle and hazards. |
 | M6 — Compatibility and performance polish | deferred | Renderer/mod compatibility matrix, performance audit, client smoke coverage. |
 | M7 — Stretch | deferred | Advanced clouds, shaders, aurora, wind power, historical weather, deeper gameplay hooks. |
@@ -1414,7 +1414,8 @@ Each milestone must be shippable or testable on its own, and each PR must leave 
 Current M4 planning detail lives in
 [`docs/M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md`](M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md).
 M4.1's implementation gate is tracked in
-[`docs/M4.1_WEATHER_AWARENESS_CHECKLIST.md`](M4.1_WEATHER_AWARENESS_CHECKLIST.md).
+[`docs/M4.1_WEATHER_AWARENESS_CHECKLIST.md`](M4.1_WEATHER_AWARENESS_CHECKLIST.md). M4.2's active gate is
+[`docs/M4.2_ORGANIZED_CONVECTION_CHECKLIST.md`](M4.2_ORGANIZED_CONVECTION_CHECKLIST.md).
 
 ### M4.1 — Weather Awareness & Observability
 

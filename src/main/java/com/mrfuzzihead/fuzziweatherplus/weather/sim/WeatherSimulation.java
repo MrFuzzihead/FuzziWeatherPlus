@@ -120,7 +120,8 @@ public final class WeatherSimulation {
         for (Storm storm : field.storms()) {
             if (shouldSimulate(storm, observers)) {
                 storm.markInInterest();
-                storm.tick(dtSeconds, environment, config);
+                ColdPool stormPool = coldPools.get(storm.id());
+                storm.tick(dtSeconds, environment, config, stormPool == null ? 0.0D : stormPool.strength01());
                 if (storm.consumeLightningStrike()) {
                     lightningCount++;
                     lightningStrikes
@@ -132,7 +133,7 @@ public final class WeatherSimulation {
                     stormTuning.outflowCutoffMoisturePerSecond,
                     stormTuning.outflowCollapseThreshold01,
                     stormTuning.outflowCollapseSeconds);
-                updateColdPool(storm);
+                updateColdPool(storm, dtSeconds);
             } else {
                 storm.markOffscreen(dtSeconds);
                 if (distanceToNearestObserver(storm, observers) > config.despawnRadiusBlocks()
@@ -455,6 +456,8 @@ public final class WeatherSimulation {
         for (Storm storm : field.storms()) {
             stormSnapshots.add(storm.snapshot());
         }
+        List<ColdPool.Snapshot> coldPoolSnapshots = new ArrayList<ColdPool.Snapshot>();
+        for (ColdPool pool : coldPools.pools()) coldPoolSnapshots.add(pool.snapshot());
         return new WeatherSnapshot(
             seed,
             timeSeconds,
@@ -462,7 +465,8 @@ public final class WeatherSimulation {
             secondsUntilSpawn,
             spawnRandom.state(),
             boundaryCollisionCooldownSeconds,
-            stormSnapshots);
+            stormSnapshots,
+            coldPoolSnapshots);
     }
 
     /** Restores a snapshot produced by {@link #snapshot()}; the config and environment must be equivalent. */
@@ -483,8 +487,9 @@ public final class WeatherSimulation {
             Storm restored = Storm.fromSnapshot(storm, config);
             restored.setInstabilityWeight(stormTuning.instabilityMaturityWeight);
             field.add(restored);
-            restoreColdPool(restored);
+            if (snapshot.coldPools.isEmpty()) restoreColdPool(restored);
         }
+        for (ColdPool.Snapshot pool : snapshot.coldPools) coldPools.add(ColdPool.fromSnapshot(pool));
     }
 
     public void clear() {
@@ -523,7 +528,9 @@ public final class WeatherSimulation {
                 storm.id(),
                 storm.x(),
                 storm.z(),
-                Math.max(32.0D, storm.radiusMeters() * stormTuning.coldPoolRadiusFraction),
+                Math.max(
+                    32.0D,
+                    storm.radiusMeters() * stormTuning.coldPoolRadiusFraction + storm.precipitationRate01() * 80.0D),
                 stormTuning.coldPoolTemperaturePerIntensity * storm.peakIntensity(),
                 stormTuning.coldPoolHumidityPerMoisture * storm.moisture(),
                 stormTuning.coldPoolPressureHpa,
@@ -531,11 +538,15 @@ public final class WeatherSimulation {
                 0.0D));
     }
 
-    private void updateColdPool(Storm storm) {
+    private void updateColdPool(Storm storm, double dtSeconds) {
         ColdPool pool = coldPools.get(storm.id());
         if (pool == null) return;
         pool.setPosition(storm.x(), storm.z());
-        pool.setRadiusMeters(Math.max(32.0D, storm.radiusMeters() * stormTuning.coldPoolRadiusFraction));
+        pool.updateDynamics(dtSeconds, storm.precipitationRate01(), storm.downdraft01(), storm.moisture());
+        pool.setRadiusMeters(
+            Math.max(
+                32.0D,
+                storm.radiusMeters() * stormTuning.coldPoolRadiusFraction + pool.precipitationRate01() * 80.0D));
         pool.setAnomalies(
             stormTuning.coldPoolTemperaturePerIntensity * storm.peakIntensity(),
             stormTuning.coldPoolHumidityPerMoisture * storm.moisture(),

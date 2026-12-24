@@ -209,7 +209,7 @@ public class WeatherReportTest {
         assertEquals(first.simulatedSeconds(), second.simulatedSeconds(), 0.0D);
         assertEquals(first.seed(), 20240401L);
         assertEquals(
-            4,
+            6,
             first.storms()
                 .size());
         assertEquals(FORMATTER.toText(first), FORMATTER.toText(second));
@@ -231,12 +231,12 @@ public class WeatherReportTest {
         WeatherReport.EnvironmentRow finalRow = first.environments()
             .get(0);
         assertEquals("final", finalRow.label());
-        assertEquals(4, finalRow.stormCount());
-        assertEquals(4, finalRow.activeStormCount());
+        assertEquals(6, finalRow.stormCount());
+        assertEquals(6, finalRow.activeStormCount());
         assertEquals(300.0D, finalRow.timeSeconds(), 1.0E-9D);
         assertEquals(300.0D, first.simulatedSeconds(), 1.0E-9D);
         assertEquals(
-            4,
+            6,
             first.events()
                 .size());
         for (WeatherReport.EventRow event : first.events()) {
@@ -311,6 +311,8 @@ public class WeatherReportTest {
             .spawnMature(StormMode.MULTICELL, 1500.0D, 0.0D)
             .spawnMature(StormMode.SUPERCELL, 3000.0D, 0.0D)
             .spawnMature(StormMode.SQUALL_LINE, 4500.0D, 0.0D)
+            .spawnMature(StormMode.BOW_ECHO, 6000.0D, 0.0D)
+            .spawnMature(StormMode.MCS, 7500.0D, 0.0D)
             .advance(300.0D)
             .note("fixed-seed scenario")
             .build();

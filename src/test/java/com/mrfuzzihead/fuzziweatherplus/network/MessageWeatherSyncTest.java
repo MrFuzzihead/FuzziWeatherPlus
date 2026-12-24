@@ -84,6 +84,11 @@ public class MessageWeatherSyncTest {
         assertEquals(420.0D, storm.remainingSeconds, 1.0E-6D);
         assertEquals(0.65F, storm.hazard, 1.0E-6F);
         assertTrue(!storm.simulated);
+        assertTrue(storm.organization01 >= 0.0F);
+        assertTrue(storm.bowApex01 >= 0.0F);
+        assertTrue(storm.rearInflowNotch01 >= 0.0F);
+        assertTrue(storm.windSwathLengthMeters >= 0.0D);
+        assertTrue(storm.windSwathPeakMps >= 0.0D);
     }
 
     @Test

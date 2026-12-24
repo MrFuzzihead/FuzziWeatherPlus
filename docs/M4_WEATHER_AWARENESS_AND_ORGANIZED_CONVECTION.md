@@ -64,6 +64,9 @@ Debugger-facing:
 
 ## M4.2 — Organized Convection
 
+Implementation is tracked in
+[`docs/M4.2_ORGANIZED_CONVECTION_CHECKLIST.md`](M4.2_ORGANIZED_CONVECTION_CHECKLIST.md).
+
 ### Problem
 
 Storm behavior is currently age-driven rather than environment-driven:
@@ -108,7 +111,7 @@ Storm behavior is currently age-driven rather than environment-driven:
 - Bow/MCS scenarios produce expected shape and motion within documented bounds.
 - 600 × 1 s produces the same result as 1,200 × 0.5 s.
 - Snapshot/restore reproduces the trajectory.
-- Eight storms stay within the documented tick and packet budget.
+- Twelve storms stay within the documented tick and packet budget.
 - Existing M1/M2/M3 and M4.1 tests remain green.
 
 ## Dependency order

@@ -21,15 +21,15 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | B2 | simplified | Towering cumulus forming stage (S5, S6) | `Storm`, `LifecycleStage.FORMING` | Visual state only; no cloud microphysics. |
 | B3 | simplified | Mature updraft/downdraft/precipitation (S5, S6) | `Storm`, `LifecycleStage.MATURE` | Instability-scaled curves and derived cold pools; no downdraft physics. |
 | B4 | simplified | Downdraft cuts inflow and dissipates (S5, S6) | `Storm`, `LifecycleStage.DISSIPATING` | Age/moisture curve, not cold-pool physics. |
-| B5 | todo | Precipitation loading/evaporative cooling/cold pool (S6, S7) | — | Deferred. |
+| B5 | simplified | Precipitation loading/evaporative cooling/cold pool (S6, S7) | `CondensateBudget`, `ColdPool.updateDynamics` | A single bulk condensate category tracks loading/evaporation/downdraft; cold pools deepen, spread and decay; no warm-rain/ice microphysics. |
 | B6 | simplified | Ordinary cells ~20-30 min; supercells 1-4 h (S1, S2) | `StormProfile.SINGLE_CELL` | Prototype 1 uses ordinary cells only; supercell range is future work. |
 | B7 | done | Time-compression factor (DESIGN) | `SimulationConfig.secondsPerTick` | Default 0.05 simulated seconds per game tick (1:1 real time); configurable for pack compression. |
-| C1 | simplified | Mode chosen by environment, not random (S8) | `StormModeSelector`, `ConvectiveStormEnvironment` | CAPE/shear plus resolved lift selects single/multicell/squall-line/supercell; thresholds are design guidance. |
+| C1 | simplified | Mode chosen by environment, not random (S8) | `StormModeSelector`, `StormEvolution`, `ConvectiveStormEnvironment` | Spawn selection uses CAPE/shear/lift; mature storms evolve through dwell/hysteresis using CAPE, shear, moisture, lift and cold-pool state. |
 | C2 | simplified | Single-cell/pulse storms (S1) | `StormProfile.SINGLE_CELL` | One profile; no pulse splitting. |
-| C3 | simplified | Multicell clusters/gust front (S1, S10) | `StormMode.MULTICELL`, `StormProfile.MULTICELL`, `StormModeSelector` | Multicell mode is selected from CAPE/shear/lift and has a longer, wider envelope; gust-front interaction remains simplified. |
-| C4 | simplified | Squall line/bow echo (S1, S10) | `StormMode.SQUALL_LINE`, `StormProfile.SQUALL_LINE`, anisotropic `Storm.distanceTo` | Squall lines use a line-shaped field oriented across the wind; bow echo and rear-inflow notch are deferred. |
+| C3 | simplified | Multicell clusters/gust front (S1, S10) | `StormMode.MULTICELL`, `StormProfile.MULTICELL`, `StormEvolution` | Multicell mode can evolve from a mature pulse under CAPE/shear/lift and has a longer, wider envelope; gust-front interaction remains simplified. |
+| C4 | simplified | Squall line/bow echo (S1, S10) | `StormMode.SQUALL_LINE`, `StormMode.BOW_ECHO`, `StormEvolution`, anisotropic `Storm.distanceTo` | Squall lines can bow under cold-pool/shear organization with bow-apex and rear-inflow-notch scalars; continuous bow dynamics and visual structure are deferred. |
 | C5 | simplified | Supercell subtypes (S4) | `StormProfile.SUPERCELL` | One supercell envelope; no LP/HP/classic subtype split. |
-| C6 | todo | MCS (S1) | — | Deferred. |
+| C6 | simplified | MCS (S1) | `StormMode.MCS`, `StormProfile.MCS`, `StormEvolution` | Sustained organized lines can evolve into an MCS with an elongated footprint and wind-swath track; no full MCS lifecycle climatology. |
 | C7 | todo | SCP/STP sanity scores (S9, R1) | — | Deferred. |
 | D1 | todo | Sustained rotating updraft (S2) | — | No mesocyclone. |
 | D2 | todo | FFD/RFD/inflow (S2, S3) | — | No downdrafts. |
@@ -54,7 +54,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | F5 | simplified | Outflow boundary collisions trigger cells (S10, S11) | `WeatherSimulation.trySpawnAtBoundaryCollision`, `ColdPoolField` | Two active outflow boundaries that touch can initiate a cell on their intersection bridge; deep overlaps and crowded contacts are rejected, and the event is rate-limited. |
 | F6 | todo | Boundary crossing can intensify/dissipate (S11) | — | Deferred. |
 | F7 | todo | Inflow competition weakens neighbours (S11) | — | Deferred. |
-| F8 | todo | RKW cold-pool/shear balance (S10, F16) | — | Deferred. |
+| F8 | simplified | RKW cold-pool/shear balance (S10, F16) | `StormEvolution.rkwRatio`, `rkwRegime`, `StormEvolutionTest` | Coarse upright/bow/undercut regimes use a normalized cold-pool-to-shear ratio; no continuous hydrodynamic solver. |
 | F9 | todo | Merger outcome spread is probabilistic (S11) | — | Prototype has one deterministic outcome. |
 | G1 | todo | Cold pool/stable air decay (S6, S10) | — | Deferred. |
 | G2 | simplified | Storm consumes moisture; environment recovers slowly (S7) | `Storm.moisture` | Local budget only; no environment recovery field. |
@@ -72,7 +72,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | I7 | todo | 1.7.10 / Forge limits | — | No adapter yet. |
 | J1 | done | Every rule cites a source | `docs/meteorology/*.md` | Prototype scope only. |
 | J2 | simplified | Golden numeric tests | `docs/meteorology/merging.md` | No MetPy/CAPE tests yet. |
-| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `StormMoistureFeedbackTest`, `StormSevereWeatherTest`, `MessageWeatherSyncTest`, `ClientWeatherStateTest`, `CloudProxyGeometryTest`, `PrecipitationShaftGeometryTest`, `ServerRuntimeGameTests` | Headless multi-field, multi-hour, boundary, severe-weather sync, cloud/shaft geometry, storm-moisture and synoptic snapshot scenarios exist. |
+| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `StormMoistureFeedbackTest`, `StormSevereWeatherTest`, `StormEvolutionTest`, `CondensateBudgetTest`, `ColdPoolDynamicsTest`, `OrganizedConvectionIntegrationTest`, `MessageWeatherSyncTest`, `ClientWeatherStateTest`, `CloudProxyGeometryTest`, `PrecipitationShaftGeometryTest`, `ServerRuntimeGameTests` | Headless multi-field, multi-hour, boundary, severe-weather sync, cloud/shaft geometry, organized-convection and synoptic snapshot scenarios exist. |
 | J4 | todo | Final review of simplified/skipped items | — | Prototype 1 review still open. |
 
 ## Assumptions

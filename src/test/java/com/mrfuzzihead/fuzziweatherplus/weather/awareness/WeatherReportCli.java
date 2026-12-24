@@ -20,6 +20,8 @@ public final class WeatherReportCli {
             .spawnMature(StormMode.MULTICELL, 900.0D, 0.0D)
             .spawnMature(StormMode.SQUALL_LINE, -900.0D, 0.0D)
             .spawnMature(StormMode.SUPERCELL, 0.0D, 900.0D)
+            .spawnMature(StormMode.BOW_ECHO, 900.0D, 900.0D)
+            .spawnMature(StormMode.MCS, -900.0D, 900.0D)
             .advance(120.0D)
             .capture("mature+120s")
             .note("Headless M4.1 golden report; no game boot.")
