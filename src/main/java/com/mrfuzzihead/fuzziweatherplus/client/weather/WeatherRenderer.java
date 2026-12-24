@@ -17,7 +17,9 @@ import org.lwjgl.opengl.GL11;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.CloudProxyGeometry;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationShaftGeometry;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormFootprintGeometry;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
@@ -445,23 +447,27 @@ public final class WeatherRenderer {
             if (storm.intensity <= 0.10F) continue;
             double dx = storm.x - viewX;
             double dz = storm.z - viewZ;
-            double distanceSq = dx * dx + dz * dz;
+            if (dx * dx + dz * dz > 700.0D * 700.0D) continue;
             double visible = 700.0D;
-            if (distanceSq > visible * visible) continue;
-            int ground = world.getHeightValue((int) Math.floor(storm.x), (int) Math.floor(storm.z));
-            double base = ground + 72.0D;
-            if (base <= ground + 4.0D) continue;
-            double width = Math.max(6.0D, Math.min(80.0D, storm.radius * 0.35D));
-            float distanceFade = (float) Math.max(0.20D, 1.0D - Math.sqrt(distanceSq) / visible);
-            float alpha = Math.min(0.20F, (0.04F + storm.intensity * 0.16F) * distanceFade);
-            if (storm.hail > 0.20F) {
-                tessellator.setColorRGBA_F(0.62F, 0.76F, 0.90F, alpha);
-            } else if (storm.precipitationType == PrecipitationType.SNOW) {
-                tessellator.setColorRGBA_F(0.72F, 0.80F, 0.90F, alpha);
-            } else {
-                tessellator.setColorRGBA_F(0.30F, 0.40F, 0.55F, alpha);
+            for (PrecipitationShaftGeometry.Shaft shaft : PrecipitationShaftGeometry.shaftsFor(storm)) {
+                double sdx = shaft.x - viewX;
+                double sdz = shaft.z - viewZ;
+                double distanceSq = sdx * sdx + sdz * sdz;
+                if (distanceSq > visible * visible) continue;
+                int ground = world.getHeightValue((int) Math.floor(shaft.x), (int) Math.floor(shaft.z));
+                double base = PrecipitationShaftGeometry.cloudBaseY(ground);
+                if (base <= ground + 4.0D) continue;
+                float distanceFade = (float) Math.max(0.20D, 1.0D - Math.sqrt(distanceSq) / visible);
+                float alpha = Math.min(0.20F, (0.04F + storm.intensity * 0.16F) * distanceFade);
+                if (storm.hail > 0.20F) {
+                    tessellator.setColorRGBA_F(0.62F, 0.76F, 0.90F, alpha);
+                } else if (storm.precipitationType == PrecipitationType.SNOW) {
+                    tessellator.setColorRGBA_F(0.72F, 0.80F, 0.90F, alpha);
+                } else {
+                    tessellator.setColorRGBA_F(0.30F, 0.40F, 0.55F, alpha);
+                }
+                addShaft(tessellator, shaft.x, shaft.z, shaft.width, ground + 1.0D, base);
             }
-            addShaft(tessellator, storm.x, storm.z, width, ground + 1.0D, base);
         }
         tessellator.setTranslation(0.0D, 0.0D, 0.0D);
         tessellator.draw();
@@ -600,17 +606,15 @@ public final class WeatherRenderer {
         GL11.glColor4f(0.0F, 1.0F, 0.8F, 0.8F);
 
         Tessellator tessellator = Tessellator.instance;
+        int ground = (int) Math.round(Config.cloudBaseY - 8.0D);
+        tessellator.setTranslation(-viewX, -viewY, -viewZ);
         for (SyncedStorm storm : ClientWeatherState.field()
             .storms()) {
-            int ground = (int) Math.round(Config.cloudBaseY - 8.0D);
+            List<StormFootprintGeometry.Point> outline = StormFootprintGeometry.outline(storm);
+            if (outline.size() < 3) continue;
             tessellator.startDrawing(GL11.GL_LINE_LOOP);
-            tessellator.setTranslation(-viewX, -viewY, -viewZ);
-            for (int i = 0; i < 48; i++) {
-                double angle = i * Math.PI * 2.0D / 48.0D;
-                tessellator.addVertex(
-                    storm.x + Math.cos(angle) * storm.radius,
-                    ground,
-                    storm.z + Math.sin(angle) * storm.radius);
+            for (StormFootprintGeometry.Point point : outline) {
+                tessellator.addVertex(point.x, ground, point.z);
             }
             tessellator.draw();
         }

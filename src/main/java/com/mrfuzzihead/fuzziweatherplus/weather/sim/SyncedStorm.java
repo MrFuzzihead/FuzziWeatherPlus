@@ -159,11 +159,14 @@ public final class SyncedStorm {
     public double distanceTo(double sampleX, double sampleZ) {
         double dx = sampleX - x;
         double dz = sampleZ - z;
-        if (elongation <= 1.0001F) return Math.sqrt(dx * dx + dz * dz);
+        double elong = elongation > 1.0001F ? elongation : 1.0D;
         double cos = Math.cos(orientation);
         double sin = Math.sin(orientation);
         double along = dx * cos + dz * sin;
-        double cross = -dx * sin + dz * cos;
-        return Math.sqrt((along / elongation) * (along / elongation) + cross * cross);
+        double forward = dx * sin - dz * cos;
+        if (mode == StormMode.BOW_ECHO || mode == StormMode.MCS) {
+            forward -= bowApex01 * radius * 0.35D;
+        }
+        return Math.sqrt((along / elong) * (along / elong) + forward * forward);
     }
 }

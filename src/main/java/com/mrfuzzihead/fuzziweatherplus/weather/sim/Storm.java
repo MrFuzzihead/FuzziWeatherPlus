@@ -468,11 +468,12 @@ public final class Storm {
         double cos = Math.cos(orientationRadians);
         double sin = Math.sin(orientationRadians);
         double along = dx * cos + dz * sin;
-        double cross = -dx * sin + dz * cos;
+        // Forward is perpendicular to the line axis. Bow echoes and MCSs shift their apex along it.
+        double forward = dx * sin - dz * cos;
         if (mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS) {
-            along -= evolution.bowApex01() * radiusMeters * 0.35D;
+            forward -= evolution.bowApex01() * radiusMeters * 0.35D;
         }
-        return Math.sqrt((along / elongation) * (along / elongation) + cross * cross);
+        return Math.sqrt((along / elongation) * (along / elongation) + forward * forward);
     }
 
     public double ageSeconds() {

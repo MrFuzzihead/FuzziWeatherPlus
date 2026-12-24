@@ -21,7 +21,7 @@ import java.util.List;
 public final class CloudProxyGeometry {
 
     /** Hard upper bound on the number of boxes returned for a single storm. */
-    public static final int MAX_BOXES = 6;
+    public static final int MAX_BOXES = 8;
 
     /** Vertical offset from the ground to the nominal cloud base. */
     private static final double BASE_OFFSET = 72.0D;
@@ -80,6 +80,12 @@ public final class CloudProxyGeometry {
                 break;
             case SQUALL_LINE:
                 addSquallLine(boxes, storm, base, top, radius, intensity, elongation, orientation);
+                break;
+            case BOW_ECHO:
+                addBowEcho(boxes, storm, base, top, width, depth, radius, intensity, elongation, orientation);
+                break;
+            case MCS:
+                addMcs(boxes, storm, base, top, width, depth, radius, intensity, elongation, orientation);
                 break;
             case SUPERCELL:
                 addSupercell(boxes, storm, base, top, width, depth, intensity, orientation);
@@ -155,32 +161,129 @@ public final class CloudProxyGeometry {
 
     private static void addSquallLine(List<Box> boxes, SyncedStorm storm, double base, double top, double radius,
         double intensity, double elongation, double orientation) {
-        double lineLength = clamp(radius * Math.min(elongation, 2.6D), 96.0D, 640.0D);
-        double spacing = lineLength / 4.0D;
-        double segmentWidth = Math.max(28.0D, spacing * 1.2D);
-        double cellHeight = 12.0D + 10.0D * intensity;
-        double dirX = Math.cos(orientation);
-        double dirZ = Math.sin(orientation);
-
-        for (int index = 0; index < 4; index++) {
-            double offset = (index - 1.5D) * spacing;
-            add(
-                boxes,
-                storm.x + dirX * offset,
-                base,
-                storm.z + dirZ * offset,
-                segmentWidth,
-                cellHeight,
-                segmentWidth,
-                Part.LINE);
-        }
+        double lineLength = lineLengthFor(radius, elongation, 4);
+        addArcLine(boxes, storm, base, radius, intensity, elongation, orientation, 4, 0.0D, 0.9D, 0.30D);
 
         if (intensity >= ANVIL_INTENSITY) {
-            // The anvil follows the line footprint projected onto the axis-aligned box axes.
-            double spanX = Math.abs(dirX) * lineLength + segmentWidth;
-            double spanZ = Math.abs(dirZ) * lineLength + segmentWidth;
-            addAnvil(boxes, storm.x, storm.z, top, spanX * 1.1D, spanZ * 1.1D);
+            addLineAnvil(
+                boxes,
+                storm,
+                storm.x,
+                storm.z,
+                top,
+                lineLength,
+                lineSegmentLength(lineLength, 4),
+                orientation);
         }
+    }
+
+    private static void addBowEcho(List<Box> boxes, SyncedStorm storm, double base, double top, double width,
+        double depth, double radius, double intensity, double elongation, double orientation) {
+        double lineLength = lineLengthFor(radius, elongation, 4);
+        double bowScale = 0.38D;
+        double cellHeight = addArcLine(
+            boxes,
+            storm,
+            base,
+            radius,
+            intensity,
+            elongation,
+            orientation,
+            4,
+            bowScale,
+            1.0D,
+            0.34D);
+        double bow = clamp(bowApex(storm), 0.0D, 1.0D) * radius * bowScale;
+        double apexX = storm.x + Math.sin(orientation) * bow;
+        double apexZ = storm.z - Math.cos(orientation) * bow;
+        addTower(boxes, apexX, apexZ, base, top, width, depth, cellHeight, 0.34D);
+
+        if (intensity >= ANVIL_INTENSITY) {
+            addLineAnvil(boxes, storm, apexX, apexZ, top, lineLength, lineSegmentLength(lineLength, 4), orientation);
+        }
+    }
+
+    private static void addMcs(List<Box> boxes, SyncedStorm storm, double base, double top, double width, double depth,
+        double radius, double intensity, double elongation, double orientation) {
+        double lineLength = lineLengthFor(radius, elongation, 5);
+        double bowScale = 0.30D;
+        double cellHeight = addArcLine(
+            boxes,
+            storm,
+            base,
+            radius,
+            intensity,
+            elongation,
+            orientation,
+            5,
+            bowScale,
+            1.05D,
+            0.42D);
+        double bow = clamp(bowApex(storm), 0.0D, 1.0D) * radius * bowScale;
+        double apexX = storm.x + Math.sin(orientation) * bow;
+        double apexZ = storm.z - Math.cos(orientation) * bow;
+        addTower(boxes, apexX, apexZ, base, top, width, depth, cellHeight, 0.40D);
+        double topHeight = 10.0D + 10.0D * intensity;
+        add(boxes, apexX, top - topHeight, apexZ, width * 0.28D, topHeight, depth * 0.28D, Part.TOP);
+
+        if (intensity >= ANVIL_INTENSITY) {
+            addLineAnvil(boxes, storm, apexX, apexZ, top, lineLength, lineSegmentLength(lineLength, 5), orientation);
+        }
+    }
+
+    private static double addArcLine(List<Box> boxes, SyncedStorm storm, double base, double radius, double intensity,
+        double elongation, double orientation, int cells, double bowScale, double heightScale, double depthScale) {
+        double lineLength = lineLengthFor(radius, elongation, cells);
+        double spacing = lineLength / cells;
+        double segmentLength = Math.max(18.0D, spacing * 1.15D);
+        double segmentDepth = Math.max(18.0D, Math.min(180.0D, radius * depthScale));
+        double cellHeight = (12.0D + 10.0D * intensity) * heightScale;
+        double lineX = Math.cos(orientation);
+        double lineZ = Math.sin(orientation);
+        double forwardX = Math.sin(orientation);
+        double forwardZ = -Math.cos(orientation);
+        double bow = clamp(bowApex(storm), 0.0D, 1.0D) * radius * bowScale;
+
+        for (int index = 0; index < cells; index++) {
+            double offset = (index - (cells - 1) * 0.5D) * spacing;
+            double t = lineLength <= 0.0D ? 0.0D : offset / (lineLength * 0.5D);
+            double arc = bow * Math.max(0.0D, 1.0D - t * t);
+            double cx = storm.x + lineX * offset + forwardX * arc;
+            double cz = storm.z + lineZ * offset + forwardZ * arc;
+            double sizeX = Math.abs(lineX) * segmentLength + Math.abs(forwardX) * segmentDepth;
+            double sizeZ = Math.abs(lineZ) * segmentLength + Math.abs(forwardZ) * segmentDepth;
+            add(boxes, cx, base, cz, sizeX, cellHeight, sizeZ, Part.LINE);
+        }
+        return cellHeight;
+    }
+
+    private static void addTower(List<Box> boxes, double x, double z, double base, double top, double width,
+        double depth, double cellHeight, double towerScale) {
+        double towerBottom = base + cellHeight * 0.5D;
+        double towerTop = Math.max(towerBottom + 6.0D, top - 10.0D);
+        add(boxes, x, towerBottom, z, width * towerScale, towerTop - towerBottom, depth * towerScale, Part.TOWER);
+    }
+
+    private static void addLineAnvil(List<Box> boxes, SyncedStorm storm, double x, double z, double top,
+        double lineLength, double segmentWidth, double orientation) {
+        double dirX = Math.cos(orientation);
+        double dirZ = Math.sin(orientation);
+        double spanX = Math.abs(dirX) * lineLength + segmentWidth;
+        double spanZ = Math.abs(dirZ) * lineLength + segmentWidth;
+        addAnvil(boxes, x, z, top, spanX * 1.1D, spanZ * 1.1D);
+    }
+
+    private static double lineLengthFor(double radius, double elongation, int cells) {
+        if (cells == 5) return clamp(radius * Math.min(elongation, 3.0D), 150.0D, 820.0D);
+        return clamp(radius * Math.min(elongation, 2.8D), 96.0D, 720.0D);
+    }
+
+    private static double lineSegmentLength(double lineLength, int cells) {
+        return Math.max(18.0D, lineLength / cells * 1.15D);
+    }
+
+    private static double bowApex(SyncedStorm storm) {
+        return isFinite(storm.bowApex01) ? storm.bowApex01 : 0.0D;
     }
 
     private static void addAnvil(List<Box> boxes, double x, double z, double top, double sizeX, double sizeZ) {
