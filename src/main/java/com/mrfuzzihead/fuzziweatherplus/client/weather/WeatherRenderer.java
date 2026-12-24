@@ -125,7 +125,7 @@ public final class WeatherRenderer {
                     float phase = (float) (((world.getTotalWorldTime() * 0.17D + x * 0.31D + z * 0.47D) % 1.0D + 1.0D)
                         % 1.0D);
                     float flakeY = ground + 0.4F + phase * span;
-                    float size = 0.18F + 0.10F * intensity;
+                    float size = 0.07F + 0.06F * intensity;
                     tessellator.addVertexWithUV(cx - rightX * size, flakeY, cz - rightZ * size, 0.0D, v0);
                     tessellator.addVertexWithUV(cx + rightX * size, flakeY, cz + rightZ * size, 1.0D, v0);
                     tessellator.addVertexWithUV(cx + rightX * size, flakeY + size * 2.0F, cz + rightZ * size, 1.0D, v1);
@@ -157,7 +157,9 @@ public final class WeatherRenderer {
             for (int z = playerZ - RAIN_RADIUS; z <= playerZ + RAIN_RADIUS; z++) {
                 double hail = ClientWeatherState.field()
                     .hailAt(x + 0.5D, z + 0.5D);
-                if (hail <= 0.08D) continue;
+                if (hail <= 0.12D) continue;
+                // Sparse the pellets so close-range hail reads as small ice stones, not a wall of white squares.
+                if (((x * 31 + z * 17) & 3) != 0) continue;
                 int ground = world.getPrecipitationHeight(x, z);
                 float cloudBase = (float) Config.cloudBaseY;
                 float top = Math.max(ground + 6.0F, Math.min(cloudBase, (float) viewY + 3.0F));
@@ -167,8 +169,8 @@ public final class WeatherRenderer {
                 float phase = (float) (((world.getTotalWorldTime() * 0.19D + x * 0.43D + z * 0.57D) % 1.0D + 1.0D)
                     % 1.0D);
                 float pelletY = ground + 0.5F + phase * span;
-                float pelletSize = 0.16F + 0.16F * (float) hail;
-                tessellator.setColorRGBA_F(0.92F, 0.96F, 1.0F, Math.min(0.65F, 0.25F + (float) hail * 0.4F));
+                float pelletSize = 0.045F + 0.055F * (float) hail;
+                tessellator.setColorRGBA_F(0.92F, 0.96F, 1.0F, Math.min(0.48F, 0.18F + (float) hail * 0.30F));
                 tessellator.addVertex(cx - pelletSize, pelletY, cz);
                 tessellator.addVertex(cx + pelletSize, pelletY, cz);
                 tessellator.addVertex(cx + pelletSize, pelletY + pelletSize * 2.0F, cz);
