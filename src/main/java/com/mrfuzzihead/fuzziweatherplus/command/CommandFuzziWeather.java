@@ -604,6 +604,11 @@ public class CommandFuzziWeather extends CommandBase {
                             : "No exposure state for " + target.getCommandSenderName() + "; effects cleared."));
                 return;
             }
+            if (args.length >= 3 && "all".equalsIgnoreCase(args[2])) {
+                int cleared = PlayerExposureManager.clearWorld((WorldServer) world, true);
+                sender.addChatMessage(new ChatComponentText("Exposure state cleared for " + cleared + " player(s)."));
+                return;
+            }
             if (sender instanceof EntityPlayer) {
                 EntityPlayer target = (EntityPlayer) sender;
                 boolean existed = PlayerExposureManager.clearPlayer(target, true);

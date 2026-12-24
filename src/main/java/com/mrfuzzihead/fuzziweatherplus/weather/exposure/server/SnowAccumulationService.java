@@ -48,7 +48,7 @@ public final class SnowAccumulationService {
     public void onWorldTick(TickEvent.WorldTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         if (event.world == null || event.world.isRemote || !(event.world instanceof WorldServer)) return;
-        if (!Config.enableSnowAccumulation) return;
+        if (!Config.enableSnowAccumulation && !Config.enableSnowMelt) return;
         WorldServer world = (WorldServer) event.world;
         tickWorld(world, world.getTotalWorldTime(), Config.exposureConfig());
     }
@@ -66,7 +66,11 @@ public final class SnowAccumulationService {
         Block target = world.getBlock(x, y, z);
         if (target == Blocks.snow_layer) {
             int meta = world.getBlockMetadata(x, y, z);
-            if (!SnowRules.canIncrement(true, meta)) return 0;
+            boolean supportValid = Blocks.snow_layer.canPlaceBlockAt(world, x, y, z);
+            boolean skyExposed = world.canBlockSeeTheSky(x, y, z);
+            int blockLight = world.getSavedLightValue(EnumSkyBlock.Block, x, y, z);
+            if (SnowRules.placementAction(false, true, supportValid, skyExposed, blockLight, meta)
+                != SnowRules.Action.INCREMENT) return 0;
             int nextMeta = SnowRules.nextIncrementedMeta(meta);
             world.setBlockMetadataWithNotify(x, y, z, nextMeta, 3);
             return 1;
@@ -109,7 +113,7 @@ public final class SnowAccumulationService {
     public static void tickWorld(WorldServer world, long tick, ExposureConfig config) {
         if (world == null) return;
         ExposureConfig cfg = config == null ? ExposureConfig.defaults() : config;
-        if (!cfg.isSnowAccumulationEnabled()) return;
+        if (!cfg.isSnowAccumulationEnabled() && !cfg.isSnowMeltEnabled()) return;
         int interval = Math.max(1, cfg.getSnowTickIntervalTicks());
         if (tick % interval != 0L) return;
 
@@ -119,10 +123,10 @@ public final class SnowAccumulationService {
         int dimension = world.provider.dimensionId;
 
         int maxPlaceOps = Math.max(0, cfg.getSnowMaxOpsPerTick());
-        if (maxPlaceOps > 0) {
+        if (cfg.isSnowAccumulationEnabled() && maxPlaceOps > 0) {
             accumulate(world, tick, cfg, runtime, dimension, maxPlaceOps);
         }
-        if (cfg.isSnowMeltEnabled()) {
+        if (cfg.isSnowMeltEnabled() && trackedCount(world) > 0) {
             meltTracked(world, cfg, runtime, dimension);
         }
     }

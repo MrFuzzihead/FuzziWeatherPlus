@@ -8,6 +8,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.ItemInWorldManager;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.WorldServer;
 
 import com.mojang.authlib.GameProfile;
@@ -20,6 +21,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ShelterClass;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ShelterSample;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.SnowPlacementPlanner;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.SnowRules;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.ExposureBreakSpeedHandler;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.ExposureEffectApplier;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.PlayerExposureManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.ShelterBlockRegistry;
@@ -280,6 +282,16 @@ public final class ExposureGameTests {
                 "placeSnowAt refuses to increment max meta snow",
                 capped == 0 && world.getBlockMetadata(testX, snowY, testZ) == SnowRules.MAX_META,
                 totals);
+            world.setBlock(testX, snowY, testZ, Blocks.snow_layer, 2, 3);
+            world.setBlock(testX + 1, snowY, testZ, Blocks.torch, 0, 3);
+            int brightLight = world.getSavedLightValue(EnumSkyBlock.Block, testX, snowY, testZ);
+            int brightIncrement = SnowAccumulationService.placeSnowAt(world, testX, snowY, testZ);
+            check(
+                "placeSnowAt does not increment existing snow next to a torch",
+                brightLight >= SnowRules.MIN_PLACE_LIGHT && brightIncrement == 0
+                    && world.getBlockMetadata(testX, snowY, testZ) == 2,
+                totals);
+            world.setBlockToAir(testX + 1, snowY, testZ);
             world.setBlockToAir(testX, snowY, testZ);
 
             world.setBlock(testX - 1, snowY, testZ, Blocks.stone, 0, 3);
@@ -362,6 +374,40 @@ public final class ExposureGameTests {
                     new GameProfile(UUID.randomUUID(), "m5probe"),
                     new ItemInWorldManager(world));
                 probe.setPosition(sampleX, baseY + 1.0D, sampleZ);
+                boolean oldCreative = probe.capabilities.isCreativeMode;
+                boolean oldDisableDamage = probe.capabilities.disableDamage;
+                boolean oldDead = probe.isDead;
+                try {
+                    check(
+                        "mining penalty helper rejects a null player",
+                        !ExposureBreakSpeedHandler.canReceiveMiningPenalty(null),
+                        totals);
+                    check(
+                        "mining penalty helper allows a normal living survival probe",
+                        ExposureBreakSpeedHandler.canReceiveMiningPenalty(probe),
+                        totals);
+                    probe.capabilities.isCreativeMode = true;
+                    check(
+                        "mining penalty helper rejects a creative probe",
+                        !ExposureBreakSpeedHandler.canReceiveMiningPenalty(probe),
+                        totals);
+                    probe.capabilities.isCreativeMode = oldCreative;
+                    probe.capabilities.disableDamage = true;
+                    check(
+                        "mining penalty helper rejects a disableDamage probe",
+                        !ExposureBreakSpeedHandler.canReceiveMiningPenalty(probe),
+                        totals);
+                    probe.capabilities.disableDamage = oldDisableDamage;
+                    probe.isDead = true;
+                    check(
+                        "mining penalty helper rejects a dead probe",
+                        !ExposureBreakSpeedHandler.canReceiveMiningPenalty(probe),
+                        totals);
+                } finally {
+                    probe.capabilities.isCreativeMode = oldCreative;
+                    probe.capabilities.disableDamage = oldDisableDamage;
+                    probe.isDead = oldDead;
+                }
                 ExposureConfig managerConfig = ExposureConfig.builder()
                     .withSampleIntervalTicks(1)
                     .withSyncIntervalTicks(1)
