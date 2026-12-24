@@ -119,11 +119,17 @@ public final class WeatherRenderer {
 
                 tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
                 if (wantedType == PrecipitationType.SNOW) {
-                    // One camera-facing billboard reads much better than two crossed planes for flakes.
-                    tessellator.addVertexWithUV(cx - rightX * 0.22F, ground, cz - rightZ * 0.22F, 0.0D, v0);
-                    tessellator.addVertexWithUV(cx + rightX * 0.22F, ground, cz + rightZ * 0.22F, 1.0D, v0);
-                    tessellator.addVertexWithUV(cx + rightX * 0.22F, top, cz + rightZ * 0.22F, 1.0D, v1);
-                    tessellator.addVertexWithUV(cx - rightX * 0.22F, top, cz - rightZ * 0.22F, 0.0D, v1);
+                    // Small camera-facing flakes, not a full-height column. A stretched snow texture reads as a
+                    // white bar and is indistinguishable from the old shaft artifact.
+                    float span = Math.max(1.0F, top - ground);
+                    float phase = (float) (((world.getTotalWorldTime() * 0.17D + x * 0.31D + z * 0.47D) % 1.0D + 1.0D)
+                        % 1.0D);
+                    float flakeY = ground + 0.4F + phase * span;
+                    float size = 0.18F + 0.10F * intensity;
+                    tessellator.addVertexWithUV(cx - rightX * size, flakeY, cz - rightZ * size, 0.0D, v0);
+                    tessellator.addVertexWithUV(cx + rightX * size, flakeY, cz + rightZ * size, 1.0D, v0);
+                    tessellator.addVertexWithUV(cx + rightX * size, flakeY + size * 2.0F, cz + rightZ * size, 1.0D, v1);
+                    tessellator.addVertexWithUV(cx - rightX * size, flakeY + size * 2.0F, cz - rightZ * size, 0.0D, v1);
                 } else {
                     tessellator.addVertexWithUV(cx - 0.4F, ground, cz, 0.0D, v0);
                     tessellator.addVertexWithUV(cx + 0.4F, ground, cz, 1.0D, v0);
@@ -157,11 +163,16 @@ public final class WeatherRenderer {
                 float top = Math.max(ground + 6.0F, Math.min(cloudBase, (float) viewY + 3.0F));
                 float cx = x + 0.5F;
                 float cz = z + 0.5F;
-                tessellator.setColorRGBA_F(0.92F, 0.96F, 1.0F, Math.min(0.7F, 0.25F + (float) hail * 0.45F));
-                tessellator.addVertex(cx - 0.18F, ground, cz);
-                tessellator.addVertex(cx + 0.18F, ground, cz);
-                tessellator.addVertex(cx + 0.18F, top, cz);
-                tessellator.addVertex(cx - 0.18F, top, cz);
+                float span = Math.max(1.0F, top - ground);
+                float phase = (float) (((world.getTotalWorldTime() * 0.19D + x * 0.43D + z * 0.57D) % 1.0D + 1.0D)
+                    % 1.0D);
+                float pelletY = ground + 0.5F + phase * span;
+                float pelletSize = 0.16F + 0.16F * (float) hail;
+                tessellator.setColorRGBA_F(0.92F, 0.96F, 1.0F, Math.min(0.65F, 0.25F + (float) hail * 0.4F));
+                tessellator.addVertex(cx - pelletSize, pelletY, cz);
+                tessellator.addVertex(cx + pelletSize, pelletY, cz);
+                tessellator.addVertex(cx + pelletSize, pelletY + pelletSize * 2.0F, cz);
+                tessellator.addVertex(cx - pelletSize, pelletY + pelletSize * 2.0F, cz);
             }
         }
         tessellator.setTranslation(0.0D, 0.0D, 0.0D);
