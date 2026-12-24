@@ -46,6 +46,14 @@ public final class Storm {
     private double hailIntensity;
     private double lightningCooldownSeconds;
     private boolean lightningPending;
+    private StormKinematics kinematics = StormKinematics.legacy(WindVector.ZERO);
+    private double kinematicsAgeSeconds;
+    private StormRotation rotation = new StormRotation();
+    private MoverHand moverHand = MoverHand.NONE;
+    private int splitGeneration;
+    private int splitsUsed;
+    private double splitCooldownSeconds;
+    private SupercellSplitPolicy.Decision pendingSplitDecision;
 
     Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
         double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction) {
@@ -104,17 +112,47 @@ public final class Storm {
         instability = clamp(environment.instabilityAt(x, z, ageSeconds));
         windXMps = environment.windXMps(x, z, ageSeconds);
         windZMps = environment.windZMps(x, z, ageSeconds);
+        boolean dynamicsEnabled = config.supercellDynamicsEnabled() && environment.hasVerticalWindProfile();
+        WindVector surfaceFallback = new WindVector(windXMps, windZMps);
+        if (dynamicsEnabled) {
+            kinematicsAgeSeconds += dtSeconds;
+            if (kinematics == null || !kinematics.available()
+                || kinematicsAgeSeconds >= config.kinematicsRefreshSeconds()) {
+                kinematics = StormKinematics.compute(
+                    environment.windProfileAt(x, z, ageSeconds),
+                    surfaceFallback,
+                    config.bunkersDeviationMps());
+                kinematicsAgeSeconds = 0.0D;
+            }
+        } else {
+            kinematics = StormKinematics.legacy(surfaceFallback);
+            kinematicsAgeSeconds = 0.0D;
+        }
+
         double windLengthForDensity = Math.hypot(windXMps, windZMps);
-        double densityBoost = (mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS
-            || mode() == StormMode.SQUALL_LINE)
-                ? evolution.densityCurrentSpeedMps() * 0.08D * (windLengthForDensity > 1.0E-6D ? 1.0D : 0.0D)
-                : 0.0D;
-        double targetVx = (windXMps
-            + (windLengthForDensity > 1.0E-6D ? windXMps / windLengthForDensity * densityBoost : 0.0D))
-            * config.motionScale();
-        double targetVz = (windZMps
-            + (windLengthForDensity > 1.0E-6D ? windZMps / windLengthForDensity * densityBoost : 0.0D))
-            * config.motionScale();
+        boolean kinematicsAvailable = kinematics != null && kinematics.available();
+        boolean bunkersSupercell = mode() == StormMode.SUPERCELL && dynamicsEnabled
+            && kinematicsAvailable
+            && moverHand != MoverHand.NONE;
+        double targetVx;
+        double targetVz;
+        if (bunkersSupercell) {
+            WindVector stormMotion = moverHand == MoverHand.LEFT ? kinematics.bunkersLeftMover()
+                : kinematics.bunkersRightMover();
+            targetVx = stormMotion.x * config.motionScale();
+            targetVz = stormMotion.z * config.motionScale();
+        } else {
+            double densityBoost = (mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS
+                || mode() == StormMode.SQUALL_LINE)
+                    ? evolution.densityCurrentSpeedMps() * 0.08D * (windLengthForDensity > 1.0E-6D ? 1.0D : 0.0D)
+                    : 0.0D;
+            targetVx = (windXMps
+                + (windLengthForDensity > 1.0E-6D ? windXMps / windLengthForDensity * densityBoost : 0.0D))
+                * config.motionScale();
+            targetVz = (windZMps
+                + (windLengthForDensity > 1.0E-6D ? windZMps / windLengthForDensity * densityBoost : 0.0D))
+                * config.motionScale();
+        }
         double targetSpeed = Math.hypot(targetVx, targetVz);
         if (targetSpeed > config.maxMotionBlocksPerSecond()) {
             double scale = config.maxMotionBlocksPerSecond() / targetSpeed;
@@ -123,7 +161,9 @@ public final class Storm {
         }
         vxBlocksPerSecond = targetVx;
         vzBlocksPerSecond = targetVz;
-        if (mode() != StormMode.SINGLE_CELL) {
+        if (bunkersSupercell) {
+            orientationRadians = Math.atan2(targetVz, targetVx) + Math.PI * 0.5D;
+        } else if (mode() != StormMode.SINGLE_CELL) {
             orientationRadians = Math.atan2(windZMps, windXMps) + Math.PI * 0.5D;
         }
         x += vxBlocksPerSecond * dtSeconds;
@@ -151,6 +191,13 @@ public final class Storm {
         updateAppearance();
         double cape = environment.capeJPerKg(x, z, ageSeconds);
         double shear = environment.bulkShearMps(x, z, ageSeconds);
+        double intensity01 = clamp(intensity);
+        double precipitation01 = clamp(
+            Math.max(precipitationRate01(), Math.max(intensity01, condensate.precipitationFlux())));
+        MoverHand favoredHand = moverHand != MoverHand.NONE ? moverHand
+            : (kinematics == null ? MoverHand.NONE : kinematics.preferredHand());
+        double srh0to1 = kinematics == null ? 0.0D : kinematics.srh01ForHand(favoredHand);
+        double srh0to3 = kinematics == null ? 0.0D : kinematics.srh03ForHand(favoredHand);
         boolean evolved = evolution.update(
             dtSeconds,
             new StormEvolution.EvolutionInput(
@@ -161,10 +208,67 @@ public final class Storm {
                 coldPool01,
                 condensate.downdraft01(),
                 condensate.precipitationFlux(),
-                (float) intensity,
-                stage));
+                (float) intensity01,
+                stage,
+                dynamicsEnabled,
+                kinematics == null ? 0.0D : kinematics.directionalShearDegrees(),
+                srh0to1,
+                srh0to3,
+                rotation == null ? 0.0D : rotation.occlusion01()));
         if (evolved) applyEvolutionMode();
-        condensate.update(dtSeconds, Math.max(0.25D, intensity), moisture, 1.0D - moisture);
+        if (mode() == StormMode.SUPERCELL && dynamicsEnabled && kinematics != null && kinematics.available()) {
+            if (moverHand == MoverHand.NONE) {
+                MoverHand preferred = kinematics.preferredHand();
+                if (preferred != null && preferred != MoverHand.NONE) moverHand = preferred;
+            }
+        } else {
+            moverHand = MoverHand.NONE;
+            pendingSplitDecision = null;
+        }
+        condensate.update(dtSeconds, Math.max(0.25D, intensity01), moisture, 1.0D - moisture);
+        if (rotation == null) rotation = new StormRotation();
+        boolean rotatingSupercell = mode() == StormMode.SUPERCELL && dynamicsEnabled && kinematicsAvailable;
+        rotation.update(
+            dtSeconds,
+            new StormRotation.Input(
+                rotatingSupercell,
+                moverHand,
+                cape,
+                shear,
+                moisture,
+                coldPool01,
+                condensate.downdraft01(),
+                precipitation01,
+                intensity01,
+                radiusMeters,
+                stage,
+                kinematics));
+        if (splitCooldownSeconds > 0.0D) {
+            splitCooldownSeconds = Math.max(0.0D, splitCooldownSeconds - dtSeconds);
+        }
+        if (dynamicsEnabled && mode() == StormMode.SUPERCELL
+            && pendingSplitDecision == null
+            && rotation != null
+            && kinematics != null
+            && kinematics.available()) {
+            SupercellSplitPolicy.Decision decision = SupercellSplitPolicy.evaluate(
+                dynamicsEnabled,
+                mode(),
+                rotation,
+                kinematics,
+                moverHand,
+                stage,
+                ageSeconds,
+                remainingSeconds(),
+                precipitation01,
+                coldPool01,
+                splitCooldownSeconds,
+                splitGeneration,
+                config.maxSplitGeneration(),
+                splitsUsed,
+                config.maxSplitsPerStorm());
+            pendingSplitDecision = decision != null && decision.eligible() ? decision : null;
+        }
         evolution.recordMotion(dtSeconds, mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS);
         updateAppearance();
         updateSevereWeather(dtSeconds);
@@ -184,6 +288,120 @@ public final class Storm {
         if (mode == StormMode.BOW_ECHO || mode == StormMode.MCS || mode == StormMode.SQUALL_LINE) return 2.6D;
         if (mode == StormMode.MULTICELL) return 1.35D;
         return 1.0D;
+    }
+
+    /**
+     * Seeds the supercell kinematics and (when requested) a debug mature rotation state at spawn time.
+     * Environments without a usable vertical wind profile keep the legacy zero/NONE semantics.
+     */
+    void initializeSupercellDynamics(StormEnvironment environment, SimulationConfig config, boolean seedMature) {
+        if (environment == null || config == null) return;
+        pendingSplitDecision = null;
+        boolean dynamicsEnabled = mode() == StormMode.SUPERCELL && config.supercellDynamicsEnabled()
+            && environment.hasVerticalWindProfile();
+        if (dynamicsEnabled) {
+            WindVector surfaceFallback = new WindVector(
+                environment.windXMps(x, z, ageSeconds),
+                environment.windZMps(x, z, ageSeconds));
+            kinematics = StormKinematics
+                .compute(environment.windProfileAt(x, z, ageSeconds), surfaceFallback, config.bunkersDeviationMps());
+            kinematicsAgeSeconds = 0.0D;
+            if (kinematics.available()) {
+                MoverHand preferred = kinematics.preferredHand();
+                if (preferred != null && preferred != MoverHand.NONE) moverHand = preferred;
+                if (seedMature && (rotation == null || rotation.strength() <= 0.0D)) {
+                    seedMatureRotation(config);
+                }
+            }
+        } else {
+            kinematics = StormKinematics.legacy(WindVector.ZERO);
+            kinematicsAgeSeconds = 0.0D;
+            moverHand = MoverHand.NONE;
+        }
+    }
+
+    private void seedMatureRotation(SimulationConfig config) {
+        double maxRadius = Math.min(
+            StormRotation.MAX_MESOCYCLONE_RADIUS_METERS,
+            Math.max(StormRotation.MIN_MESOCYCLONE_RADIUS_METERS, config.maxMesocycloneRadiusMeters()));
+        double radius = clampRange(targetRadiusMeters * 0.40D, StormRotation.MIN_MESOCYCLONE_RADIUS_METERS, maxRadius);
+        rotation = StormRotation.fromSnapshot(
+            new StormRotation.Snapshot(
+                StormRotation.Stage.MATURE,
+                0.55D,
+                radius,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                30.0D,
+                60.0D,
+                0));
+    }
+
+    SupercellSplitPolicy.Decision peekPendingSplit() {
+        return pendingSplitDecision;
+    }
+
+    /** Returns and clears the pending split decision, if any. */
+    SupercellSplitPolicy.Decision consumePendingSplit() {
+        SupercellSplitPolicy.Decision decision = pendingSplitDecision;
+        pendingSplitDecision = null;
+        return decision;
+    }
+
+    void commitSplit(MoverHand favored, SimulationConfig config) {
+        if (favored != null && favored != MoverHand.NONE) moverHand = favored;
+        splitsUsed = Math.max(0, splitsUsed) + 1;
+        splitCooldownSeconds = config == null ? 0.0D : Math.max(0.0D, config.splitCooldownSeconds());
+        pendingSplitDecision = null;
+    }
+
+    void denySplit(SimulationConfig config) {
+        splitCooldownSeconds = config == null ? 0.0D : Math.max(0.0D, config.splitCooldownSeconds());
+        pendingSplitDecision = null;
+    }
+
+    /** Creates an opposite-handed SUPERCELL child inheriting the parent's lifecycle and environment budget. */
+    static Storm createSplitChild(long childId, Storm parent, MoverHand childHand, double x, double z,
+        SimulationConfig config) {
+        if (parent == null) throw new IllegalArgumentException("parent");
+        if (config == null) throw new IllegalArgumentException("config");
+        Storm child = new Storm(
+            childId,
+            StormProfile.forMode(StormMode.SUPERCELL),
+            x,
+            z,
+            parent.lifetimeSeconds,
+            parent.peakIntensity,
+            parent.targetRadiusMeters,
+            parent.moisture,
+            parent.phaseOffset,
+            config.coreFraction(),
+            parent.precipitationType);
+        child.instability = parent.instability;
+        child.instabilityWeight = parent.instabilityWeight;
+        child.evolution = new StormEvolution(StormMode.SUPERCELL);
+        child.rotation = StormRotation.fromSplit(parent.rotation, StormRotation.DEFAULT_SPLIT_STRENGTH_SCALE);
+        child.moverHand = childHand == null ? MoverHand.NONE : childHand;
+        child.splitGeneration = Math.max(0, parent.splitGeneration + 1);
+        child.splitsUsed = 0;
+        child.splitCooldownSeconds = 0.0D;
+        child.pendingSplitDecision = null;
+        if (parent.kinematics != null) {
+            child.kinematics = parent.kinematics;
+        } else {
+            child.kinematics = StormKinematics.legacy(new WindVector(parent.windXMps, parent.windZMps));
+        }
+        child.kinematicsAgeSeconds = config.kinematicsRefreshSeconds();
+        child.applyEvolutionMode();
+        return child;
     }
 
     /**
@@ -236,6 +454,19 @@ public final class Storm {
         intensity = clamp(Math.max(intensity, other.intensity) + 0.05D * Math.min(intensity, other.intensity));
         moisture = clamp((moisture * massThis + other.moisture * massOther) / totalMass);
         mergeCount += other.mergeCount + 1;
+
+        if (other.rotation != null && (rotation == null || other.rotation.strength() > rotation.strength())) {
+            if (rotation == null) rotation = new StormRotation();
+            rotation.adopt(other.rotation);
+        }
+        if (moverHand == MoverHand.NONE && other.moverHand != null && other.moverHand != MoverHand.NONE) {
+            moverHand = other.moverHand;
+        }
+        splitGeneration = Math.min(splitGeneration, other.splitGeneration);
+        splitsUsed = Math.max(splitsUsed, other.splitsUsed);
+        splitCooldownSeconds = Math.max(splitCooldownSeconds, other.splitCooldownSeconds);
+        pendingSplitDecision = null;
+        kinematicsAgeSeconds = Math.max(kinematicsAgeSeconds, config.kinematicsRefreshSeconds());
         other.deactivate(id);
     }
 
@@ -326,7 +557,14 @@ public final class Storm {
             offscreenSeconds,
             instability,
             evolution.snapshot(),
-            condensate.snapshot());
+            condensate.snapshot(),
+            moverHand,
+            splitGeneration,
+            splitsUsed,
+            splitCooldownSeconds,
+            kinematicsAgeSeconds,
+            rotation == null ? null : rotation.snapshot(),
+            kinematics == null ? null : kinematics.snapshot());
     }
 
     static Storm fromSnapshot(StormSnapshot snapshot, SimulationConfig config) {
@@ -360,6 +598,19 @@ public final class Storm {
         storm.instability = snapshot.instability;
         if (snapshot.evolution != null) storm.evolution = StormEvolution.fromSnapshot(snapshot.evolution);
         if (snapshot.condensate != null) storm.condensate.restore(snapshot.condensate);
+        storm.rotation = StormRotation.fromSnapshot(snapshot.rotation);
+        if (snapshot.kinematics != null) {
+            storm.kinematics = StormKinematics.fromSnapshot(snapshot.kinematics);
+            storm.kinematicsAgeSeconds = Math.max(0.0D, snapshot.kinematicsAgeSeconds);
+        } else {
+            storm.kinematics = StormKinematics.legacy(new WindVector(snapshot.windXMps, snapshot.windZMps));
+            storm.kinematicsAgeSeconds = config.kinematicsRefreshSeconds();
+        }
+        storm.moverHand = snapshot.moverHand == null ? MoverHand.NONE : snapshot.moverHand;
+        storm.splitGeneration = Math.max(0, snapshot.splitGeneration);
+        storm.splitsUsed = Math.max(0, snapshot.splitsUsed);
+        storm.splitCooldownSeconds = Math.max(0.0D, snapshot.splitCooldownSeconds);
+        storm.pendingSplitDecision = null;
         storm.applyEvolutionMode();
         return storm;
     }
@@ -404,6 +655,7 @@ public final class Storm {
         this.intensity = 0.0D;
         this.radiusMeters = 0.0D;
         this.mergedIntoId = mergedIntoId;
+        this.pendingSplitDecision = null;
     }
 
     public long id() {
@@ -515,6 +767,30 @@ public final class Storm {
 
     public StormEvolution evolution() {
         return evolution;
+    }
+
+    public StormKinematics kinematics() {
+        return kinematics;
+    }
+
+    public StormRotation rotation() {
+        return rotation;
+    }
+
+    public MoverHand moverHand() {
+        return moverHand;
+    }
+
+    public int splitGeneration() {
+        return splitGeneration;
+    }
+
+    public int splitsUsed() {
+        return splitsUsed;
+    }
+
+    public double splitCooldownSeconds() {
+        return splitCooldownSeconds;
     }
 
     public double precipitationRate01() {

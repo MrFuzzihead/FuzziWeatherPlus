@@ -19,7 +19,8 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
  *
  * <p>
  * The implementation has no shared mutable state, uses no randomness, and does not consult dates, clocks or Minecraft
- * classes, so the same inputs always produce the same forecast.
+ * classes, so the same inputs always produce the same forecast. Supercell rotation/morphology fields are report-only
+ * metadata: they never change ETA, hazard or confidence, and split/occlusion outcomes are not forecast.
  * </p>
  */
 public final class ForecastEngine {

@@ -10,6 +10,7 @@ public final class ConvectiveStormEnvironment implements StormEnvironment {
 
     private final StormEnvironment delegate;
     private final ConvectiveDiagnostics diagnostics;
+    private final VerticalWindProfile windProfile;
     private final ClimateMode mode;
     private final ClimateTuning.Storm tuning;
 
@@ -24,6 +25,7 @@ public final class ConvectiveStormEnvironment implements StormEnvironment {
         if (tuning == null) throw new IllegalArgumentException("tuning");
         this.delegate = delegate;
         this.diagnostics = ConvectiveDiagnostics.analyze(profile, tuning.entrainmentFractionPerKm);
+        this.windProfile = VerticalWindProfile.fromAtmosphericProfile(profile);
         this.mode = mode == null ? ClimateMode.SIMULATION : mode;
         this.tuning = tuning;
     }
@@ -61,6 +63,23 @@ public final class ConvectiveStormEnvironment implements StormEnvironment {
     @Override
     public double bulkShearMps(double x, double z, double timeSeconds) {
         return diagnostics.bulkShearMps;
+    }
+
+    @Override
+    public boolean hasVerticalWindProfile() {
+        return mode != ClimateMode.SIMPLE;
+    }
+
+    @Override
+    public VerticalWindProfile windProfileAt(double x, double z, double timeSeconds) {
+        if (!hasVerticalWindProfile()) {
+            return StormEnvironment.super.windProfileAt(x, z, timeSeconds);
+        }
+        return windProfile;
+    }
+
+    public VerticalWindProfile windProfile() {
+        return windProfile;
     }
 
     @Override

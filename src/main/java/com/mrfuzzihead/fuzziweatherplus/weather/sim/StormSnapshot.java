@@ -30,6 +30,13 @@ public final class StormSnapshot {
     public final double instability;
     public StormEvolution.Snapshot evolution;
     public CondensateBudget.Snapshot condensate;
+    public MoverHand moverHand;
+    public int splitGeneration;
+    public int splitsUsed;
+    public double splitCooldownSeconds;
+    public double kinematicsAgeSeconds;
+    public StormRotation.Snapshot rotation;
+    public StormKinematics.Snapshot kinematics;
 
     public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
         double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
@@ -103,33 +110,41 @@ public final class StormSnapshot {
         double phaseOffset, PrecipitationType precipitationType, LifecycleStage stage, int mergeCount, boolean active,
         long mergedIntoId, double lowMoistureSeconds, boolean dryDissipationStarted, double offscreenSeconds,
         double instability) {
-        this.id = id;
-        this.mode = mode;
-        this.x = x;
-        this.z = z;
-        this.vxBlocksPerSecond = vxBlocksPerSecond;
-        this.vzBlocksPerSecond = vzBlocksPerSecond;
-        this.windXMps = windXMps;
-        this.windZMps = windZMps;
-        this.ageSeconds = ageSeconds;
-        this.lifetimeSeconds = lifetimeSeconds;
-        this.targetRadiusMeters = targetRadiusMeters;
-        this.peakIntensity = peakIntensity;
-        this.radiusMeters = radiusMeters;
-        this.intensity = intensity;
-        this.moisture = moisture;
-        this.phaseOffset = phaseOffset;
-        this.precipitationType = precipitationType;
-        this.stage = stage;
-        this.mergeCount = mergeCount;
-        this.active = active;
-        this.mergedIntoId = mergedIntoId;
-        this.lowMoistureSeconds = lowMoistureSeconds;
-        this.dryDissipationStarted = dryDissipationStarted;
-        this.offscreenSeconds = offscreenSeconds;
-        this.instability = instability;
-        this.evolution = new StormEvolution(mode).snapshot();
-        this.condensate = new CondensateBudget().snapshot();
+        this(
+            id,
+            mode,
+            x,
+            z,
+            vxBlocksPerSecond,
+            vzBlocksPerSecond,
+            windXMps,
+            windZMps,
+            ageSeconds,
+            lifetimeSeconds,
+            targetRadiusMeters,
+            peakIntensity,
+            radiusMeters,
+            intensity,
+            moisture,
+            phaseOffset,
+            precipitationType,
+            stage,
+            mergeCount,
+            active,
+            mergedIntoId,
+            lowMoistureSeconds,
+            dryDissipationStarted,
+            offscreenSeconds,
+            instability,
+            null,
+            null,
+            MoverHand.NONE,
+            0,
+            0,
+            0.0D,
+            0.0D,
+            new StormRotation().snapshot(),
+            null);
     }
 
     public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
@@ -163,8 +178,63 @@ public final class StormSnapshot {
             lowMoistureSeconds,
             dryDissipationStarted,
             offscreenSeconds,
-            instability);
-        if (evolution != null) this.evolution = evolution;
-        if (condensate != null) this.condensate = condensate;
+            instability,
+            evolution,
+            condensate,
+            MoverHand.NONE,
+            0,
+            0,
+            0.0D,
+            0.0D,
+            new StormRotation().snapshot(),
+            null);
+    }
+
+    public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
+        double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
+        double targetRadiusMeters, double peakIntensity, double radiusMeters, double intensity, double moisture,
+        double phaseOffset, PrecipitationType precipitationType, LifecycleStage stage, int mergeCount, boolean active,
+        long mergedIntoId, double lowMoistureSeconds, boolean dryDissipationStarted, double offscreenSeconds,
+        double instability, StormEvolution.Snapshot evolution, CondensateBudget.Snapshot condensate,
+        MoverHand moverHand, int splitGeneration, int splitsUsed, double splitCooldownSeconds,
+        double kinematicsAgeSeconds, StormRotation.Snapshot rotation, StormKinematics.Snapshot kinematics) {
+        this.id = id;
+        this.mode = mode;
+        this.x = x;
+        this.z = z;
+        this.vxBlocksPerSecond = vxBlocksPerSecond;
+        this.vzBlocksPerSecond = vzBlocksPerSecond;
+        this.windXMps = windXMps;
+        this.windZMps = windZMps;
+        this.ageSeconds = ageSeconds;
+        this.lifetimeSeconds = lifetimeSeconds;
+        this.targetRadiusMeters = targetRadiusMeters;
+        this.peakIntensity = peakIntensity;
+        this.radiusMeters = radiusMeters;
+        this.intensity = intensity;
+        this.moisture = moisture;
+        this.phaseOffset = phaseOffset;
+        this.precipitationType = precipitationType;
+        this.stage = stage;
+        this.mergeCount = mergeCount;
+        this.active = active;
+        this.mergedIntoId = mergedIntoId;
+        this.lowMoistureSeconds = lowMoistureSeconds;
+        this.dryDissipationStarted = dryDissipationStarted;
+        this.offscreenSeconds = offscreenSeconds;
+        this.instability = instability;
+        this.evolution = evolution == null ? new StormEvolution(mode).snapshot() : evolution;
+        this.condensate = condensate == null ? new CondensateBudget().snapshot() : condensate;
+        this.moverHand = moverHand == null ? MoverHand.NONE : moverHand;
+        this.splitGeneration = Math.max(0, splitGeneration);
+        this.splitsUsed = Math.max(0, splitsUsed);
+        this.splitCooldownSeconds = Double.isFinite(splitCooldownSeconds) && splitCooldownSeconds > 0.0D
+            ? splitCooldownSeconds
+            : 0.0D;
+        this.kinematicsAgeSeconds = Double.isFinite(kinematicsAgeSeconds) && kinematicsAgeSeconds > 0.0D
+            ? kinematicsAgeSeconds
+            : 0.0D;
+        this.rotation = rotation;
+        this.kinematics = kinematics;
     }
 }

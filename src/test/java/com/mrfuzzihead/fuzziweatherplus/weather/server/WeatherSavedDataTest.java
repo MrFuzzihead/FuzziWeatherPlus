@@ -4,16 +4,24 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
+import java.util.Collections;
+
 import net.minecraft.nbt.NBTTagCompound;
 
 import org.junit.Test;
 
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.ConstantStormEnvironment;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSimulation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSnapshot;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.WindVector;
 
 public class WeatherSavedDataTest {
 
@@ -76,7 +84,134 @@ public class WeatherSavedDataTest {
             assertEquals(a.condensate.condensate, b.condensate.condensate, 0.0D);
             assertEquals(a.condensate.loading01, b.condensate.loading01, 0.0D);
             assertEquals(a.condensate.cumulativeIn, b.condensate.cumulativeIn, 0.0D);
+            assertEquals(a.moverHand, b.moverHand);
+            assertEquals(a.splitGeneration, b.splitGeneration);
+            assertEquals(a.splitsUsed, b.splitsUsed);
+            assertEquals(a.splitCooldownSeconds, b.splitCooldownSeconds, 0.0D);
+            assertEquals(a.kinematicsAgeSeconds, b.kinematicsAgeSeconds, 0.0D);
+            assertRotationEquals(a.rotation, b.rotation);
+            assertKinematicsEquals(a.kinematics, b.kinematics);
         }
+    }
+
+    @Test
+    public void supercellRoundTripPreservesRotationKinematicsAndSplitState() {
+        StormSnapshot originalStorm = supercellSnapshot();
+        WeatherSnapshot original = new WeatherSnapshot(
+            123L,
+            456.5D,
+            7L,
+            30.25D,
+            999L,
+            0.0D,
+            Collections.singletonList(originalStorm));
+
+        WeatherSavedData written = new WeatherSavedData("test");
+        written.setSnapshot(original);
+        NBTTagCompound tag = new NBTTagCompound();
+        written.writeToNBT(tag);
+
+        assertEquals(2, tag.getInteger("version"));
+
+        WeatherSavedData read = new WeatherSavedData("test");
+        read.readFromNBT(tag);
+        WeatherSnapshot restored = read.snapshot();
+
+        assertNotNull(restored);
+        assertEquals(original.seed, restored.seed);
+        assertEquals(original.timeSeconds, restored.timeSeconds, 0.0D);
+        assertEquals(1, restored.storms.size());
+        StormSnapshot restoredStorm = restored.storms.get(0);
+        assertEquals(originalStorm.id, restoredStorm.id);
+        assertEquals(originalStorm.mode, restoredStorm.mode);
+        assertEquals(originalStorm.x, restoredStorm.x, 0.0D);
+        assertEquals(originalStorm.z, restoredStorm.z, 0.0D);
+        assertEquals(originalStorm.vxBlocksPerSecond, restoredStorm.vxBlocksPerSecond, 0.0D);
+        assertEquals(originalStorm.vzBlocksPerSecond, restoredStorm.vzBlocksPerSecond, 0.0D);
+        assertEquals(originalStorm.windXMps, restoredStorm.windXMps, 0.0D);
+        assertEquals(originalStorm.windZMps, restoredStorm.windZMps, 0.0D);
+        assertEquals(originalStorm.ageSeconds, restoredStorm.ageSeconds, 0.0D);
+        assertEquals(originalStorm.lifetimeSeconds, restoredStorm.lifetimeSeconds, 0.0D);
+        assertEquals(originalStorm.targetRadiusMeters, restoredStorm.targetRadiusMeters, 0.0D);
+        assertEquals(originalStorm.peakIntensity, restoredStorm.peakIntensity, 0.0D);
+        assertEquals(originalStorm.radiusMeters, restoredStorm.radiusMeters, 0.0D);
+        assertEquals(originalStorm.intensity, restoredStorm.intensity, 0.0D);
+        assertEquals(originalStorm.moisture, restoredStorm.moisture, 0.0D);
+        assertEquals(originalStorm.phaseOffset, restoredStorm.phaseOffset, 0.0D);
+        assertEquals(originalStorm.precipitationType, restoredStorm.precipitationType);
+        assertEquals(originalStorm.stage, restoredStorm.stage);
+        assertEquals(originalStorm.mergeCount, restoredStorm.mergeCount);
+        assertEquals(originalStorm.active, restoredStorm.active);
+        assertEquals(originalStorm.mergedIntoId, restoredStorm.mergedIntoId);
+        assertEquals(originalStorm.lowMoistureSeconds, restoredStorm.lowMoistureSeconds, 0.0D);
+        assertEquals(originalStorm.dryDissipationStarted, restoredStorm.dryDissipationStarted);
+        assertEquals(originalStorm.offscreenSeconds, restoredStorm.offscreenSeconds, 0.0D);
+        assertEquals(originalStorm.instability, restoredStorm.instability, 0.0D);
+        assertEquals(MoverHand.RIGHT, restoredStorm.moverHand);
+        assertEquals(2, restoredStorm.splitGeneration);
+        assertEquals(1, restoredStorm.splitsUsed);
+        assertEquals(45.5D, restoredStorm.splitCooldownSeconds, 0.0D);
+        assertEquals(12.25D, restoredStorm.kinematicsAgeSeconds, 0.0D);
+        assertRotationEquals(originalStorm.rotation, restoredStorm.rotation);
+        assertKinematicsEquals(originalStorm.kinematics, restoredStorm.kinematics);
+    }
+
+    @Test
+    public void versionOneSaveLoadsWithLegacyDefaults() {
+        StormSnapshot originalStorm = supercellSnapshot();
+        WeatherSnapshot original = new WeatherSnapshot(
+            123L,
+            456.5D,
+            7L,
+            30.25D,
+            999L,
+            0.0D,
+            Collections.singletonList(originalStorm));
+
+        WeatherSavedData written = new WeatherSavedData("test");
+        written.setSnapshot(original);
+        NBTTagCompound tag = new NBTTagCompound();
+        written.writeToNBT(tag);
+        tag.setInteger("version", 1);
+        NBTTagCompound stormTag = tag.getTagList("storms", 10)
+            .getCompoundTagAt(0);
+        stormTag.removeTag("moverHand");
+        stormTag.removeTag("splitGeneration");
+        stormTag.removeTag("splitsUsed");
+        stormTag.removeTag("splitCooldownSeconds");
+        stormTag.removeTag("kinematicsAgeSeconds");
+        stormTag.removeTag("rotation");
+        stormTag.removeTag("kinematics");
+
+        WeatherSavedData read = new WeatherSavedData("test");
+        read.readFromNBT(tag);
+        WeatherSnapshot restored = read.snapshot();
+
+        assertNotNull(restored);
+        assertEquals(original.seed, restored.seed);
+        assertEquals(original.timeSeconds, restored.timeSeconds, 0.0D);
+        assertEquals(1, restored.storms.size());
+        StormSnapshot restoredStorm = restored.storms.get(0);
+        assertEquals(originalStorm.id, restoredStorm.id);
+        assertEquals(originalStorm.mode, restoredStorm.mode);
+        assertEquals(originalStorm.x, restoredStorm.x, 0.0D);
+        assertEquals(originalStorm.z, restoredStorm.z, 0.0D);
+        assertEquals(originalStorm.ageSeconds, restoredStorm.ageSeconds, 0.0D);
+        assertEquals(originalStorm.intensity, restoredStorm.intensity, 0.0D);
+        assertEquals(MoverHand.NONE, restoredStorm.moverHand);
+        assertEquals(0, restoredStorm.splitGeneration);
+        assertEquals(0, restoredStorm.splitsUsed);
+        assertEquals(0.0D, restoredStorm.splitCooldownSeconds, 0.0D);
+        assertEquals(0.0D, restoredStorm.kinematicsAgeSeconds, 0.0D);
+        assertNotNull(restoredStorm.rotation);
+        assertEquals(StormRotation.Stage.NASCENT, restoredStorm.rotation.stage);
+        assertEquals(0.0D, restoredStorm.rotation.updraftRotation01, 0.0D);
+        assertEquals(StormRotation.MIN_MESOCYCLONE_RADIUS_METERS, restoredStorm.rotation.mesocycloneRadiusMeters, 0.0D);
+        assertEquals(0, restoredStorm.rotation.transitionCount);
+        assertNull(restoredStorm.kinematics);
+        assertEquals(originalStorm.evolution.mode, restoredStorm.evolution.mode);
+        assertEquals(originalStorm.evolution.dwellSeconds, restoredStorm.evolution.dwellSeconds, 0.0D);
+        assertEquals(originalStorm.condensate.condensate, restoredStorm.condensate.condensate, 0.0D);
     }
 
     @Test
@@ -95,5 +230,133 @@ public class WeatherSavedDataTest {
         WeatherSavedData data = new WeatherSavedData("test");
         data.readFromNBT(new NBTTagCompound());
         assertNull(data.snapshot());
+    }
+
+    private static StormSnapshot supercellSnapshot() {
+        StormRotation.Snapshot rotation = new StormRotation.Snapshot(
+            StormRotation.Stage.MATURE,
+            0.73D,
+            234.5D,
+            45.25D,
+            -30.5D,
+            0.62D,
+            0.41D,
+            0.33D,
+            0.58D,
+            0.71D,
+            0.29D,
+            0.44D,
+            0.81D,
+            12.5D,
+            45.75D,
+            3);
+        StormKinematics.Snapshot kinematics = new StormKinematics.Snapshot(
+            true,
+            4500.5D,
+            new WindVector(6.5D, -2.25D),
+            new WindVector(12.75D, 3.5D),
+            new WindVector(18.25D, -9.75D),
+            20.125D,
+            new WindVector(8.0D, 1.25D),
+            new WindVector(15.5D, 5.75D),
+            42.5D,
+            new WindVector(9.25D, -4.5D),
+            new WindVector(14.5D, 7.25D),
+            55.5D,
+            130.25D,
+            -4.5D,
+            -28.75D,
+            MoverHand.RIGHT,
+            7.5D);
+        return new StormSnapshot(
+            7L,
+            StormMode.SUPERCELL,
+            123.5D,
+            -456.25D,
+            2.5D,
+            -1.75D,
+            8.5D,
+            -3.25D,
+            123.5D,
+            900.0D,
+            450.5D,
+            0.85D,
+            321.25D,
+            0.73D,
+            0.62D,
+            1.25D,
+            PrecipitationType.SNOW,
+            LifecycleStage.MATURE,
+            1,
+            true,
+            -1L,
+            4.5D,
+            false,
+            0.0D,
+            0.68D,
+            null,
+            null,
+            MoverHand.RIGHT,
+            2,
+            1,
+            45.5D,
+            12.25D,
+            rotation,
+            kinematics);
+    }
+
+    private static void assertRotationEquals(StormRotation.Snapshot expected, StormRotation.Snapshot actual) {
+        if (expected == null) {
+            assertNull(actual);
+            return;
+        }
+        assertNotNull(actual);
+        assertEquals(expected.stage, actual.stage);
+        assertEquals(expected.updraftRotation01, actual.updraftRotation01, 0.0D);
+        assertEquals(expected.mesocycloneRadiusMeters, actual.mesocycloneRadiusMeters, 0.0D);
+        assertEquals(expected.tiltX, actual.tiltX, 0.0D);
+        assertEquals(expected.tiltZ, actual.tiltZ, 0.0D);
+        assertEquals(expected.occlusion01, actual.occlusion01, 0.0D);
+        assertEquals(expected.rfdNotch01, actual.rfdNotch01, 0.0D);
+        assertEquals(expected.hookEcho01, actual.hookEcho01, 0.0D);
+        assertEquals(expected.wallCloud01, actual.wallCloud01, 0.0D);
+        assertEquals(expected.inflow01, actual.inflow01, 0.0D);
+        assertEquals(expected.outflow01, actual.outflow01, 0.0D);
+        assertEquals(expected.overshootingTop01, actual.overshootingTop01, 0.0D);
+        assertEquals(expected.forcing01, actual.forcing01, 0.0D);
+        assertEquals(expected.stageSeconds, actual.stageSeconds, 0.0D);
+        assertEquals(expected.favorableSeconds, actual.favorableSeconds, 0.0D);
+        assertEquals(expected.transitionCount, actual.transitionCount);
+    }
+
+    private static void assertKinematicsEquals(StormKinematics.Snapshot expected, StormKinematics.Snapshot actual) {
+        if (expected == null) {
+            assertNull(actual);
+            return;
+        }
+        assertNotNull(actual);
+        assertEquals(expected.available, actual.available);
+        assertEquals(expected.profileDepthMeters, actual.profileDepthMeters, 0.0D);
+        assertWindEquals(expected.surfaceWind, actual.surfaceWind);
+        assertWindEquals(expected.meanWind0to6, actual.meanWind0to6);
+        assertWindEquals(expected.shearVector0to6, actual.shearVector0to6);
+        assertEquals(expected.bulkShear0to6Mps, actual.bulkShear0to6Mps, 0.0D);
+        assertWindEquals(expected.meanLow, actual.meanLow);
+        assertWindEquals(expected.meanUpper, actual.meanUpper);
+        assertEquals(expected.directionalShearDegrees, actual.directionalShearDegrees, 0.0D);
+        assertWindEquals(expected.bunkersRightMover, actual.bunkersRightMover);
+        assertWindEquals(expected.bunkersLeftMover, actual.bunkersLeftMover);
+        assertEquals(expected.srhRight01, actual.srhRight01, 0.0D);
+        assertEquals(expected.srhRight03, actual.srhRight03, 0.0D);
+        assertEquals(expected.srhLeft01, actual.srhLeft01, 0.0D);
+        assertEquals(expected.srhLeft03, actual.srhLeft03, 0.0D);
+        assertEquals(expected.preferredHand, actual.preferredHand);
+        assertEquals(expected.bunkersDeviationD, actual.bunkersDeviationD, 0.0D);
+    }
+
+    private static void assertWindEquals(WindVector expected, WindVector actual) {
+        assertNotNull(actual);
+        assertEquals(expected.x, actual.x, 0.0D);
+        assertEquals(expected.z, actual.z, 0.0D);
     }
 }

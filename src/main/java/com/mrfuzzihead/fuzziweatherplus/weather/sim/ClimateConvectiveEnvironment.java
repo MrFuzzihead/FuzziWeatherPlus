@@ -28,6 +28,8 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     private double cacheX;
     private double cacheZ;
     private double cacheTimeSeconds;
+    private AtmosphericProfile cacheProfile;
+    private VerticalWindProfile cacheWindProfile;
     private ConvectiveDiagnostics cacheDiagnostics;
 
     public ClimateConvectiveEnvironment(ClimateStormEnvironment delegate, AtmosphericProfileFactory profileFactory) {
@@ -93,6 +95,25 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     }
 
     @Override
+    public boolean hasVerticalWindProfile() {
+        return mode != ClimateMode.SIMPLE;
+    }
+
+    @Override
+    public VerticalWindProfile windProfileAt(double x, double z, double timeSeconds) {
+        if (!hasVerticalWindProfile()) {
+            return StormEnvironment.super.windProfileAt(x, z, timeSeconds);
+        }
+        ensureCache(x, z, timeSeconds);
+        return cacheWindProfile;
+    }
+
+    public AtmosphericProfile profileAt(double x, double z, double timeSeconds) {
+        ensureCache(x, z, timeSeconds);
+        return cacheProfile;
+    }
+
+    @Override
     public StormMode preferredStormMode(double x, double z, double timeSeconds) {
         if (mode == ClimateMode.SIMPLE) return StormMode.SINGLE_CELL;
         ConvectiveDiagnostics diagnostics = diagnosticsAt(x, z, timeSeconds);
@@ -105,16 +126,22 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     }
 
     public ConvectiveDiagnostics diagnosticsAt(double x, double z, double timeSeconds) {
+        ensureCache(x, z, timeSeconds);
+        return cacheDiagnostics;
+    }
+
+    private void ensureCache(double x, double z, double timeSeconds) {
         if (hasCache && cacheX == x && cacheZ == z && cacheTimeSeconds == timeSeconds) {
-            return cacheDiagnostics;
+            return;
         }
         ClimateSample sample = delegate.climateAt(x, z);
         AtmosphericProfile profile = profileFactory.profileAt(sample, x, z, timeSeconds);
+        cacheProfile = profile;
         cacheDiagnostics = ConvectiveDiagnostics.analyze(profile, tuning.entrainmentFractionPerKm);
+        cacheWindProfile = VerticalWindProfile.fromAtmosphericProfile(profile);
         cacheX = x;
         cacheZ = z;
         cacheTimeSeconds = timeSeconds;
         hasCache = true;
-        return cacheDiagnostics;
     }
 }

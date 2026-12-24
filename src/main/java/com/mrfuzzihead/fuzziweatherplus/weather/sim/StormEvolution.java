@@ -9,6 +9,7 @@ public final class StormEvolution {
 
     public static final double MIN_DWELL_SECONDS = 180.0D;
     public static final double MCS_DWELL_SECONDS = 300.0D;
+    public static final double SUPERCELL_DWELL_SECONDS = 180.0D;
 
     private StormMode mode;
     private double dwellSeconds;
@@ -62,7 +63,12 @@ public final class StormEvolution {
     }
 
     private StormMode chooseNext(EvolutionInput input) {
+        boolean supercellDynamics = input.supercellDynamicsAvailable;
         if (input.stage == LifecycleStage.DISSIPATING) {
+            if (mode == StormMode.SUPERCELL) {
+                // Legacy profile-less SUPERCELL storms keep their mode; dynamics-enabled ones collapse to multicell.
+                return supercellDynamics ? StormMode.MULTICELL : StormMode.SUPERCELL;
+            }
             if (mode == StormMode.MCS) return StormMode.SQUALL_LINE;
             if (mode == StormMode.BOW_ECHO) return StormMode.SQUALL_LINE;
             if (mode == StormMode.SQUALL_LINE) return StormMode.MULTICELL;
@@ -74,7 +80,36 @@ public final class StormEvolution {
         double moisture = clamp01(input.moisture01);
         double lift = clamp01(input.frontLift01);
         double pool = clamp01(input.coldPool01);
+        double downdraft = clamp01(input.downdraft01);
+        double occlusion = clamp01(input.occlusion01);
+        double directionalShear = Math.abs(input.directionalShearDegrees);
+        double srh0to1 = Math.max(0.0D, input.srh0to1);
         double rkw = rkwRatio(pool, shear);
+
+        if (mode == StormMode.SUPERCELL) {
+            if (!supercellDynamics) return StormMode.SUPERCELL;
+            if (cape >= 900.0D && shear >= 15.0D
+                && moisture >= 0.40D
+                && directionalShear >= 10.0D
+                && srh0to1 >= 35.0D
+                && pool <= 0.75D
+                && downdraft <= 0.80D
+                && occlusion <= 0.85D) {
+                return StormMode.SUPERCELL;
+            }
+            return StormMode.MULTICELL;
+        }
+        if (supercellDynamics && input.stage == LifecycleStage.MATURE
+            && (mode == StormMode.SINGLE_CELL || mode == StormMode.MULTICELL)
+            && cape >= 1200.0D
+            && shear >= 20.0D
+            && moisture >= 0.55D
+            && directionalShear >= 15.0D
+            && srh0to1 >= 60.0D
+            && pool <= 0.60D
+            && downdraft <= 0.65D) {
+            return StormMode.SUPERCELL;
+        }
 
         if (mode == StormMode.SINGLE_CELL && input.stage == LifecycleStage.MATURE
             && (cape >= 700.0D || shear >= 15.0D || lift >= 0.55D || pool >= 0.35D)) {
@@ -96,6 +131,7 @@ public final class StormEvolution {
     }
 
     private double requiredDwell(StormMode from, StormMode to) {
+        if (to == StormMode.SUPERCELL) return SUPERCELL_DWELL_SECONDS;
         if (to == StormMode.MCS) return MCS_DWELL_SECONDS;
         return MIN_DWELL_SECONDS;
     }
@@ -240,9 +276,35 @@ public final class StormEvolution {
         public final double precipitationRate01;
         public final float intensity;
         public final LifecycleStage stage;
+        public final boolean supercellDynamicsAvailable;
+        public final double directionalShearDegrees;
+        public final double srh0to1;
+        public final double srh0to3;
+        public final double occlusion01;
 
         public EvolutionInput(double capeJPerKg, double bulkShearMps, double moisture01, double frontLift01,
             double coldPool01, double downdraft01, double precipitationRate01, float intensity, LifecycleStage stage) {
+            this(
+                capeJPerKg,
+                bulkShearMps,
+                moisture01,
+                frontLift01,
+                coldPool01,
+                downdraft01,
+                precipitationRate01,
+                intensity,
+                stage,
+                false,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D);
+        }
+
+        public EvolutionInput(double capeJPerKg, double bulkShearMps, double moisture01, double frontLift01,
+            double coldPool01, double downdraft01, double precipitationRate01, float intensity, LifecycleStage stage,
+            boolean supercellDynamicsAvailable, double directionalShearDegrees, double srh0to1, double srh0to3,
+            double occlusion01) {
             this.capeJPerKg = finite(capeJPerKg);
             this.bulkShearMps = finite(bulkShearMps);
             this.moisture01 = clamp01(moisture01);
@@ -252,6 +314,11 @@ public final class StormEvolution {
             this.precipitationRate01 = clamp01(precipitationRate01);
             this.intensity = (float) clamp01(intensity);
             this.stage = stage == null ? LifecycleStage.FORMING : stage;
+            this.supercellDynamicsAvailable = supercellDynamicsAvailable;
+            this.directionalShearDegrees = finite(directionalShearDegrees);
+            this.srh0to1 = finite(srh0to1);
+            this.srh0to3 = finite(srh0to3);
+            this.occlusion01 = clamp01(occlusion01);
         }
 
         private static double finite(double value) {

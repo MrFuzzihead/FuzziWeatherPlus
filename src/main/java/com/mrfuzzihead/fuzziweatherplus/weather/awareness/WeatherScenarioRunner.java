@@ -3,8 +3,12 @@ package com.mrfuzzihead.fuzziweatherplus.weather.awareness;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSimulation;
 
 /**
@@ -95,10 +99,32 @@ public final class WeatherScenarioRunner {
 
     private static WeatherReport.StormRow stormRow(Storm storm) {
         double velocity = Math.hypot(storm.vxBlocksPerSecond(), storm.vzBlocksPerSecond());
+        String mode = storm.mode()
+            .name();
+        if (storm.mode() != StormMode.SUPERCELL) {
+            return new WeatherReport.StormRow(
+                storm.id(),
+                mode,
+                storm.stage()
+                    .name(),
+                storm.x(),
+                storm.z(),
+                velocity,
+                storm.radiusMeters(),
+                storm.intensity(),
+                storm.remainingSeconds(),
+                storm.precipitationType()
+                    .name(),
+                storm.hailIntensity(),
+                storm.active());
+        }
+        MoverHand hand = storm.moverHand() == null ? MoverHand.NONE : storm.moverHand();
+        StormRotation rotation = storm.rotation();
+        StormKinematics kinematics = storm.kinematics();
+        double srh0to1 = kinematics == null ? 0.0D : kinematics.srh01ForHand(hand);
         return new WeatherReport.StormRow(
             storm.id(),
-            storm.mode()
-                .name(),
+            mode,
             storm.stage()
                 .name(),
             storm.x(),
@@ -110,7 +136,17 @@ public final class WeatherScenarioRunner {
             storm.precipitationType()
                 .name(),
             storm.hailIntensity(),
-            storm.active());
+            storm.active(),
+            hand.name(),
+            rotation == null ? 0.0D : rotation.updraftRotation01(),
+            rotation == null ? 0.0D : rotation.mesocycloneRadiusMeters(),
+            srh0to1,
+            rotation == null ? 0.0D : rotation.occlusion01(),
+            rotation == null ? 0.0D : rotation.hookEcho01(),
+            rotation == null ? 0.0D : rotation.rfdNotch01(),
+            rotation == null ? 0.0D : rotation.wallCloud01(),
+            rotation == null ? 0.0D : rotation.overshootingTop01(),
+            storm.simulated());
     }
 
     private static WeatherReport.EnvironmentRow environmentRow(WeatherSimulation simulation, String label) {

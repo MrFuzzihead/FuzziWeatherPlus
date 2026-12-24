@@ -3,14 +3,18 @@ package com.mrfuzzihead.fuzziweatherplus.weather.awareness;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
 public class ForecastEngineTest {
 
@@ -356,6 +360,175 @@ public class ForecastEngineTest {
         assertEquals(squall.mode, StormMode.SQUALL_LINE);
         assertEquals(squall.stage, LifecycleStage.MATURE);
         assertEquals(multicellDissipating.stage, LifecycleStage.DISSIPATING);
+    }
+
+    @Test
+    public void pausedSupercellWithRotationIsStillHonest() {
+        StormTrack paused = new StormTrack(
+            9L,
+            900.0D,
+            0.0D,
+            -40.0D,
+            0.0D,
+            RADIUS,
+            0.95F,
+            StormMode.SUPERCELL,
+            LifecycleStage.MATURE,
+            PrecipitationType.RAIN,
+            LIFE,
+            0.95F,
+            false,
+            MoverHand.RIGHT,
+            StormRotation.Stage.MATURE,
+            0.85F,
+            260.0D,
+            240.0D,
+            0.35F,
+            0.45F,
+            0.25F,
+            0.40F,
+            0.55F);
+
+        assertEquals(MoverHand.RIGHT, paused.moverHand());
+        assertEquals(StormRotation.Stage.MATURE, paused.mesocycloneStage());
+        assertEquals(0.85F, paused.rotation01(), 0.0F);
+        assertEquals(260.0D, paused.mesocycloneRadiusMeters(), TOLERANCE);
+        assertEquals(240.0D, paused.srh0to1(), TOLERANCE);
+        assertEquals(0.35F, paused.occlusion01(), 0.0F);
+        assertEquals(0.45F, paused.hookEcho01(), 0.0F);
+        assertEquals(0.25F, paused.rfdNotch01(), 0.0F);
+        assertEquals(0.40F, paused.wallCloud01(), 0.0F);
+        assertEquals(0.55F, paused.overshootingTop01(), 0.0F);
+
+        WeatherForecast forecast = ForecastEngine.forecast(paused, OBSERVER_X, OBSERVER_Z, 0.0D, HORIZON);
+
+        assertEquals(ForecastBasis.OUTLOOK, forecast.basis);
+        assertEquals(HazardLevel.NONE, forecast.hazard);
+        assertEquals(WeatherForecast.UNKNOWN_ETA_SECONDS, forecast.etaSeconds, TOLERANCE);
+        assertEquals(900.0D, forecast.rangeBlocks, TOLERANCE);
+        assertTrue(forecast.confidence01 <= 0.1F);
+        assertTrue(forecast.summary.contains("unavailable"));
+        assertFalse(forecast.summary.contains("ETA"));
+        assertFalse(forecast.summary.contains("approaching"));
+        assertFinite(forecast);
+    }
+
+    @Test
+    public void bunkersMovedSupercellUsesTrackVelocityAndIgnoresRotationForForecastMath() {
+        StormTrack bunkersLeft = new StormTrack(
+            10L,
+            2000.0D,
+            0.0D,
+            -20.0D,
+            0.0D,
+            RADIUS,
+            0.8F,
+            StormMode.SUPERCELL,
+            LifecycleStage.MATURE,
+            PrecipitationType.RAIN,
+            LIFE,
+            0.2F,
+            true,
+            MoverHand.LEFT,
+            StormRotation.Stage.ORGANIZING,
+            0.65F,
+            180.0D,
+            220.0D,
+            0.10F,
+            0.20F,
+            0.10F,
+            0.30F,
+            0.40F);
+        StormTrack sameWithoutRotation = new StormTrack(
+            10L,
+            2000.0D,
+            0.0D,
+            -20.0D,
+            0.0D,
+            RADIUS,
+            0.8F,
+            StormMode.SUPERCELL,
+            LifecycleStage.MATURE,
+            PrecipitationType.RAIN,
+            LIFE,
+            0.2F,
+            true,
+            MoverHand.LEFT,
+            0.65F,
+            0.10F);
+
+        WeatherForecast moved = ForecastEngine.forecast(bunkersLeft, OBSERVER_X, OBSERVER_Z, 0.0D, HORIZON);
+        WeatherForecast plain = ForecastEngine.forecast(sameWithoutRotation, OBSERVER_X, OBSERVER_Z, 0.0D, HORIZON);
+        double expectedEta = ForecastEngine.interceptSeconds(2000.0D, 0.0D, -20.0D, 0.0D, RADIUS);
+
+        assertEquals(MoverHand.LEFT, bunkersLeft.moverHand());
+        assertEquals(ForecastBasis.NOWCAST, moved.basis);
+        assertTrue(moved.etaSeconds > 0.0D);
+        assertEquals(expectedEta, moved.etaSeconds, TOLERANCE);
+        assertEquals(plain.etaSeconds, moved.etaSeconds, TOLERANCE);
+        assertEquals(plain.hazard, moved.hazard);
+        assertEquals(plain.bearingDegrees, moved.bearingDegrees, TOLERANCE);
+        assertFinite(moved);
+    }
+
+    @Test
+    public void stormTrackFactoryMapsSyncedSupercellFieldsAndHandlesNull() {
+        assertNull(StormTrackFactory.fromSynced(null));
+        assertNull(StormTrackFactory.fromStorm(null));
+
+        SyncedStorm synced = new SyncedStorm(
+            12L,
+            400.0D,
+            -300.0D,
+            220.0D,
+            0.8F,
+            PrecipitationType.RAIN,
+            StormMode.SUPERCELL,
+            0.35F,
+            1.2F,
+            0.4F,
+            LifecycleStage.MATURE,
+            -18.0D,
+            6.0D,
+            600.0D,
+            0.55F,
+            false,
+            0.6F,
+            0.0F,
+            0.2F,
+            1200.0D,
+            24.0D,
+            MoverHand.LEFT,
+            StormRotation.Stage.OCCLUDING,
+            0.67F,
+            210.0F,
+            12.0F,
+            -8.0F,
+            0.44F,
+            0.33F,
+            0.22F,
+            0.11F,
+            0.5F,
+            0.3F,
+            0.25F);
+
+        StormTrack track = StormTrackFactory.fromSynced(synced);
+
+        assertNotNull(track);
+        assertEquals(12L, track.id);
+        assertEquals(400.0D, track.x, TOLERANCE);
+        assertEquals(-300.0D, track.z, TOLERANCE);
+        assertEquals(MoverHand.LEFT, track.moverHand());
+        assertEquals(StormRotation.Stage.OCCLUDING, track.mesocycloneStage());
+        assertEquals(0.67F, track.rotation01(), 1.0E-4F);
+        assertEquals(210.0D, track.mesocycloneRadiusMeters(), 1.0E-3D);
+        assertEquals(0.0D, track.srh0to1(), TOLERANCE);
+        assertEquals(0.44F, track.occlusion01(), 1.0E-4F);
+        assertEquals(0.22F, track.hookEcho01(), 1.0E-4F);
+        assertEquals(0.33F, track.rfdNotch01(), 1.0E-4F);
+        assertEquals(0.11F, track.wallCloud01(), 1.0E-4F);
+        assertEquals(0.25F, track.overshootingTop01(), 1.0E-4F);
+        assertFalse(track.simulated);
     }
 
     @Test

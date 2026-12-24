@@ -20,12 +20,17 @@ import com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherTruth;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReport;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReportFactory;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReportFormatter;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureReading;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.ExposureEffectApplier;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherSavedData;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherObserver;
 
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -216,6 +221,137 @@ public final class ServerRuntimeGameTests {
                 server.getCommandManager()
                     .executeCommand(server, "fw snapshot load m41");
                 check("fw awareness commands execute", true, totals);
+                server.getCommandManager()
+                    .executeCommand(server, "fw weather spawn SUPERCELL");
+                com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm supercell = null;
+                if (managed != null) {
+                    for (com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm candidate : managed.simulation()
+                        .field()
+                        .storms()) {
+                        if (candidate.mode() == StormMode.SUPERCELL) {
+                            supercell = candidate;
+                            break;
+                        }
+                    }
+                }
+                check("fw weather spawn SUPERCELL creates a managed runtime supercell", supercell != null, totals);
+                boolean supercellRotationOk = false;
+                boolean supercellKinematicsOk = false;
+                if (supercell != null && supercell.rotation() != null
+                    && supercell.moverHand() != null
+                    && supercell.kinematics() != null) {
+                    StormRotation rotation = supercell.rotation();
+                    StormKinematics kinematics = supercell.kinematics();
+                    supercellRotationOk = rotation.stage() != null && Double.isFinite(rotation.updraftRotation01())
+                        && rotation.updraftRotation01() >= 0.0D
+                        && rotation.updraftRotation01() <= 1.0D
+                        && Double.isFinite(rotation.mesocycloneRadiusMeters())
+                        && rotation.mesocycloneRadiusMeters() >= StormRotation.MIN_MESOCYCLONE_RADIUS_METERS
+                        && rotation.mesocycloneRadiusMeters() <= StormRotation.MAX_MESOCYCLONE_RADIUS_METERS
+                        && Double.isFinite(rotation.tiltX())
+                        && Math.abs(rotation.tiltX()) <= StormRotation.MAX_TILT_METERS
+                        && Double.isFinite(rotation.tiltZ())
+                        && Math.abs(rotation.tiltZ()) <= StormRotation.MAX_TILT_METERS
+                        && Double.isFinite(rotation.occlusion01())
+                        && rotation.occlusion01() >= 0.0D
+                        && rotation.occlusion01() <= 1.0D
+                        && Double.isFinite(rotation.rfdNotch01())
+                        && rotation.rfdNotch01() >= 0.0D
+                        && rotation.rfdNotch01() <= 1.0D
+                        && Double.isFinite(rotation.hookEcho01())
+                        && rotation.hookEcho01() >= 0.0D
+                        && rotation.hookEcho01() <= 1.0D
+                        && Double.isFinite(rotation.wallCloud01())
+                        && rotation.wallCloud01() >= 0.0D
+                        && rotation.wallCloud01() <= 1.0D
+                        && Double.isFinite(rotation.inflow01())
+                        && rotation.inflow01() >= 0.0D
+                        && rotation.inflow01() <= 1.0D
+                        && Double.isFinite(rotation.outflow01())
+                        && rotation.outflow01() >= 0.0D
+                        && rotation.outflow01() <= 1.0D
+                        && Double.isFinite(rotation.overshootingTop01())
+                        && rotation.overshootingTop01() >= 0.0D
+                        && rotation.overshootingTop01() <= 1.0D
+                        && Double.isFinite(rotation.forcing01())
+                        && rotation.forcing01() >= 0.0D
+                        && rotation.forcing01() <= 1.0D;
+                    supercellKinematicsOk = kinematics.preferredHand() != null
+                        && Double.isFinite(kinematics.profileDepthMeters())
+                        && kinematics.profileDepthMeters() >= 0.0D
+                        && Double.isFinite(kinematics.bulkShear0to6Mps())
+                        && kinematics.bulkShear0to6Mps() >= 0.0D
+                        && Double.isFinite(kinematics.directionalShearDegrees())
+                        && Math.abs(kinematics.directionalShearDegrees()) <= 180.0D
+                        && Double.isFinite(kinematics.srhRight01())
+                        && Double.isFinite(kinematics.srhRight03())
+                        && Double.isFinite(kinematics.srhLeft01())
+                        && Double.isFinite(kinematics.srhLeft03())
+                        && kinematics.surfaceWind() != null
+                        && Double.isFinite(kinematics.surfaceWind().x)
+                        && Double.isFinite(kinematics.surfaceWind().z)
+                        && kinematics.bunkersRightMover() != null
+                        && Double.isFinite(kinematics.bunkersRightMover().x)
+                        && Double.isFinite(kinematics.bunkersRightMover().z)
+                        && kinematics.bunkersLeftMover() != null
+                        && Double.isFinite(kinematics.bunkersLeftMover().x)
+                        && Double.isFinite(kinematics.bunkersLeftMover().z);
+                }
+                check("supercell storm rotation is present, finite and bounded", supercellRotationOk, totals);
+                check(
+                    "supercell storm mover hand and kinematics diagnostics are finite",
+                    supercellKinematicsOk,
+                    totals);
+                boolean supercellReportOk = false;
+                String supercellReportText = null;
+                if (managed != null) {
+                    WeatherReport report = WeatherReportFactory.fromRuntime(managed);
+                    for (WeatherReport.StormRow row : report.storms()) {
+                        if ("SUPERCELL".equals(row.mode()) && row.hasSupercellMetrics()) {
+                            supercellReportOk = row.moverHand() != null && !row.moverHand()
+                                .isEmpty()
+                                && Double.isFinite(row.rotation())
+                                && row.rotation() >= 0.0D
+                                && row.rotation() <= 1.0D
+                                && Double.isFinite(row.mesocycloneRadius())
+                                && row.mesocycloneRadius() >= 0.0D
+                                && Double.isFinite(row.srh0to1())
+                                && Double.isFinite(row.occlusion())
+                                && row.occlusion() >= 0.0D
+                                && row.occlusion() <= 1.0D
+                                && Double.isFinite(row.hookEcho())
+                                && row.hookEcho() >= 0.0D
+                                && row.hookEcho() <= 1.0D
+                                && Double.isFinite(row.rfdNotch())
+                                && row.rfdNotch() >= 0.0D
+                                && row.rfdNotch() <= 1.0D
+                                && Double.isFinite(row.wallCloud())
+                                && row.wallCloud() >= 0.0D
+                                && row.wallCloud() <= 1.0D
+                                && Double.isFinite(row.overshootingTop())
+                                && row.overshootingTop() >= 0.0D
+                                && row.overshootingTop() <= 1.0D;
+                        }
+                    }
+                    supercellReportText = new WeatherReportFormatter().toText(report);
+                }
+                check(
+                    "runtime report includes a supercell row with finite supercell metrics",
+                    supercellReportOk,
+                    totals);
+                check(
+                    "runtime report text includes supercell rotation",
+                    supercellReportText != null && supercellReportText.contains("mode=SUPERCELL")
+                        && supercellReportText.contains("supercell[")
+                        && supercellReportText.contains("rotation="),
+                    totals);
+                server.getCommandManager()
+                    .executeCommand(server, "fw weather status");
+                server.getCommandManager()
+                    .executeCommand(server, "fw track");
+                server.getCommandManager()
+                    .executeCommand(server, "fw dump json");
+                check("fw weather status, fw track and fw dump json execute for a supercell", true, totals);
                 server.getCommandManager()
                     .executeCommand(server, "fw weather clear");
                 check(

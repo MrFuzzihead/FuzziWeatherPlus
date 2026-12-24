@@ -4,8 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 
 /** Converts the live server runtime into the pure debug report shape. */
 public final class WeatherReportFactory {
@@ -18,23 +22,7 @@ public final class WeatherReportFactory {
         for (Storm storm : runtime.simulation()
             .field()
             .storms()) {
-            storms.add(
-                new WeatherReport.StormRow(
-                    storm.id(),
-                    storm.mode()
-                        .name(),
-                    storm.stage()
-                        .name(),
-                    storm.x(),
-                    storm.z(),
-                    Math.hypot(storm.vxBlocksPerSecond(), storm.vzBlocksPerSecond()),
-                    storm.radiusMeters(),
-                    storm.intensity(),
-                    storm.remainingSeconds(),
-                    storm.precipitationType()
-                        .name(),
-                    storm.hailIntensity(),
-                    storm.active()));
+            storms.add(stormRow(storm));
         }
         List<WeatherReport.EventRow> events = new ArrayList<WeatherReport.EventRow>();
         for (SimulationEvent event : runtime.events()) {
@@ -81,5 +69,57 @@ public final class WeatherReportFactory {
             events,
             environments,
             java.util.Collections.singletonList("live server runtime"));
+    }
+
+    private static WeatherReport.StormRow stormRow(Storm storm) {
+        String mode = storm.mode()
+            .name();
+        double velocity = Math.hypot(storm.vxBlocksPerSecond(), storm.vzBlocksPerSecond());
+        if (storm.mode() != StormMode.SUPERCELL) {
+            return new WeatherReport.StormRow(
+                storm.id(),
+                mode,
+                storm.stage()
+                    .name(),
+                storm.x(),
+                storm.z(),
+                velocity,
+                storm.radiusMeters(),
+                storm.intensity(),
+                storm.remainingSeconds(),
+                storm.precipitationType()
+                    .name(),
+                storm.hailIntensity(),
+                storm.active());
+        }
+        MoverHand hand = storm.moverHand() == null ? MoverHand.NONE : storm.moverHand();
+        StormRotation rotation = storm.rotation();
+        StormKinematics kinematics = storm.kinematics();
+        double srh0to1 = kinematics == null ? 0.0D : kinematics.srh01ForHand(hand);
+        return new WeatherReport.StormRow(
+            storm.id(),
+            mode,
+            storm.stage()
+                .name(),
+            storm.x(),
+            storm.z(),
+            velocity,
+            storm.radiusMeters(),
+            storm.intensity(),
+            storm.remainingSeconds(),
+            storm.precipitationType()
+                .name(),
+            storm.hailIntensity(),
+            storm.active(),
+            hand.name(),
+            rotation == null ? 0.0D : rotation.updraftRotation01(),
+            rotation == null ? 0.0D : rotation.mesocycloneRadiusMeters(),
+            srh0to1,
+            rotation == null ? 0.0D : rotation.occlusion01(),
+            rotation == null ? 0.0D : rotation.hookEcho01(),
+            rotation == null ? 0.0D : rotation.rfdNotch01(),
+            rotation == null ? 0.0D : rotation.wallCloud01(),
+            rotation == null ? 0.0D : rotation.overshootingTop01(),
+            storm.simulated());
     }
 }

@@ -37,6 +37,7 @@ public class Config {
     public static final String CATEGORY_WEATHER_MOISTURE = "weather.moisture";
     public static final String CATEGORY_WEATHER_MOVEMENT = "weather.movement";
     public static final String CATEGORY_WEATHER_MERGING = "weather.merging";
+    public static final String CATEGORY_WEATHER_SUPERCELL = "weather.supercell";
     public static final String CATEGORY_WEATHER_INTEREST = "weather.interest";
     public static final String CATEGORY_WEATHER_PROFILE = "weather.profile.single_cell";
     public static final String CATEGORY_WEATHER_SEVERE = "weather.severe";
@@ -132,6 +133,16 @@ public class Config {
     public static double simMoistureConsumptionFactor = 0.8D;
     public static double simCoreFraction = 0.55D;
     public static double simMergeContactFraction = 0.5D;
+
+    // M6.1 supercell dynamics and split knobs.
+    public static boolean simSupercellDynamicsEnabled = true;
+    public static double simKinematicsRefreshSeconds = 5.0D;
+    public static double simBunkersDeviationMps = 7.5D;
+    public static double simMaxMesocycloneRadiusMeters = 600.0D;
+    public static int simMaxSplitGeneration = 1;
+    public static double simSplitCooldownSeconds = 120.0D;
+    public static int simMaxSplitsPerStorm = 1;
+    public static double simSplitSeparationMarginBlocks = 32.0D;
 
     public static double singleMinLifetimeSeconds = 1200.0D;
     public static double singleMaxLifetimeSeconds = 1800.0D;
@@ -501,7 +512,76 @@ public class Config {
             "Merge when centre distance is below this fraction of the two radii. Higher values merge more readily.");
 
         loadSingleCellProfile(configuration);
+        loadSupercellConfig(configuration);
         loadClimateConfig(configuration);
+    }
+
+    private static void loadSupercellConfig(Configuration configuration) {
+        simSupercellDynamicsEnabled = configuration.getBoolean(
+            "Enable Supercell Dynamics",
+            CATEGORY_WEATHER_SUPERCELL,
+            simSupercellDynamicsEnabled,
+            "Enable vertical wind-profile kinematics, mesocyclone rotation and supercell splitting. Disabling falls "
+                + "back to the legacy wind-only storm motion for every storm.");
+
+        simKinematicsRefreshSeconds = configuration.getFloat(
+            "Kinematics Refresh Seconds",
+            CATEGORY_WEATHER_SUPERCELL,
+            (float) simKinematicsRefreshSeconds,
+            0.05F,
+            60.0F,
+            "Simulated seconds between vertical-profile kinematics refreshes for a storm. Lower values track "
+                + "changing soundings more closely at a small sampling cost.");
+
+        simBunkersDeviationMps = configuration.getFloat(
+            "Bunkers Deviation Mps",
+            CATEGORY_WEATHER_SUPERCELL,
+            (float) simBunkersDeviationMps,
+            0.0F,
+            15.0F,
+            "Cross-storm deviation used by the Bunkers right/left mover motion estimate, in metres per second.");
+
+        simMaxMesocycloneRadiusMeters = configuration.getFloat(
+            "Max Mesocyclone Radius Meters",
+            CATEGORY_WEATHER_SUPERCELL,
+            (float) simMaxMesocycloneRadiusMeters,
+            80.0F,
+            1500.0F,
+            "Upper bound for the supercell mesocyclone radius proxy in blocks/meters.");
+
+        simMaxSplitGeneration = configuration.getInt(
+            "Max Split Generation",
+            CATEGORY_WEATHER_SUPERCELL,
+            simMaxSplitGeneration,
+            0,
+            4,
+            "Maximum split generation allowed. 0 disables splits, 1 allows parent supercells to split once, and "
+                + "higher values permit children to split again.");
+
+        simSplitCooldownSeconds = configuration.getFloat(
+            "Split Cooldown Seconds",
+            CATEGORY_WEATHER_SUPERCELL,
+            (float) simSplitCooldownSeconds,
+            0.0F,
+            3600.0F,
+            "Simulated seconds a storm waits before another split may be attempted, whether the split succeeded or "
+                + "was blocked.");
+
+        simMaxSplitsPerStorm = configuration.getInt(
+            "Max Splits Per Storm",
+            CATEGORY_WEATHER_SUPERCELL,
+            simMaxSplitsPerStorm,
+            0,
+            4,
+            "Maximum successful splits one storm may produce over its lifetime.");
+
+        simSplitSeparationMarginBlocks = configuration.getFloat(
+            "Split Separation Margin Blocks",
+            CATEGORY_WEATHER_SUPERCELL,
+            (float) simSplitSeparationMarginBlocks,
+            8.0F,
+            256.0F,
+            "Extra separation beyond the merge-contact distance for a split child, so it does not merge on birth.");
     }
 
     private static void loadInteractionConfig(Configuration configuration) {
@@ -911,6 +991,14 @@ public class Config {
                 .coreFraction(simCoreFraction)
                 .mergeContactFraction(simMergeContactFraction)
                 .singleCellProfile(singleCell)
+                .supercellDynamicsEnabled(simSupercellDynamicsEnabled)
+                .kinematicsRefreshSeconds(simKinematicsRefreshSeconds)
+                .bunkersDeviationMps(simBunkersDeviationMps)
+                .maxMesocycloneRadiusMeters(simMaxMesocycloneRadiusMeters)
+                .maxSplitGeneration(simMaxSplitGeneration)
+                .splitCooldownSeconds(simSplitCooldownSeconds)
+                .maxSplitsPerStorm(simMaxSplitsPerStorm)
+                .splitSeparationMarginBlocks(simSplitSeparationMarginBlocks)
                 .build();
         } catch (IllegalArgumentException e) {
             FuzziWeatherPlus.LOG.warn("Invalid weather simulation config; using defaults", e);

@@ -41,6 +41,20 @@ public interface StormEnvironment {
         return 0.0D;
     }
 
+    /** True when the environment exposes a multi-level vertical wind profile at this point. */
+    default boolean hasVerticalWindProfile() {
+        return false;
+    }
+
+    /**
+     * Vertical wind profile at a point. Implementations without a sounding fall back to a surface-only profile built
+     * from the horizontal wind fields.
+     */
+    default VerticalWindProfile windProfileAt(double x, double z, double timeSeconds) {
+        return VerticalWindProfile
+            .surfaceOnly(new WindVector(windXMps(x, z, timeSeconds), windZMps(x, z, timeSeconds)));
+    }
+
     default StormMode preferredStormMode(double x, double z, double timeSeconds) {
         return StormModeSelector.select(capeJPerKg(x, z, timeSeconds), bulkShearMps(x, z, timeSeconds));
     }

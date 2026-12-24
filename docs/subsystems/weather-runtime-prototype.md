@@ -1,9 +1,10 @@
 # Weather runtime prototype 2
 
-Status: M3/M3.5 player-visible slice. The gated `WorldServer` adapter drives the M2 `AtmosphericRuntime`, persists
-storm state, and synchronizes a bounded atmosphere/lightning payload. The client presents fronts, gust fronts,
-wind-slanted precipitation, fog, hail, lightning, placeholder box-cloud storm bodies and distant precipitation shafts.
-These cloud/shaft cues are readability placeholders, not final art. Tornado/rotation work remains deferred.
+Status: M3/M3.5/M5 player-visible slice with M6.1 supercell core. The gated `WorldServer` adapter drives the M2
+`AtmosphericRuntime`, persists storm state, and synchronizes a bounded atmosphere/lightning/supercell payload. The
+client presents fronts, gust fronts, wind-slanted precipitation, fog, hail, lightning, placeholder box-cloud storm
+bodies, placeholder supercell boxes and distant precipitation shafts. These cloud/shaft/supercell cues are
+readability placeholders, not final art. Tornadoes, funnels and tornado hazards remain deferred.
 
 Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side contracts that production weather needs:
 
@@ -30,7 +31,7 @@ Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side con
 | `SyncedAtmosphere` / `SyncedStorm` / `SyncedLightning` | bounded client-visible atmosphere, storm and strike state |
 | `MessageWeatherSync` | compact S2C storm + atmosphere + lightning snapshot |
 | `ClientWeatherState` / `SyncedWeatherField` | client-thread mirror, interpolation and smooth field sampling |
-| `CloudProxyGeometry` / `PrecipitationShaftGeometry` / `StormFootprintGeometry` | pure client-side silhouette, shaft and footprint outline geometry |
+| `CloudProxyGeometry` / `SupercellProxyGeometry` / `PrecipitationShaftGeometry` / `StormFootprintGeometry` | pure client-side silhouette, placeholder supercell boxes, shaft and footprint outline geometry |
 | `WeatherRenderer` | rain/snow, wind slant, fronts, gust fronts, box-cloud bodies, shafts, fog, hail and lightning presentation |
 | `ClientWindAudio` | placeholder wind/weather ambience |
 
@@ -81,8 +82,9 @@ budget.
 
 `ServerWeatherRuntime` sends a `MessageWeatherSync` every 10 ticks (2 Hz) to players in its dimension. The packet
 contains the client-relevant storm shape (id, position, radius, intensity, type, mode, hail, elongation and
-orientation), plus bounded lists of fronts, cold pools, pressure systems, wind samples and recent lightning. It does
-not contain the moisture grid or the full simulation state.
+orientation), supercell rotation/morphology scalars (mover hand, mesocyclone stage/rotation/radius, tilt, occlusion,
+RFD/hook/wall-cloud/inflow/outflow/overshoot), plus bounded lists of fronts, cold pools, pressure systems, wind
+samples and recent lightning. It does not contain the moisture grid or the full simulation state.
 
 The server selects rain or snow from the climate sample; the client uses the synced storm type. The old local
 per-column biome-temperature classification is no longer the production client path. The server runtime and client renderer therefore use the temperature at the sampled column, not the
@@ -99,9 +101,10 @@ hail, wind particles and a lightning bolt/flash. Debug storm outlines use the sa
 footprint as the synced field. Thunder uses the client presentation path, and `ClientWindAudio` provides placeholder wind
 ambience.
 
-Limits: the cloud bodies are deliberately crude boxes; no textures, volumetric clouds, delta compression, snow
-particle model, splash particles, or tornado/rotation. Hail is cosmetic. Interpolation is a fixed 10-tick window
-matching the current 2 Hz sync; packet loss still causes visible catch-up.
+Limits: the cloud bodies and supercell parts are deliberately crude placeholder boxes; no textures, volumetric
+clouds, final art, delta compression, snow particle model, splash particles, tornadoes/funnels/hazards, or full 3D
+solver. Hail is cosmetic. Interpolation is a fixed 10-tick window matching the current 2 Hz sync; packet loss still
+causes visible catch-up.
 
 ## Persistence
 
@@ -145,7 +148,11 @@ knob. Existing config files retain their previous value; reset the config to ado
 - `MultiplayerTruthTest`: two observers with independent wet/dry fields and an offscreen pause/resume case.
 - `WeatherSnapshotTest`: exact future after restore; offscreen state round-trip.
 - `/fw status` prints human-readable mode, runtime, storm, local-field and debug-probe lines.
-- `/fw weather status` prints the runtime details; `/fw weather spawn` creates a mature test storm at the player;
+- `/fw weather status` prints the runtime details plus `supercells: active=... maxRotation=... stage=... splitEvents=...`;
+  `/fw weather spawn [MODE]` creates a mature test storm at the player (`SUPERCELL` included);
+  `/fw weather track [id]` and `/fw track [id]` append supercell hand/rotation/SRH/radius/stage/occlusion/hook/RFD/
+  wall/overshoot and `simulated=false` when paused; `/fw forecast` stays honest; `/fw events` shows `SPLIT`;
+  `/fw dump [text|csv|json]` includes deterministic supercell report data;
   `/fw weather clear` removes runtime storms and sets the projection dry.
 - `ServerRuntimeGameTests`: the real `WorldServer` adapter writes the global flag/strength, exposes a local sample,
   clears the flag on shutdown, round-trips a snapshot through NBT, restores the runtime, and measures 100 runtime ticks.
@@ -157,6 +164,10 @@ knob. Existing config files retain their previous value; reset the config to ado
 - `ClientWeatherStateTest`: client mirror activation, atmosphere/wind sync, lightning flash decay, dimension
   filtering, clear, interpolation and fade-out.
 - `CloudProxyGeometryTest`: single/multicell/squall/bow/MCS silhouettes, anvil growth, eight-storm cap and invalid input.
+- `SupercellProxyGeometryTest`, `StormRotationTest`, `SupercellSplitPolicyTest`, `WindKinematicsGoldenTest`:
+  placeholder supercell boxes, mesocyclone lifecycle, split eligibility/caps and Bunkers/kinematics goldens.
+- `ForecastEngineTest` / `WeatherReportTest`: honest paused supercells, Bunkers-moved tracks, legacy report fixtures
+  unchanged, supercell text/CSV/JSON and `simulated=false`.
 - `PrecipitationShaftGeometryTest`: visibility, width, distance fade, cloud base and organized shaft footprints.
 - `StormFootprintGeometryTest`: outline parity with storm distance, elongation and bow-apex forward shift.
 - `SyncedWeatherFieldTest`: client shape math, squall-line anisotropy, hail, overlap maximum and clear.
@@ -177,11 +188,24 @@ Run:
 - Interest radius/count tuning against a real GTNH player load.
 - Severe offscreen policy and no-pop despawn/fade.
 
+## M6.1 supercell runtime additions
+
+M6.1 adds `weather.supercell` config knobs (dynamics enable, kinematics refresh, Bunkers deviation, mesocyclone
+radius cap, split generation/cooldown/per-storm cap/separation margin) and wires supercell kinematics/rotation/split
+state through `Storm`, `SyncedStorm`, `MessageWeatherSync` and `ClientWeatherState`. Client presentation uses
+`SupercellProxyGeometry` placeholder boxes over the existing cloud proxies. The awareness layer adds supercell
+fields to `StormTrack`/reports/commands without changing legacy report bytes or forecast ETA/hazard math.
+
+Assumptions/simplifications: bounded mesocyclone state machine, proxy morphology scalars, deterministic cap-limited
+splits, placeholder geometry, no full 3D solver or final art. Tornadoes/funnels/hazards are deferred; barometer/siren
+warning redesign is out of scope. Manual validation is **not done**.
+
 ## Next
 
 M3/M3.5 is accepted as an experimental readability milestone with manual visual/audio validation deferred. M4 is the
 weather-awareness/observability plus organized-convection milestone. M5 is living weather interaction (exposure,
 shelter, HUD/audio, optional snow, API/commands); see
 [`docs/subsystems/exposure.md`](exposure.md) and
-[`docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md`](../M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md). Supercells,
-rotation and tornadoes are deferred to M6.
+[`docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md`](../M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md). M6.1 adds the
+bounded supercell core; see [`docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`](../M6.1_SUPERCELL_CORE_CHECKLIST.md).
+Tornadoes, funnels, tornado hazards and final art remain deferred.

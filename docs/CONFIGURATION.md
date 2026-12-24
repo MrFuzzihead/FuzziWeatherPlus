@@ -8,7 +8,7 @@ There are currently **two layers of configuration**:
 1. **Forge config** in `Config.java` — real user-facing settings written to `config/fuzziweatherplus.cfg`. This now
    includes the simulation categories (`weather.frequency`, `weather.lifecycle`, `weather.size`,
    `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`,
-   `weather.visuals`, `weather.awareness`, `weather.exposure`, `weather.snow`, and
+   `weather.visuals`, `weather.awareness`, `weather.exposure`, `weather.snow`, `weather.supercell`, and
    `weather.profile.single_cell`).
 2. **SimulationConfig builder** — the typed object those values map into, also used directly by the headless tests
    and trace lab. The defaults are the same as the Forge defaults.
@@ -39,7 +39,7 @@ Source files:
 
 ## 1. Live Forge config knobs
 
-These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, `weather.visuals`, `weather.awareness`, `weather.exposure`, `weather.snow` and `weather.profile.single_cell` sections.
+These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, `weather.visuals`, `weather.awareness`, `weather.exposure`, `weather.snow`, `weather.supercell` and `weather.profile.single_cell` sections.
 
 | Config name | Default | What it actually does | Safe range / notes |
 |---|---:|---|---|
@@ -126,7 +126,8 @@ The spawner still uses a seeded cadence around an observer; it is not yet a full
 It does now ask the environment for a preferred storm mode, and a `ConvectiveStormEnvironment` can choose
 `SINGLE_CELL`, `MULTICELL`, `SQUALL_LINE`, or `SUPERCELL` from CAPE/bulk shear and resolved front/outflow lift.
 `SQUALL_LINE` uses an anisotropic field footprint and orients across the wind. In `SIMPLE` climate mode it always
-falls back to `SINGLE_CELL`. Rotation, hook echoes and mesocyclone visuals remain pending.
+falls back to `SINGLE_CELL`. M6.1 adds supercell rotation, Bunkers motion, morphology proxies and splitting under
+`weather.supercell`; supercell visuals are still placeholder boxes, and tornadoes/funnels/hazards remain deferred.
 
 ---
 
@@ -282,6 +283,54 @@ inspect or clear state. Full manual steps, expected chat/HUD output and snow/hea
 `docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md#manual-validation`. Manual validation is the only remaining gate
 and is not recorded as complete yet.
 
+### M6.1 supercell core tuning (`weather.supercell`)
+
+M6.1 adds a bounded, deterministic supercell core: vertical wind-profile kinematics, Bunkers right/left mover
+motion, a mesocyclone rotation lifecycle and morphology proxies (occlusion, hook echo, RFD notch, wall cloud,
+overshooting top), deterministic opposite-hand splitting, placeholder supercell cloud geometry, and supercell
+awareness/report/command output. It is a prototype, not a full 3D fluid/cloud solver or final art. Tornadoes, funnels
+and tornado hazards are deferred; barometer/siren warning redesign is out of scope. `ForecastEngine` does not
+predict splits or occlusion and never invents an ETA for paused/offscreen storms.
+
+Exact defaults and Forge ranges from `Config.java`:
+
+| Knob | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Supercell Dynamics` | `true` | boolean | Enables vertical wind-profile kinematics, mesocyclone rotation and supercell splitting. `false` falls back to legacy wind-only storm motion for every storm. |
+| `Kinematics Refresh Seconds` | `5.0` | 0.05–60.0 | Simulated seconds between vertical-profile kinematics refreshes for a storm. Lower values track changing soundings more closely at a small sampling cost. |
+| `Bunkers Deviation Mps` | `7.5` | 0.0–15.0 | Cross-storm deviation used by the Bunkers right/left mover motion estimate, in meters per second. |
+| `Max Mesocyclone Radius Meters` | `600.0` | 80.0–1500.0 | Upper bound for the supercell mesocyclone radius proxy in blocks/meters. |
+| `Max Split Generation` | `1` | 0–4 | Maximum split generation allowed. `0` disables splits, `1` allows parent supercells to split once, and higher values permit children to split again. |
+| `Split Cooldown Seconds` | `120.0` | 0.0–3600.0 | Simulated seconds a storm waits before another split may be attempted, whether the split succeeded or was blocked. |
+| `Max Splits Per Storm` | `1` | 0–4 | Maximum successful splits one storm may produce over its lifetime. |
+| `Split Separation Margin Blocks` | `32.0` | 8.0–256.0 | Extra separation beyond the merge-contact distance for a split child, so it does not merge on birth. |
+
+#### M6.1 assumptions and simplifications
+
+- `StormRotation` is a bounded first-order state machine, not a rotating fluid solver; forcing blends CAPE, deep
+  shear, storm-relative helicity and directional turning.
+- Hook echo, RFD notch, wall cloud, inflow/outflow and overshooting top are bounded morphology proxies. They drive
+  placeholder geometry and diagnostics only and never change precipitation sampling.
+- `SupercellProxyGeometry` draws temporary box-cloud parts, not final art.
+- Splitting is deterministic and cap/cooldown/room limited; no random numbers are consumed.
+- No LP/HP/classic subtype split, no kidney-bean echo, no full cyclic-mesocyclone climatology.
+- No tornadoes, funnels, tornado hazards/damage, barometer/siren redesign, full 3D solver or final art.
+
+#### M6.1 verification and commands
+
+```text
+./gradlew check
+./gradlew weatherReport
+./gradlew gameTestServer
+./gradlew gameTestClientWorld   (sequentially on a client-capable machine)
+```
+
+In game, use `/fw weather spawn SUPERCELL`, `/fw weather status` (active supercells, max rotation, strongest
+mesocyclone stage, split event count), `/fw track [id]` or `/fw weather track [id]`, `/fw forecast [minutes]`,
+`/fw events [n]` (shows `SPLIT`), `/fw dump [text|csv|json]`, and `/fw snapshot save|load|diff <name>` (snapshot
+inspection; `/fw snapshots` in shorthand debug notes). See `docs/M6.1_SUPERCELL_CORE_CHECKLIST.md` for assumptions,
+manual checks and current status. Manual validation is **not done** and must not be claimed complete until recorded.
+
 ### Time-scale warning
 
 `secondsPerTick` is **not** the real-time length of a storm. A 20–30 minute storm is stored in real-world seconds in
@@ -391,6 +440,7 @@ weather
   compatibility             writer radius/duration/global radius
   exposure                  enable, effects, HUD, scan/sync intervals, shelter/heat scans, thresholds, block names
   snow                      enable accumulation/melt, intervals, op budgets, radius, intensity/temperature gates
+  supercell                 supercell dynamics, kinematics refresh, Bunkers deviation, mesocyclone radius, split generation/cooldown/caps/margin
 debug
   logging, diagnostics, weather lab, seed controls
 ```

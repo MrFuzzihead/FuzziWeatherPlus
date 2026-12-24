@@ -164,6 +164,34 @@ public class CloudProxyGeometryTest {
     }
 
     @Test
+    public void supercellDelegatesToSupercellProxyGeometry() {
+        assertEquals(12, CloudProxyGeometry.MAX_BOXES);
+        SyncedStorm storm = storm(StormMode.SUPERCELL, 0.8F);
+        List<CloudProxyGeometry.Box> viaCloud = CloudProxyGeometry.boxesFor(storm, GROUND_Y);
+        List<CloudProxyGeometry.Box> direct = SupercellProxyGeometry.boxesFor(storm, GROUND_Y);
+        assertEquals(direct.size(), viaCloud.size());
+        assertTrue(!direct.isEmpty());
+        for (int i = 0; i < direct.size(); i++) {
+            CloudProxyGeometry.Box expected = direct.get(i);
+            CloudProxyGeometry.Box actual = viaCloud.get(i);
+            assertEquals(expected.part, actual.part);
+            assertEquals(expected.x, actual.x, 0.0D);
+            assertEquals(expected.y, actual.y, 0.0D);
+            assertEquals(expected.z, actual.z, 0.0D);
+            assertEquals(expected.sizeX, actual.sizeX, 0.0D);
+            assertEquals(expected.sizeY, actual.sizeY, 0.0D);
+            assertEquals(expected.sizeZ, actual.sizeZ, 0.0D);
+            assertEquals(expected.alpha, actual.alpha, 0.0F);
+        }
+        assertTrue(viaCloud.size() <= CloudProxyGeometry.MAX_BOXES);
+        assertNotNull(CloudProxyGeometry.Part.valueOf("MESOCYCLONE"));
+        assertNotNull(CloudProxyGeometry.Part.valueOf("WALL_CLOUD"));
+        assertNotNull(CloudProxyGeometry.Part.valueOf("HOOK"));
+        assertNotNull(CloudProxyGeometry.Part.valueOf("RFD_NOTCH"));
+        assertNotNull(CloudProxyGeometry.Part.valueOf("OVERSHOOT"));
+    }
+
+    @Test
     public void invalidInputsProduceAnEmptyList() {
         SyncedStorm ok = storm(StormMode.SINGLE_CELL, 0.5F);
 

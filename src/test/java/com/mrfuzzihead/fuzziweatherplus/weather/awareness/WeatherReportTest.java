@@ -303,6 +303,167 @@ public class WeatherReportTest {
                 .label());
     }
 
+    @Test
+    public void supercellRowAppendsTextUsesDetailCellAndAddsJsonObject() {
+        WeatherReport report = supercellReport(false);
+
+        String expectedText = "weather-report\n" + "seed=7\n"
+            + "simulatedSeconds=10.000\n"
+            + "notes (0):\n"
+            + "storms (1):\n"
+            + "  id=2 mode=SUPERCELL stage=MATURE x=300.000 z=-150.000 velocity=4.000 radius=120.000 intensity=0.900 remainingSeconds=600.000 type=RAIN hail=0.400 active=true supercell[moverHand=RIGHT rotation=0.750 mesocycloneRadius=200.000 srh0to1=240.000 occlusion=0.250 hookEcho=0.600 rfdNotch=0.300 wallCloud=0.500 overshootingTop=0.400 simulated=false]\n"
+            + "events (0):\n"
+            + "environments (0):\n";
+        assertEquals(expectedText, FORMATTER.toText(report));
+        assertEquals(expectedText, new WeatherReportFormatter().toText(supercellReport(false)));
+
+        String csv = FORMATTER.toCsv(report);
+        String[] csvLines = csv.split("\n", -1);
+        assertEquals(FIXTURE_CSV_HEADER.trim(), csvLines[0]);
+        String[] cells = csvLines[1].split(",", -1);
+        assertEquals(WeatherReportFormatter.CSV_COLUMNS.size(), cells.length);
+        assertEquals("SUPERCELL", cells[8]);
+        assertEquals("true", cells[18]);
+        assertEquals(
+            "supercell moverHand=RIGHT rotation=0.750 mesocycloneRadius=200.000 srh0to1=240.000 occlusion=0.250 "
+                + "hookEcho=0.600 rfdNotch=0.300 wallCloud=0.500 overshootingTop=0.400 simulated=false",
+            cells[24]);
+        assertEquals(csv, new WeatherReportFormatter().toCsv(supercellReport(false)));
+
+        String json = FORMATTER.toJson(report);
+        String expectedBlock = "      \"active\": true,\n" + "      \"supercell\": {\n"
+            + "        \"moverHand\": \"RIGHT\",\n"
+            + "        \"rotation\": 0.750,\n"
+            + "        \"mesocycloneRadius\": 200.000,\n"
+            + "        \"srh0to1\": 240.000,\n"
+            + "        \"occlusion\": 0.250,\n"
+            + "        \"hookEcho\": 0.600,\n"
+            + "        \"rfdNotch\": 0.300,\n"
+            + "        \"wallCloud\": 0.500,\n"
+            + "        \"overshootingTop\": 0.400,\n"
+            + "        \"simulated\": false\n"
+            + "      }\n"
+            + "    }";
+        assertTrue(json.contains(expectedBlock));
+        assertEquals(json, new WeatherReportFormatter().toJson(supercellReport(false)));
+        assertNoNonFiniteTokens(FORMATTER.toText(report));
+        assertNoNonFiniteTokens(csv);
+        assertNoNonFiniteTokens(json);
+    }
+
+    @Test
+    public void simulatedSupercellOmitsSimulatedFalseMarker() {
+        WeatherReport report = supercellReport(true);
+        String text = FORMATTER.toText(report);
+        assertTrue(text.contains("supercell[moverHand=RIGHT"));
+        assertTrue(text.contains("overshootingTop=0.400]"));
+        assertFalse(text.contains("simulated=false"));
+
+        String csv = FORMATTER.toCsv(report);
+        String[] cells = csv.split("\n", -1)[1].split(",", -1);
+        assertTrue(cells[24].startsWith("supercell moverHand=RIGHT"));
+        assertFalse(cells[24].contains("simulated=false"));
+
+        String json = FORMATTER.toJson(report);
+        assertTrue(json.contains("\"supercell\": {"));
+        assertTrue(json.contains("\"overshootingTop\": 0.400\n      }"));
+        assertFalse(json.contains("\"simulated\""));
+    }
+
+    @Test
+    public void legacySupercellRowKeepsLegacyRendering() {
+        WeatherReport report = new WeatherReport(
+            3L,
+            1.0D,
+            Collections.singletonList(
+                new WeatherReport.StormRow(
+                    2L,
+                    "SUPERCELL",
+                    "MATURE",
+                    0.0D,
+                    0.0D,
+                    1.0D,
+                    100.0D,
+                    0.5D,
+                    60.0D,
+                    "RAIN",
+                    0.0D,
+                    true)),
+            Collections.<WeatherReport.EventRow>emptyList());
+        WeatherReport.StormRow row = report.storms()
+            .get(0);
+        assertFalse(row.hasSupercellMetrics());
+        assertFalse(
+            FORMATTER.toText(report)
+                .contains("supercell["));
+        assertFalse(
+            FORMATTER.toJson(report)
+                .contains("\"supercell\""));
+        String[] cells = FORMATTER.toCsv(report)
+            .split("\n", -1)[1].split(",", -1);
+        assertEquals("", cells[24]);
+    }
+
+    @Test
+    public void scenarioRunnerPopulatesSupercellRowsOnlyForSupercells() {
+        WeatherScenario scenario = WeatherScenario.builder("supercell-runner")
+            .seed(11L)
+            .spawnMature(StormMode.SINGLE_CELL, 0.0D, 0.0D)
+            .spawnMature(StormMode.SUPERCELL, 600.0D, 0.0D)
+            .advance(10.0D)
+            .build();
+        WeatherReport report = new WeatherScenarioRunner().run(scenario);
+        WeatherReport.StormRow single = null;
+        WeatherReport.StormRow supercell = null;
+        for (WeatherReport.StormRow row : report.storms()) {
+            if ("SINGLE_CELL".equals(row.mode())) single = row;
+            if ("SUPERCELL".equals(row.mode())) supercell = row;
+        }
+        assertNotNull(single);
+        assertNotNull(supercell);
+        assertFalse(single.hasSupercellMetrics());
+        assertTrue(supercell.hasSupercellMetrics());
+        assertTrue(supercell.simulated());
+        assertEquals("NONE", supercell.moverHand());
+        assertEquals(0.0D, supercell.rotation(), 1.0E-9D);
+        String text = FORMATTER.toText(report);
+        assertTrue(text.contains("mode=SUPERCELL"));
+        assertTrue(text.contains("supercell[moverHand=NONE rotation=0.000"));
+    }
+
+    private static WeatherReport supercellReport(boolean simulated) {
+        return new WeatherReport(
+            7L,
+            10.0D,
+            Collections.singletonList(
+                new WeatherReport.StormRow(
+                    2L,
+                    "SUPERCELL",
+                    "MATURE",
+                    300.0D,
+                    -150.0D,
+                    4.0D,
+                    120.0D,
+                    0.9D,
+                    600.0D,
+                    "RAIN",
+                    0.4D,
+                    true,
+                    "RIGHT",
+                    0.75D,
+                    200.0D,
+                    240.0D,
+                    0.25D,
+                    0.6D,
+                    0.3D,
+                    0.5D,
+                    0.4D,
+                    simulated)),
+            Collections.<WeatherReport.EventRow>emptyList(),
+            Collections.<WeatherReport.EnvironmentRow>emptyList(),
+            Collections.<String>emptyList());
+    }
+
     private static WeatherScenario allModesScenario() {
         return WeatherScenario.builder("all-modes")
             .seed(20240401L)

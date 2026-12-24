@@ -105,8 +105,30 @@ public final class WeatherReportFormatter {
                 .append(" hail=")
                 .append(number(row.hail()))
                 .append(" active=")
-                .append(row.active())
-                .append('\n');
+                .append(row.active());
+            if (row.hasSupercellMetrics()) {
+                out.append(" supercell[moverHand=")
+                    .append(oneLine(row.moverHand()))
+                    .append(" rotation=")
+                    .append(number(row.rotation()))
+                    .append(" mesocycloneRadius=")
+                    .append(number(row.mesocycloneRadius()))
+                    .append(" srh0to1=")
+                    .append(number(row.srh0to1()))
+                    .append(" occlusion=")
+                    .append(number(row.occlusion()))
+                    .append(" hookEcho=")
+                    .append(number(row.hookEcho()))
+                    .append(" rfdNotch=")
+                    .append(number(row.rfdNotch()))
+                    .append(" wallCloud=")
+                    .append(number(row.wallCloud()))
+                    .append(" overshootingTop=")
+                    .append(number(row.overshootingTop()));
+                if (!row.simulated()) out.append(" simulated=false");
+                out.append(']');
+            }
+            out.append('\n');
         }
 
         out.append("events (")
@@ -193,7 +215,7 @@ public final class WeatherReportFormatter {
                 "",
                 "",
                 "",
-                "");
+                stormDetail(row));
         }
 
         for (WeatherReport.EventRow row : report.events()) {
@@ -308,8 +330,41 @@ public final class WeatherReportFormatter {
                 .append(jsonNumber(row.hail()))
                 .append(",\n");
             out.append("      \"active\": ")
-                .append(row.active())
-                .append('\n');
+                .append(row.active());
+            if (row.hasSupercellMetrics()) {
+                out.append(",\n");
+                out.append("      \"supercell\": {\n");
+                out.append("        \"moverHand\": ")
+                    .append(jsonString(row.moverHand()))
+                    .append(",\n");
+                out.append("        \"rotation\": ")
+                    .append(jsonNumber(row.rotation()))
+                    .append(",\n");
+                out.append("        \"mesocycloneRadius\": ")
+                    .append(jsonNumber(row.mesocycloneRadius()))
+                    .append(",\n");
+                out.append("        \"srh0to1\": ")
+                    .append(jsonNumber(row.srh0to1()))
+                    .append(",\n");
+                out.append("        \"occlusion\": ")
+                    .append(jsonNumber(row.occlusion()))
+                    .append(",\n");
+                out.append("        \"hookEcho\": ")
+                    .append(jsonNumber(row.hookEcho()))
+                    .append(",\n");
+                out.append("        \"rfdNotch\": ")
+                    .append(jsonNumber(row.rfdNotch()))
+                    .append(",\n");
+                out.append("        \"wallCloud\": ")
+                    .append(jsonNumber(row.wallCloud()))
+                    .append(",\n");
+                out.append("        \"overshootingTop\": ")
+                    .append(jsonNumber(row.overshootingTop()));
+                if (!row.simulated()) out.append(",\n        \"simulated\": false");
+                out.append('\n');
+                out.append("      }");
+            }
+            out.append('\n');
             out.append("    }");
             if (i + 1 < report.storms()
                 .size()) out.append(',');
@@ -419,6 +474,31 @@ public final class WeatherReportFormatter {
             out.append("  ]\n");
         }
         out.append("}\n");
+        return out.toString();
+    }
+
+    private static String stormDetail(WeatherReport.StormRow row) {
+        if (!row.hasSupercellMetrics()) return "";
+        StringBuilder out = new StringBuilder(160);
+        out.append("supercell moverHand=")
+            .append(row.moverHand())
+            .append(" rotation=")
+            .append(number(row.rotation()))
+            .append(" mesocycloneRadius=")
+            .append(number(row.mesocycloneRadius()))
+            .append(" srh0to1=")
+            .append(number(row.srh0to1()))
+            .append(" occlusion=")
+            .append(number(row.occlusion()))
+            .append(" hookEcho=")
+            .append(number(row.hookEcho()))
+            .append(" rfdNotch=")
+            .append(number(row.rfdNotch()))
+            .append(" wallCloud=")
+            .append(number(row.wallCloud()))
+            .append(" overshootingTop=")
+            .append(number(row.overshootingTop()));
+        if (!row.simulated()) out.append(" simulated=false");
         return out.toString();
     }
 
