@@ -1407,15 +1407,19 @@ Each milestone must be shippable or testable on its own, and each PR must leave 
 | M3 — Atmosphere You Can See | implemented / experimental | Bounded atmosphere sync, storm modes, lightning/hail, client presentation, production integration. |
 | M3.5 — Weather Readability | merged into M3 / experimental | Placeholder cloud bodies, distant shafts, leading-edge bands, visible lightning, wind cues. Manual validation deferred. |
 | M4 — Weather Awareness & Organized Convection | M4.1 complete; M4.2 in progress | M4.1 tracking/forecast/observability; M4.2 environment-driven organized convection. |
-| M5 — Supercells and Rotation | deferred | Mesocyclone, hook echo, tornado lifecycle and hazards. |
-| M6 — Compatibility and performance polish | deferred | Renderer/mod compatibility matrix, performance audit, client smoke coverage. |
+| M5 — Living Weather Interaction | implemented / experimental; manual validation remaining | Deterministic wetness/chill and wind chill/effective temperature, real-world shelter (solid/glass/leaves), per-player server state with reversible mild movement/mining effects, client sync/HUD/wind audio, optional budgeted snow accumulation/melt (default off), WeatherAPI wind/shelter/exposure queries, `/fw exposure` commands, tests and docs. |
+| M6 — Supercells and Rotation | deferred (moved from M5) | Mesocyclone, hook echo, tornado lifecycle and hazards; compatibility/performance polish (renderer/mod compatibility matrix, performance audit, client smoke coverage) remains deferred alongside it. |
 | M7 — Stretch | deferred | Advanced clouds, shaders, aurora, wind power, historical weather, deeper gameplay hooks. |
 
 Current M4 planning detail lives in
 [`docs/M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md`](M4_WEATHER_AWARENESS_AND_ORGANIZED_CONVECTION.md).
 M4.1's implementation gate is tracked in
 [`docs/M4.1_WEATHER_AWARENESS_CHECKLIST.md`](M4.1_WEATHER_AWARENESS_CHECKLIST.md). M4.2's active gate is
-[`docs/M4.2_ORGANIZED_CONVECTION_CHECKLIST.md`](M4.2_ORGANIZED_CONVECTION_CHECKLIST.md).
+[`docs/M4.2_ORGANIZED_CONVECTION_CHECKLIST.md`](M4.2_ORGANIZED_CONVECTION_CHECKLIST.md). M5's implementation and
+manual validation gate is tracked in
+[`docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md`](M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md); architecture,
+formulas, API and simplifications are in
+[`docs/subsystems/exposure.md`](subsystems/exposure.md).
 
 ### M4.1 — Weather Awareness & Observability
 
@@ -1434,8 +1438,32 @@ M4.1's implementation gate is tracked in
 - Bow-echo/MCS footprints, line motion and wind-swath tracking.
 - **Gate:** deterministic mode sequences, mass closure, bow/MCS goldens, persistence and performance.
 
-Tornadoes and supercell rotation move to M5. Visual art is not an M4 gate; the M3.5 placeholder presentation remains
-explicitly temporary.
+Tornadoes and supercell rotation moved beyond M5 and are deferred to M6. Visual art is not an M4 gate; the M3.5
+placeholder presentation remains explicitly temporary.
+
+### M5 — Living Weather Interaction
+
+M5 is implemented/experimental as living weather interaction rather than severe storm morphology. Scope:
+
+- deterministic wetness/chill with wind chill and effective temperature;
+- real-world shelter classification for solid roofs, glass/greenhouse roofs and leaves, plus nearby heat and
+  sunlight drying;
+- per-player server-authoritative state with reversible mild movement/mining effects, creative/effects-disabled
+  exemptions and `/fw exposure clear`;
+- server packet sync, client exposure HUD and shelter-scaled wind audio;
+- opt-in, budgeted, config-gated snow accumulation/melt (default off), placing only thin layers in exposed cold
+  snow columns and never replacing non-air blocks;
+- `WeatherAPI` wind/shelter/exposure queries and `/fw exposure status|sample|clear` commands;
+- unit tests and server game tests, plus `docs/CONFIGURATION.md` and `docs/subsystems/exposure.md`.
+
+Explicitly out of scope for M5: barometer/siren warning redesign, supercells/mesocyclone/rotation/hook echoes and
+tornadoes (moved/deferred to M6), hunger/direct damage/fire/block grief, crop/soil double-dipping, and full NBT
+persistence of player exposure state.
+
+- **Gate:** `./gradlew check`, `./gradlew gameTestServer`, and sequential `./gradlew gameTestClientWorld` on a
+  client-capable machine, plus manual in-game validation per
+  [`docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md`](M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md#manual-validation).
+  Manual validation is the only remaining gate and is not yet recorded as complete.
 
 ---
 

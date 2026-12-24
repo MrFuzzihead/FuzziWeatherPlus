@@ -1,20 +1,27 @@
 package com.mrfuzzihead.fuzziweatherplus;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
+import com.mrfuzzihead.fuzziweatherplus.api.WindSample;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientExposureEffectHandler;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientExposureState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWindAudio;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.DebugWeatherRenderer;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ExposureHudRenderer;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherHudRenderer;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherRenderer;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageExposureSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureReading;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
@@ -32,12 +39,16 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(DebugWeatherRenderer.INSTANCE);
         MinecraftForge.EVENT_BUS.register(WeatherRenderer.INSTANCE);
         MinecraftForge.EVENT_BUS.register(WeatherHudRenderer.INSTANCE);
+        MinecraftForge.EVENT_BUS.register(ExposureHudRenderer.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
             .register(ClientWeatherState.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
             .register(ClientWindAudio.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(ClientExposureEffectHandler.INSTANCE);
     }
 
     @Override
@@ -119,6 +130,34 @@ public class ClientProxy extends CommonProxy {
                 ClientWeatherState.handle(message);
             }
         });
+    }
+
+    @Override
+    public void handleExposureSync(final MessageExposureSync message) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) return;
+        mc.func_152344_a(new Runnable() {
+
+            @Override
+            public void run() {
+                ClientExposureState.handle(message);
+            }
+        });
+    }
+
+    @Override
+    public WindSample getSimulatedWeatherWindAt(World world, double x, double z) {
+        if (world == null || !ClientWeatherState.isActive(world)) return WindSample.zero(false);
+        com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere.Wind wind = ClientWeatherState.nearestWind(x, z);
+        if (wind == null) return WindSample.zero(false);
+        return WindSample.of(wind.windXMps, wind.windZMps, true);
+    }
+
+    @Override
+    public ExposureReading getClientExposureReading(EntityPlayer player) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || player == null || player != mc.thePlayer) return null;
+        return ClientExposureState.hasData() ? ClientExposureState.reading() : null;
     }
 
     @Override

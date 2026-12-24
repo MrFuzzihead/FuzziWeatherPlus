@@ -8,7 +8,8 @@ There are currently **two layers of configuration**:
 1. **Forge config** in `Config.java` — real user-facing settings written to `config/fuzziweatherplus.cfg`. This now
    includes the simulation categories (`weather.frequency`, `weather.lifecycle`, `weather.size`,
    `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`,
-   `weather.visuals`, `weather.awareness`, and `weather.profile.single_cell`).
+   `weather.visuals`, `weather.awareness`, `weather.exposure`, `weather.snow`, and
+   `weather.profile.single_cell`).
 2. **SimulationConfig builder** — the typed object those values map into, also used directly by the headless tests
    and trace lab. The defaults are the same as the Forge defaults.
 3. **ClimateTuning** — the pure-core advanced schema for model coefficients that are not ready for a player-facing
@@ -28,12 +29,17 @@ Source files:
 - `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/sim/Storm.java`
 - `src/main/java/com/mrfuzzihead/fuzziweatherplus/climate/ClimateTuning.java`
 - `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/sim/WeatherField.java`
+- `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/exposure/ExposureConfig.java`
+- `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/exposure/ExposureModel.java`
+- `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/exposure/SnowRules.java`
+- `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/exposure/server/PlayerExposureManager.java`
+- `src/main/java/com/mrfuzzihead/fuzziweatherplus/weather/exposure/server/SnowAccumulationService.java`
 
 ---
 
 ## 1. Live Forge config knobs
 
-These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, `weather.visuals`, `weather.awareness` and `weather.profile.single_cell` sections.
+These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, `weather.visuals`, `weather.awareness`, `weather.exposure`, `weather.snow` and `weather.profile.single_cell` sections.
 
 | Config name | Default | What it actually does | Safe range / notes |
 |---|---:|---|---|
@@ -179,6 +185,103 @@ M4.2 physics constants are currently code-level prototype tuning, documented in 
 
 These are intentionally bounded prototype values and are not claimed as calibrated microphysics.
 
+### M5 living weather interaction
+
+M5 adds two live Forge categories: `weather.exposure` for player wetness/chill, shelter, heat, effects and HUD/sync,
+and `weather.snow` for opt-in budgeted snow accumulation and melt. Exposure state and HUD update only while
+`Enable Localized Weather=true` and `Enable Exposure=true`; snow service placement requires
+`Enable Snow Accumulation=true` and an active simulation runtime. See `docs/subsystems/exposure.md` for formulas and
+architecture and `docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md` for validation.
+
+#### `weather.exposure`
+
+Exact defaults and Forge ranges from `Config.java`:
+
+| Knob | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Exposure` | `true` | boolean | Master switch for per-player exposure sampling, client sync and HUD state. When false (or localized weather off), exposure state clears and no effects are applied. |
+| `Enable Exposure Effects` | `true` | boolean | Apply mild movement/mining slowdown when chilled. When false, state and HUD still update but penalties are zero. |
+| `Enable Exposure HUD` | `true` | boolean | Show the compact wetness/chill/shelter HUD while affected or slowed; it auto-hides when dry, warm and unimpeded. |
+| `Detailed Exposure HUD` | `false` | boolean | Add exposed wind, sun dry, heat, shelter and move/mine detail to the HUD. |
+| `Sample Interval Ticks` | `10` | 1–200 | Ticks between shelter/weather refresh scans per player. Exposure still steps every game tick; moving more than 1 block also refreshes. |
+| `Sync Interval Ticks` | `10` | 1–200 | Ticks between exposure snapshot packets sent to the owning client. |
+| `Shelter Scan Height` | `24` | 4–128 | Maximum blocks above the player scanned for a solid, glass or leaf roof. |
+| `Heat Radius Blocks` | `4` | 0–12 | Radius around the player scanned for heat sources such as fire, lava and lit furnaces; `0` checks only the player's cell. |
+| `Max Sampling Scans Per Tick` | `8` | 1–64 | Per-world budget for player shelter/weather scans; extra players defer deterministically to the next tick. |
+| `Chill Effect Threshold` | `0.35` | 0.0–0.95 | Chill level above which mild movement/mining penalties begin. |
+| `Movement Penalty Max` | `0.10` | 0.0–0.5 | Maximum movement speed reduction at full effect (0.10 is a mild 10% slowdown). |
+| `Mining Penalty Max` | `0.08` | 0.0–0.5 | Maximum mining speed reduction at full effect (0.08 is a mild 8% slowdown). |
+| `Glass Block Names` | `minecraft:glass, minecraft:stained_glass, minecraft:glass_pane, minecraft:stained_glass_pane` | comma-separated registry names | Additional blocks treated as glass/greenhouse roofs beyond vanilla glass, stained glass, panes and `Material.glass`. |
+| `Heat Block Names` | `minecraft:fire, minecraft:lava, minecraft:flowing_lava, minecraft:lit_furnace` | comma-separated registry names | Additional blocks treated as heat sources beyond vanilla fire/lava/lit furnace and fire/lava materials. |
+
+#### `weather.snow`
+
+Exact defaults and Forge ranges from `Config.java`:
+
+| Knob | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Snow Accumulation` | `false` | boolean | Opt-in terrain-changing M5 interaction. Places thin snow layers only in exposed cold snow columns near players; disabled by default and never replaces non-air blocks. While localized weather is enabled, vanilla random snow placement is suppressed in favor of this service regardless of this flag. |
+| `Enable Snow Melt` | `true` | boolean | Allow snow layers tracked by this service to melt in warm or non-snow conditions. |
+| `Tick Interval Ticks` | `5` | 1–100 | Ticks between snow accumulation/melt service runs. |
+| `Accumulation Max Ops Per Tick` | `2` | 0–16 | Maximum successful snow placement/increment operations per service run per dimension. `0` disables placement while leaving melt active. |
+| `Melt Max Ops Per Tick` | `2` | 0–16 | Maximum successful snow melt operations per service run per dimension. `0` disables melt work. |
+| `Radius Blocks` | `32` | 8–128 | Radius around players searched for snow candidate columns. |
+| `Min Intensity` | `0.35` | 0.0–1.0 | Minimum local snow precipitation intensity required for accumulation. |
+| `Max Temperature Celsius` | `0.5` | -50.0–10.0 | Maximum local climate temperature at which snow accumulates. |
+| `Melt Min Temperature Celsius` | `1.0` | -20.0–30.0 | Local climate temperature at or above which tracked snow layers melt. |
+| `Attempts Per Operation` | `4` | 1–16 | Candidate-column attempts allowed per successful snow operation (multiplies the per-run candidate count with the remaining op budget). |
+
+The pure `ExposureConfig.Builder` used by tests/mod callers clamps wider internal bounds than the Forge ranges
+(for example `Shelter Scan Height` up to 256, `Heat Radius Blocks` to 32, snow ops to 64, `Radius Blocks` to 128,
+`Attempts Per Operation` to 64). Forge config should use the ranges above.
+
+#### M5 tuning recipes
+
+| Goal | Knobs to change | Effect |
+|---|---|---|
+| Disable all exposure gameplay | `weather.exposure → Enable Exposure=false` | State, sync, HUD and effects stop; clears tracked state/effects. |
+| Keep HUD/state but remove slowdown | `weather.exposure → Enable Exposure Effects=false` | Wetness/chill still sync and display; movement/mining penalties stay `1.000`. |
+| More/less slowdown | `Movement Penalty Max` / `Mining Penalty Max` ↑ or ↓ | Scales maximum slowdown at full chill; both are capped at 0.5. |
+| Penalties start earlier/later | `Chill Effect Threshold` ↓ or ↑ | Lower threshold starts mild slowdown at less chill; 0.95 makes effects barely trigger. |
+| Faster exposure response or smoother sync | `Sample Interval Ticks` ↓ / `Sync Interval Ticks` ↓ | More frequent server scans or packets; watch `Max Sampling Scans Per Tick` with many players. |
+| More/less server scan work | `Max Sampling Scans Per Tick` ↓ / ↑ | Caps per-world player scans per tick; extra players defer deterministically. |
+| Longer roof reach or heat detection | `Shelter Scan Height` ↑, `Heat Radius Blocks` ↑ | Recognizes higher roofs and more distant heat; increases scan cost. |
+| Stronger shelter/glass support mods | Add registry names to `Glass Block Names`, `Heat Block Names` | Classifies those blocks as glass roofs or heat sources without code changes. |
+| Enable optional snow | `weather.snow → Enable Snow Accumulation=true` | Thin snow layers appear on exposed cold snow columns near players, budgeted per run. |
+| Faster or slower snow buildup | `Accumulation Max Ops Per Tick` ↑ / ↓, `Tick Interval Ticks` ↓ / ↑ | More/less snow volume per second; keep ops bounded for server cost. |
+| Only heavy snow accumulates | `Min Intensity` ↑ | Requires stronger local snow before placing layers. |
+| Limit accumulation to colder climates | `Max Temperature Celsius` ↓ | Narrower cold-only accumulation window. |
+| Faster or slower melt | `Melt Max Ops Per Tick` ↑ / ↓, `Melt Min Temperature Celsius` ↓ / ↑ | More/less melt work per run or earlier/later warm melt; non-snow precipitation always melts tracked layers. |
+| Snow radius around players | `Radius Blocks` ↑ / ↓ | Wider/narrower candidate search around each player. |
+
+#### M5 what remains code-only
+
+These are deliberate internal constants, not Forge knobs:
+
+- wet gain rates (`0.025` snow, `0.070` other), base dry rate (`0.012`), heat/sun/wind dry coefficients and chill
+  gain/recovery rates in `ExposureModel`;
+- wind-chill (`0.35`), evaporative cooling (`1.5 + 0.12 * wind`, capped at 8 C) and heat gain (`6 C`) coefficients;
+- shelter coefficients for `OPEN`, `LEAVES`, `GLASS`, `SOLID` in `ShelterClass`;
+- snow minimum block light (`10`), maximum snow metadata (`7`), candidate cap (`64`), per-column attempt cap (`64`)
+  and precipitation-height scan window (`+0..+2`);
+- roof scan start offset (`floor(y + 1)`), heat distance falloff `1 - distance / radius`, and daylight celestial
+  formula;
+- per-player state/snow tracking storage policy (session-local and service memory only; not NBT persisted);
+- effect/movement attribute modifier UUID and operation.
+
+#### M5 verification
+
+```text
+./gradlew check
+./gradlew gameTestServer
+./gradlew gameTestClientWorld   (sequentially on a client-capable machine)
+```
+
+In game, `/fw exposure status [player]`, `/fw exposure sample [x y z]` and `/fw exposure clear [player|all]`
+inspect or clear state. Full manual steps, expected chat/HUD output and snow/heat/shelter checks are in
+`docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md#manual-validation`. Manual validation is the only remaining gate
+and is not recorded as complete yet.
+
 ### Time-scale warning
 
 `secondsPerTick` is **not** the real-time length of a storm. A 20–30 minute storm is stored in real-world seconds in
@@ -286,6 +389,8 @@ weather
   interest                  simulation radius, despawn radius, offscreen timeout
   profile.single_cell       lifetime min/max, forming/mature end, radius min/max, peak min/max
   compatibility             writer radius/duration/global radius
+  exposure                  enable, effects, HUD, scan/sync intervals, shelter/heat scans, thresholds, block names
+  snow                      enable accumulation/melt, intervals, op budgets, radius, intensity/temperature gates
 debug
   logging, diagnostics, weather lab, seed controls
 ```

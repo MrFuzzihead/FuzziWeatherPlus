@@ -626,5 +626,7 @@ public final class WeatherRenderer {
     @SubscribeEvent
     public void onWorldUnload(WorldEvent.Unload event) {
         ClientWeatherState.clear();
+        ClientExposureState.clear();
+        ClientExposureEffectHandler.clearLocalPlayer();
     }
 }

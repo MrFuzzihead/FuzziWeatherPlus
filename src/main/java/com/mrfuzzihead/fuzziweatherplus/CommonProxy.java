@@ -1,13 +1,21 @@
 package com.mrfuzzihead.fuzziweatherplus;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
 
+import com.mrfuzzihead.fuzziweatherplus.api.WindSample;
 import com.mrfuzzihead.fuzziweatherplus.command.CommandFuzziWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageExposureSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherContent;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureReading;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.ExposureBreakSpeedHandler;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.PlayerExposureManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.SnowAccumulationService;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 
@@ -32,6 +40,7 @@ public class CommonProxy {
         NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel(FuzziWeatherPlus.MODID);
         NETWORK.registerMessage(MessageDebugWeather.Handler.class, MessageDebugWeather.class, 0, Side.CLIENT);
         NETWORK.registerMessage(MessageWeatherSync.Handler.class, MessageWeatherSync.class, 1, Side.CLIENT);
+        NETWORK.registerMessage(MessageExposureSync.Handler.class, MessageExposureSync.class, 2, Side.CLIENT);
 
         FuzziWeatherPlus.LOG.info(
             "FuzziWeatherPlus {} — localized={} runtime={} ownership={} projection={} writer={}",
@@ -52,6 +61,13 @@ public class CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(WeatherRuntimeManager.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(PlayerExposureManager.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(SnowAccumulationService.INSTANCE);
+        MinecraftForge.EVENT_BUS.register(new ExposureBreakSpeedHandler());
     }
 
     public void postInit(FMLPostInitializationEvent event) {}
@@ -71,6 +87,8 @@ public class CommonProxy {
         // debug probe is active cannot persist a fake storm.
         DebugWeather.stopAll();
         WeatherRuntimeManager.stopAll();
+        PlayerExposureManager.shutdown();
+        SnowAccumulationService.clearTracking();
     }
 
     /**
@@ -81,6 +99,17 @@ public class CommonProxy {
 
     /** Client-only production snapshot application. */
     public void handleWeatherSync(MessageWeatherSync message) {}
+
+    /** Client-only per-player exposure application. */
+    public void handleExposureSync(MessageExposureSync message) {}
+
+    public WindSample getSimulatedWeatherWindAt(World world, double x, double z) {
+        return WindSample.zero(false);
+    }
+
+    public ExposureReading getClientExposureReading(EntityPlayer player) {
+        return null;
+    }
 
     public boolean isSimulatedWeatherActive(World world) {
         return false;
