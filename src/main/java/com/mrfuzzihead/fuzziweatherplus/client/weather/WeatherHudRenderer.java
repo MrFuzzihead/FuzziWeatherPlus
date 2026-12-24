@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrack;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
@@ -50,16 +51,38 @@ public final class WeatherHudRenderer {
         int x = 6;
         int y = 6;
         mc.fontRenderer.drawStringWithShadow("BAROMETER", x, y, 0xFFD27A);
-        mc.fontRenderer.drawStringWithShadow(
-            String.format(Locale.ROOT, "%.0f°  %.0fm  ETA %s", forecast.bearingDegrees, forecast.rangeBlocks, etaText),
-            x,
-            y + 11,
-            0xFFFFFF);
-        mc.fontRenderer.drawStringWithShadow(
-            storm.mode + " " + storm.stage + " " + storm.precipitationType + " " + hazard,
-            x,
-            y + 22,
-            storm.hazard > 0.7F ? 0xFF6B5A : 0xFFFFFF);
+        if (Config.detailedBarometer) {
+            mc.fontRenderer.drawStringWithShadow(
+                String.format(
+                    Locale.ROOT,
+                    "%.0f°  %.0fm  ETA %s",
+                    forecast.bearingDegrees,
+                    forecast.rangeBlocks,
+                    etaText),
+                x,
+                y + 11,
+                0xFFFFFF);
+            mc.fontRenderer.drawStringWithShadow(
+                storm.mode + " " + storm.stage + " " + storm.precipitationType + " " + hazard,
+                x,
+                y + 22,
+                storm.hazard > 0.7F ? 0xFF6B5A : 0xFFFFFF);
+        } else {
+            String approach = forecast.etaSeconds == 0.0D ? "OVERHEAD"
+                : forecast.basis == ForecastBasis.NOWCAST ? "CLOSING" : "DISTANT";
+            mc.fontRenderer.drawStringWithShadow(
+                String.format(
+                    Locale.ROOT,
+                    "%s • %s • %s • %s",
+                    forecast.precipitationType,
+                    hazard,
+                    cardinal(forecast.bearingDegrees),
+                    rangeBand(forecast.rangeBlocks)),
+                x,
+                y + 11,
+                storm.hazard > 0.7F ? 0xFF6B5A : 0xFFFFFF);
+            mc.fontRenderer.drawStringWithShadow(approach, x, y + 22, 0xFFFFFF);
+        }
     }
 
     private static String cardinal(double degrees) {
