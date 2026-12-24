@@ -119,7 +119,12 @@ public final class ClientWeatherState {
                         target.velocityZMps,
                         target.remainingSeconds,
                         target.hazard,
-                        target.simulated));
+                        target.simulated,
+                        target.organization01,
+                        target.bowApex01,
+                        target.rearInflowNotch01,
+                        target.windSwathLengthMeters,
+                        target.windSwathPeakMps));
             }
         }
         TARGET.clear();
@@ -155,7 +160,12 @@ public final class ClientWeatherState {
                     target.velocityZMps,
                     target.remainingSeconds,
                     target.hazard,
-                    target.simulated);
+                    target.simulated,
+                    target.organization01,
+                    target.bowApex01,
+                    target.rearInflowNotch01,
+                    target.windSwathLengthMeters,
+                    target.windSwathPeakMps);
             }
             next.put(target.id, lerp(old, target, alpha));
         }
@@ -318,7 +328,12 @@ public final class ClientWeatherState {
             from.velocityZMps + (to.velocityZMps - from.velocityZMps) * t,
             from.remainingSeconds + (to.remainingSeconds - from.remainingSeconds) * t,
             (float) (from.hazard + (to.hazard - from.hazard) * t),
-            to.simulated);
+            to.simulated,
+            (float) (from.organization01 + (to.organization01 - from.organization01) * t),
+            (float) (from.bowApex01 + (to.bowApex01 - from.bowApex01) * t),
+            (float) (from.rearInflowNotch01 + (to.rearInflowNotch01 - from.rearInflowNotch01) * t),
+            from.windSwathLengthMeters + (to.windSwathLengthMeters - from.windSwathLengthMeters) * t,
+            from.windSwathPeakMps + (to.windSwathPeakMps - from.windSwathPeakMps) * t);
     }
 
     private static double interpolateAngle(float from, float to, double t) {

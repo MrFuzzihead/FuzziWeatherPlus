@@ -269,6 +269,10 @@ public final class ForecastEngine {
         switch (mode) {
             case SQUALL_LINE:
                 return 1.15D;
+            case BOW_ECHO:
+                return 1.20D;
+            case MCS:
+                return 1.30D;
             case SUPERCELL:
                 return 1.25D;
             case MULTICELL:

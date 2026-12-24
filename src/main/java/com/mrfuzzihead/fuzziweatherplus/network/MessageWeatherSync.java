@@ -72,6 +72,11 @@ public class MessageWeatherSync implements IMessage {
             double remaining = buf.readFloat();
             float hazard = buf.readFloat();
             boolean simulated = buf.readBoolean();
+            float organization = buf.readFloat();
+            float bowApex = buf.readFloat();
+            float rearInflow = buf.readFloat();
+            double swathLength = buf.readDouble();
+            double swathPeak = buf.readDouble();
             storms.add(
                 new SyncedStorm(
                     id,
@@ -89,7 +94,12 @@ public class MessageWeatherSync implements IMessage {
                     velocityZ,
                     remaining,
                     hazard,
-                    simulated));
+                    simulated,
+                    organization,
+                    bowApex,
+                    rearInflow,
+                    swathLength,
+                    swathPeak));
         }
         atmosphere = readAtmosphere(buf);
         int lightningCount = buf.readUnsignedByte();
@@ -133,6 +143,11 @@ public class MessageWeatherSync implements IMessage {
             buf.writeFloat((float) storm.remainingSeconds);
             buf.writeFloat(storm.hazard);
             buf.writeBoolean(storm.simulated);
+            buf.writeFloat(storm.organization01);
+            buf.writeFloat(storm.bowApex01);
+            buf.writeFloat(storm.rearInflowNotch01);
+            buf.writeDouble(storm.windSwathLengthMeters);
+            buf.writeDouble(storm.windSwathPeakMps);
         }
         writeAtmosphere(buf, atmosphere);
         int lightningCount = Math.min(MAX_LIGHTNING, lightning == null ? 0 : lightning.size());

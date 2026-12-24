@@ -45,6 +45,28 @@ public final class StormProfile {
         0.60D,
         0.95D);
 
+    public static final StormProfile BOW_ECHO = new StormProfile(
+        StormMode.BOW_ECHO,
+        60.0D * 60.0D,
+        2.0D * 60.0D * 60.0D,
+        0.12D,
+        0.82D,
+        280.0D,
+        650.0D,
+        0.65D,
+        0.95D);
+
+    public static final StormProfile MCS = new StormProfile(
+        StormMode.MCS,
+        90.0D * 60.0D,
+        3.0D * 60.0D * 60.0D,
+        0.10D,
+        0.80D,
+        380.0D,
+        900.0D,
+        0.65D,
+        1.00D);
+
     public static final StormProfile SUPERCELL = new StormProfile(
         StormMode.SUPERCELL,
         60.0D * 60.0D,
@@ -88,6 +110,10 @@ public final class StormProfile {
                 return MULTICELL;
             case SQUALL_LINE:
                 return SQUALL_LINE;
+            case BOW_ECHO:
+                return BOW_ECHO;
+            case MCS:
+                return MCS;
             case SUPERCELL:
                 return SUPERCELL;
             default:

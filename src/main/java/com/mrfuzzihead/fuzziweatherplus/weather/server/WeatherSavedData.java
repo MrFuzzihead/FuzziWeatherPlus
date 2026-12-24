@@ -8,8 +8,11 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.WorldSavedData;
 
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
+import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.CondensateBudget;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormEvolution;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSnapshot;
@@ -56,7 +59,20 @@ public final class WeatherSavedData extends WorldSavedData {
             for (int i = 0; i < stormTags.tagCount(); i++) {
                 storms.add(readStorm(stormTags.getCompoundTagAt(i)));
             }
-            snapshot = new WeatherSnapshot(seed, timeSeconds, nextStormId, secondsUntilSpawn, spawnRandomState, storms);
+            List<ColdPool.Snapshot> pools = new ArrayList<ColdPool.Snapshot>();
+            if (tag.hasKey("coldPools")) {
+                NBTTagList poolTags = tag.getTagList("coldPools", 10);
+                for (int i = 0; i < poolTags.tagCount(); i++) pools.add(readColdPool(poolTags.getCompoundTagAt(i)));
+            }
+            snapshot = new WeatherSnapshot(
+                seed,
+                timeSeconds,
+                nextStormId,
+                secondsUntilSpawn,
+                spawnRandomState,
+                0.0D,
+                storms,
+                pools);
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Could not read weather save; starting dry", e);
             snapshot = null;
@@ -77,10 +93,48 @@ public final class WeatherSavedData extends WorldSavedData {
             storms.appendTag(writeStorm(storm));
         }
         tag.setTag("storms", storms);
+        NBTTagList pools = new NBTTagList();
+        for (ColdPool.Snapshot pool : snapshot.coldPools) pools.appendTag(writeColdPool(pool));
+        tag.setTag("coldPools", pools);
+    }
+
+    private static ColdPool.Snapshot readColdPool(NBTTagCompound tag) {
+        return new ColdPool.Snapshot(
+            tag.getLong("stormId"),
+            tag.getDouble("x"),
+            tag.getDouble("z"),
+            tag.getDouble("radius"),
+            tag.getDouble("temperature"),
+            tag.getDouble("humidity"),
+            tag.getDouble("pressure"),
+            tag.getDouble("velocityX"),
+            tag.getDouble("velocityZ"),
+            tag.getDouble("depth"),
+            tag.getDouble("buoyancy"),
+            tag.getDouble("leadingEdge"),
+            tag.getDouble("precipitation"));
+    }
+
+    private static NBTTagCompound writeColdPool(ColdPool.Snapshot pool) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("stormId", pool.stormId);
+        tag.setDouble("x", pool.x);
+        tag.setDouble("z", pool.z);
+        tag.setDouble("radius", pool.radiusMeters);
+        tag.setDouble("temperature", pool.temperatureOffsetCelsius);
+        tag.setDouble("humidity", pool.humidityOffset);
+        tag.setDouble("pressure", pool.pressureOffsetHpa);
+        tag.setDouble("velocityX", pool.velocityXMps);
+        tag.setDouble("velocityZ", pool.velocityZMps);
+        tag.setDouble("depth", pool.depthMeters);
+        tag.setDouble("buoyancy", pool.buoyancyDeficit);
+        tag.setDouble("leadingEdge", pool.leadingEdgeMps);
+        tag.setDouble("precipitation", pool.precipitationRate01);
+        return tag;
     }
 
     private static StormSnapshot readStorm(NBTTagCompound tag) {
-        return new StormSnapshot(
+        StormSnapshot snapshot = new StormSnapshot(
             tag.getLong("id"),
             StormMode.valueOf(tag.getString("mode")),
             tag.getDouble("x"),
@@ -107,6 +161,30 @@ public final class WeatherSavedData extends WorldSavedData {
             tag.getBoolean("dryDissipationStarted"),
             tag.getDouble("offscreenSeconds"),
             tag.hasKey("instability") ? tag.getDouble("instability") : 0.5D);
+        if (tag.hasKey("evoMode")) {
+            snapshot.evolution = new StormEvolution.Snapshot(
+                StormMode.valueOf(tag.getString("evoMode")),
+                tag.getDouble("evoDwell"),
+                tag.getDouble("evoOrg"),
+                tag.getDouble("evoBow"),
+                tag.getDouble("evoRear"),
+                tag.getDouble("evoSwathLength"),
+                tag.getDouble("evoSwathPeak"),
+                tag.getDouble("evoDensityCurrent"),
+                tag.getInteger("evoTransitions"),
+                tag.getString("evoReason"));
+        }
+        if (tag.hasKey("condensate")) {
+            snapshot.condensate = new CondensateBudget.Snapshot(
+                tag.getDouble("condensate"),
+                tag.getDouble("precipFlux"),
+                tag.getDouble("evapRate"),
+                tag.getDouble("loading01"),
+                tag.getDouble("downdraft01"),
+                tag.getDouble("cumulativeIn"),
+                tag.getDouble("cumulativeOut"));
+        }
+        return snapshot;
     }
 
     private static NBTTagCompound writeStorm(StormSnapshot storm) {
@@ -136,6 +214,27 @@ public final class WeatherSavedData extends WorldSavedData {
         tag.setBoolean("dryDissipationStarted", storm.dryDissipationStarted);
         tag.setDouble("offscreenSeconds", storm.offscreenSeconds);
         tag.setDouble("instability", storm.instability);
+        if (storm.evolution != null) {
+            tag.setString("evoMode", storm.evolution.mode.name());
+            tag.setDouble("evoDwell", storm.evolution.dwellSeconds);
+            tag.setDouble("evoOrg", storm.evolution.organization01);
+            tag.setDouble("evoBow", storm.evolution.bowApex01);
+            tag.setDouble("evoRear", storm.evolution.rearInflowNotch01);
+            tag.setDouble("evoSwathLength", storm.evolution.windSwathLengthMeters);
+            tag.setDouble("evoSwathPeak", storm.evolution.windSwathPeakMps);
+            tag.setDouble("evoDensityCurrent", storm.evolution.densityCurrentSpeedMps);
+            tag.setInteger("evoTransitions", storm.evolution.transitionCount);
+            tag.setString("evoReason", storm.evolution.lastReason);
+        }
+        if (storm.condensate != null) {
+            tag.setDouble("condensate", storm.condensate.condensate);
+            tag.setDouble("precipFlux", storm.condensate.precipitationFlux);
+            tag.setDouble("evapRate", storm.condensate.evaporationRate);
+            tag.setDouble("loading01", storm.condensate.loading01);
+            tag.setDouble("downdraft01", storm.condensate.downdraft01);
+            tag.setDouble("cumulativeIn", storm.condensate.cumulativeIn);
+            tag.setDouble("cumulativeOut", storm.condensate.cumulativeOut);
+        }
         return tag;
     }
 }

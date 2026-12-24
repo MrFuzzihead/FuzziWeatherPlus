@@ -12,7 +12,9 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 public final class Storm {
 
     private final long id;
-    private final StormProfile profile;
+    private StormProfile profile;
+    private StormEvolution evolution;
+    private final CondensateBudget condensate = new CondensateBudget();
     private final double phaseOffset;
     private final double coreFraction;
     private PrecipitationType precipitationType;
@@ -39,7 +41,7 @@ public final class Storm {
     private double offscreenSeconds;
     private double instability = 0.5D;
     private double instabilityWeight = 0.5D;
-    private final double elongation;
+    private double elongation;
     private double orientationRadians;
     private double hailIntensity;
     private double lightningCooldownSeconds;
@@ -66,6 +68,7 @@ public final class Storm {
         PrecipitationType precipitationType) {
         this.id = id;
         this.profile = profile;
+        this.evolution = new StormEvolution(profile.mode());
         this.x = x;
         this.z = z;
         this.lifetimeSeconds = lifetimeSeconds;
@@ -75,8 +78,7 @@ public final class Storm {
         this.phaseOffset = phaseOffset;
         this.coreFraction = coreFraction;
         this.precipitationType = precipitationType == null ? PrecipitationType.RAIN : precipitationType;
-        this.elongation = profile.mode() == StormMode.SQUALL_LINE ? 2.6D
-            : profile.mode() == StormMode.MULTICELL ? 1.35D : 1.0D;
+        this.elongation = elongationFor(profile.mode());
         this.lightningCooldownSeconds = 8.0D + Math.abs(Math.sin(phaseOffset * 1.7D)) * 18.0D;
         this.stage = LifecycleStage.FORMING;
         updateAppearance();
@@ -84,6 +86,10 @@ public final class Storm {
 
     /** Advances one integration step. The simulation supplies small steps so large tick batches remain stable. */
     void tick(double dtSeconds, StormEnvironment environment, SimulationConfig config) {
+        tick(dtSeconds, environment, config, 0.0D);
+    }
+
+    void tick(double dtSeconds, StormEnvironment environment, SimulationConfig config, double coldPool01) {
         if (!active || dtSeconds <= 0.0D) return;
 
         ageSeconds += dtSeconds;
@@ -98,8 +104,17 @@ public final class Storm {
         instability = clamp(environment.instabilityAt(x, z, ageSeconds));
         windXMps = environment.windXMps(x, z, ageSeconds);
         windZMps = environment.windZMps(x, z, ageSeconds);
-        double targetVx = windXMps * config.motionScale();
-        double targetVz = windZMps * config.motionScale();
+        double windLengthForDensity = Math.hypot(windXMps, windZMps);
+        double densityBoost = (mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS
+            || mode() == StormMode.SQUALL_LINE)
+                ? evolution.densityCurrentSpeedMps() * 0.08D * (windLengthForDensity > 1.0E-6D ? 1.0D : 0.0D)
+                : 0.0D;
+        double targetVx = (windXMps
+            + (windLengthForDensity > 1.0E-6D ? windXMps / windLengthForDensity * densityBoost : 0.0D))
+            * config.motionScale();
+        double targetVz = (windZMps
+            + (windLengthForDensity > 1.0E-6D ? windZMps / windLengthForDensity * densityBoost : 0.0D))
+            * config.motionScale();
         double targetSpeed = Math.hypot(targetVx, targetVz);
         if (targetSpeed > config.maxMotionBlocksPerSecond()) {
             double scale = config.maxMotionBlocksPerSecond() / targetSpeed;
@@ -134,7 +149,41 @@ public final class Storm {
         }
 
         updateAppearance();
+        double cape = environment.capeJPerKg(x, z, ageSeconds);
+        double shear = environment.bulkShearMps(x, z, ageSeconds);
+        boolean evolved = evolution.update(
+            dtSeconds,
+            new StormEvolution.EvolutionInput(
+                cape,
+                shear,
+                moisture,
+                environment.frontLiftAt(x, z, ageSeconds),
+                coldPool01,
+                condensate.downdraft01(),
+                condensate.precipitationFlux(),
+                (float) intensity,
+                stage));
+        if (evolved) applyEvolutionMode();
+        condensate.update(dtSeconds, Math.max(0.25D, intensity), moisture, 1.0D - moisture);
+        evolution.recordMotion(dtSeconds, mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS);
+        updateAppearance();
         updateSevereWeather(dtSeconds);
+    }
+
+    private void applyEvolutionMode() {
+        StormMode next = evolution.mode();
+        if (next == profile.mode()) return;
+        profile = StormProfile.forMode(next);
+        elongation = elongationFor(next);
+        targetRadiusMeters = Math
+            .min(profile.maxRadiusMeters(), Math.max(targetRadiusMeters, profile.minRadiusMeters() * 0.85D));
+        peakIntensity = Math.max(peakIntensity, profile.minPeakIntensity() * 0.85D);
+    }
+
+    private static double elongationFor(StormMode mode) {
+        if (mode == StormMode.BOW_ECHO || mode == StormMode.MCS || mode == StormMode.SQUALL_LINE) return 2.6D;
+        if (mode == StormMode.MULTICELL) return 1.35D;
+        return 1.0D;
     }
 
     /**
@@ -224,13 +273,15 @@ public final class Storm {
         }
 
         radiusMeters = clampRange(radiusBase * moistureFactor * instabilityFactor, 0.0D, profile.maxRadiusMeters());
-        intensity = clamp(intensityBase * moistureFactor * instabilityFactor);
+        double loadingFactor = 1.0D - 0.12D * condensate.loading01();
+        intensity = clamp(intensityBase * moistureFactor * instabilityFactor * loadingFactor);
     }
 
     private void updateSevereWeather(double dtSeconds) {
         double updraft = clamp((intensity - 0.50D) / 0.50D);
         hailIntensity = clamp(
-            updraft * (0.45D + 0.55D * instability) * (mode() == StormMode.SQUALL_LINE ? 0.9D : 1.0D));
+            updraft * (0.45D + 0.55D * instability)
+                * (mode() == StormMode.SQUALL_LINE || mode() == StormMode.BOW_ECHO ? 0.9D : 1.0D));
         if (stage == LifecycleStage.MATURE && intensity >= 0.35D && moisture > 0.20D) {
             lightningCooldownSeconds -= dtSeconds;
             if (lightningCooldownSeconds <= 0.0D) {
@@ -273,7 +324,9 @@ public final class Storm {
             lowMoistureSeconds,
             dryDissipationStarted,
             offscreenSeconds,
-            instability);
+            instability,
+            evolution.snapshot(),
+            condensate.snapshot());
     }
 
     static Storm fromSnapshot(StormSnapshot snapshot, SimulationConfig config) {
@@ -305,6 +358,9 @@ public final class Storm {
         storm.dryDissipationStarted = snapshot.dryDissipationStarted;
         storm.offscreenSeconds = snapshot.offscreenSeconds;
         storm.instability = snapshot.instability;
+        if (snapshot.evolution != null) storm.evolution = StormEvolution.fromSnapshot(snapshot.evolution);
+        if (snapshot.condensate != null) storm.condensate.restore(snapshot.condensate);
+        storm.applyEvolutionMode();
         return storm;
     }
 
@@ -355,7 +411,7 @@ public final class Storm {
     }
 
     public StormMode mode() {
-        return profile.mode();
+        return evolution.mode();
     }
 
     public StormProfile profile() {
@@ -413,6 +469,9 @@ public final class Storm {
         double sin = Math.sin(orientationRadians);
         double along = dx * cos + dz * sin;
         double cross = -dx * sin + dz * cos;
+        if (mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS) {
+            along -= evolution.bowApex01() * radiusMeters * 0.35D;
+        }
         return Math.sqrt((along / elongation) * (along / elongation) + cross * cross);
     }
 
@@ -451,6 +510,50 @@ public final class Storm {
 
     public PrecipitationType precipitationType() {
         return precipitationType;
+    }
+
+    public StormEvolution evolution() {
+        return evolution;
+    }
+
+    public double precipitationRate01() {
+        return clampRange(condensate.precipitationFlux() * 1.5D, 0.0D, 1.0D);
+    }
+
+    public double condensationLoading01() {
+        return condensate.loading01();
+    }
+
+    public double downdraft01() {
+        return condensate.downdraft01();
+    }
+
+    public double condensateAmount() {
+        return condensate.condensate();
+    }
+
+    public double evaporationRate() {
+        return condensate.evaporationRate();
+    }
+
+    public double organization01() {
+        return evolution.organization01();
+    }
+
+    public double bowApex01() {
+        return evolution.bowApex01();
+    }
+
+    public double rearInflowNotch01() {
+        return evolution.rearInflowNotch01();
+    }
+
+    public double windSwathLengthMeters() {
+        return evolution.windSwathLengthMeters();
+    }
+
+    public double windSwathPeakMps() {
+        return evolution.windSwathPeakMps();
     }
 
     public double instability() {

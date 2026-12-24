@@ -45,6 +45,14 @@ public class WeatherSavedDataTest {
         assertEquals(original.secondsUntilSpawn, restored.secondsUntilSpawn, 0.0D);
         assertEquals(original.spawnRandomState, restored.spawnRandomState);
         assertEquals(original.storms.size(), restored.storms.size());
+        assertEquals(original.coldPools.size(), restored.coldPools.size());
+        for (int i = 0; i < original.coldPools.size(); i++) {
+            com.mrfuzzihead.fuzziweatherplus.climate.ColdPool.Snapshot a = original.coldPools.get(i);
+            com.mrfuzzihead.fuzziweatherplus.climate.ColdPool.Snapshot b = restored.coldPools.get(i);
+            assertEquals(a.depthMeters, b.depthMeters, 0.0D);
+            assertEquals(a.leadingEdgeMps, b.leadingEdgeMps, 0.0D);
+            assertEquals(a.precipitationRate01, b.precipitationRate01, 0.0D);
+        }
         for (int i = 0; i < original.storms.size(); i++) {
             StormSnapshot a = original.storms.get(i);
             StormSnapshot b = restored.storms.get(i);
@@ -60,6 +68,14 @@ public class WeatherSavedDataTest {
             assertEquals(a.stage, b.stage);
             assertEquals(a.precipitationType, b.precipitationType);
             assertEquals(a.offscreenSeconds, b.offscreenSeconds, 0.0D);
+            assertEquals(a.evolution.mode, b.evolution.mode);
+            assertEquals(a.evolution.dwellSeconds, b.evolution.dwellSeconds, 0.0D);
+            assertEquals(a.evolution.organization01, b.evolution.organization01, 0.0D);
+            assertEquals(a.evolution.bowApex01, b.evolution.bowApex01, 0.0D);
+            assertEquals(a.evolution.windSwathLengthMeters, b.evolution.windSwathLengthMeters, 0.0D);
+            assertEquals(a.condensate.condensate, b.condensate.condensate, 0.0D);
+            assertEquals(a.condensate.loading01, b.condensate.loading01, 0.0D);
+            assertEquals(a.condensate.cumulativeIn, b.condensate.cumulativeIn, 0.0D);
         }
     }
 
