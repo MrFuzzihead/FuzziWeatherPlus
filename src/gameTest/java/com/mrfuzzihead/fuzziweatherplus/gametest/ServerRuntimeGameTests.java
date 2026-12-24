@@ -164,7 +164,8 @@ public final class ServerRuntimeGameTests {
                     WeatherForecast forecast = managed.forecastAt(storm.x() - 400.0D, storm.z());
                     check(
                         "runtime forecast returns a finite awareness result",
-                        forecast.basis == ForecastBasis.NOWCAST && Double.isFinite(forecast.rangeBlocks)
+                        forecast.basis != ForecastBasis.UNKNOWN && forecast.mode == storm.mode()
+                            && Double.isFinite(forecast.rangeBlocks)
                             && Double.isFinite(forecast.etaSeconds),
                         totals);
                 }
