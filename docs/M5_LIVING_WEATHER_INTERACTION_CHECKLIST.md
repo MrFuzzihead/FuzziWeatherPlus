@@ -147,6 +147,8 @@ Config paths refer to Forge categories and labels in `config/fuzziweatherplus.cf
 
 - `weather → Enable Localized Weather` (default `true`)
 - `weather → Enable Simulation Runtime` (default `true`)
+- `weather.climate → Temperature Unit` (default `FAHRENHEIT`; controls `/fw climate`, `/fw environment`,
+  `/fw exposure` and HUD temperature display; core/API values remain Celsius)
 - `weather.exposure → Enable Exposure` (default `true`)
 - `weather.exposure → Enable Exposure Effects` (default `true`)
 - `weather.exposure → Enable Exposure HUD` (default `true`)
@@ -183,8 +185,9 @@ pick up a change, restart the client/server.
 2. Enable cheats/operator permission if needed for `/fw weather ...` and `/fw exposure clear`.
 3. Run `/fw exposure status`.
    - Expected: if no state exists for you yet, `No exposure state for <name>.` After a few seconds of moving around,
-     run it again and expect three lines starting with `Exposure <name>: wetness=... chill=... effective=...C
-     air=...C`, `Shelter=...`, and `Effects: movement=x... mining=x... enabled=true roof=...`.
+     run it again and expect three lines starting with `Exposure <name>: wetness=... chill=...
+     effective=<unit> air=<unit>`, `Shelter=...`, and `Effects: movement=x... mining=x... enabled=true roof=...`.
+     `<unit>` follows `weather.climate → Temperature Unit` (`°F` by default, `°C` when set to `CELSIUS`).
    - From console/without a player target, expect `Exposure: enabled=true effects=true trackedPlayers=<n>
      snowAccumulation=false`.
 4. Run `/fw exposure sample` while standing in the open.
@@ -204,8 +207,9 @@ pick up a change, restart the client/server.
    - Expected: `intensity` is not `0%`; stand near the reported storm center/inside its radius if needed.
 3. Watch the HUD and run `/fw exposure status` every few seconds.
    - Expected: `wetness` and `chill` climb from `0%` (precipitation absorption into the exposure state), effective
-     temperature drops below air temperature, the compact HUD appears (`WET ..%  CHILL ..%  <temp>°C  Open` plus
-     `SLOW` once penalties start), and `/fw exposure status` shows `movement=x0.9xx` or lower and `mining=x0.9xx` or
+     temperature drops below air temperature, the compact HUD appears (`WET ..%  CHILL ..%  <temp>  Open` plus
+     `SLOW` once penalties start), with `<temp>` shown in the configured temperature unit, and `/fw exposure status`
+     shows `movement=x0.9xx` or lower and `mining=x0.9xx` or
      lower once chill exceeds `Chill Effect Threshold`. Movement is mildly slower; mining is mildly slower. No health
      loss, hunger drain, fire or block changes occur.
 4. Optional: set `weather.exposure → Detailed Exposure HUD=true`, restart/reload, and confirm the second HUD line

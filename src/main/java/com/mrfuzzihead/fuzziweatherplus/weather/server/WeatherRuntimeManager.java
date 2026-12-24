@@ -37,7 +37,7 @@ public final class WeatherRuntimeManager {
         ServerWeatherRuntime runtime = ensureRuntime((WorldServer) world);
         if (runtime != null) {
             runtime.tick();
-            anyActive = runtime.hasActiveWeather();
+            anyActive = computeAnyActive();
         }
     }
 
@@ -61,9 +61,16 @@ public final class WeatherRuntimeManager {
             }
             runtime = new ServerWeatherRuntime(world, data);
             runtimes.put(dimension, runtime);
-            INSTANCE.anyActive = runtime.hasActiveWeather();
+            INSTANCE.anyActive = computeAnyActive();
         }
         return runtime;
+    }
+
+    private static boolean computeAnyActive() {
+        for (ServerWeatherRuntime runtime : INSTANCE.runtimes.values()) {
+            if (runtime != null && runtime.hasActiveWeather()) return true;
+        }
+        return false;
     }
 
     public static ServerWeatherRuntime runtime(World world) {

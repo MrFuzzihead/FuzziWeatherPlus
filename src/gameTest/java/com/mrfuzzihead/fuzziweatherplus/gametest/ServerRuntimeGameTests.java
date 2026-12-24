@@ -17,6 +17,7 @@ import net.minecraft.world.WorldServer;
 import com.mojang.authlib.GameProfile;
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI;
+import com.mrfuzzihead.fuzziweatherplus.weather.WeatherTruth;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureReading;
@@ -26,6 +27,9 @@ import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherSavedData;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherObserver;
+
+import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.relauncher.Side;
 
 /** Exercises the prototype WorldServer adapter without enabling the global runtime config. */
 public final class ServerRuntimeGameTests {
@@ -176,6 +180,21 @@ public final class ServerRuntimeGameTests {
                         forecast.basis != ForecastBasis.UNKNOWN && forecast.mode == storm.mode()
                             && Double.isFinite(forecast.rangeBlocks)
                             && Double.isFinite(forecast.etaSeconds),
+                        totals);
+                }
+                WeatherRuntimeManager.INSTANCE
+                    .onWorldTick(new TickEvent.WorldTickEvent(Side.SERVER, TickEvent.Phase.END, world));
+                check(
+                    "runtime weather truth stays active in its storm dimension",
+                    WeatherTruth.isActive(world) && WeatherTruth.getIntensityAt(world, 0.0D, 0.0D) > 0.0F,
+                    totals);
+                WorldServer nether = server.worldServerForDimension(-1);
+                if (nether != null && nether != world) {
+                    WeatherRuntimeManager.INSTANCE
+                        .onWorldTick(new TickEvent.WorldTickEvent(Side.SERVER, TickEvent.Phase.END, nether));
+                    check(
+                        "another dimension ticking does not clear runtime weather truth",
+                        WeatherTruth.isActive(world),
                         totals);
                 }
                 server.getCommandManager()

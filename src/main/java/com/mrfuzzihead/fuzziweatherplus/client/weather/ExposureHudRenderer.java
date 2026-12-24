@@ -39,12 +39,15 @@ public final class ExposureHudRenderer {
         double chill = reading.getState()
             .getChill01();
         boolean slowed = reading.getMovementPenalty01() > 0.01D || reading.getMiningPenalty01() > 0.01D;
+        String temperature = Config.climateConfig()
+            .temperatureUnit()
+            .format(reading.getEffectiveTemperatureCelsius());
         String line = String.format(
             Locale.ROOT,
-            "WET %d%%  CHILL %d%%  %.1f°C  %s%s",
+            "WET %d%%  CHILL %d%%  %s  %s%s",
             Math.round(wetness * 100.0D),
             Math.round(chill * 100.0D),
-            reading.getEffectiveTemperatureCelsius(),
+            temperature,
             reading.getShelterClass()
                 .getLabel(),
             slowed ? "  SLOW" : "");

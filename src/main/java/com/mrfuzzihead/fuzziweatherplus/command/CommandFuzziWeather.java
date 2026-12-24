@@ -314,10 +314,10 @@ public class CommandFuzziWeather extends CommandBase {
             new ChatComponentText(
                 String.format(
                     java.util.Locale.ROOT,
-                    "Environment at %.0f,%.0f: temp %.1fC, humidity %.0f%%, pressure %.1f hPa, lift %.2f, wind %.1f,%.1f m/s",
+                    "Environment at %.0f,%.0f: temp %s, humidity %.0f%%, pressure %.1f hPa, lift %.2f, wind %.1f,%.1f m/s",
                     p[0],
                     p[1],
-                    sample.temperatureCelsius,
+                    formatTemperature(sample.temperatureCelsius),
                     sample.relativeHumidity * 100.0D,
                     sample.pressureHpa,
                     sample.lift01,
@@ -390,6 +390,16 @@ public class CommandFuzziWeather extends CommandBase {
             return Integer.parseInt(value);
         } catch (NumberFormatException e) {
             throw new CommandException("Invalid " + label + ": " + value);
+        }
+    }
+
+    private static String formatTemperature(double celsius) {
+        try {
+            return Config.climateConfig()
+                .temperatureUnit()
+                .format(celsius);
+        } catch (RuntimeException e) {
+            return String.format(Locale.ROOT, "%.1f°C", celsius);
         }
     }
 
@@ -470,7 +480,7 @@ public class CommandFuzziWeather extends CommandBase {
                 new ChatComponentText(
                     String.format(
                         Locale.ROOT,
-                        "Exposure %s: wetness=%d%% chill=%d%% effective=%.1fC air=%.1fC",
+                        "Exposure %s: wetness=%d%% chill=%d%% effective=%s air=%s",
                         target.getCommandSenderName(),
                         Math.round(
                             reading.getState()
@@ -478,8 +488,8 @@ public class CommandFuzziWeather extends CommandBase {
                         Math.round(
                             reading.getState()
                                 .getChill01() * 100.0D),
-                        reading.getEffectiveTemperatureCelsius(),
-                        reading.getAirTemperatureCelsius())));
+                        formatTemperature(reading.getEffectiveTemperatureCelsius()),
+                        formatTemperature(reading.getAirTemperatureCelsius()))));
             sender.addChatMessage(
                 new ChatComponentText(
                     String.format(
@@ -564,18 +574,18 @@ public class CommandFuzziWeather extends CommandBase {
                 new ChatComponentText(
                     String.format(
                         Locale.ROOT,
-                        "weather: intensity=%d%% type=%s temp=%.1fC wind=%.1f m/s daylight=%.2f",
+                        "weather: intensity=%d%% type=%s temp=%s wind=%.1f m/s daylight=%.2f",
                         Math.round(intensity * 100.0F),
                         WeatherTruth.getPrecipitationTypeAt(world, x, z),
-                        temp,
+                        formatTemperature(temp),
                         wind,
                         WorldShelterSampler.daylight01(world))));
             sender.addChatMessage(
                 new ChatComponentText(
                     String.format(
                         Locale.ROOT,
-                        "preview: effective=%.1fC wetness=0%% chill=0%% (neutral-state preview)",
-                        preview.getEffectiveTemperatureCelsius())));
+                        "preview: effective=%s wetness=0%% chill=0%% (neutral-state preview)",
+                        formatTemperature(preview.getEffectiveTemperatureCelsius()))));
             return;
         }
 
