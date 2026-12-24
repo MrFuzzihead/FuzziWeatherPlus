@@ -26,8 +26,8 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | B7 | done | Time-compression factor (DESIGN) | `SimulationConfig.secondsPerTick` | Default 0.05 simulated seconds per game tick (1:1 real time); configurable for pack compression. |
 | C1 | simplified | Mode chosen by environment, not random (S8) | `StormModeSelector`, `StormEvolution`, `ConvectiveStormEnvironment` | Spawn selection uses CAPE/shear/lift; mature storms evolve through dwell/hysteresis using CAPE, shear, moisture, lift and cold-pool state. |
 | C2 | simplified | Single-cell/pulse storms (S1) | `StormProfile.SINGLE_CELL` | One profile; no pulse splitting. |
-| C3 | simplified | Multicell clusters/gust front (S1, S10) | `StormMode.MULTICELL`, `StormProfile.MULTICELL`, `StormModeSelector` | Multicell mode is selected from CAPE/shear/lift and has a longer, wider envelope; gust-front interaction remains simplified. |
-| C4 | simplified | Squall line/bow echo (S1, S10) | `StormMode.SQUALL_LINE`, `StormProfile.SQUALL_LINE`, anisotropic `Storm.distanceTo` | Squall lines use a line-shaped field oriented across the wind; bow echo and rear-inflow notch are deferred. |
+| C3 | simplified | Multicell clusters/gust front (S1, S10) | `StormMode.MULTICELL`, `StormProfile.MULTICELL`, `StormEvolution` | Multicell mode can evolve from a mature pulse under CAPE/shear/lift and has a longer, wider envelope; gust-front interaction remains simplified. |
+| C4 | simplified | Squall line/bow echo (S1, S10) | `StormMode.SQUALL_LINE`, `StormMode.BOW_ECHO`, `StormEvolution`, anisotropic `Storm.distanceTo` | Squall lines can bow under cold-pool/shear organization with bow-apex and rear-inflow-notch scalars; continuous bow dynamics and visual structure are deferred. |
 | C5 | simplified | Supercell subtypes (S4) | `StormProfile.SUPERCELL` | One supercell envelope; no LP/HP/classic subtype split. |
 | C6 | simplified | MCS (S1) | `StormMode.MCS`, `StormProfile.MCS`, `StormEvolution` | Sustained organized lines can evolve into an MCS with an elongated footprint and wind-swath track; no full MCS lifecycle climatology. |
 | C7 | todo | SCP/STP sanity scores (S9, R1) | — | Deferred. |

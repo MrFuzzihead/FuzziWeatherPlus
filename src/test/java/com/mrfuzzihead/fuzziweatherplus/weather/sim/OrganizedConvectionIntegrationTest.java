@@ -33,6 +33,44 @@ public class OrganizedConvectionIntegrationTest {
     }
 
     @Test
+    public void evolutionIsIndependentOfBatching() {
+        WeatherSimulation coarse = new WeatherSimulation(
+            99L,
+            SimulationConfig.builder()
+                .autoSpawn(false)
+                .maxStepSeconds(0.5D)
+                .build(),
+            new FavorableEnvironment());
+        WeatherSimulation fine = new WeatherSimulation(
+            99L,
+            SimulationConfig.builder()
+                .autoSpawn(false)
+                .maxStepSeconds(0.5D)
+                .build(),
+            new FavorableEnvironment());
+        coarse.spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+        fine.spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+        coarse.tickSeconds(600.0D);
+        for (int i = 0; i < 1200; i++) fine.tickSeconds(0.5D);
+
+        Storm a = coarse.field()
+            .storms()
+            .get(0);
+        Storm b = fine.field()
+            .storms()
+            .get(0);
+        assertEquals(a.mode(), b.mode());
+        assertEquals(a.x(), b.x(), 1.0E-6D);
+        assertEquals(a.z(), b.z(), 1.0E-6D);
+        assertEquals(
+            a.evolution()
+                .transitionCount(),
+            b.evolution()
+                .transitionCount());
+        assertEquals(a.organization01(), b.organization01(), 1.0E-6D);
+    }
+
+    @Test
     public void organizedStateSurvivesSnapshotRestoreAndKeepsMotionBounded() {
         WeatherSimulation original = new WeatherSimulation(
             88L,
