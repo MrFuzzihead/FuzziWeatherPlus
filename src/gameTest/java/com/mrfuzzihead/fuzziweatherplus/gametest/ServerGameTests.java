@@ -1,10 +1,12 @@
 package com.mrfuzzihead.fuzziweatherplus.gametest;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockCauldron;
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.Entity;
 import net.minecraft.init.Blocks;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.ChunkCoordIntPair;
@@ -43,6 +45,13 @@ public final class ServerGameTests {
      * @return the number of failed assertions
      */
     static void prepareEntityProbes(WorldServer world) {
+        // A previous interrupted game-test run can leave probe entities in the saved dev world. Remove them
+        // before adding this run's probes so EntityTracker and the perf budget stay bounded.
+        for (Object loaded : new ArrayList<Object>(world.loadedEntityList)) {
+            if (loaded instanceof ContextProbeEntity) {
+                world.removeEntity((Entity) loaded);
+            }
+        }
         forceChunks(world, 0, 0);
         forceChunks(world, 6, 0);
 

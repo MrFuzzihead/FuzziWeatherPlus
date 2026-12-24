@@ -71,7 +71,7 @@ public class ExposureModelTest {
                 .getWetness01(),
             1.0E-6D);
         assertEquals(
-            0.8D * 0.045D - 0.008D,
+            0.8D * 0.075D - 0.008D,
             snowReading.getState()
                 .getWetness01(),
             1.0E-6D);
@@ -104,6 +104,21 @@ public class ExposureModelTest {
         assertTrue(
             "moderate snow exposure must not be fully cancelled by wind/daylight; wetness=" + state.getWetness01(),
             state.getWetness01() > 0.005D);
+    }
+
+    @Test
+    public void coldWindySnowAtStormCenterStillAccumulatesWetness() {
+        ExposureConfig config = ExposureConfig.defaults();
+        ExposureInput input = ExposureInput
+            .of(-5.6D, 21.5D, 0.556D, PrecipitationType.SNOW, ShelterSample.open(), 1.0D);
+        ExposureState state = ExposureState.neutral();
+        for (int i = 0; i < 200; i++) {
+            state = ExposureModel.step(state, input, config, 0.05D)
+                .getState();
+        }
+        assertTrue(
+            "cold windy snow at a storm center must not dry faster than it wets; wetness=" + state.getWetness01(),
+            state.getWetness01() > 0.05D);
     }
 
     @Test

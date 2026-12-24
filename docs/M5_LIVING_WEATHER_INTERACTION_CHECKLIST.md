@@ -137,6 +137,8 @@ not be reported as complete until a tester records the observations.
       debug-field wetness rise/roof reversal, an actual runtime `SINGLE_CELL` storm at its open-sky center raising
       wetness through `WeatherTruth`, runtime truth surviving another dimension's tick, and snow placement/melt
       behavior.
+- [x] Client-world integrated-server tests verify exposure state sync and wetness rise in debug rain and in a
+      production runtime storm (`18/18` client-world checks).
 - [x] Existing M4.1/M4.2 barometer/siren tests remain untouched and passing as part of the gates.
 - [ ] Manual in-game validation on a client-capable machine (see below) — **not done**; this is the only remaining
       gate.
