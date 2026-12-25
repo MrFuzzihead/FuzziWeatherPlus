@@ -155,8 +155,34 @@ Assumptions and simplifications:
 - `Simplified` — paused/offscreen tornados and paused parents report `simulated=false`; there is no future
   tornadogenesis/path/ETA/EF prediction and no hazard/gameplay effect.
 
-Out of scope and deferred: **M6.2b** jet-stream/synoptic backend expansion and **M6.3** warnings/sirens/hazards/
-damage/gameplay; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art.
+## M6.2b jet stream and headless weather app
+
+M6.2b deepens the pure backend and adds a Minecraft-free inspection console without adding Minecraft gameplay:
+
+- `JetStreamConfig`, `JetStreamSample` and `SynopticJetWindSource` model a bounded meandering upper-level jet with
+  direction, axis offset, Gaussian width, peak speed, along-flow wavelength/wave amplitude/phase speed, sine meander,
+  pressure/low coupling, seasonal/southern/intensity modulation, a hard max-speed cap and vertical core weights.
+- `AtmosphericRuntime` uses the jet for layered wind, time-aware air-mass/front advection, optional
+  `JetAwareAtmosphericProfileFactory` sounding coupling and optional `JetCoupledFrontSource` lift scaling. Existing
+  `StormKinematics`/Bunkers/SRH/rotation/split/tornado forcing consume that same profile and climate sample. Default
+  `weather.jet` values are legacy-equivalent, so previous behavior and regression tests remain intact.
+- `weather.app` (`WeatherApp`, `WeatherAppOptions`, `WeatherAppPreset`, `WeatherAppEffectiveConfig`,
+  `WeatherAppKnobOverrides`, `WeatherAppReport`, `WeatherAppFormatter`, `WeatherAppRunner`) drives the same
+  `AtmosphericRuntime`, `WeatherSimulation`, `ForecastEngine` and `WeatherReport` code headlessly. It provides six
+  deterministic presets, seed/position/duration/horizon/timeline/pause options, validated key=value knob overrides,
+  effective-config provenance, current conditions/wind-jet profile/pressure/fronts/storm/tornado tracks, hourly or
+  daily-style timeline, final-state outlooks and deterministic text/JSON/CSV plus shared `WeatherReport` output.
+- `./gradlew weatherApp` runs a smoke scenario without booting Minecraft; multi-hour/seasonal and paused/offscreen
+  scenarios are available through `--args=`. Paused/offscreen rows carry `simulated=false` and no ETA; outlooks
+  never forecast tornado genesis/path/ETA.
+
+Assumptions/simplifications: the jet is a design-level Gaussian band/wave coupled linearly to pressure/low anomalies
+and season, not a primitive-equation jet; vertical coupling changes wind/shear/SRH/storm response while CAPE stays
+thermodynamic from the simple M2 sounding; jet-front coupling only scales existing lift; the app uses a constant
+`ClimateSource`, fixed 1 s headless advances and a coarse bounded moisture lattice so multi-hour scenarios run
+quickly. Out of scope: **M6.3** warnings/sirens/hazards/damage/gameplay, barometer/siren redesign, crop/soil, hunger/
+damage/fire/block grief, final GUI/web frontend, full 3D CFD and final art. See
+`docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md`.
 Configuration lives under `weather.tornado`; see `docs/CONFIGURATION.md` and `docs/M6.2a_TORNADO_CORE_CHECKLIST.md`.
 W6 game tests are pending until integrated; main updates counts later. Manual in-game validation is not done.
 

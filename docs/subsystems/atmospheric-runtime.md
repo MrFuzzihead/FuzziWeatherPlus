@@ -17,7 +17,8 @@ This file documents the pure-core assembly and the M3 adapter boundary. Client r
 | Explicit fronts | `FrontField` | Authored or scenario fronts with movement, decay, occlusion and finite geometry. |
 | Gust fronts | `ColdPoolFrontSource` | Narrow radial outflow boundary around each storm cold pool. |
 | Pressure | `PressureField` | Additive moving high/low anomalies. |
-| Wind | `PressureWindSource` + `LayeredWindSource` | Geostrophic surface anomaly blended with an upper jet. |
+| Wind | `PressureWindSource` + `LayeredWindSource` + `SynopticJetWindSource` | Geostrophic surface anomaly blended with the bounded M6.2b jet; optional pressure/season/intensity modulation, meander and vertical core weighting. |
+| Jet/profile coupling | `JetStreamConfig`, `JetAwareAtmosphericProfileFactory`, `JetCoupledFrontSource` | Bounded jet tuning, optional coupled vertical sounding and jet-streak frontal lift; legacy defaults preserve M2 behavior. |
 | Moisture | `MoistureGrid` | Semi-Lagrangian humidity transport with a front-aware source target and storm sink. |
 | Cold pools | `ColdPoolField` | Shared by climate and storm simulation; outflow edges extend beyond the precipitation radius by default (1.25x). |
 | Convection | `ClimateConvectiveEnvironment` | Live sounding, LCL, CAPE/CIN, shear and mode selection. |
@@ -37,7 +38,8 @@ This file documents the pure-core assembly and the M3 adapter boundary. Client r
 6. shared storm cold-pool anomaly;
 7. moisture-grid humidity plus frontal/air-mass/outflow humidity terms;
 8. boundary-layer adjustment;
-9. wind: pressure-gradient surface wind blended with the upper jet, plus gust-front radial wind.
+9. wind: pressure-gradient surface wind blended with the upper jet (legacy band or `SynopticJetWindSource`), plus
+gust-front radial wind. Enhanced jet mode also applies jet-boosted pressure coupling and jet-streak front-lift scaling.
 
 The order is intentional. Storm outflow is applied after synoptic terms so a cold pool cools and stabilizes its own
 environment without changing the synoptic background. `SIMPLE` mode uses the baseline wind and skips fronts, air
@@ -51,7 +53,8 @@ entire cold-side half-plane. This keeps moisture convergence, instability and st
 `advance(seconds)` splits work into fixed steps, one simulated second by default. Each step:
 
 1. advances the simulated clock and world-tick equivalent;
-2. advects air masses and explicit fronts with the current wind;
+2. advects air masses and explicit fronts with the current wind (time-aware sampling when the enhanced jet is active,
+   legacy `t=0` sampling on the untouched default path);
 3. merges colliding cold/warm fronts and rebuilds derived fronts;
 4. advances pressure systems;
 5. advances the moisture grid with the wind field;
@@ -65,13 +68,14 @@ seasonal terms do not drift between the climate sample and the storm model.
 ## Convective diagnostics
 
 `ClimateConvectiveEnvironment` builds an `AtmosphericProfile` at each point from the composed surface sample using
-`StandardAtmosphericProfileFactory`:
+`StandardAtmosphericProfileFactory` (or `JetAwareAtmosphericProfileFactory` for enhanced jet configs):
 
 - surface temperature, dew point, pressure and wind;
 - constant environmental temperature lapse (default 8.0 K/km);
 - dew-point lapse (default 2.0 K/km);
 - exponential pressure scale height (default 8000 m);
-- wind blended from the surface sample to the upper source.
+- wind blended from the surface sample to the upper source; with M6.2b `verticalCoupling > 0` this uses the
+  jet-core Gaussian weight and adds 9 km/12 km levels to expose upper-level shear/SRH to existing kinematics.
 
 `ConvectiveDiagnostics` then returns LCL, CAPE, CIN, bulk shear and bulk Richardson number. The storm environment uses
 the maximum of the climate instability proxy and the profile CAPE proxy, and selects the storm mode from the
@@ -122,6 +126,9 @@ covers the local simulation area while keeping the adapter tick cost bounded.
   the minimum cooldown, and cooldown snapshot round-trip.
 - `StormMoistureFeedbackTest` verifies that an active storm calls the environmental moisture sink.
 - `AtmosphericRuntimeTest` also verifies synoptic snapshot/restore determinism, including derived fronts and moisture.
+- `JetStreamRuntimeCouplingTest` covers enhanced profile shear/kinematics, pressure coupling, front lift/advection,
+  storm-response changes and seasonal runtime progression; `JetStreamConfigTest`/`SynopticJetWindSourceTest` cover
+  geometry, modulation, clamps and legacy equivalence.
 - Existing climate tests cover the individual front, air-mass, pressure, moisture, wind, profile and diagnostics
   classes.
 - Existing storm tests cover cold-pool sharing, outflow cutoff, initiation lift bias and merge behavior.
@@ -140,7 +147,9 @@ Run:
   merge, not a full frontogenesis solver.
 - Pressure systems move on their own velocity; they are not yet advected or mass-balanced with the wind.
 - The moisture source uses local front lift and a storm sink, but no convergence-divergence mass balance.
-- The convective profile is a four-level diagnostic, not a full sounding or microphysics model.
+- The convective profile is a four-level diagnostic by default (six levels when vertical jet coupling is enabled),
+  not a full sounding or microphysics model.
 - `AtmosphericSnapshot` is an in-memory pure-core snapshot. NBT persistence for synoptic fields is not wired yet.
 
-These are the remaining M2 gaps, not hidden assumptions.
+M6.2b adds the bounded `weather.jet` synoptic layer described above; it is still a design-level Gaussian band/wave
+model, not primitive-equation fluid dynamics. These are the remaining M2/M6.2b gaps, not hidden assumptions.

@@ -20,6 +20,9 @@ import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
 import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.FrontField;
 import com.mrfuzzihead.fuzziweatherplus.climate.FrontSource;
+import com.mrfuzzihead.fuzziweatherplus.climate.JetAwareAtmosphericProfileFactory;
+import com.mrfuzzihead.fuzziweatherplus.climate.JetCoupledFrontSource;
+import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.LayeredWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.MoistureGrid;
@@ -30,6 +33,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.PressureWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.SeasonClock;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.StandardAtmosphericProfileFactory;
+import com.mrfuzzihead.fuzziweatherplus.climate.SynopticJetWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.WindSource;
 
 /**
@@ -62,6 +66,9 @@ public final class AtmosphericRuntime {
     private final WindSource upperWind;
     private final WindSource surfaceWind;
     private final WindSource wind;
+    private final JetStreamConfig jetConfig;
+    private final SynopticJetWindSource synopticJet;
+    private final boolean jetCoupled;
     private final AirMassField airMasses = new AirMassField();
     private final FrontField explicitFronts = new FrontField();
     private final AirMassFrontField derivedFronts;
@@ -89,8 +96,21 @@ public final class AtmosphericRuntime {
         this.seasonClock = builder.seasonClock == null ? new SeasonClock(climateConfig.daysPerSeason())
             : builder.seasonClock;
         this.baseWind = builder.baseWind;
-        this.upperWind = builder.upperWind;
+        this.jetConfig = builder.jetConfig;
         this.maxStepSeconds = builder.maxStepSeconds;
+        this.synopticJet = new SynopticJetWindSource(this.jetConfig, pressureSystems, this.seasonClock);
+        boolean legacyDefaultJet = !builder.jetStreamConfigured && !builder.upperWindExplicit
+            && this.jetConfig.isLegacyEquivalent();
+        if (builder.upperWindExplicit) {
+            this.upperWind = builder.upperWind;
+        } else if (legacyDefaultJet) {
+            // Keep the original M2 jet band exactly for untouched configs and existing tests.
+            this.upperWind = new JetStreamWindSource(0.0D, 0.0D, 24.0D, 0.0D, 1800.0D, 8000.0D, 12.0D);
+        } else {
+            this.upperWind = this.synopticJet;
+        }
+        this.jetCoupled = !builder.upperWindExplicit && this.jetConfig.affectsSynopticFields()
+            && this.mode != ClimateMode.SIMPLE;
 
         this.derivedFronts = new AirMassFrontField(
             airMasses,
@@ -129,12 +149,13 @@ public final class AtmosphericRuntime {
                 tuning.moisture.sourceRelaxationSeconds)
             : builder.moistureGrid;
 
+        FrontSource climateFronts = jetCoupled ? new JetCoupledFrontSource(fronts, synopticJet, jetConfig) : fronts;
         this.climate = new ClimateProvider(
             builder.source,
             climateConfig,
             seasonClock,
             wind,
-            fronts,
+            climateFronts,
             airMasses,
             pressureSystems,
             moisture,
@@ -148,9 +169,14 @@ public final class AtmosphericRuntime {
                 return worldTimeTicks;
             }
         }, moisture);
-        AtmosphericProfileFactory profileFactory = builder.profileFactory == null
-            ? new StandardAtmosphericProfileFactory(upperWind)
-            : builder.profileFactory;
+        AtmosphericProfileFactory profileFactory;
+        if (builder.profileFactory != null) {
+            profileFactory = builder.profileFactory;
+        } else if (!builder.upperWindExplicit && !legacyDefaultJet && this.mode != ClimateMode.SIMPLE) {
+            profileFactory = new JetAwareAtmosphericProfileFactory(synopticJet, jetConfig);
+        } else {
+            profileFactory = new StandardAtmosphericProfileFactory(upperWind);
+        }
         this.environment = new ClimateConvectiveEnvironment(stormClimate, profileFactory, mode, tuning.storm);
         this.simulation = new WeatherSimulation(seed, simulationConfig, environment, tuning.storm, coldPools);
     }
@@ -189,8 +215,13 @@ public final class AtmosphericRuntime {
 
         // Move the synoptic fields before sampling the new step. The wind field itself is derived from pressure, so
         // the order is deliberate: advect the masses/fronts, rebuild boundaries, then move the pressure systems.
-        airMasses.advance(dtSeconds, wind, 1.0D);
-        explicitFronts.advance(dtSeconds, wind, 1.0D);
+        if (jetCoupled) {
+            airMasses.advance(dtSeconds, wind, 1.0D, timeSeconds);
+            explicitFronts.advance(dtSeconds, wind, 1.0D, timeSeconds);
+        } else {
+            airMasses.advance(dtSeconds, wind, 1.0D);
+            explicitFronts.advance(dtSeconds, wind, 1.0D);
+        }
         explicitFronts.mergeCollidingFronts(tuning.front.occlusionDistanceMeters);
         derivedFronts.rebuild(dtSeconds);
         pressureSystems.advance(dtSeconds);
@@ -306,6 +337,21 @@ public final class AtmosphericRuntime {
         return upperWind;
     }
 
+    /** Configured jet-stream tuning, whether or not the legacy-compatible path is active. */
+    public JetStreamConfig jetConfig() {
+        return jetConfig;
+    }
+
+    /** Pure jet sampler used for diagnostics and by the coupled wind/profile/front path. */
+    public SynopticJetWindSource synopticJet() {
+        return synopticJet;
+    }
+
+    /** True when the enhanced jet is driving synoptic advection, frontal lift and vertical profiles. */
+    public boolean jetCoupled() {
+        return jetCoupled;
+    }
+
     public ClimateProvider climate() {
         return climate;
     }
@@ -350,6 +396,9 @@ public final class AtmosphericRuntime {
         private BoundaryLayer boundaryLayer = BoundaryLayer.none();
         private WindSource baseWind = new SinusoidalWindSource();
         private WindSource upperWind = new JetStreamWindSource(0.0D, 0.0D, 24.0D, 0.0D, 1800.0D, 8000.0D, 12.0D);
+        private boolean upperWindExplicit;
+        private JetStreamConfig jetConfig = JetStreamConfig.defaults();
+        private boolean jetStreamConfigured;
         private MoistureGrid moistureGrid;
         private AtmosphericProfileFactory profileFactory;
         private double maxStepSeconds = DEFAULT_MAX_STEP_SECONDS;
@@ -401,6 +450,18 @@ public final class AtmosphericRuntime {
 
         public Builder upperWind(WindSource upperWind) {
             this.upperWind = upperWind;
+            this.upperWindExplicit = true;
+            return this;
+        }
+
+        /**
+         * Enables the bounded synoptic jet model. An explicit {@link #upperWind(WindSource)} still wins, and the
+         * default config remains equivalent to the original M2 jet band.
+         */
+        public Builder jetStream(JetStreamConfig jetConfig) {
+            if (jetConfig == null) throw new IllegalArgumentException("jetConfig");
+            this.jetConfig = jetConfig;
+            this.jetStreamConfigured = true;
             return this;
         }
 

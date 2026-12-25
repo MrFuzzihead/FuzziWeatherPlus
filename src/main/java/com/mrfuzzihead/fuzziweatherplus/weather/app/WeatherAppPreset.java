@@ -1,0 +1,686 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.app;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
+import com.mrfuzzihead.fuzziweatherplus.climate.AirMassType;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.Front;
+import com.mrfuzzihead.fuzziweatherplus.climate.FrontKind;
+import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.PressureKind;
+import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
+import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+
+/**
+ * Deterministic headless weather-app scenarios.
+ *
+ * <p>
+ * Every preset supplies a complete set of defaults: duration, jet tuning, climate envelope, constant source
+ * parameters, simulation configuration, relative synoptic seed fields and a mature storm spawn plan. Presets never
+ * read a clock, environment or random source. All synoptic field coordinates are offsets relative to the requested
+ * observer position.
+ * </p>
+ */
+public enum WeatherAppPreset {
+
+    BASELINE("baseline", 300L, "Legacy jet band with modest synoptic fields and one mature single cell.",
+        JetStreamConfig.defaults(),
+        new ClimateConfig(
+            -20.0D,
+            40.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            0.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.0D,
+            false),
+        0.55D, 0.55D, 64.0D, 0.5D, 0.25D, baselineSimulation(),
+        new AirMassSpec[] { new AirMassSpec(AirMassType.TROPICAL_MARITIME, -400.0D, 120.0D, 2600.0D, -6.0D, 0.0D),
+            new AirMassSpec(AirMassType.POLAR_MARITIME, -1200.0D, -700.0D, 2000.0D, -4.0D, 0.0D) },
+        new PressureSpec[] { new PressureSpec(PressureKind.LOW, 1200.0D, 0.0D, 1500.0D, -8.0D, 0.05D, 0.0D),
+            new PressureSpec(PressureKind.HIGH, -2200.0D, -1800.0D, 2000.0D, 6.0D, -0.05D, 0.0D) },
+        new FrontSpec[] { new FrontSpec(
+            -100.0D,
+            80.0D,
+            1.0D,
+            0.0D,
+            1600.0D,
+            2.0D,
+            -4.0D,
+            0.10D,
+            3.0D,
+            -5.0D,
+            -0.2D,
+            0.65D,
+            0.0D,
+            FrontKind.COLD,
+            20000.0D) },
+        new StormPlan[] { new StormPlan(StormMode.SINGLE_CELL, 60.0D, 30.0D, true) }),
+
+    SYNOPTIC("synoptic", 600L,
+        "Strong meandering coupled jet with interacting low pressure, fronts and a mature multicell.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(55.0D)
+            .widthMeters(2600.0D)
+            .wavelengthMeters(10000.0D)
+            .waveAmplitude(0.35D)
+            .phaseSpeedMps(30.0D)
+            .meanderAmplitudeMeters(1800.0D)
+            .meanderWavelengthMeters(16000.0D)
+            .lowPressureCoupling(0.9D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.15D)
+            .intensityScale(1.15D)
+            .verticalCoupling(0.75D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.6D)
+            .crossFlowFraction(0.12D)
+            .build(),
+        new ClimateConfig(
+            -15.0D,
+            42.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            8.0D,
+            3.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1010.0D,
+            0.12D,
+            false),
+        0.65D, 0.70D, 64.0D, 0.58D, 0.35D, synopticSimulation(),
+        new AirMassSpec[] { new AirMassSpec(AirMassType.TROPICAL_MARITIME, -3500.0D, 200.0D, 7000.0D, -18.0D, 0.0D),
+            new AirMassSpec(AirMassType.POLAR_CONTINENTAL, -4500.0D, -1800.0D, 5000.0D, -15.0D, 0.0D) },
+        new PressureSpec[] { new PressureSpec(PressureKind.LOW, 3500.0D, 0.0D, 5000.0D, -12.0D, 0.08D, 0.0D),
+            new PressureSpec(PressureKind.HIGH, -4200.0D, -3200.0D, 2800.0D, 10.0D, 0.02D, 0.0D) },
+        new FrontSpec[] {
+            new FrontSpec(
+                -100.0D,
+                90.0D,
+                1.0D,
+                0.0D,
+                3600.0D,
+                3.0D,
+                -6.0D,
+                0.15D,
+                4.0D,
+                -10.0D,
+                -0.5D,
+                0.85D,
+                0.0D,
+                FrontKind.COLD,
+                40000.0D),
+            new FrontSpec(
+                1200.0D,
+                -1400.0D,
+                0.7D,
+                0.7D,
+                1800.0D,
+                4.0D,
+                -2.0D,
+                0.20D,
+                2.0D,
+                -6.0D,
+                2.0D,
+                0.55D,
+                0.0D,
+                FrontKind.WARM,
+                20000.0D) },
+        new StormPlan[] { new StormPlan(StormMode.MULTICELL, 80.0D, 40.0D, true) }),
+
+    SEASONAL("seasonal", 7200L,
+        "Strong seasonal jet amplitude with one-day seasons and a long run showing seasonal progression.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(46.0D)
+            .widthMeters(2200.0D)
+            .wavelengthMeters(9000.0D)
+            .waveAmplitude(0.25D)
+            .phaseSpeedMps(25.0D)
+            .meanderAmplitudeMeters(1500.0D)
+            .meanderWavelengthMeters(14000.0D)
+            .lowPressureCoupling(0.6D)
+            .lowPressureScaleHpa(18.0D)
+            .seasonalAmplitude(0.45D)
+            .intensityScale(1.0D)
+            .verticalCoupling(0.6D)
+            .coreHeightMeters(6500.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.5D)
+            .crossFlowFraction(0.10D)
+            .build(),
+        new ClimateConfig(
+            -25.0D,
+            45.0D,
+            64.0D,
+            0.0065D,
+            5.0D,
+            18.0D,
+            1.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.25D,
+            false),
+        0.58D, 0.65D, 64.0D, 0.56D, 0.30D, seasonalSimulation(),
+        new AirMassSpec[] { new AirMassSpec(AirMassType.TROPICAL_MARITIME, -3000.0D, 180.0D, 6500.0D, -16.0D, 0.0D),
+            new AirMassSpec(AirMassType.POLAR_CONTINENTAL, -4200.0D, -2000.0D, 4800.0D, -13.0D, 0.0D) },
+        new PressureSpec[] { new PressureSpec(PressureKind.LOW, 3500.0D, 0.0D, 5000.0D, -10.0D, 0.06D, 0.0D),
+            new PressureSpec(PressureKind.HIGH, -4000.0D, -3000.0D, 2600.0D, 9.0D, 0.02D, 0.0D) },
+        new FrontSpec[] { new FrontSpec(
+            -100.0D,
+            85.0D,
+            1.0D,
+            0.0D,
+            3200.0D,
+            3.0D,
+            -5.0D,
+            0.13D,
+            4.0D,
+            -8.0D,
+            -0.4D,
+            0.80D,
+            0.0D,
+            FrontKind.COLD,
+            36000.0D) },
+        new StormPlan[] { new StormPlan(StormMode.MULTICELL, 75.0D, 35.0D, true) }),
+
+    SUPERCELL("supercell", 600L, "Warm humid severe environment with a strongly coupled jet and one mature supercell.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(60.0D)
+            .widthMeters(3000.0D)
+            .wavelengthMeters(11000.0D)
+            .waveAmplitude(0.30D)
+            .phaseSpeedMps(28.0D)
+            .meanderAmplitudeMeters(1600.0D)
+            .meanderWavelengthMeters(15000.0D)
+            .lowPressureCoupling(1.0D)
+            .lowPressureScaleHpa(15.0D)
+            .seasonalAmplitude(0.10D)
+            .intensityScale(1.25D)
+            .verticalCoupling(0.85D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(5000.0D)
+            .frontLiftCoupling(0.7D)
+            .crossFlowFraction(0.14D)
+            .build(),
+        new ClimateConfig(
+            0.0D,
+            45.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            4.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1006.0D,
+            0.08D,
+            false),
+        0.82D, 0.85D, 64.0D, 0.65D, 0.40D, supercellSimulation(),
+        new AirMassSpec[] { new AirMassSpec(AirMassType.TROPICAL_MARITIME, -2500.0D, 150.0D, 8000.0D, -18.0D, 0.0D),
+            new AirMassSpec(AirMassType.TROPICAL_CONTINENTAL, -1800.0D, -1600.0D, 6000.0D, -12.0D, 0.0D) },
+        new PressureSpec[] { new PressureSpec(PressureKind.LOW, 3500.0D, 0.0D, 5000.0D, -11.0D, 0.05D, 0.0D),
+            new PressureSpec(PressureKind.HIGH, -4500.0D, -3500.0D, 2600.0D, 9.0D, 0.01D, 0.0D) },
+        new FrontSpec[] { new FrontSpec(
+            -80.0D,
+            100.0D,
+            1.0D,
+            0.0D,
+            3000.0D,
+            3.0D,
+            -5.0D,
+            0.12D,
+            4.0D,
+            -8.0D,
+            -0.6D,
+            0.90D,
+            0.0D,
+            FrontKind.COLD,
+            36000.0D) },
+        new StormPlan[] { new StormPlan(StormMode.SUPERCELL, 75.0D, 40.0D, true) }),
+
+    TORNADO("tornado", 420L,
+        "Severe supercell environment with lowered tornado thresholds to exercise natural tornadogenesis.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(62.0D)
+            .widthMeters(2800.0D)
+            .wavelengthMeters(9500.0D)
+            .waveAmplitude(0.30D)
+            .phaseSpeedMps(30.0D)
+            .meanderAmplitudeMeters(1500.0D)
+            .meanderWavelengthMeters(14000.0D)
+            .lowPressureCoupling(1.1D)
+            .lowPressureScaleHpa(15.0D)
+            .seasonalAmplitude(0.10D)
+            .intensityScale(1.30D)
+            .verticalCoupling(0.90D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.75D)
+            .crossFlowFraction(0.16D)
+            .build(),
+        new ClimateConfig(
+            0.0D,
+            45.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            4.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1004.0D,
+            0.08D,
+            false),
+        0.84D, 0.88D, 64.0D, 0.68D, 0.45D, tornadoSimulation(),
+        new AirMassSpec[] { new AirMassSpec(AirMassType.TROPICAL_MARITIME, -2200.0D, 120.0D, 8500.0D, -18.0D, 0.0D),
+            new AirMassSpec(AirMassType.TROPICAL_CONTINENTAL, -1800.0D, -1700.0D, 6000.0D, -12.0D, 0.0D) },
+        new PressureSpec[] { new PressureSpec(PressureKind.LOW, 3500.0D, 0.0D, 5000.0D, -14.0D, 0.04D, 0.0D),
+            new PressureSpec(PressureKind.HIGH, -4500.0D, -3500.0D, 2600.0D, 9.0D, 0.01D, 0.0D) },
+        new FrontSpec[] { new FrontSpec(
+            -60.0D,
+            95.0D,
+            1.0D,
+            0.0D,
+            2800.0D,
+            3.0D,
+            -5.0D,
+            0.12D,
+            4.0D,
+            -8.0D,
+            -0.5D,
+            0.92D,
+            0.0D,
+            FrontKind.COLD,
+            36000.0D) },
+        new StormPlan[] { new StormPlan(StormMode.SUPERCELL, 45.0D, 25.0D, true) }),
+
+    SMOKE("smoke", 120L, "Short legacy jet smoke scenario with a mature single cell.", JetStreamConfig.defaults(),
+        new ClimateConfig(
+            -5.0D,
+            35.0D,
+            64.0D,
+            0.0065D,
+            3.0D,
+            0.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.0D,
+            false),
+        0.55D, 0.55D, 64.0D, 0.5D, 0.2D, smokeSimulation(),
+        new AirMassSpec[] { new AirMassSpec(AirMassType.TROPICAL_MARITIME, -200.0D, 80.0D, 1500.0D, -4.0D, 0.0D) },
+        new PressureSpec[] { new PressureSpec(PressureKind.LOW, 1000.0D, 0.0D, 1500.0D, -4.0D, 0.02D, 0.0D) },
+        new FrontSpec[] { new FrontSpec(
+            -50.0D,
+            60.0D,
+            1.0D,
+            0.0D,
+            900.0D,
+            2.0D,
+            -3.0D,
+            0.08D,
+            2.0D,
+            -3.0D,
+            -0.1D,
+            0.55D,
+            0.0D,
+            FrontKind.COLD,
+            12000.0D) },
+        new StormPlan[] { new StormPlan(StormMode.SINGLE_CELL, 55.0D, 25.0D, true) });
+
+    private final String flagName;
+    private final long defaultDurationSeconds;
+    private final String description;
+    private final JetStreamConfig jetConfig;
+    private final ClimateConfig climateConfig;
+    private final double sourceNormalizedTemperature;
+    private final double sourceRelativeHumidity;
+    private final double sourceElevationMeters;
+    private final double initialMoisture;
+    private final double moistureFrontGain;
+    private final SimulationConfig simulationConfig;
+    private final AirMassSpec[] airMasses;
+    private final PressureSpec[] pressures;
+    private final FrontSpec[] fronts;
+    private final StormPlan[] stormPlans;
+
+    WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
+        ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
+        double sourceElevationMeters, double initialMoisture, double moistureFrontGain,
+        SimulationConfig simulationConfig, AirMassSpec[] airMasses, PressureSpec[] pressures, FrontSpec[] fronts,
+        StormPlan[] stormPlans) {
+        this.flagName = flagName;
+        this.defaultDurationSeconds = defaultDurationSeconds;
+        this.description = description;
+        this.jetConfig = jetConfig;
+        this.climateConfig = climateConfig;
+        this.sourceNormalizedTemperature = sourceNormalizedTemperature;
+        this.sourceRelativeHumidity = sourceRelativeHumidity;
+        this.sourceElevationMeters = sourceElevationMeters;
+        this.initialMoisture = initialMoisture;
+        this.moistureFrontGain = moistureFrontGain;
+        this.simulationConfig = simulationConfig;
+        this.airMasses = airMasses;
+        this.pressures = pressures;
+        this.fronts = fronts;
+        this.stormPlans = stormPlans;
+    }
+
+    public String flagName() {
+        return flagName;
+    }
+
+    public long defaultDurationSeconds() {
+        return defaultDurationSeconds;
+    }
+
+    public String description() {
+        return description;
+    }
+
+    public JetStreamConfig jetConfig() {
+        return jetConfig;
+    }
+
+    public ClimateConfig climateConfig() {
+        return climateConfig;
+    }
+
+    public ClimateMode climateMode() {
+        return ClimateMode.SIMULATION;
+    }
+
+    public double sourceNormalizedTemperature() {
+        return sourceNormalizedTemperature;
+    }
+
+    public double sourceRelativeHumidity() {
+        return sourceRelativeHumidity;
+    }
+
+    public double sourceElevationMeters() {
+        return sourceElevationMeters;
+    }
+
+    public double initialMoisture() {
+        return initialMoisture;
+    }
+
+    public double moistureFrontGain() {
+        return moistureFrontGain;
+    }
+
+    public boolean seedSynoptic() {
+        return true;
+    }
+
+    public SimulationConfig simulationConfig() {
+        return simulationConfig;
+    }
+
+    public List<StormPlan> stormPlans() {
+        List<StormPlan> list = new ArrayList<StormPlan>();
+        Collections.addAll(list, stormPlans);
+        return Collections.unmodifiableList(list);
+    }
+
+    /** Parses a case-insensitive preset flag name. */
+    public static WeatherAppPreset parse(String value) {
+        if (value == null) throw new IllegalArgumentException("Preset name must not be null");
+        String normalized = value.trim()
+            .toLowerCase(Locale.ROOT);
+        for (WeatherAppPreset preset : values()) {
+            if (preset.flagName.equals(normalized)) return preset;
+        }
+        throw new IllegalArgumentException("Unknown preset '" + value + "'; expected one of " + validFlagNames());
+    }
+
+    public static String validFlagNames() {
+        StringBuilder out = new StringBuilder();
+        for (WeatherAppPreset preset : values()) {
+            if (out.length() > 0) out.append(", ");
+            out.append(preset.flagName);
+        }
+        return out.toString();
+    }
+
+    /**
+     * Adds the preset's deterministic synoptic seed fields to a freshly built runtime, relative to the observer.
+     * IDs start at 1 for each field family.
+     */
+    public void seedSynopticFields(AtmosphericRuntime runtime, double observerX, double observerZ) {
+        if (runtime == null) throw new IllegalArgumentException("runtime");
+        long airMassId = 1L;
+        for (AirMassSpec spec : airMasses) {
+            runtime.addAirMass(
+                new AirMass(
+                    airMassId++,
+                    spec.type,
+                    observerX + spec.offsetX,
+                    observerZ + spec.offsetZ,
+                    spec.radiusMeters,
+                    spec.velocityXMps,
+                    spec.velocityZMps));
+        }
+        long pressureId = 1L;
+        for (PressureSpec spec : pressures) {
+            runtime.addPressureSystem(
+                new PressureSystem(
+                    pressureId++,
+                    spec.kind,
+                    observerX + spec.offsetX,
+                    observerZ + spec.offsetZ,
+                    spec.radiusMeters,
+                    spec.deltaHpa,
+                    spec.velocityXMps,
+                    spec.velocityZMps));
+        }
+        for (FrontSpec spec : fronts) {
+            runtime.addFront(
+                new Front(
+                    observerX + spec.offsetX,
+                    observerZ + spec.offsetZ,
+                    spec.directionX,
+                    spec.directionZ,
+                    spec.widthMeters,
+                    spec.warmTemperatureOffsetCelsius,
+                    spec.coldTemperatureOffsetCelsius,
+                    spec.coldHumidityOffset,
+                    spec.coldPressureOffsetHpa,
+                    spec.velocityXMps,
+                    spec.velocityZMps,
+                    spec.strength,
+                    spec.decayPerSecond,
+                    Double.POSITIVE_INFINITY,
+                    spec.kind,
+                    spec.halfLengthMeters));
+        }
+    }
+
+    private static SimulationConfig baselineSimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxStorms(4)
+            .maxStepSeconds(1.0D)
+            .build();
+    }
+
+    private static SimulationConfig synopticSimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxStorms(6)
+            .maxStepSeconds(1.0D)
+            .supercellDynamicsEnabled(true)
+            .kinematicsRefreshSeconds(5.0D)
+            .build();
+    }
+
+    private static SimulationConfig seasonalSimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxStorms(6)
+            .maxStepSeconds(1.0D)
+            .supercellDynamicsEnabled(true)
+            .kinematicsRefreshSeconds(5.0D)
+            .build();
+    }
+
+    private static SimulationConfig supercellSimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxStorms(8)
+            .maxStepSeconds(1.0D)
+            .supercellDynamicsEnabled(true)
+            .kinematicsRefreshSeconds(5.0D)
+            .build();
+    }
+
+    private static SimulationConfig tornadoSimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxStorms(8)
+            .maxStepSeconds(1.0D)
+            .supercellDynamicsEnabled(true)
+            .kinematicsRefreshSeconds(5.0D)
+            .tornadoesEnabled(true)
+            .tornadoGenesisForcingThreshold(0.30D)
+            .tornadoMaintainForcingThreshold(0.22D)
+            .tornadoDecayForcingThreshold(0.12D)
+            .tornadoGenesisDwellSeconds(20.0D)
+            .tornadoGenesisCooldownSeconds(60.0D)
+            .tornadoMinSrh0to1(40.0D)
+            .tornadoMinBulkShearMps(10.0D)
+            .tornadoMinRotation(0.35D)
+            .tornadoMinRfd(0.05D)
+            .tornadoMinMoisture(0.25D)
+            .tornadoMaxActivePerSupercell(2)
+            .tornadoMaxPerStorm(3)
+            .tornadoMaxLifetimeSeconds(600.0D)
+            .tornadoMaxRadiusMeters(150.0D)
+            .tornadoMaxSpeedBlocksPerSecond(8.0D)
+            .build();
+    }
+
+    private static SimulationConfig smokeSimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxStorms(2)
+            .maxStepSeconds(1.0D)
+            .build();
+    }
+
+    /** Deterministic synoptic air-mass descriptor relative to the observer. */
+    public static final class AirMassSpec {
+
+        public final AirMassType type;
+        public final double offsetX;
+        public final double offsetZ;
+        public final double radiusMeters;
+        public final double velocityXMps;
+        public final double velocityZMps;
+
+        AirMassSpec(AirMassType type, double offsetX, double offsetZ, double radiusMeters, double velocityXMps,
+            double velocityZMps) {
+            this.type = type;
+            this.offsetX = offsetX;
+            this.offsetZ = offsetZ;
+            this.radiusMeters = radiusMeters;
+            this.velocityXMps = velocityXMps;
+            this.velocityZMps = velocityZMps;
+        }
+    }
+
+    /** Deterministic pressure-system descriptor relative to the observer. */
+    public static final class PressureSpec {
+
+        public final PressureKind kind;
+        public final double offsetX;
+        public final double offsetZ;
+        public final double radiusMeters;
+        public final double deltaHpa;
+        public final double velocityXMps;
+        public final double velocityZMps;
+
+        PressureSpec(PressureKind kind, double offsetX, double offsetZ, double radiusMeters, double deltaHpa,
+            double velocityXMps, double velocityZMps) {
+            this.kind = kind;
+            this.offsetX = offsetX;
+            this.offsetZ = offsetZ;
+            this.radiusMeters = radiusMeters;
+            this.deltaHpa = deltaHpa;
+            this.velocityXMps = velocityXMps;
+            this.velocityZMps = velocityZMps;
+        }
+    }
+
+    /** Deterministic frontal boundary descriptor relative to the observer. */
+    public static final class FrontSpec {
+
+        public final double offsetX;
+        public final double offsetZ;
+        public final double directionX;
+        public final double directionZ;
+        public final double widthMeters;
+        public final double warmTemperatureOffsetCelsius;
+        public final double coldTemperatureOffsetCelsius;
+        public final double coldHumidityOffset;
+        public final double coldPressureOffsetHpa;
+        public final double velocityXMps;
+        public final double velocityZMps;
+        public final double strength;
+        public final double decayPerSecond;
+        public final FrontKind kind;
+        public final double halfLengthMeters;
+
+        FrontSpec(double offsetX, double offsetZ, double directionX, double directionZ, double widthMeters,
+            double warmTemperatureOffsetCelsius, double coldTemperatureOffsetCelsius, double coldHumidityOffset,
+            double coldPressureOffsetHpa, double velocityXMps, double velocityZMps, double strength,
+            double decayPerSecond, FrontKind kind, double halfLengthMeters) {
+            this.offsetX = offsetX;
+            this.offsetZ = offsetZ;
+            this.directionX = directionX;
+            this.directionZ = directionZ;
+            this.widthMeters = widthMeters;
+            this.warmTemperatureOffsetCelsius = warmTemperatureOffsetCelsius;
+            this.coldTemperatureOffsetCelsius = coldTemperatureOffsetCelsius;
+            this.coldHumidityOffset = coldHumidityOffset;
+            this.coldPressureOffsetHpa = coldPressureOffsetHpa;
+            this.velocityXMps = velocityXMps;
+            this.velocityZMps = velocityZMps;
+            this.strength = strength;
+            this.decayPerSecond = decayPerSecond;
+            this.kind = kind;
+            this.halfLengthMeters = halfLengthMeters;
+        }
+    }
+
+    /** Spawn plan for one preset storm, positioned relative to the observer. */
+    public static final class StormPlan {
+
+        public final StormMode mode;
+        public final double offsetX;
+        public final double offsetZ;
+        public final boolean mature;
+
+        StormPlan(StormMode mode, double offsetX, double offsetZ, boolean mature) {
+            this.mode = mode;
+            this.offsetX = offsetX;
+            this.offsetZ = offsetZ;
+            this.mature = mature;
+        }
+    }
+}

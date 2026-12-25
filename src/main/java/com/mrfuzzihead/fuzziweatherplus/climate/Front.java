@@ -173,14 +173,19 @@ public final class Front {
     }
 
     public void advance(double seconds, WindSource wind, double windScale) {
+        advance(seconds, wind, windScale, 0.0D);
+    }
+
+    /** Time-aware advection overload used when a moving jet or pressure field steers synoptic fronts. */
+    public void advance(double seconds, WindSource wind, double windScale, double timeSeconds) {
         ageSeconds += seconds;
         if (ageSeconds >= lifetimeSeconds) {
             strength = 0.0D;
         } else {
             strength = Math.max(0.0D, strength - decayPerSecond * seconds);
         }
-        x += (velocityXMps + wind.windXMps(x, z, 0.0D) * windScale) * seconds;
-        z += (velocityZMps + wind.windZMps(x, z, 0.0D) * windScale) * seconds;
+        x += (velocityXMps + wind.windXMps(x, z, timeSeconds) * windScale) * seconds;
+        z += (velocityZMps + wind.windZMps(x, z, timeSeconds) * windScale) * seconds;
     }
 
     public FrontSample sample(double sampleX, double sampleZ) {

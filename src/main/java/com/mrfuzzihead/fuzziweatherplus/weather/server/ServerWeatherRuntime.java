@@ -87,6 +87,7 @@ public final class ServerWeatherRuntime {
         this.atmosphere = AtmosphericRuntime.builder(seed, new WorldClimateSource(world), climateConfig, config)
             .mode(Config.climateMode())
             .baseWind(new SinusoidalWindSource())
+            .jetStream(Config.jetStreamConfig())
             // The adapter uses a coarser moisture lattice than the pure-core lab; it still covers the local
             // simulation area but keeps the server tick budget bounded.
             .moistureGrid(-2048.0D, -2048.0D, 64, 64, 64.0D, 0.5D, 0.25D)

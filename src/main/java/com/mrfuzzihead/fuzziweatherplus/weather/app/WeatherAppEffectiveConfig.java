@@ -1,0 +1,421 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.app;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.ConstantClimateSource;
+import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
+
+/**
+ * Effective app configuration with deterministic provenance rows.
+ *
+ * <p>
+ * Precedence is {@code default -> preset -> CLI override}. Every row records the key, canonical effective value,
+ * registry default, preset value, winning source ({@code default}, {@code preset} or {@code override}), unit, range
+ * and description. Rows keep registry insertion order so output is byte-stable.
+ * </p>
+ */
+public final class WeatherAppEffectiveConfig {
+
+    /** One effective-config row. */
+    public static final class Row {
+
+        private final String key;
+        private final String effectiveValue;
+        private final String defaultValue;
+        private final String presetValue;
+        private final String source;
+        private final String unit;
+        private final String range;
+        private final String description;
+
+        Row(String key, String effectiveValue, String defaultValue, String presetValue, String source, String unit,
+            String range, String description) {
+            this.key = key;
+            this.effectiveValue = effectiveValue;
+            this.defaultValue = defaultValue;
+            this.presetValue = presetValue;
+            this.source = source;
+            this.unit = unit;
+            this.range = range;
+            this.description = description;
+        }
+
+        public String key() {
+            return key;
+        }
+
+        public String effectiveValue() {
+            return effectiveValue;
+        }
+
+        public String defaultValue() {
+            return defaultValue;
+        }
+
+        public String presetValue() {
+            return presetValue;
+        }
+
+        public String source() {
+            return source;
+        }
+
+        public String unit() {
+            return unit;
+        }
+
+        public String range() {
+            return range;
+        }
+
+        public String description() {
+            return description;
+        }
+    }
+
+    private final WeatherAppPreset preset;
+    private final List<Row> rows;
+    private final Map<String, String> effectiveValues;
+    private final JetStreamConfig jetConfig;
+    private final SimulationConfig simulationConfig;
+    private final ClimateConfig climateConfig;
+    private final ClimateMode climateMode;
+    private final double sourceNormalizedTemperature;
+    private final double sourceRelativeHumidity;
+    private final double sourceElevationMeters;
+    private final double initialMoisture;
+    private final double moistureFrontGain;
+    private final boolean seedSynoptic;
+
+    public WeatherAppEffectiveConfig(WeatherAppPreset preset, Map<String, String> overrides) {
+        if (preset == null) throw new IllegalArgumentException("preset must not be null");
+        this.preset = preset;
+
+        Map<String, String> canonicalOverrides = new LinkedHashMap<String, String>();
+        if (overrides != null) {
+            for (Map.Entry<String, String> entry : overrides.entrySet()) {
+                if (entry.getKey() == null) throw new IllegalArgumentException("Override key must not be null");
+                canonicalOverrides.put(
+                    entry.getKey(),
+                    WeatherAppKnobOverrides.validateAndCanonicalize(entry.getKey(), entry.getValue()));
+            }
+        }
+
+        JetStreamConfig baseJet = preset.jetConfig();
+        SimulationConfig baseSimulation = preset.simulationConfig();
+        ClimateConfig baseClimate = preset.climateConfig();
+
+        List<Row> rowList = new ArrayList<Row>();
+        Map<String, String> values = new LinkedHashMap<String, String>();
+        for (Map.Entry<String, WeatherAppKnobOverrides.Knob> entry : WeatherAppKnobOverrides.knobs()
+            .entrySet()) {
+            WeatherAppKnobOverrides.Knob knob = entry.getValue();
+            String key = knob.key();
+            String defaultValue = knob.defaultValue();
+            String presetValue = extractPresetValue(key, preset, baseJet, baseSimulation, baseClimate);
+            boolean overridden = canonicalOverrides.containsKey(key);
+            String effective = overridden ? canonicalOverrides.get(key) : presetValue;
+            String source = overridden ? "override" : (presetValue.equals(defaultValue) ? "default" : "preset");
+            values.put(key, effective);
+            rowList.add(
+                new Row(
+                    key,
+                    effective,
+                    defaultValue,
+                    presetValue,
+                    source,
+                    knob.unit(),
+                    knob.range(),
+                    knob.description()));
+        }
+        this.rows = Collections.unmodifiableList(rowList);
+        this.effectiveValues = Collections.unmodifiableMap(values);
+
+        try {
+            this.jetConfig = JetStreamConfig.builder()
+                .axisOffsetMeters(d(values, "jet.axisOffsetMeters"))
+                .directionDegrees(d(values, "jet.directionDegrees"))
+                .peakSpeedMps(d(values, "jet.peakSpeedMps"))
+                .widthMeters(d(values, "jet.widthMeters"))
+                .wavelengthMeters(d(values, "jet.wavelengthMeters"))
+                .waveAmplitude(d(values, "jet.waveAmplitude"))
+                .phaseSpeedMps(d(values, "jet.phaseSpeedMps"))
+                .meanderAmplitudeMeters(d(values, "jet.meanderAmplitudeMeters"))
+                .meanderWavelengthMeters(d(values, "jet.meanderWavelengthMeters"))
+                .phaseOffsetRadians(d(values, "jet.phaseOffsetRadians"))
+                .lowPressureCoupling(d(values, "jet.lowPressureCoupling"))
+                .lowPressureScaleHpa(d(values, "jet.lowPressureScaleHpa"))
+                .seasonalAmplitude(d(values, "jet.seasonalAmplitude"))
+                .intensityScale(d(values, "jet.intensityScale"))
+                .southernHemisphere(b(values, "jet.southernHemisphere"))
+                .verticalCoupling(d(values, "jet.verticalCoupling"))
+                .coreHeightMeters(d(values, "jet.coreHeightMeters"))
+                .halfWidthMeters(d(values, "jet.halfWidthMeters"))
+                .frontLiftCoupling(d(values, "jet.frontLiftCoupling"))
+                .maxSpeedMps(d(values, "jet.maxSpeedMps"))
+                .crossFlowFraction(d(values, "jet.crossFlowFraction"))
+                .build();
+
+            this.simulationConfig = SimulationConfig.builder()
+                .maxStorms(i(values, "storm.maxStorms"))
+                .autoSpawn(b(values, "storm.autoSpawn"))
+                .spawnIntervalSeconds(d(values, "storm.spawnIntervalSeconds"))
+                .initialSpawnDelaySeconds(d(values, "storm.initialSpawnDelaySeconds"))
+                .spawnRadiusBlocks(d(values, "storm.spawnRadiusBlocks"))
+                .spawnSeparationFactor(d(values, "storm.spawnSeparationFactor"))
+                .maxStepSeconds(d(values, "storm.maxStepSeconds"))
+                .motionScale(d(values, "storm.motionScale"))
+                .maxMotionBlocksPerSecond(d(values, "storm.maxMotionBlocksPerSecond"))
+                .moistureRelaxationSeconds(d(values, "storm.moistureRelaxationSeconds"))
+                .moistureConsumptionFactor(d(values, "storm.moistureConsumptionFactor"))
+                .coreFraction(d(values, "storm.coreFraction"))
+                .mergeContactFraction(d(values, "storm.mergeContactFraction"))
+                .simulationRadiusBlocks(d(values, "storm.simulationRadiusBlocks"))
+                .despawnRadiusBlocks(d(values, "storm.despawnRadiusBlocks"))
+                .offscreenDespawnSeconds(d(values, "storm.offscreenDespawnSeconds"))
+                .supercellDynamicsEnabled(b(values, "storm.supercellDynamicsEnabled"))
+                .kinematicsRefreshSeconds(d(values, "storm.kinematicsRefreshSeconds"))
+                .bunkersDeviationMps(d(values, "storm.bunkersDeviationMps"))
+                .maxMesocycloneRadiusMeters(d(values, "storm.maxMesocycloneRadiusMeters"))
+                .maxSplitGeneration(i(values, "storm.maxSplitGeneration"))
+                .splitCooldownSeconds(d(values, "storm.splitCooldownSeconds"))
+                .maxSplitsPerStorm(i(values, "storm.maxSplitsPerStorm"))
+                .splitSeparationMarginBlocks(d(values, "storm.splitSeparationMarginBlocks"))
+                .tornadoesEnabled(b(values, "tornado.tornadoesEnabled"))
+                .tornadoGenesisForcingThreshold(d(values, "tornado.tornadoGenesisForcingThreshold"))
+                .tornadoMaintainForcingThreshold(d(values, "tornado.tornadoMaintainForcingThreshold"))
+                .tornadoDecayForcingThreshold(d(values, "tornado.tornadoDecayForcingThreshold"))
+                .tornadoGenesisDwellSeconds(d(values, "tornado.tornadoGenesisDwellSeconds"))
+                .tornadoGenesisCooldownSeconds(d(values, "tornado.tornadoGenesisCooldownSeconds"))
+                .tornadoMinSrh0to1(d(values, "tornado.tornadoMinSrh0to1"))
+                .tornadoMinBulkShearMps(d(values, "tornado.tornadoMinBulkShearMps"))
+                .tornadoMinRotation(d(values, "tornado.tornadoMinRotation"))
+                .tornadoMinRfd(d(values, "tornado.tornadoMinRfd"))
+                .tornadoMinMoisture(d(values, "tornado.tornadoMinMoisture"))
+                .tornadoMaxActivePerSupercell(i(values, "tornado.tornadoMaxActivePerSupercell"))
+                .tornadoMaxPerStorm(i(values, "tornado.tornadoMaxPerStorm"))
+                .tornadoMaxLifetimeSeconds(d(values, "tornado.tornadoMaxLifetimeSeconds"))
+                .tornadoMaxRadiusMeters(d(values, "tornado.tornadoMaxRadiusMeters"))
+                .tornadoMaxSpeedBlocksPerSecond(d(values, "tornado.tornadoMaxSpeedBlocksPerSecond"))
+                .build();
+
+            this.climateConfig = new ClimateConfig(
+                d(values, "weather.minTemperatureCelsius"),
+                d(values, "weather.maxTemperatureCelsius"),
+                d(values, "weather.referenceElevationMeters"),
+                d(values, "weather.lapseRate"),
+                d(values, "weather.diurnalAmplitudeCelsius"),
+                d(values, "weather.seasonAmplitudeCelsius"),
+                d(values, "weather.daysPerSeason"),
+                TemperatureUnit.valueOf(s(values, "weather.temperatureUnit")),
+                d(values, "weather.seaLevelPressureHpa"),
+                d(values, "weather.seasonHumidityAmplitude"),
+                b(values, "weather.southernHemisphere"));
+            this.climateMode = ClimateMode.valueOf(s(values, "weather.mode"));
+            this.sourceNormalizedTemperature = d(values, "weather.sourceNormalizedTemperature");
+            this.sourceRelativeHumidity = d(values, "weather.sourceRelativeHumidity");
+            this.sourceElevationMeters = d(values, "weather.sourceElevationMeters");
+            this.initialMoisture = d(values, "weather.initialMoisture");
+            this.moistureFrontGain = d(values, "weather.moistureFrontGain");
+            this.seedSynoptic = b(values, "weather.seedSynoptic");
+        } catch (IllegalArgumentException error) {
+            throw new IllegalArgumentException(
+                "Invalid effective configuration for preset '" + preset.flagName() + "': " + error.getMessage(),
+                error);
+        }
+    }
+
+    public WeatherAppPreset preset() {
+        return preset;
+    }
+
+    public List<Row> rows() {
+        return rows;
+    }
+
+    public String effectiveValue(String key) {
+        return effectiveValues.get(key);
+    }
+
+    public JetStreamConfig jetConfig() {
+        return jetConfig;
+    }
+
+    public SimulationConfig simulationConfig() {
+        return simulationConfig;
+    }
+
+    public ClimateConfig climateConfig() {
+        return climateConfig;
+    }
+
+    public ClimateMode climateMode() {
+        return climateMode;
+    }
+
+    public ConstantClimateSource climateSource() {
+        return new ConstantClimateSource(sourceNormalizedTemperature, sourceRelativeHumidity, sourceElevationMeters);
+    }
+
+    public double sourceNormalizedTemperature() {
+        return sourceNormalizedTemperature;
+    }
+
+    public double sourceRelativeHumidity() {
+        return sourceRelativeHumidity;
+    }
+
+    public double sourceElevationMeters() {
+        return sourceElevationMeters;
+    }
+
+    public double initialMoisture() {
+        return initialMoisture;
+    }
+
+    public double moistureFrontGain() {
+        return moistureFrontGain;
+    }
+
+    public boolean seedSynoptic() {
+        return seedSynoptic;
+    }
+
+    private static String extractPresetValue(String key, WeatherAppPreset preset, JetStreamConfig jet,
+        SimulationConfig sim, ClimateConfig climate) {
+        if ("jet.axisOffsetMeters".equals(key)) return num(jet.axisOffsetMeters);
+        if ("jet.directionDegrees".equals(key)) return num(jet.directionDegrees);
+        if ("jet.peakSpeedMps".equals(key)) return num(jet.peakSpeedMps);
+        if ("jet.widthMeters".equals(key)) return num(jet.widthMeters);
+        if ("jet.wavelengthMeters".equals(key)) return num(jet.wavelengthMeters);
+        if ("jet.waveAmplitude".equals(key)) return num(jet.waveAmplitude);
+        if ("jet.phaseSpeedMps".equals(key)) return num(jet.phaseSpeedMps);
+        if ("jet.meanderAmplitudeMeters".equals(key)) return num(jet.meanderAmplitudeMeters);
+        if ("jet.meanderWavelengthMeters".equals(key)) return num(jet.meanderWavelengthMeters);
+        if ("jet.phaseOffsetRadians".equals(key)) return num(jet.phaseOffsetRadians);
+        if ("jet.lowPressureCoupling".equals(key)) return num(jet.lowPressureCoupling);
+        if ("jet.lowPressureScaleHpa".equals(key)) return num(jet.lowPressureScaleHpa);
+        if ("jet.seasonalAmplitude".equals(key)) return num(jet.seasonalAmplitude);
+        if ("jet.intensityScale".equals(key)) return num(jet.intensityScale);
+        if ("jet.southernHemisphere".equals(key)) return Boolean.toString(jet.southernHemisphere);
+        if ("jet.verticalCoupling".equals(key)) return num(jet.verticalCoupling);
+        if ("jet.coreHeightMeters".equals(key)) return num(jet.coreHeightMeters);
+        if ("jet.halfWidthMeters".equals(key)) return num(jet.halfWidthMeters);
+        if ("jet.frontLiftCoupling".equals(key)) return num(jet.frontLiftCoupling);
+        if ("jet.maxSpeedMps".equals(key)) return num(jet.maxSpeedMps);
+        if ("jet.crossFlowFraction".equals(key)) return num(jet.crossFlowFraction);
+
+        if ("storm.maxStorms".equals(key)) return Integer.toString(sim.maxStorms());
+        if ("storm.autoSpawn".equals(key)) return Boolean.toString(sim.autoSpawn());
+        if ("storm.spawnIntervalSeconds".equals(key)) return num(sim.spawnIntervalSeconds());
+        if ("storm.initialSpawnDelaySeconds".equals(key)) return num(sim.initialSpawnDelaySeconds());
+        if ("storm.spawnRadiusBlocks".equals(key)) return num(sim.spawnRadiusBlocks());
+        if ("storm.spawnSeparationFactor".equals(key)) return num(sim.spawnSeparationFactor());
+        if ("storm.maxStepSeconds".equals(key)) return num(sim.maxStepSeconds());
+        if ("storm.motionScale".equals(key)) return num(sim.motionScale());
+        if ("storm.maxMotionBlocksPerSecond".equals(key)) return num(sim.maxMotionBlocksPerSecond());
+        if ("storm.moistureRelaxationSeconds".equals(key)) return num(sim.moistureRelaxationSeconds());
+        if ("storm.moistureConsumptionFactor".equals(key)) return num(sim.moistureConsumptionFactor());
+        if ("storm.coreFraction".equals(key)) return num(sim.coreFraction());
+        if ("storm.mergeContactFraction".equals(key)) return num(sim.mergeContactFraction());
+        if ("storm.simulationRadiusBlocks".equals(key)) return num(sim.simulationRadiusBlocks());
+        if ("storm.despawnRadiusBlocks".equals(key)) return num(sim.despawnRadiusBlocks());
+        if ("storm.offscreenDespawnSeconds".equals(key)) return num(sim.offscreenDespawnSeconds());
+        if ("storm.supercellDynamicsEnabled".equals(key)) return Boolean.toString(sim.supercellDynamicsEnabled());
+        if ("storm.kinematicsRefreshSeconds".equals(key)) return num(sim.kinematicsRefreshSeconds());
+        if ("storm.bunkersDeviationMps".equals(key)) return num(sim.bunkersDeviationMps());
+        if ("storm.maxMesocycloneRadiusMeters".equals(key)) return num(sim.maxMesocycloneRadiusMeters());
+        if ("storm.maxSplitGeneration".equals(key)) return Integer.toString(sim.maxSplitGeneration());
+        if ("storm.splitCooldownSeconds".equals(key)) return num(sim.splitCooldownSeconds());
+        if ("storm.maxSplitsPerStorm".equals(key)) return Integer.toString(sim.maxSplitsPerStorm());
+        if ("storm.splitSeparationMarginBlocks".equals(key)) return num(sim.splitSeparationMarginBlocks());
+
+        if ("tornado.tornadoesEnabled".equals(key)) return Boolean.toString(sim.tornadoesEnabled());
+        if ("tornado.tornadoGenesisForcingThreshold".equals(key)) {
+            return num(sim.tornadoGenesisForcingThreshold());
+        }
+        if ("tornado.tornadoMaintainForcingThreshold".equals(key)) {
+            return num(sim.tornadoMaintainForcingThreshold());
+        }
+        if ("tornado.tornadoDecayForcingThreshold".equals(key)) return num(sim.tornadoDecayForcingThreshold());
+        if ("tornado.tornadoGenesisDwellSeconds".equals(key)) return num(sim.tornadoGenesisDwellSeconds());
+        if ("tornado.tornadoGenesisCooldownSeconds".equals(key)) return num(sim.tornadoGenesisCooldownSeconds());
+        if ("tornado.tornadoMinSrh0to1".equals(key)) return num(sim.tornadoMinSrh0to1());
+        if ("tornado.tornadoMinBulkShearMps".equals(key)) return num(sim.tornadoMinBulkShearMps());
+        if ("tornado.tornadoMinRotation".equals(key)) return num(sim.tornadoMinRotation());
+        if ("tornado.tornadoMinRfd".equals(key)) return num(sim.tornadoMinRfd());
+        if ("tornado.tornadoMinMoisture".equals(key)) return num(sim.tornadoMinMoisture());
+        if ("tornado.tornadoMaxActivePerSupercell".equals(key)) {
+            return Integer.toString(sim.tornadoMaxActivePerSupercell());
+        }
+        if ("tornado.tornadoMaxPerStorm".equals(key)) return Integer.toString(sim.tornadoMaxPerStorm());
+        if ("tornado.tornadoMaxLifetimeSeconds".equals(key)) return num(sim.tornadoMaxLifetimeSeconds());
+        if ("tornado.tornadoMaxRadiusMeters".equals(key)) return num(sim.tornadoMaxRadiusMeters());
+        if ("tornado.tornadoMaxSpeedBlocksPerSecond".equals(key)) {
+            return num(sim.tornadoMaxSpeedBlocksPerSecond());
+        }
+
+        if ("weather.mode".equals(key)) return preset.climateMode() == null ? "SIMULATION"
+            : preset.climateMode()
+                .name();
+        if ("weather.minTemperatureCelsius".equals(key)) return num(climate.minTemperatureCelsius());
+        if ("weather.maxTemperatureCelsius".equals(key)) return num(climate.maxTemperatureCelsius());
+        if ("weather.referenceElevationMeters".equals(key)) return num(climate.referenceElevationMeters());
+        if ("weather.lapseRate".equals(key)) return num(climate.lapseRateCelsiusPerMeter());
+        if ("weather.diurnalAmplitudeCelsius".equals(key)) return num(climate.diurnalAmplitudeCelsius());
+        if ("weather.seasonAmplitudeCelsius".equals(key)) return num(climate.seasonAmplitudeCelsius());
+        if ("weather.daysPerSeason".equals(key)) return num(climate.daysPerSeason());
+        if ("weather.seasonHumidityAmplitude".equals(key)) return num(climate.seasonHumidityAmplitude());
+        if ("weather.southernHemisphere".equals(key)) return Boolean.toString(climate.southernHemisphere());
+        if ("weather.seaLevelPressureHpa".equals(key)) return num(climate.seaLevelPressureHpa());
+        if ("weather.temperatureUnit".equals(key)) {
+            return climate.temperatureUnit() == null ? "FAHRENHEIT"
+                : climate.temperatureUnit()
+                    .name();
+        }
+        if ("weather.initialMoisture".equals(key)) return num(preset.initialMoisture());
+        if ("weather.moistureFrontGain".equals(key)) return num(preset.moistureFrontGain());
+        if ("weather.sourceNormalizedTemperature".equals(key)) return num(preset.sourceNormalizedTemperature());
+        if ("weather.sourceRelativeHumidity".equals(key)) return num(preset.sourceRelativeHumidity());
+        if ("weather.sourceElevationMeters".equals(key)) return num(preset.sourceElevationMeters());
+        if ("weather.seedSynoptic".equals(key)) return Boolean.toString(preset.seedSynoptic());
+
+        throw new IllegalArgumentException("Unhandled override key '" + key + "'");
+    }
+
+    private static String num(double value) {
+        return WeatherAppKnobOverrides.formatDouble(value);
+    }
+
+    private static double d(Map<String, String> values, String key) {
+        String value = values.get(key);
+        if (value == null) throw new IllegalArgumentException("Missing effective value for '" + key + "'");
+        return Double.parseDouble(value);
+    }
+
+    private static int i(Map<String, String> values, String key) {
+        String value = values.get(key);
+        if (value == null) throw new IllegalArgumentException("Missing effective value for '" + key + "'");
+        return Integer.parseInt(value);
+    }
+
+    private static boolean b(Map<String, String> values, String key) {
+        String value = values.get(key);
+        if (value == null) throw new IllegalArgumentException("Missing effective value for '" + key + "'");
+        return Boolean.parseBoolean(value);
+    }
+
+    private static String s(Map<String, String> values, String key) {
+        String value = values.get(key);
+        if (value == null) throw new IllegalArgumentException("Missing effective value for '" + key + "'");
+        return value;
+    }
+}

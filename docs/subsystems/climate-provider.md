@@ -38,7 +38,11 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `FrontSample` | temperature/humidity/pressure offsets, normalized lift and wind offsets from fronts |
 | `AirMass` / `AirMassField` | moving circular air-mass regions with type-based offsets |
 | `PressureSystem` / `PressureField` | moving high/low pressure anomalies |
-| `JetStreamWindSource` | pure fast-band wind prototype |
+| `JetStreamWindSource` | legacy pure fast-band wind prototype retained for compatibility |
+| `JetStreamConfig` / `JetStreamSample` | bounded M6.2b jet tuning and immutable diagnostic sample |
+| `SynopticJetWindSource` | bounded meandering/wave/pressure/season/intensity-modulated jet with vertical core weights |
+| `JetCoupledFrontSource` | bounded jet-streak scaling of existing front lift |
+| `JetAwareAtmosphericProfileFactory` | optional coupled vertical jet profile with 9 km/12 km levels |
 | `PressureWindSource` | geostrophic pressure-gradient wind over a `PressureSource` |
 | `PressureJetWindSource` | blends a surface wind and a jet, strengthening the jet near low pressure |
 | `MoistureGrid` / `HumiditySource` | pure 2D semi-Lagrangian humidity transport and optional provider source |
@@ -56,7 +60,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `StormModeSelector` / `ConvectiveStormEnvironment` | CAPE/shear storm-mode seam; SIMPLE forces single-cell |
 | `StormEnvironment.frontLiftAt` | optional boundary-lift input used by lift-aware initiation |
 | `StormClimateRuntime` | pure assembly of provider, shared cold pools, gust fronts and simulation |
-| `AtmosphericRuntime` | M2 assembly of air masses, fronts, pressure, moisture, layered wind, cold pools, convection and storms |
+| `AtmosphericRuntime` | M2/M6.2b assembly of air masses, fronts, pressure, moisture, layered/coupled jet wind, cold pools, convection and storms |
 | `AtmosphericProfileFactory` / `StandardAtmosphericProfileFactory` | builds a sounding from one composed surface sample |
 | `ClimateConvectiveEnvironment` | live LCL/CAPE/CIN/shear and storm-mode selection from that sounding |
 | `ClimateStormEnvironment` wind | samples the provider wind, so gust fronts steer nearby storms |
@@ -138,6 +142,11 @@ All values are live in the Forge `weather.climate` category:
 
 Invalid ranges fall back to `ClimateConfig.defaults()` with a warning.
 
+M6.2b adds the live Forge `weather.jet` category (axis offset/direction/peak/width/wavelength/wave amplitude/phase
+speed/meander, pressure-scale/coupling, seasonal/intensity modulation, southern hemisphere, vertical coupling/core,
+front-lift coupling, max speed and cross-flow fraction). All values map through `Config.jetStreamConfig()` into
+`JetStreamConfig`; defaults are legacy-equivalent to the original M2 jet band. See `docs/CONFIGURATION.md` §5.2.
+
 ## Minecraft adapter
 
 `WorldClimateSource` reads:
@@ -164,6 +173,11 @@ pools. `SIMULATION` mode uses the full composition.
 The convective environment builds a four-level sounding from the composed sample with
 `StandardAtmosphericProfileFactory`, then computes LCL, CAPE, CIN, bulk shear and storm mode. See
 [`atmospheric-runtime.md`](atmospheric-runtime.md) for ownership, step order, tests and remaining gaps.
+
+`AtmosphericRuntime` can instead build a `SynopticJetWindSource` from a non-default `JetStreamConfig`. Enhanced mode
+uses time-aware air-mass/front advection, optionally wraps the front source in `JetCoupledFrontSource`, and builds
+the convective profile with `JetAwareAtmosphericProfileFactory`; storm kinematics/SRH/Bunkers/evolution/tornado
+forcing then consume the same coupled sounding without a second physics path.
 
 `ClimateStormEnvironment` adapts `ClimateProvider` to the existing `StormEnvironment` contract:
 
@@ -223,7 +237,11 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `HumidityTest` — saturation/vapour pressure, mixing ratio and sample fields.
 - `FrontTest` / `ClimateFrontTest` / `PolylineFrontSourceTest` — frontal transition, finite endpoints, movement, additive anomalies, climate integration and arc segments.
 - `AirMassTest` / `PressureFieldTest` — air-mass offsets, strongest-region selection, pressure signs, motion and combination.
-- `JetStreamWindSourceTest` — jet-core speed and cross-stream falloff.
+- `JetStreamWindSourceTest` — legacy jet-core speed and cross-stream falloff.
+- `SynopticJetWindSourceTest` / `JetStreamConfigTest` — defaults/legacy equivalence, direction/axis/envelope,
+  wave motion, meander, pressure/season/intensity modulation, caps, clamps and vertical weights.
+- `JetStreamRuntimeCouplingTest` / `ConfigJetMappingTest` — runtime profile/shear/kinematics/front/storm response,
+  seasonal progression and Forge jet config mapping.
 - `PressureWindSourceTest` — perpendicular geostrophic wind, high/low sign flip and speed cap.
 - `PressureJetWindSourceTest` — low-pressure jet strengthening and wind cap.
 - `FrontLifecycleTest` — front decay, strength and expiry.

@@ -1,0 +1,690 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.app;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+
+import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericLevel;
+import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfile;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
+import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
+import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamSample;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrack;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.TornadoTrack;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.TornadoTrackFactory;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReport;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.VerticalWindProfile;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherObserver;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.WindVector;
+
+/**
+ * Headless weather app core: assembles the preset runtime, drives the existing physics one second at a time, collects
+ * timeline samples and builds a {@link WeatherAppReport}. No Minecraft types, clocks or random sources are used.
+ */
+public final class WeatherApp {
+
+    public static final String OK_MARKER = "FUZZIWEATHERPLUS_WEATHER_APP_OK";
+    public static final String LIST_PRESETS_MARKER = "FUZZIWEATHERPLUS_WEATHER_APP_LIST_PRESETS";
+
+    private static final double RUNTIME_STEP_SECONDS = 1.0D;
+
+    private WeatherApp() {}
+
+    /** Runs the scenario selected by the options and returns the immutable report. */
+    public static WeatherAppReport buildReport(WeatherAppOptions options) {
+        if (options == null) throw new IllegalArgumentException("options must not be null");
+
+        WeatherAppPreset preset = options.presetDefinition();
+        WeatherAppEffectiveConfig effective = new WeatherAppEffectiveConfig(preset, options.overrides());
+        long seed = options.seed();
+        double observerX = options.x();
+        double observerZ = options.z();
+
+        AtmosphericRuntime runtime = AtmosphericRuntime
+            .builder(seed, effective.climateSource(), effective.climateConfig(), effective.simulationConfig())
+            .mode(effective.climateMode())
+            .jetStream(effective.jetConfig())
+            // Coarser than the pure-core lab but covers the same -2048..2048 m observer region while keeping
+            // multi-hour app runs quick; this is the same bounded moisture lattice type used by the server.
+            .moistureGrid(
+                -2048.0D,
+                -2048.0D,
+                32,
+                32,
+                128.0D,
+                effective.initialMoisture(),
+                effective.moistureFrontGain())
+            .maxStepSeconds(RUNTIME_STEP_SECONDS)
+            .build();
+
+        if (effective.seedSynoptic()) {
+            preset.seedSynopticFields(runtime, observerX, observerZ);
+        }
+        for (WeatherAppPreset.StormPlan plan : preset.stormPlans()) {
+            double spawnX = observerX + plan.offsetX;
+            double spawnZ = observerZ + plan.offsetZ;
+            if (plan.mature) runtime.spawnMatureStorm(plan.mode, spawnX, spawnZ);
+            else runtime.spawnStorm(plan.mode, spawnX, spawnZ);
+        }
+
+        long durationSeconds = options.durationSeconds();
+        WeatherAppOptions.Timeline timelineMode = options.timeline();
+        long slotSeconds = options.slotSeconds();
+        int slotCount = 0;
+        if (timelineMode != WeatherAppOptions.Timeline.NONE) {
+            if (slotSeconds <= 0L) throw new IllegalArgumentException("timeline slot seconds must be positive");
+            long computed = (durationSeconds + slotSeconds - 1L) / slotSeconds;
+            if (computed > Integer.MAX_VALUE) throw new IllegalArgumentException("timeline has too many slots");
+            slotCount = (int) computed;
+        }
+        List<TimelineAccumulator> slots = new ArrayList<TimelineAccumulator>();
+        if (timelineMode != WeatherAppOptions.Timeline.NONE) {
+            for (int i = 0; i < slotCount; i++) {
+                double start = (double) i * (double) slotSeconds;
+                double end = Math.min((double) durationSeconds, (double) (i + 1) * (double) slotSeconds);
+                slots.add(new TimelineAccumulator(i, start, end));
+            }
+        }
+
+        WeatherObserver observer = new WeatherObserver(observerX, observerZ);
+        List<WeatherObserver> presentObservers = Collections.singletonList(observer);
+        List<WeatherObserver> absentObservers = Collections.<WeatherObserver>emptyList();
+
+        for (long second = 0L; second < durationSeconds; second++) {
+            boolean paused = options.hasPause() && second >= options.pauseAtSeconds()
+                .longValue()
+                && second < options.resumeAtSeconds()
+                    .longValue();
+            runtime.advance(RUNTIME_STEP_SECONDS, paused ? absentObservers : presentObservers);
+            if (timelineMode != WeatherAppOptions.Timeline.NONE && !paused) {
+                int slotIndex = (int) (second / slotSeconds);
+                if (slotIndex >= 0 && slotIndex < slots.size()) {
+                    collectSample(runtime, slots.get(slotIndex), observerX, observerZ);
+                }
+            }
+        }
+
+        double finalTime = runtime.timeSeconds();
+        ClimateSample sample = runtime.sample(observerX, observerZ);
+        ConvectiveDiagnostics diagnostics = runtime.diagnosticsAt(observerX, observerZ);
+        AtmosphericProfile profile = runtime.environment()
+            .profileAt(observerX, observerZ, finalTime);
+        VerticalWindProfile windProfile = runtime.environment()
+            .windProfileAt(observerX, observerZ, finalTime);
+        JetStreamSample jetSample = runtime.synopticJet()
+            .sample(observerX, observerZ, finalTime);
+
+        List<Storm> storms = new ArrayList<Storm>(
+            runtime.simulation()
+                .field()
+                .storms());
+        long dominantId = -1L;
+        String dominantName = "none";
+        Storm dominant = findDominantStorm(storms, observerX, observerZ);
+        if (dominant != null) {
+            dominantId = dominant.id();
+            dominantName = dominant.mode()
+                .name();
+        }
+
+        List<WeatherAppReport.StormRow> stormRows = new ArrayList<WeatherAppReport.StormRow>();
+        Map<Long, Storm> stormsById = new HashMap<Long, Storm>();
+        for (Storm storm : storms) {
+            stormsById.put(Long.valueOf(storm.id()), storm);
+            stormRows.add(stormRow(storm));
+        }
+
+        List<WeatherAppReport.TornadoRow> tornadoRows = new ArrayList<WeatherAppReport.TornadoRow>();
+        for (Tornado tornado : runtime.simulation()
+            .tornados()) {
+            Storm parent = stormsById.get(Long.valueOf(tornado.parentStormId()));
+            TornadoTrack track = TornadoTrackFactory.fromTornado(tornado, parent);
+            if (track == null) continue;
+            tornadoRows.add(
+                new WeatherAppReport.TornadoRow(
+                    track.id,
+                    track.parentStormId,
+                    track.x,
+                    track.z,
+                    track.stage == null ? "NASCENT" : track.stage.name(),
+                    track.strength01,
+                    track.windMps,
+                    track.peakWindMps,
+                    track.efProxy == null ? "EFU" : track.efProxy.label(),
+                    track.simulated,
+                    track.ageSeconds));
+        }
+
+        List<WeatherAppReport.PressureRow> pressureRows = new ArrayList<WeatherAppReport.PressureRow>();
+        for (com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem system : runtime.pressureSystems()
+            .systems()) {
+            pressureRows.add(
+                new WeatherAppReport.PressureRow(
+                    system.id(),
+                    system.kind() == null ? "LOW"
+                        : system.kind()
+                            .name(),
+                    system.x(),
+                    system.z(),
+                    system.radiusMeters(),
+                    system.peakDeltaHpa()));
+        }
+
+        List<WeatherAppReport.FrontRow> frontRows = new ArrayList<WeatherAppReport.FrontRow>();
+        for (com.mrfuzzihead.fuzziweatherplus.climate.Front front : runtime.explicitFronts()
+            .fronts()) {
+            frontRows.add(
+                new WeatherAppReport.FrontRow(
+                    front.x(),
+                    front.z(),
+                    front.strength(),
+                    front.kind() == null ? "COLD"
+                        : front.kind()
+                            .name(),
+                    front.sample(observerX, observerZ).lift01));
+        }
+
+        List<WeatherAppReport.EventRow> eventRows = new ArrayList<WeatherAppReport.EventRow>();
+        for (SimulationEvent event : runtime.simulation()
+            .events()) {
+            eventRows.add(
+                new WeatherAppReport.EventRow(
+                    event.type == null ? "SPAWNED" : event.type.name(),
+                    event.timeSeconds,
+                    event.stormId,
+                    event.otherStormId,
+                    event.x,
+                    event.z,
+                    event.detail == null ? "" : event.detail));
+        }
+
+        List<WeatherAppReport.WindLevel> windLevels = new ArrayList<WeatherAppReport.WindLevel>();
+        for (AtmosphericLevel level : profile.levels()) {
+            windLevels.add(
+                new WeatherAppReport.WindLevel(
+                    level.heightMeters,
+                    level.temperatureCelsius,
+                    level.dewPointCelsius,
+                    level.pressureHpa,
+                    level.windXMps,
+                    level.windZMps));
+        }
+
+        List<WeatherAppReport.TimelineSlot> timelineRows = new ArrayList<WeatherAppReport.TimelineSlot>();
+        for (TimelineAccumulator acc : slots) timelineRows.add(acc.toSlot());
+
+        List<WeatherAppReport.OutlookRow> outlookRows = new ArrayList<WeatherAppReport.OutlookRow>();
+        for (Storm storm : storms) {
+            StormTrack track = StormTrackFactory.fromStorm(storm);
+            WeatherForecast forecast = ForecastEngine
+                .forecast(track, observerX, observerZ, finalTime, options.horizonSeconds());
+            double eta = forecast.etaSeconds >= 0.0D ? forecast.etaSeconds : Double.NaN;
+            outlookRows.add(
+                new WeatherAppReport.OutlookRow(
+                    storm.id(),
+                    forecast.basis == null ? "UNKNOWN" : forecast.basis.name(),
+                    forecast.hazard == null ? "NONE" : forecast.hazard.name(),
+                    forecast.bearingDegrees,
+                    forecast.rangeBlocks,
+                    eta,
+                    forecast.summary == null ? "" : forecast.summary,
+                    track.simulated));
+        }
+
+        WindVector surfaceFallback = new WindVector(sample.windXMps, sample.windZMps);
+        StormKinematics kinematics = StormKinematics.compute(
+            windProfile,
+            surfaceFallback,
+            effective.simulationConfig()
+                .bunkersDeviationMps());
+        boolean kinematicsAvailable = kinematics != null && kinematics.available();
+        WeatherAppReport.ShearSummary shear;
+        if (kinematicsAvailable) {
+            WindVector right = kinematics.bunkersRightMover();
+            WindVector left = kinematics.bunkersLeftMover();
+            MoverHand hand = kinematics.preferredHand();
+            shear = new WeatherAppReport.ShearSummary(
+                true,
+                kinematics.bulkShear0to6Mps(),
+                kinematics.directionalShearDegrees(),
+                kinematics.srhRight01(),
+                kinematics.srhLeft01(),
+                right == null ? Double.NaN : right.x,
+                right == null ? Double.NaN : right.z,
+                left == null ? Double.NaN : left.x,
+                left == null ? Double.NaN : left.z,
+                hand == null ? "NONE" : hand.name());
+        } else {
+            shear = new WeatherAppReport.ShearSummary(
+                false,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                null);
+        }
+
+        double windSpeed = Math.hypot(sample.windXMps, sample.windZMps);
+        WeatherAppReport.CurrentConditions current = new WeatherAppReport.CurrentConditions(
+            finalTime,
+            sample.temperatureCelsius,
+            sample.temperatureFahrenheit(),
+            sample.dewPointCelsius,
+            sample.relativeHumidity,
+            sample.pressureHpa,
+            sample.windXMps,
+            sample.windZMps,
+            windSpeed,
+            sample.lift01,
+            diagnostics.capeJPerKg,
+            diagnostics.cinJPerKg,
+            diagnostics.bulkShearMps,
+            diagnostics.bulkRichardsonNumber,
+            dominantId,
+            dominantName);
+
+        WeatherAppReport.JetSummary jet = new WeatherAppReport.JetSummary(
+            jetSample.flowDirectionDegrees,
+            jetSample.horizontalCoordinateMeters,
+            jetSample.crossStreamCoordinateMeters,
+            jetSample.axisCrossStreamMeters,
+            jetSample.meanderOffsetMeters,
+            jetSample.crossStreamOffsetMeters,
+            jetSample.envelope01,
+            jetSample.wavePhaseRadians,
+            jetSample.waveValue,
+            jetSample.waveFactor01,
+            jetSample.lowPressureFactor01,
+            jetSample.seasonalFactor,
+            jetSample.intensityScale,
+            jetSample.effectivePeakSpeedMps,
+            jetSample.streak01,
+            jetSample.windXMps,
+            jetSample.windZMps,
+            jetSample.windSpeedMps);
+
+        WeatherAppReport.Scenario scenario = new WeatherAppReport.Scenario(
+            preset.flagName(),
+            seed,
+            observerX,
+            observerZ,
+            durationSeconds,
+            options.stepSeconds(),
+            options.horizonSeconds(),
+            timelineMode.flagName(),
+            slotSeconds,
+            options.pauseAtSeconds(),
+            options.resumeAtSeconds());
+
+        List<String> notes = new ArrayList<String>();
+        notes.add("Preset " + preset.flagName() + ": " + preset.description());
+        notes.add(
+            "Runtime uses the existing AtmosphericRuntime/WeatherSimulation physics with fixed 1.000 s advances; "
+                + "stepSeconds is the report/timeline checkpoint cadence.");
+        notes.add(
+            "Outlooks are final-state straight-line storm forecasts from ForecastEngine only; they never forecast "
+                + "future tornado genesis, tornado paths or tornado ETA.");
+        notes.add("No ETA is reported for paused, offscreen or otherwise unavailable storm data.");
+        notes.add("Tornado rows, when present, are final-state observed tracks only and are not forecasts.");
+        notes
+            .add(
+                "Storm spawning: preset mature storm plan only; effective storm.autoSpawn="
+                    + effective.simulationConfig()
+                        .autoSpawn()
+                    + ".");
+        if (!effective.seedSynoptic()) {
+            notes.add("Preset synoptic fields were not seeded (weather.seedSynoptic=false).");
+        } else {
+            notes.add("Seeded preset synoptic air masses, pressure systems and fronts relative to the observer.");
+        }
+        if (options.hasPause()) {
+            notes.add(
+                "Observer absent during pause [" + options.pauseAtSeconds()
+                    + ", "
+                    + options.resumeAtSeconds()
+                    + ") s; paused timeline samples are recorded as unavailable.");
+        }
+
+        WeatherReport sharedReport = buildSharedWeatherReport(seed, finalTime, storms, runtime, eventRows, notes);
+
+        return new WeatherAppReport(
+            scenario,
+            effective.rows(),
+            current,
+            jet,
+            windLevels,
+            shear,
+            pressureRows,
+            frontRows,
+            stormRows,
+            tornadoRows,
+            eventRows,
+            timelineRows,
+            outlookRows,
+            notes,
+            sharedReport);
+    }
+
+    /**
+     * Projects the same final runtime state into the shared M4/M6 {@link WeatherReport} value object so the app can
+     * render the existing deterministic report format without duplicating any simulation or forecast logic.
+     */
+    private static WeatherReport buildSharedWeatherReport(long seed, double finalTime, List<Storm> storms,
+        AtmosphericRuntime runtime, List<WeatherAppReport.EventRow> eventRows, List<String> notes) {
+        List<WeatherReport.StormRow> sharedStorms = new ArrayList<WeatherReport.StormRow>();
+        int active = 0;
+        double maxIntensity = 0.0D;
+        for (Storm storm : storms) {
+            if (storm.active()) active++;
+            maxIntensity = Math.max(maxIntensity, storm.intensity());
+            sharedStorms.add(sharedStormRow(storm));
+        }
+        List<WeatherReport.TornadoRow> sharedTornados = new ArrayList<WeatherReport.TornadoRow>();
+        Map<Long, Storm> byId = new HashMap<Long, Storm>();
+        for (Storm storm : storms) byId.put(Long.valueOf(storm.id()), storm);
+        for (Tornado tornado : runtime.simulation()
+            .tornados()) {
+            Storm parent = byId.get(Long.valueOf(tornado.parentStormId()));
+            TornadoTrack track = TornadoTrackFactory.fromTornado(tornado, parent);
+            if (track == null) continue;
+            sharedTornados.add(
+                new WeatherReport.TornadoRow(
+                    track.id,
+                    track.parentStormId,
+                    track.x,
+                    track.z,
+                    track.stage == null ? "NASCENT" : track.stage.name(),
+                    track.strength01,
+                    track.radiusMeters,
+                    track.heightMeters,
+                    track.condensation01,
+                    track.windMps,
+                    track.peakWindMps,
+                    track.efProxy == null ? "EFU" : track.efProxy.label(),
+                    track.ageSeconds,
+                    track.simulated));
+        }
+        List<WeatherReport.EventRow> sharedEvents = new ArrayList<WeatherReport.EventRow>();
+        for (WeatherAppReport.EventRow row : eventRows) {
+            sharedEvents.add(
+                new WeatherReport.EventRow(
+                    row.type,
+                    row.timeSeconds,
+                    row.stormId,
+                    row.otherStormId,
+                    row.x,
+                    row.z,
+                    row.detail));
+        }
+        List<WeatherReport.EnvironmentRow> environments = new ArrayList<WeatherReport.EnvironmentRow>();
+        environments.add(
+            new WeatherReport.EnvironmentRow(
+                "weather-app-final",
+                finalTime,
+                storms.size(),
+                active,
+                maxIntensity,
+                runtime.simulation()
+                    .lightningCount(),
+                sharedEvents.size()));
+        List<String> sharedNotes = new ArrayList<String>(notes);
+        sharedNotes.add("Shared WeatherReport view generated from the same headless WeatherApp runtime state.");
+        return new WeatherReport(
+            seed,
+            finalTime,
+            sharedStorms,
+            sharedEvents,
+            environments,
+            sharedNotes,
+            sharedTornados);
+    }
+
+    private static WeatherReport.StormRow sharedStormRow(Storm storm) {
+        String mode = storm.mode()
+            .name();
+        double velocity = Math.hypot(storm.vxBlocksPerSecond(), storm.vzBlocksPerSecond());
+        if (storm.mode() != com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode.SUPERCELL) {
+            return new WeatherReport.StormRow(
+                storm.id(),
+                mode,
+                storm.stage()
+                    .name(),
+                storm.x(),
+                storm.z(),
+                velocity,
+                storm.radiusMeters(),
+                storm.intensity(),
+                storm.remainingSeconds(),
+                storm.precipitationType()
+                    .name(),
+                storm.hailIntensity(),
+                storm.active());
+        }
+        MoverHand hand = storm.moverHand() == null ? MoverHand.NONE : storm.moverHand();
+        StormRotation rotation = storm.rotation();
+        StormKinematics kinematics = storm.kinematics();
+        double srh0to1 = kinematics == null ? 0.0D : kinematics.srh01ForHand(hand);
+        return new WeatherReport.StormRow(
+            storm.id(),
+            mode,
+            storm.stage()
+                .name(),
+            storm.x(),
+            storm.z(),
+            velocity,
+            storm.radiusMeters(),
+            storm.intensity(),
+            storm.remainingSeconds(),
+            storm.precipitationType()
+                .name(),
+            storm.hailIntensity(),
+            storm.active(),
+            hand.name(),
+            rotation == null ? 0.0D : rotation.updraftRotation01(),
+            rotation == null ? 0.0D : rotation.mesocycloneRadiusMeters(),
+            srh0to1,
+            rotation == null ? 0.0D : rotation.occlusion01(),
+            rotation == null ? 0.0D : rotation.hookEcho01(),
+            rotation == null ? 0.0D : rotation.rfdNotch01(),
+            rotation == null ? 0.0D : rotation.wallCloud01(),
+            rotation == null ? 0.0D : rotation.overshootingTop01(),
+            storm.simulated());
+    }
+
+    private static void collectSample(AtmosphericRuntime runtime, TimelineAccumulator acc, double x, double z) {
+        ClimateSample sample = runtime.sample(x, z);
+        double windSpeed = Math.hypot(sample.windXMps, sample.windZMps);
+        if (!Double.isFinite(windSpeed)) windSpeed = 0.0D;
+        double jetSpeed = runtime.synopticJet()
+            .sample(x, z, runtime.timeSeconds()).windSpeedMps;
+        if (!Double.isFinite(jetSpeed)) jetSpeed = 0.0D;
+
+        int activeCount = 0;
+        double maxIntensity = 0.0D;
+        TreeSet<Long> stormIds = new TreeSet<Long>();
+        for (Storm storm : runtime.simulation()
+            .field()
+            .storms()) {
+            if (!storm.active()) continue;
+            activeCount++;
+            double intensity = Double.isFinite(storm.intensity()) ? storm.intensity() : 0.0D;
+            if (intensity > maxIntensity) maxIntensity = intensity;
+            stormIds.add(Long.valueOf(storm.id()));
+        }
+        TreeSet<Long> tornadoIds = new TreeSet<Long>();
+        for (Tornado tornado : runtime.simulation()
+            .tornados()) {
+            tornadoIds.add(Long.valueOf(tornado.id()));
+        }
+        acc.add(sample.temperatureCelsius, windSpeed, jetSpeed, activeCount, maxIntensity, stormIds, tornadoIds);
+    }
+
+    private static Storm findDominantStorm(List<Storm> storms, double x, double z) {
+        Storm withinRadius = null;
+        double withinDistance = Double.POSITIVE_INFINITY;
+        for (Storm storm : storms) {
+            if (!storm.active() || !storm.simulated()) continue;
+            double distance = distance(storm, x, z);
+            if (distance <= storm.radiusMeters() && distance < withinDistance) {
+                withinRadius = storm;
+                withinDistance = distance;
+            }
+        }
+        if (withinRadius != null) return withinRadius;
+        Storm nearestActive = null;
+        double nearestDistance = Double.POSITIVE_INFINITY;
+        for (Storm storm : storms) {
+            if (!storm.active()) continue;
+            double distance = distance(storm, x, z);
+            if (distance < nearestDistance) {
+                nearestActive = storm;
+                nearestDistance = distance;
+            }
+        }
+        return nearestActive;
+    }
+
+    private static double distance(Storm storm, double x, double z) {
+        double dx = storm.x() - x;
+        double dz = storm.z() - z;
+        double value = Math.hypot(dx, dz);
+        return Double.isFinite(value) ? value : Double.POSITIVE_INFINITY;
+    }
+
+    private static WeatherAppReport.StormRow stormRow(Storm storm) {
+        MoverHand hand = storm.moverHand() == null ? MoverHand.NONE : storm.moverHand();
+        StormRotation rotation = storm.rotation();
+        StormKinematics kinematics = storm.kinematics();
+        double srh0to1 = kinematics == null ? 0.0D : kinematics.srh01ForHand(hand);
+        if (!Double.isFinite(srh0to1)) srh0to1 = 0.0D;
+        double rotation01 = rotation == null ? 0.0D : rotation.updraftRotation01();
+        if (!Double.isFinite(rotation01)) rotation01 = 0.0D;
+        double velocity = Math.hypot(storm.vxBlocksPerSecond(), storm.vzBlocksPerSecond());
+        if (!Double.isFinite(velocity)) velocity = 0.0D;
+        return new WeatherAppReport.StormRow(
+            storm.id(),
+            storm.mode() == null ? "UNKNOWN"
+                : storm.mode()
+                    .name(),
+            storm.stage() == null ? "FORMING"
+                : storm.stage()
+                    .name(),
+            storm.x(),
+            storm.z(),
+            velocity,
+            storm.radiusMeters(),
+            storm.intensity(),
+            storm.active(),
+            storm.simulated(),
+            hand.name(),
+            rotation01,
+            srh0to1);
+    }
+
+    private static final class TimelineAccumulator {
+
+        private final int slotIndex;
+        private final double startSeconds;
+        private final double endSeconds;
+        private int sampleCount;
+        private double minTemperature = Double.POSITIVE_INFINITY;
+        private double maxTemperature = Double.NEGATIVE_INFINITY;
+        private double maxWindSpeed = Double.NEGATIVE_INFINITY;
+        private double maxJetSpeed = Double.NEGATIVE_INFINITY;
+        private int maxActiveStorms = -1;
+        private double maxStormIntensity = Double.NEGATIVE_INFINITY;
+        private final TreeSet<Long> stormIds = new TreeSet<Long>();
+        private final TreeSet<Long> tornadoIds = new TreeSet<Long>();
+
+        private TimelineAccumulator(int slotIndex, double startSeconds, double endSeconds) {
+            this.slotIndex = slotIndex;
+            this.startSeconds = startSeconds;
+            this.endSeconds = endSeconds;
+        }
+
+        private void add(double temperature, double windSpeed, double jetSpeed, int activeStorms, double maxIntensity,
+            TreeSet<Long> observedStormIds, TreeSet<Long> observedTornadoIds) {
+            sampleCount++;
+            if (Double.isFinite(temperature)) {
+                if (temperature < minTemperature) minTemperature = temperature;
+                if (temperature > maxTemperature) maxTemperature = temperature;
+            }
+            if (Double.isFinite(windSpeed) && windSpeed > maxWindSpeed) maxWindSpeed = windSpeed;
+            if (Double.isFinite(jetSpeed) && jetSpeed > maxJetSpeed) maxJetSpeed = jetSpeed;
+            if (activeStorms > maxActiveStorms) maxActiveStorms = activeStorms;
+            if (Double.isFinite(maxIntensity) && maxIntensity > maxStormIntensity) {
+                maxStormIntensity = maxIntensity;
+            }
+            stormIds.addAll(observedStormIds);
+            tornadoIds.addAll(observedTornadoIds);
+        }
+
+        private WeatherAppReport.TimelineSlot toSlot() {
+            if (sampleCount <= 0) {
+                return new WeatherAppReport.TimelineSlot(
+                    slotIndex,
+                    startSeconds,
+                    endSeconds,
+                    false,
+                    0,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    -1,
+                    Double.NaN,
+                    Collections.<Long>emptyList(),
+                    Collections.<Long>emptyList());
+            }
+            double minTemp = Double.isInfinite(minTemperature) ? Double.NaN : minTemperature;
+            double maxTemp = Double.isInfinite(maxTemperature) ? Double.NaN : maxTemperature;
+            double maxWind = Double.isInfinite(maxWindSpeed) ? Double.NaN : maxWindSpeed;
+            double maxJet = Double.isInfinite(maxJetSpeed) ? Double.NaN : maxJetSpeed;
+            double maxIntensity = Double.isInfinite(maxStormIntensity) ? 0.0D : maxStormIntensity;
+            return new WeatherAppReport.TimelineSlot(
+                slotIndex,
+                startSeconds,
+                endSeconds,
+                true,
+                sampleCount,
+                minTemp,
+                maxTemp,
+                maxWind,
+                maxJet,
+                maxActiveStorms < 0 ? 0 : maxActiveStorms,
+                maxIntensity,
+                new ArrayList<Long>(stormIds),
+                new ArrayList<Long>(tornadoIds));
+        }
+    }
+
+    /**
+     * Convenience entry point matching
+     * {@link WeatherAppRunner#run(String[], java.io.PrintStream, java.io.PrintStream)}.
+     */
+    public static int run(String[] args, java.io.PrintStream out, java.io.PrintStream err) {
+        return WeatherAppRunner.run(args, out, err);
+    }
+
+    public static void main(String[] args) {
+        int code = WeatherAppRunner.run(args, System.out, System.err);
+        if (code != 0) System.exit(code);
+    }
+}

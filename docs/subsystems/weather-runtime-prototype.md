@@ -5,8 +5,8 @@ Status: M3/M3.5/M5 player-visible slice with M6.1 supercell core and M6.2a bound
 atmosphere/lightning/supercell/tornado payload. The client presents fronts, gust fronts, wind-slanted
 precipitation, fog, hail, lightning, placeholder box-cloud storm bodies, placeholder supercell boxes, placeholder
 tornado funnel boxes and distant precipitation shafts. These cloud/shaft/supercell/tornado cues are readability
-placeholders, not final art. M6.2b jet-stream/synoptic backend expansion is deferred; M6.3 tornado warnings,
-sirens, hazards, damage/gameplay are deferred.
+placeholders, not final art. M6.2b adds the bounded jet-stream/synoptic backend and a Minecraft-free headless
+weather app/console; M6.3 tornado warnings, sirens, hazards, damage/gameplay are deferred.
 
 Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side contracts that production weather needs:
 
@@ -220,9 +220,8 @@ moisture gates, caps, lifetime/radius/speed bounds) and wires tornado state thro
 placeholder funnel boxes. Because tornadogenesis is a bounded deterministic surrogate and the EF class is a
 wind-speed proxy (not a damage survey), commands/reports expose diagnostics only: no block/entity damage, no
 future tornadogenesis/path/ETA/EF prediction and no gameplay hazard. Paused/offscreen tornados and paused parents
-report `simulated=false`. M6.2b jet-stream/synoptic backend expansion is deferred; M6.3 warning/siren/hazard/damage/
-gameplay is deferred; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD/final art are
-out of scope. Manual validation is **not done**.
+report `simulated=false`. M6.3 warning/siren/hazard/damage/gameplay is deferred; barometer/siren redesign, crop/soil,
+hunger/damage/fire/block grief, full 3D CFD/final art are out of scope. Manual validation is **not done**.
 
 `/fw weather status` appends `tornadoes: active=... maxStrength=... peakEF=... peakWind=... events=...`;
 `/fw track [id]` and `/fw weather track [id]` append linked `tornado[id]=state=... strength=... ef=...` diagnostics
@@ -230,6 +229,20 @@ out of scope. Manual validation is **not done**.
 supercell plus forced linked tornado for debugging; `/fw events` shows `TORNADO_GENESIS`/`TORNADO_STAGE`/
 `TORNADO_DISSIPATED`; `/fw dump [text|csv|json]` includes deterministic tornado rows/sections/array; `/fw forecast`
 stays honest and unchanged. See `docs/M6.2a_TORNADO_CORE_CHECKLIST.md`.
+
+## M6.2b jet stream and headless weather app
+
+M6.2b adds `weather.jet` live config (axis offset/direction/peak/width/wavelength/wave/phase/meander, pressure and
+seasonal/intensity coupling, vertical core and front-lift coupling, max speed/cross-flow). `AtmosphericRuntime`
+composes the jet into layered wind, time-aware synoptic advection, optional coupled sounding and jet-streak front
+lift; existing storm kinematics/SRH/Bunkers/supercell/tornado pipelines consume it unchanged. Defaults are
+legacy-equivalent so existing runtime/game-test behavior is preserved until a knob changes.
+
+The Minecraft-free `weather.app` package runs the same `AtmosphericRuntime`, `WeatherSimulation`, `ForecastEngine`
+and `WeatherReport` code with deterministic presets, observer position, seed, duration/horizon, timelines, pause
+windows and validated key=value overrides. `./gradlew weatherApp` is the smoke task; see
+`docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` and `docs/CONFIGURATION.md` §5.2/§9. Manual in-game validation
+remains **not done**.
 
 ## Next
 
@@ -240,5 +253,6 @@ shelter, HUD/audio, optional snow, API/commands); see
 [`docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md`](../M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md). M6.1 adds the
 bounded supercell core; see [`docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`](../M6.1_SUPERCELL_CORE_CHECKLIST.md). M6.2a
 adds the bounded deterministic tornado core; see
-[`docs/M6.2a_TORNADO_CORE_CHECKLIST.md`](../M6.2a_TORNADO_CORE_CHECKLIST.md). M6.2b jet-stream/synoptic backend
-expansion is deferred; M6.3 warnings/sirens/hazards/damage/gameplay and final art remain deferred.
+[`docs/M6.2a_TORNADO_CORE_CHECKLIST.md`](../M6.2a_TORNADO_CORE_CHECKLIST.md). M6.2b adds the bounded `weather.jet` synoptic backend and the Minecraft-free
+headless `weatherApp` console; see [`docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md`](../M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md).
+M6.3 warnings/sirens/hazards/damage/gameplay and final art remain deferred.
