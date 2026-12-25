@@ -11,16 +11,18 @@ public final class StormEvolution {
     public static final double MCS_DWELL_SECONDS = 300.0D;
     public static final double SUPERCELL_DWELL_SECONDS = 180.0D;
 
-    private StormMode mode;
-    private double dwellSeconds;
-    private double organization01;
-    private double bowApex01;
-    private double rearInflowNotch01;
-    private double windSwathLengthMeters;
-    private double windSwathPeakMps;
-    private double densityCurrentSpeedMps;
-    private int transitionCount;
-    private String lastReason = "";
+    // Volatile so lock-free readers (WeatherField mode()/bowApex, reports, geometry) do not see stale
+    // or torn state while a synchronized Storm tick mutates these fields. Final constants stay final.
+    private volatile StormMode mode;
+    private volatile double dwellSeconds;
+    private volatile double organization01;
+    private volatile double bowApex01;
+    private volatile double rearInflowNotch01;
+    private volatile double windSwathLengthMeters;
+    private volatile double windSwathPeakMps;
+    private volatile double densityCurrentSpeedMps;
+    private volatile int transitionCount;
+    private volatile String lastReason = "";
 
     public StormEvolution(StormMode initialMode) {
         this.mode = initialMode == null ? StormMode.SINGLE_CELL : initialMode;

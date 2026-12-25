@@ -7,18 +7,22 @@ import java.util.List;
 /** Additive collection of moving pressure systems. */
 public final class PressureField implements PressureSource {
 
-    private final List<PressureSystem> systems = new ArrayList<PressureSystem>();
+    // Immutable snapshot published on every structural mutation; see FrontField for the rationale.
+    private volatile List<PressureSystem> systems = Collections.emptyList();
 
-    public void add(PressureSystem system) {
-        if (system != null) systems.add(system);
+    public synchronized void add(PressureSystem system) {
+        if (system == null) return;
+        ArrayList<PressureSystem> copy = new ArrayList<PressureSystem>(systems);
+        copy.add(system);
+        systems = Collections.unmodifiableList(copy);
     }
 
-    public void clear() {
-        systems.clear();
+    public synchronized void clear() {
+        systems = Collections.emptyList();
     }
 
     public List<PressureSystem> systems() {
-        return Collections.unmodifiableList(systems);
+        return systems;
     }
 
     public void advance(double seconds) {

@@ -691,7 +691,10 @@ public final class WeatherSimulation {
         return boundaryCollisionCooldownSeconds;
     }
 
-    public String status() {
+    // Synchronized so the field/events/time reads below observe one coherent state. coldPools() still
+    // returns the live ColdPoolField instance (StormColdPoolIntegrationTest), which is safe because
+    // ColdPoolField.pools() now publishes immutable copy-on-write snapshots.
+    public synchronized String status() {
         double maxIntensity = 0.0D;
         for (Storm storm : field.storms()) {
             if (!storm.active()) continue;

@@ -7,18 +7,22 @@ import java.util.List;
 /** Small pure collection of moving air masses. The strongest influence wins at a point. */
 public final class AirMassField implements AirMassSource {
 
-    private final List<AirMass> masses = new ArrayList<AirMass>();
+    // Immutable snapshot published on every structural mutation; see FrontField for the rationale.
+    private volatile List<AirMass> masses = Collections.emptyList();
 
-    public void add(AirMass mass) {
-        if (mass != null) masses.add(mass);
+    public synchronized void add(AirMass mass) {
+        if (mass == null) return;
+        ArrayList<AirMass> copy = new ArrayList<AirMass>(masses);
+        copy.add(mass);
+        masses = Collections.unmodifiableList(copy);
     }
 
-    public void clear() {
-        masses.clear();
+    public synchronized void clear() {
+        masses = Collections.emptyList();
     }
 
     public List<AirMass> masses() {
-        return Collections.unmodifiableList(masses);
+        return masses;
     }
 
     public void advance(double seconds) {

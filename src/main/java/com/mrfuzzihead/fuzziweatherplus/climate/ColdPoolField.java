@@ -7,18 +7,22 @@ import java.util.List;
 /** Strongest cold-pool influence wins at a point. */
 public final class ColdPoolField implements AirMassSource {
 
-    private final List<ColdPool> pools = new ArrayList<ColdPool>();
+    // Immutable snapshot published on every structural mutation; see FrontField for the rationale.
+    private volatile List<ColdPool> pools = Collections.emptyList();
 
-    public void add(ColdPool pool) {
-        if (pool != null) pools.add(pool);
+    public synchronized void add(ColdPool pool) {
+        if (pool == null) return;
+        ArrayList<ColdPool> copy = new ArrayList<ColdPool>(pools);
+        copy.add(pool);
+        pools = Collections.unmodifiableList(copy);
     }
 
-    public void clear() {
-        pools.clear();
+    public synchronized void clear() {
+        pools = Collections.emptyList();
     }
 
     public List<ColdPool> pools() {
-        return Collections.unmodifiableList(pools);
+        return pools;
     }
 
     public ColdPool get(long stormId) {
@@ -28,11 +32,17 @@ public final class ColdPoolField implements AirMassSource {
         return null;
     }
 
-    public void remove(long stormId) {
-        for (int i = pools.size() - 1; i >= 0; i--) {
-            if (pools.get(i)
-                .stormId() == stormId) pools.remove(i);
+    public synchronized void remove(long stormId) {
+        ArrayList<ColdPool> copy = new ArrayList<ColdPool>();
+        boolean removed = false;
+        for (ColdPool pool : pools) {
+            if (pool.stormId() == stormId) {
+                removed = true;
+            } else {
+                copy.add(pool);
+            }
         }
+        if (removed) pools = Collections.unmodifiableList(copy);
     }
 
     public void advance(double seconds) {
@@ -60,7 +70,8 @@ public final class ColdPoolField implements AirMassSource {
         double windLength = Math.sqrt(windXMps * windXMps + windZMps * windZMps);
         if (windLength <= 1.0E-9D) return influenceAt(x, z, ignoredStormId);
         double best = 0.0D;
-        for (ColdPool pool : pools) {
+        for (ColdPool pool : pools) { // snapshot reference: the published list is never mutated in place
+
             if (pool.stormId() == ignoredStormId) continue;
             double dx = pool.x() - x;
             double dz = pool.z() - z;
@@ -79,7 +90,8 @@ public final class ColdPoolField implements AirMassSource {
     private ColdPool strongestAt(double x, double z, long ignoredStormId) {
         ColdPool strongest = null;
         double influence = 0.0D;
-        for (ColdPool pool : pools) {
+        for (ColdPool pool : pools) { // snapshot reference: the published list is never mutated in place
+
             if (pool.stormId() == ignoredStormId) continue;
             double candidate = pool.influenceAt(x, z);
             if (candidate > influence || (candidate == influence && strongest != null

@@ -12,6 +12,16 @@ import java.util.concurrent.CountDownLatch;
 
 import org.junit.Test;
 
+import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
+import com.mrfuzzihead.fuzziweatherplus.climate.AirMassType;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.ConstantClimateSource;
+import com.mrfuzzihead.fuzziweatherplus.climate.Front;
+import com.mrfuzzihead.fuzziweatherplus.climate.PressureKind;
+import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
+import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
+
 /**
  * Guards the M6.1 concurrency fix: the server thread samples {@link WeatherField#intensityAt} while a
  * worker thread spawns, ticks and clears storms. A snapshot returned by {@link WeatherField#storms()} must
@@ -20,6 +30,10 @@ import org.junit.Test;
 public class WeatherFieldConcurrencyTest {
 
     private static final StormEnvironment ENV = new ConstantStormEnvironment(8.0D, 0.0D, 0.8D);
+    private static final ClimateConfig CLIMATE = new ClimateConfig(-20.0D, 40.0D, 64.0D, 0.0D, 0.0D, 0.0D, 7.0D);
+    private static final SimulationConfig SIMULATION = SimulationConfig.builder()
+        .autoSpawn(false)
+        .build();
 
     private static WeatherSimulation simulation(int maxStorms) {
         return new WeatherSimulation(
@@ -227,6 +241,96 @@ public class WeatherFieldConcurrencyTest {
         assertTrue(
             "sample steering must be finite",
             Double.isFinite(sample.steeringXMps) && Double.isFinite(sample.steeringZMps));
+    }
+
+    @Test
+    public void concurrentAtmosphericIterationWhileAdvancingDoesNotThrow() throws Exception {
+        final AtmosphericRuntime runtime = AtmosphericRuntime
+            .builder(42L, new ConstantClimateSource(0.5D, 0.5D, 64.0D), CLIMATE, SIMULATION)
+            .mode(ClimateMode.SIMULATION)
+            .baseWind(new SinusoidalWindSource())
+            .upperWind(null)
+            .build();
+        runtime.addAirMass(new AirMass(1L, AirMassType.POLAR_CONTINENTAL, -100.0D, 0.0D, 100.0D, 0.0D, 0.0D));
+        runtime.addAirMass(new AirMass(2L, AirMassType.TROPICAL_MARITIME, 100.0D, 0.0D, 100.0D, 0.0D, 0.0D));
+        runtime.addPressureSystem(new PressureSystem(1L, PressureKind.LOW, 0.0D, 0.0D, 500.0D, -8.0D, 0.0D, 0.0D));
+        runtime.addFront(new Front(0.0D, 0.0D, 1.0D, 0.0D, 100.0D, 0.0D, -10.0D, 0.0D, 0.0D, 0.0D, 0.0D));
+        assertTrue(runtime.spawnStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D) != null);
+
+        final Queue<Throwable> failures = new ConcurrentLinkedQueue<Throwable>();
+        final CountDownLatch start = new CountDownLatch(1);
+
+        Runnable mutator = new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    start.await();
+                    for (int i = 0; i < 20; i++) {
+                        runtime.advance(1.0D);
+                        runtime.explicitFronts()
+                            .add(new Front(i * 10.0D, 0.0D, 1.0D, 0.0D, 100.0D, 0.0D, -10.0D, 0.0D, 0.0D, 0.0D, 0.0D));
+                        runtime.coldPools()
+                            .add(
+                                new com.mrfuzzihead.fuzziweatherplus.climate.ColdPool(
+                                    1000L + i,
+                                    0.0D,
+                                    0.0D,
+                                    100.0D,
+                                    -8.0D,
+                                    0.1D,
+                                    0.0D,
+                                    0.0D,
+                                    0.0D));
+                        if (i % 5 == 4) runtime.coldPools()
+                            .remove(1000L + i);
+                    }
+                } catch (Throwable t) {
+                    failures.add(t);
+                }
+            }
+        };
+
+        Runnable reader = new Runnable() {
+
+            @Override
+            public void run() {
+                try {
+                    start.await();
+                    for (int i = 0; i < 100; i++) {
+                        for (Front front : runtime.derivedFronts()
+                            .fronts()) assertTrue(front != null);
+                        for (Front front : runtime.explicitFronts()
+                            .fronts()) assertTrue(front != null);
+                        for (PressureSystem system : runtime.pressureSystems()
+                            .systems()) assertTrue(system != null);
+                        for (com.mrfuzzihead.fuzziweatherplus.climate.ColdPool pool : runtime.coldPools()
+                            .pools()) assertTrue(pool != null);
+                        for (AirMass mass : runtime.airMasses()
+                            .masses()) assertTrue(mass != null);
+                        runtime.timeSeconds();
+                        runtime.worldTimeTicks();
+                        runtime.sample(0.0D, 0.0D);
+                    }
+                } catch (Throwable t) {
+                    failures.add(t);
+                }
+            }
+        };
+
+        Thread mutatorThread = new Thread(mutator);
+        Thread readerThread = new Thread(reader);
+        mutatorThread.start();
+        readerThread.start();
+        start.countDown();
+        mutatorThread.join(10000L);
+        readerThread.join(10000L);
+        assertTrue("mutator did not finish", !mutatorThread.isAlive());
+        assertTrue("reader did not finish", !readerThread.isAlive());
+        List<String> messages = new ArrayList<String>();
+        for (Throwable failure : failures) messages.add(String.valueOf(failure));
+        assertTrue("concurrent atmospheric iteration failed: " + messages, failures.isEmpty());
+        assertTrue(Double.isFinite(runtime.timeSeconds()));
     }
 
     @Test
