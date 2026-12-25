@@ -575,6 +575,11 @@ public final class SimulationConfig {
             validateRange("tornadoGenesisForcingThreshold", tornadoGenesisForcingThreshold, 0.0D, 1.0D);
             validateRange("tornadoMaintainForcingThreshold", tornadoMaintainForcingThreshold, 0.0D, 1.0D);
             validateRange("tornadoDecayForcingThreshold", tornadoDecayForcingThreshold, 0.0D, 1.0D);
+            if (tornadoDecayForcingThreshold > tornadoMaintainForcingThreshold
+                || tornadoMaintainForcingThreshold > tornadoGenesisForcingThreshold) {
+                throw new IllegalArgumentException(
+                    "tornado forcing thresholds must be ordered: decay <= maintain <= genesis");
+            }
             validateRange("tornadoGenesisDwellSeconds", tornadoGenesisDwellSeconds, 0.0D, 600.0D);
             validateRange("tornadoGenesisCooldownSeconds", tornadoGenesisCooldownSeconds, 0.0D, 3600.0D);
             validateRange("tornadoMinSrh0to1", tornadoMinSrh0to1, 0.0D, 500.0D);

@@ -307,29 +307,112 @@ public class TornadoSimulationTest {
     }
 
     @Test
-    public void orphanedTornadoDecaysAfterParentDeactivates() {
+    public void orphanedTornadoPausesOffscreenAfterParentDeactivates() {
         WeatherSimulation simulation = new WeatherSimulation(42L, favorableBuilder(4, 1.0D).build(), golden());
         Storm parent = simulation.spawnMatureStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
         Tornado tornado = tickUntilTornado(simulation, 300);
         assertNotNull(tornado);
         simulation.tickSeconds(10.0D);
+        double ageBefore = tornado.ageSeconds();
+        double xBefore = tornado.x();
+        double zBefore = tornado.z();
 
         parent.deactivate(-1L);
-        for (int second = 0; second < 200 && !simulation.tornados()
-            .isEmpty(); second++) {
-            simulation.tickSeconds(1.0D);
-        }
+        simulation.tickSeconds(1.0D);
 
         assertTrue(
             simulation.field()
                 .isEmpty());
+        // A missing parent pauses the tornado offscreen instead of resetting its offscreen marker or growing.
+        assertEquals(
+            1,
+            simulation.tornados()
+                .size());
+        assertFalse(tornado.simulated());
+        assertTrue(tornado.offscreenSeconds() >= 1.0D);
+        assertEquals(ageBefore, tornado.ageSeconds(), EPS);
+        assertEquals(xBefore, tornado.x(), EPS);
+        assertEquals(zBefore, tornado.z(), EPS);
+        assertEquals(0, countEvents(simulation, SimulationEvent.Type.TORNADO_DISSIPATED));
+    }
+
+    @Test
+    public void forcedSpawnRespectsCapsCooldownAndCounters() {
+        // Active cap + cooldown + per-storm counter: one forced spawn blocks a second.
+        WeatherSimulation capped = new WeatherSimulation(42L, favorableBuilder(4, 1.0D).build(), golden());
+        Storm cappedParent = capped.spawnMatureStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+        Tornado first = capped.forceTornadoGenesis(cappedParent);
+        assertNotNull(first);
+        assertEquals(
+            1,
+            cappedParent.tornadogenesis()
+                .spawnedCount());
+        assertEquals(
+            capped.config()
+                .tornadoGenesisCooldownSeconds(),
+            cappedParent.tornadogenesis()
+                .cooldownSeconds(),
+            EPS);
+        assertFalse(
+            cappedParent.tornadogenesis()
+                .pendingRequest());
+        assertNull(capped.forceTornadoGenesis(cappedParent));
+        assertNull(capped.spawnTestTornado(cappedParent));
+
+        // Per-storm counter alone blocks a second spawn when the active cap and cooldown would allow it.
+        SimulationConfig counterConfig = favorableBuilder(4, 1.0D).tornadoMaxActivePerSupercell(2)
+            .tornadoMaxPerStorm(1)
+            .tornadoGenesisCooldownSeconds(0.0D)
+            .build();
+        WeatherSimulation counterSim = new WeatherSimulation(42L, counterConfig, golden());
+        Storm counterParent = counterSim.spawnMatureStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+        assertNotNull(counterSim.forceTornadoGenesis(counterParent));
+        assertNull(counterSim.forceTornadoGenesis(counterParent));
+        assertEquals(
+            1,
+            counterParent.tornadogenesis()
+                .spawnedCount());
+
+        // A genesis cooldown alone blocks the hook; a non-mature parent is also rejected.
+        WeatherSimulation cooldownSim = new WeatherSimulation(
+            42L,
+            favorableBuilder(4, 1.0D).build(),
+            new ConstantStormEnvironment(8.0D, 2.0D, 0.8D));
+        Storm cooldownParent = cooldownSim.spawnMatureStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+        cooldownParent.tornadogenesis()
+            .onTornadoEnded(60.0D);
+        assertNull(cooldownSim.forceTornadoGenesis(cooldownParent));
+        Storm youngParent = cooldownSim.spawnStorm(StormMode.SUPERCELL, 1000.0D, 0.0D);
+        assertNotNull(youngParent);
+        assertNull(cooldownSim.forceTornadoGenesis(youngParent));
+    }
+
+    @Test
+    public void latchedPendingRequestDoesNotSpawnWhenForcingFails() {
+        WeatherSimulation simulation = new WeatherSimulation(
+            42L,
+            favorableBuilder(4, 1.0D).build(),
+            new ConstantStormEnvironment(8.0D, 2.0D, 0.8D));
+        Storm parent = simulation.spawnMatureStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+        assertNotNull(parent);
+        // Latch a request with favorable forcing, then tick against an environment whose live forcing fails gates.
+        parent.tornadogenesis()
+            .update(20.0D, favorableGenesisInput(simulation.config()));
+        assertTrue(
+            parent.tornadogenesis()
+                .pendingRequest());
+        simulation.tickSeconds(1.0D);
         assertTrue(
             simulation.tornados()
                 .isEmpty());
-        assertEquals(1, countEvents(simulation, SimulationEvent.Type.TORNADO_DISSIPATED));
-        SimulationEvent dissipated = eventOfType(simulation, SimulationEvent.Type.TORNADO_DISSIPATED);
-        assertEquals(parent.id(), dissipated.stormId);
-        assertEquals(tornado.id(), dissipated.otherStormId);
+        assertEquals(0, countEvents(simulation, SimulationEvent.Type.TORNADO_GENESIS));
+        assertFalse(
+            parent.tornadogenesis()
+                .pendingRequest());
+        assertEquals(
+            0,
+            parent.tornadogenesis()
+                .spawnedCount());
     }
 
     @Test

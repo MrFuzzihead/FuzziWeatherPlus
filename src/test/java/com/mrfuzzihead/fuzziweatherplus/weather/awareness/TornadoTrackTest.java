@@ -66,6 +66,37 @@ public class TornadoTrackTest {
     }
 
     @Test
+    public void missingParentReportsNotSimulated() {
+        WeatherSimulation simulation = new WeatherSimulation(
+            42L,
+            SimulationConfig.builder()
+                .autoSpawn(false)
+                .maxStorms(4)
+                .maxStepSeconds(1.0D)
+                .build(),
+            new ConstantStormEnvironment(8.0D, 0.0D, 0.75D));
+        Storm parent = simulation.spawnMatureStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+        assertNotNull(parent);
+        Tornado tornado = simulation.forceTornadoGenesis(parent);
+        assertNotNull(tornado);
+        assertTrue(tornado.simulated());
+        assertTrue(parent.simulated());
+
+        TornadoTrack missingParent = TornadoTrackFactory.fromTornado(tornado, null);
+        assertNotNull(missingParent);
+        assertFalse(missingParent.simulated());
+        assertTrue(missingParent.paused());
+
+        TornadoTrack noParentOverload = TornadoTrackFactory.fromTornado(tornado);
+        assertFalse(noParentOverload.simulated());
+        assertTrue(noParentOverload.paused());
+
+        TornadoTrack withParent = TornadoTrackFactory.fromTornado(tornado, parent);
+        assertTrue(withParent.simulated());
+        assertFalse(withParent.paused());
+    }
+
+    @Test
     public void mapsSyncedTornadoAndPausedFlag() {
         SyncedTornado synced = new SyncedTornado(
             5L,

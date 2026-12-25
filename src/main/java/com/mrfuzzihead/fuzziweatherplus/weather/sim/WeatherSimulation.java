@@ -167,7 +167,7 @@ public final class WeatherSimulation {
             if (tornados.get(Long.valueOf(tornado.id())) != tornado) continue;
             Storm parent = stormById(tornado.parentStormId());
             boolean parentAvailable = parent != null && parent.active();
-            boolean parentSimulated = parent != null && parent.simulated();
+            boolean parentSimulated = parentAvailable && parent.simulated();
             if (!tornado.finished() && parentAvailable && !parentSimulated) {
                 tornado.markOffscreen(dtSeconds);
                 continue;
@@ -177,9 +177,9 @@ public final class WeatherSimulation {
             Tornado.Input input;
             if (parentAvailable) {
                 TornadoForcing.Result forcing = forcingFor(parent);
-                input = Tornado.Input.fromStorm(parent, forcing, config, true);
+                input = Tornado.Input.fromStorm(parent, forcing, config, parentSimulated);
             } else {
-                input = Tornado.Input.fromStorm(null, null, config, true);
+                input = Tornado.Input.fromStorm(null, null, config, false);
             }
             tornado.update(dtSeconds, input);
             if (tornado.stage() != previousStage || tornado.transitionCount() != previousTransitions) {
@@ -232,6 +232,11 @@ public final class WeatherSimulation {
             TornadoForcing.Result forcing = forcingFor(storm);
             Tornadogenesis.Decision decision = genesis.update(dtSeconds, new Tornadogenesis.Input(forcing, config));
             if (!decision.pending && !genesis.pendingRequest()) continue;
+            if (forcing == null || !forcing.gatesOk
+                || !(forcing.forcing01 >= config.tornadoMaintainForcingThreshold())) {
+                genesis.deny();
+                continue;
+            }
             if (!config.tornadoesEnabled() || config.tornadoMaxActivePerSupercell() <= 0
                 || tornados.size() >= globalCap
                 || activeTornadoCount(storm.id()) >= config.tornadoMaxActivePerSupercell()
@@ -802,19 +807,28 @@ public final class WeatherSimulation {
     }
 
     /**
-     * Deterministic test/manual hook that creates a linked nascent tornado for an active supercell. The same
-     * caps and enabled flag still apply and no random numbers are consumed. Returns null when not permitted.
+     * Deterministic debug/test hook that creates a linked nascent tornado for an active supercell. This hook
+     * deliberately bypasses the forcing and dwell thresholds, but it respects the enabled flag, requires an
+     * active, simulated, mature parent that is in the field, and respects the genesis cooldown and all
+     * caps/counters (per-parent active cap, global cap, and per-storm spawned count). A successful spawn is
+     * recorded through {@link Tornadogenesis#recordForcedSpawn(double)}. No random numbers are consumed.
+     * Returns null when not permitted.
      */
     public synchronized Tornado spawnTestTornado(Storm parent) {
         if (parent == null || !parent.active() || parent.mode() != StormMode.SUPERCELL) return null;
         if (!config.tornadoesEnabled() || config.tornadoMaxActivePerSupercell() <= 0) return null;
         if (!field.storms()
             .contains(parent)) return null;
+        if (parent.stage() != LifecycleStage.MATURE || !parent.simulated()) return null;
+        Tornadogenesis genesis = parent.tornadogenesis();
+        if (genesis == null || genesis.cooldownSeconds() > 0.0D
+            || genesis.spawnedCount() >= config.tornadoMaxPerStorm()) return null;
         if (tornados.size() >= globalTornadoCap()) return null;
         if (activeTornadoCount(parent.id()) >= config.tornadoMaxActivePerSupercell()) return null;
         TornadoForcing.Result forcing = forcingFor(parent);
         Tornado tornado = spawnGenesisTornado(parent, forcing);
         if (tornado == null) return null;
+        genesis.recordForcedSpawn(config.tornadoGenesisCooldownSeconds());
         tornados.put(Long.valueOf(tornado.id()), tornado);
         log(
             new SimulationEvent(

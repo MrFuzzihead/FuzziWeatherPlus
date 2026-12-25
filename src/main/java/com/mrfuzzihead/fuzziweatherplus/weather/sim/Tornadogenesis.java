@@ -14,10 +14,12 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
  * <p>
  * Hysteresis: forcing at or above the genesis threshold accumulates dwell. Forcing between the maintain and
  * genesis thresholds holds the accumulated dwell, while disabled gates or forcing below the maintain threshold
- * resets it. A request needs both enough dwell and an inactive cooldown, room under the per-storm cap, and no
+ * resets it and clears any latched pending request, so a latched, merged or restored request cannot spawn under
+ * failed gates. A request needs both enough dwell and an inactive cooldown, room under the per-storm cap, and no
  * already-latched request. {@link #commit()} increments the spawned counter and starts the cooldown;
  * {@link #deny()} starts the cooldown and discards the dwell; {@link #onTornadoEnded(double)} can apply a cooldown
- * when an existing tornado finishes.
+ * when an existing tornado finishes. {@link #recordForcedSpawn(double)} is the debug-hook counterpart: it records
+ * a spawn without requiring a prior pending request or dwell.
  * </p>
  */
 public final class Tornadogenesis {
@@ -93,15 +95,19 @@ public final class Tornadogenesis {
 
         if (!input.tornadoesEnabled) {
             dwellSeconds = 0.0D;
+            pendingRequest = false;
             reason = "tornadoes-disabled";
         } else if (forcing == null) {
             dwellSeconds = 0.0D;
+            pendingRequest = false;
             reason = "no-forcing";
         } else if (!forcing.gatesOk) {
             dwellSeconds = 0.0D;
+            pendingRequest = false;
             reason = forcing.reason == null || forcing.reason.isEmpty() ? "gates-failed" : forcing.reason;
         } else if (!(forcing01 >= input.maintainThreshold)) {
             dwellSeconds = 0.0D;
+            pendingRequest = false;
             reason = "forcing-below-maintain";
         } else {
             boolean accumulating = forcing01 >= input.genesisThreshold;
@@ -146,6 +152,21 @@ public final class Tornadogenesis {
     private static double forcingOf(Input input) {
         if (input == null || input.forcingResult == null) return 0.0D;
         return input.forcingResult.forcing01;
+    }
+
+    /**
+     * Records a forced (debug-hook) spawn without requiring a prior pending request or dwell. Increments the
+     * spawned-tornado counter (saturating at {@link Integer#MAX_VALUE} instead of overflowing), sets both the
+     * configured cooldown and the active cooldown to {@code max(0, finite(cooldownSeconds))}, resets dwell and
+     * clears any pending request. Always returns true.
+     */
+    public boolean recordForcedSpawn(double cooldownSeconds) {
+        spawnedCount = spawnedCount >= Integer.MAX_VALUE ? spawnedCount : spawnedCount + 1;
+        configuredCooldownSeconds = Math.max(0.0D, finiteOrZero(cooldownSeconds));
+        this.cooldownSeconds = configuredCooldownSeconds;
+        dwellSeconds = 0.0D;
+        pendingRequest = false;
+        return true;
     }
 
     /**

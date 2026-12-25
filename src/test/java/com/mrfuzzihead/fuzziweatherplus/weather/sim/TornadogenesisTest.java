@@ -221,6 +221,80 @@ public class TornadogenesisTest {
     }
 
     @Test
+    public void latchedPendingIsClearedWhenGatesFailBelowMaintainOrDisabled() {
+        Tornadogenesis genesis = new Tornadogenesis();
+        genesis.update(60.0D, input(true, forcing(0.70D), 60.0D, 180.0D, 3));
+        assertTrue(genesis.pendingRequest());
+
+        Tornadogenesis.Decision failedGates = genesis.update(
+            1.0D,
+            input(
+                true,
+                new TornadoForcing.Result(0, 0, 0, 0, 0, 0, 0, 1, 0.65D, 0.45D, 0.70D, false, "gates-failed"),
+                60.0D,
+                180.0D,
+                3));
+        assertFalse(failedGates.requestSpawn);
+        assertFalse(failedGates.pending);
+        assertFalse(genesis.pendingRequest());
+        assertEquals(0.0D, genesis.dwellSeconds(), EPS);
+
+        genesis.update(60.0D, input(true, forcing(0.70D), 60.0D, 180.0D, 3));
+        assertTrue(genesis.pendingRequest());
+        Tornadogenesis.Decision belowMaintain = genesis.update(1.0D, input(true, forcing(0.419D), 60.0D, 180.0D, 3));
+        assertFalse(belowMaintain.requestSpawn);
+        assertFalse(belowMaintain.pending);
+        assertFalse(genesis.pendingRequest());
+        assertEquals(0.0D, genesis.dwellSeconds(), EPS);
+
+        genesis.update(60.0D, input(true, forcing(0.70D), 60.0D, 180.0D, 3));
+        assertTrue(genesis.pendingRequest());
+        Tornadogenesis.Decision disabled = genesis.update(1.0D, input(false, forcing(0.70D), 60.0D, 180.0D, 3));
+        assertFalse(disabled.requestSpawn);
+        assertFalse(disabled.pending);
+        assertFalse(genesis.pendingRequest());
+        assertEquals(0.0D, genesis.dwellSeconds(), EPS);
+
+        genesis.update(60.0D, input(true, forcing(0.70D), 60.0D, 180.0D, 3));
+        assertTrue(genesis.pendingRequest());
+        Tornadogenesis.Decision noForcing = genesis.update(1.0D, input(true, null, 60.0D, 180.0D, 3));
+        assertFalse(noForcing.requestSpawn);
+        assertFalse(noForcing.pending);
+        assertFalse(genesis.pendingRequest());
+    }
+
+    @Test
+    public void recordForcedSpawnIncrementsCountResetsPendingAndCooldownWithoutPriorRequest() {
+        Tornadogenesis genesis = new Tornadogenesis();
+        assertFalse(genesis.pendingRequest());
+        assertTrue(genesis.recordForcedSpawn(90.0D));
+        assertEquals(1, genesis.spawnedCount());
+        assertEquals(90.0D, genesis.cooldownSeconds(), EPS);
+        assertEquals(90.0D, genesis.configuredCooldownSeconds(), EPS);
+        assertEquals(0.0D, genesis.dwellSeconds(), EPS);
+        assertFalse(genesis.pendingRequest());
+
+        genesis.update(90.0D, input(true, forcing(0.70D), 60.0D, 180.0D, 3));
+        assertTrue(genesis.pendingRequest());
+        assertTrue(genesis.recordForcedSpawn(-5.0D));
+        assertEquals(2, genesis.spawnedCount());
+        assertEquals(0.0D, genesis.cooldownSeconds(), EPS);
+        assertEquals(0.0D, genesis.dwellSeconds(), EPS);
+        assertFalse(genesis.pendingRequest());
+
+        assertTrue(genesis.recordForcedSpawn(Double.NaN));
+        assertEquals(3, genesis.spawnedCount());
+        assertEquals(0.0D, genesis.cooldownSeconds(), EPS);
+
+        Tornadogenesis saturated = Tornadogenesis
+            .fromSnapshot(new Tornadogenesis.Snapshot(10.0D, 0.0D, Integer.MAX_VALUE, true, 180.0D));
+        assertTrue(saturated.recordForcedSpawn(45.0D));
+        assertEquals(Integer.MAX_VALUE, saturated.spawnedCount());
+        assertEquals(45.0D, saturated.cooldownSeconds(), EPS);
+        assertFalse(saturated.pendingRequest());
+    }
+
+    @Test
     public void tornadoEndedAndCanSpawnFollowCooldown() {
         Tornadogenesis genesis = new Tornadogenesis();
         assertTrue(genesis.canSpawn());

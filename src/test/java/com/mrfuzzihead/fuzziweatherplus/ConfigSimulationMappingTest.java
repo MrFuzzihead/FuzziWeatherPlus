@@ -351,6 +351,50 @@ public class ConfigSimulationMappingTest {
     }
 
     @Test
+    public void invertedTornadoForcingThresholdsAreRejectedByBuilderAndFallBackToDefaults() {
+        assertRejected(
+            "decay above maintain",
+            SimulationConfig.builder()
+                .tornadoDecayForcingThreshold(0.50D)
+                .tornadoMaintainForcingThreshold(0.42D));
+        assertRejected(
+            "maintain above genesis",
+            SimulationConfig.builder()
+                .tornadoGenesisForcingThreshold(0.40D)
+                .tornadoMaintainForcingThreshold(0.42D));
+        assertRejected(
+            "decay above genesis",
+            SimulationConfig.builder()
+                .tornadoDecayForcingThreshold(0.90D)
+                .tornadoGenesisForcingThreshold(0.58D));
+        // Equal thresholds are a valid (degenerate) ordering.
+        SimulationConfig equal = SimulationConfig.builder()
+            .tornadoGenesisForcingThreshold(0.42D)
+            .tornadoMaintainForcingThreshold(0.42D)
+            .tornadoDecayForcingThreshold(0.42D)
+            .build();
+        assertEquals(0.42D, equal.tornadoGenesisForcingThreshold(), 0.0D);
+        assertEquals(0.42D, equal.tornadoMaintainForcingThreshold(), 0.0D);
+        assertEquals(0.42D, equal.tornadoDecayForcingThreshold(), 0.0D);
+
+        double oldGenesis = Config.simTornadoGenesisForcingThreshold;
+        double oldMaintain = Config.simTornadoMaintainForcingThreshold;
+        double oldDecay = Config.simTornadoDecayForcingThreshold;
+        try {
+            Config.simTornadoDecayForcingThreshold = 0.50D;
+            assertTornadoDefaults(Config.simulationConfig());
+
+            Config.simTornadoDecayForcingThreshold = oldDecay;
+            Config.simTornadoGenesisForcingThreshold = 0.40D;
+            assertTornadoDefaults(Config.simulationConfig());
+        } finally {
+            Config.simTornadoGenesisForcingThreshold = oldGenesis;
+            Config.simTornadoMaintainForcingThreshold = oldMaintain;
+            Config.simTornadoDecayForcingThreshold = oldDecay;
+        }
+    }
+
+    @Test
     public void tornadoBuilderValidatesDocumentedRanges() {
         SimulationConfig edges = SimulationConfig.builder()
             .tornadoesEnabled(false)

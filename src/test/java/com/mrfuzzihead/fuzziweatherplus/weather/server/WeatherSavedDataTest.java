@@ -21,7 +21,6 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
-import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoForcing;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornadogenesis;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSimulation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSnapshot;
@@ -41,25 +40,6 @@ public class WeatherSavedDataTest {
         com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm parent = simulation
             .spawnMatureStorm(StormMode.SUPERCELL, 500.0D, 0.0D);
         simulation.tickSeconds(100.0D);
-        TornadoForcing.Result favorable = new TornadoForcing.Result(
-            1.0D,
-            1.0D,
-            1.0D,
-            1.0D,
-            1.0D,
-            1.0D,
-            1.0D,
-            1.0D,
-            0.9D,
-            0.9D,
-            0.9D,
-            true,
-            "eligible");
-        parent.tornadogenesis()
-            .update(60.0D, new Tornadogenesis.Input(favorable, simulation.config()));
-        assertTrue(
-            parent.tornadogenesis()
-                .commit());
         assertNotNull(simulation.forceTornadoGenesis(parent));
         simulation.tickSeconds(10.0D);
         WeatherSnapshot original = simulation.snapshot();

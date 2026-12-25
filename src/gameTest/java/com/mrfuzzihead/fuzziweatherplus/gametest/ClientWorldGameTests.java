@@ -74,6 +74,8 @@ public final class ClientWorldGameTests {
     private static boolean productionPhase;
     private static boolean debugClearChecked;
     private static int productionTicks;
+    private static int productionWaitPhase;
+    private static int productionWaitTicks;
     private static int[] totals;
 
     private ClientWorldGameTests() {}
@@ -165,52 +167,66 @@ public final class ClientWorldGameTests {
             productionPhase = true;
             ServerDriver.requestProduction = true;
             productionTicks = 0;
+            productionWaitPhase = 0;
+            productionWaitTicks = 0;
             return null;
         }
 
         productionTicks++;
         if (productionTicks < 50) return null;
-        // Wait for production readiness before running any production check, so each check runs exactly once.
-        // Atmosphere and storm-active waits use the same budget: fall through on timeout so the full suite
-        // still runs once (with failures as appropriate) instead of aborting on a single check.
-        boolean atmosphereReady = ClientWeatherState.hasAtmosphere();
-        boolean stormReady = ClientWeatherState.isActive(mc.theWorld);
-        SyncedStorm readySupercell = null;
-        for (SyncedStorm storm : ClientWeatherState.field()
-            .storms()) {
-            if (storm.mode == StormMode.SUPERCELL) {
-                readySupercell = storm;
-                break;
-            }
-        }
-        SyncedTornado readyLinkedTornado = null;
-        for (SyncedTornado candidate : ClientTornadoState.tornados()) {
+        // Wait sequentially, without running any production check, so the production conditions do not have
+        // to be true on the same tick: first the core (atmosphere/storm/supercell), then exposure, then a
+        // linked tornado with nonempty proxy boxes. Each phase falls through on timeout so the full suite
+        // still runs once (with failures as appropriate) instead of aborting on a single readiness condition.
+        productionWaitTicks++;
+        if (productionWaitPhase == 0) {
+            boolean supercellReady = false;
             for (SyncedStorm storm : ClientWeatherState.field()
                 .storms()) {
-                if (storm.id == candidate.parentStormId) {
-                    readyLinkedTornado = candidate;
+                if (storm.mode == StormMode.SUPERCELL) {
+                    supercellReady = true;
                     break;
                 }
             }
-            if (readyLinkedTornado != null) break;
+            boolean coreReady = ClientWeatherState.hasAtmosphere() && ClientWeatherState.isActive(mc.theWorld)
+                && supercellReady;
+            if (!coreReady && productionWaitTicks < ACTIVATION_TIMEOUT_TICKS) return null;
+            productionWaitPhase = 1;
+            productionWaitTicks = 0;
+            return null;
+        } else if (productionWaitPhase == 1) {
+            ExposureReading waitExposure = ClientExposureState.reading();
+            boolean exposureReady = waitExposure != null && waitExposure.getState()
+                .getWetness01() >= 0.01D;
+            if (!exposureReady && productionWaitTicks < ACTIVATION_TIMEOUT_TICKS) return null;
+            productionWaitPhase = 2;
+            productionWaitTicks = 0;
+            return null;
+        } else if (productionWaitPhase == 2) {
+            SyncedTornado readyLinkedTornado = null;
+            for (SyncedTornado candidate : ClientTornadoState.tornados()) {
+                for (SyncedStorm storm : ClientWeatherState.field()
+                    .storms()) {
+                    if (storm.id == candidate.parentStormId) {
+                        readyLinkedTornado = candidate;
+                        break;
+                    }
+                }
+                if (readyLinkedTornado != null) break;
+            }
+            List<CloudProxyGeometry.Box> readyTornadoBoxes = null;
+            if (readyLinkedTornado != null) {
+                int readyTornadoGround = mc.theWorld
+                    .getHeightValue((int) Math.floor(readyLinkedTornado.x), (int) Math.floor(readyLinkedTornado.z));
+                readyTornadoBoxes = TornadoProxyGeometry
+                    .boxesFor(readyLinkedTornado, readyTornadoGround, Config.cloudBaseY);
+            }
+            boolean tornadoReady = readyLinkedTornado != null && readyTornadoBoxes != null
+                && !readyTornadoBoxes.isEmpty();
+            if (!tornadoReady && productionWaitTicks < ACTIVATION_TIMEOUT_TICKS) return null;
+            productionWaitPhase = 3;
         }
-        List<CloudProxyGeometry.Box> readyTornadoBoxes = null;
-        if (readyLinkedTornado != null) {
-            int readyTornadoGround = mc.theWorld
-                .getHeightValue((int) Math.floor(readyLinkedTornado.x), (int) Math.floor(readyLinkedTornado.z));
-            readyTornadoBoxes = TornadoProxyGeometry
-                .boxesFor(readyLinkedTornado, readyTornadoGround, Config.cloudBaseY);
-        }
-        ExposureReading readyExposure = ClientExposureState.reading();
-        boolean exposureReady = readyExposure != null && readyExposure.getState()
-            .getWetness01() >= 0.01D;
-        boolean productionReady = atmosphereReady && stormReady
-            && readySupercell != null
-            && readyLinkedTornado != null
-            && readyTornadoBoxes != null
-            && !readyTornadoBoxes.isEmpty()
-            && exposureReady;
-        if (!productionReady && productionTicks < ACTIVATION_TIMEOUT_TICKS) return null;
+        boolean stormReady = ClientWeatherState.isActive(mc.theWorld);
 
         check("production atmosphere exposes synced fronts", !ClientWeatherState.atmosphere().fronts.isEmpty(), totals);
         check("production storm synced to the client", stormReady, totals);

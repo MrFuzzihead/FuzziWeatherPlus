@@ -10,19 +10,23 @@ public final class TornadoTrackFactory {
 
     private TornadoTrackFactory() {}
 
-    /** Maps a live tornado from its coherent snapshot; parent pause is not considered. */
+    /**
+     * Maps a live tornado from its coherent snapshot. With no parent supplied, the parent is treated as missing,
+     * so the track reports {@code simulated=false}.
+     */
     public static TornadoTrack fromTornado(Tornado tornado) {
         return fromTornado(tornado, null);
     }
 
     /**
-     * Maps a live tornado and its linked parent storm. When the supplied parent is paused or inactive, the track
-     * reports {@code simulated=false} even if the tornado has not been marked offscreen yet.
+     * Maps a live tornado and its linked parent storm. A missing parent ({@code parent == null}) or a paused or
+     * inactive parent makes the track report {@code simulated=false} even if the tornado has not been marked
+     * offscreen yet.
      */
     public static TornadoTrack fromTornado(Tornado tornado, Storm parent) {
         if (tornado == null) return null;
         Tornado.Snapshot snapshot = tornado.snapshot();
-        boolean parentSimulated = parent == null || parent.simulated();
+        boolean parentSimulated = parent != null && parent.simulated();
         boolean simulated = snapshot.offscreenSeconds <= 0.0D && !snapshot.finished && parentSimulated;
         return new TornadoTrack(
             snapshot.id,
