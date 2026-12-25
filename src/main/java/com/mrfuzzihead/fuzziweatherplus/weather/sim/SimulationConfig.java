@@ -34,6 +34,14 @@ public final class SimulationConfig {
     private final double despawnRadiusBlocks;
     private final double offscreenDespawnSeconds;
     private final StormProfile singleCellProfile;
+    private final boolean supercellDynamicsEnabled;
+    private final double kinematicsRefreshSeconds;
+    private final double bunkersDeviationMps;
+    private final double maxMesocycloneRadiusMeters;
+    private final int maxSplitGeneration;
+    private final double splitCooldownSeconds;
+    private final int maxSplitsPerStorm;
+    private final double splitSeparationMarginBlocks;
 
     private SimulationConfig(Builder builder) {
         this.secondsPerTick = builder.secondsPerTick;
@@ -54,6 +62,14 @@ public final class SimulationConfig {
         this.despawnRadiusBlocks = builder.despawnRadiusBlocks;
         this.offscreenDespawnSeconds = builder.offscreenDespawnSeconds;
         this.singleCellProfile = builder.singleCellProfile;
+        this.supercellDynamicsEnabled = builder.supercellDynamicsEnabled;
+        this.kinematicsRefreshSeconds = builder.kinematicsRefreshSeconds;
+        this.bunkersDeviationMps = builder.bunkersDeviationMps;
+        this.maxMesocycloneRadiusMeters = builder.maxMesocycloneRadiusMeters;
+        this.maxSplitGeneration = builder.maxSplitGeneration;
+        this.splitCooldownSeconds = builder.splitCooldownSeconds;
+        this.maxSplitsPerStorm = builder.maxSplitsPerStorm;
+        this.splitSeparationMarginBlocks = builder.splitSeparationMarginBlocks;
     }
 
     public static Builder builder() {
@@ -136,6 +152,38 @@ public final class SimulationConfig {
         return singleCellProfile;
     }
 
+    public boolean supercellDynamicsEnabled() {
+        return supercellDynamicsEnabled;
+    }
+
+    public double kinematicsRefreshSeconds() {
+        return kinematicsRefreshSeconds;
+    }
+
+    public double bunkersDeviationMps() {
+        return bunkersDeviationMps;
+    }
+
+    public double maxMesocycloneRadiusMeters() {
+        return maxMesocycloneRadiusMeters;
+    }
+
+    public int maxSplitGeneration() {
+        return maxSplitGeneration;
+    }
+
+    public double splitCooldownSeconds() {
+        return splitCooldownSeconds;
+    }
+
+    public int maxSplitsPerStorm() {
+        return maxSplitsPerStorm;
+    }
+
+    public double splitSeparationMarginBlocks() {
+        return splitSeparationMarginBlocks;
+    }
+
     public StormProfile profileForMode(StormMode mode) {
         if (mode == StormMode.SINGLE_CELL) return singleCellProfile;
         return StormProfile.forMode(mode);
@@ -161,6 +209,14 @@ public final class SimulationConfig {
         private double despawnRadiusBlocks = 8192.0D;
         private double offscreenDespawnSeconds = 7200.0D;
         private StormProfile singleCellProfile = StormProfile.SINGLE_CELL;
+        private boolean supercellDynamicsEnabled = true;
+        private double kinematicsRefreshSeconds = 5.0D;
+        private double bunkersDeviationMps = 7.5D;
+        private double maxMesocycloneRadiusMeters = 600.0D;
+        private int maxSplitGeneration = 1;
+        private double splitCooldownSeconds = 120.0D;
+        private int maxSplitsPerStorm = 1;
+        private double splitSeparationMarginBlocks = 32.0D;
 
         private Builder() {}
 
@@ -254,6 +310,46 @@ public final class SimulationConfig {
             return this;
         }
 
+        public Builder supercellDynamicsEnabled(boolean value) {
+            this.supercellDynamicsEnabled = value;
+            return this;
+        }
+
+        public Builder kinematicsRefreshSeconds(double value) {
+            this.kinematicsRefreshSeconds = value;
+            return this;
+        }
+
+        public Builder bunkersDeviationMps(double value) {
+            this.bunkersDeviationMps = value;
+            return this;
+        }
+
+        public Builder maxMesocycloneRadiusMeters(double value) {
+            this.maxMesocycloneRadiusMeters = value;
+            return this;
+        }
+
+        public Builder maxSplitGeneration(int value) {
+            this.maxSplitGeneration = value;
+            return this;
+        }
+
+        public Builder splitCooldownSeconds(double value) {
+            this.splitCooldownSeconds = value;
+            return this;
+        }
+
+        public Builder maxSplitsPerStorm(int value) {
+            this.maxSplitsPerStorm = value;
+            return this;
+        }
+
+        public Builder splitSeparationMarginBlocks(double value) {
+            this.splitSeparationMarginBlocks = value;
+            return this;
+        }
+
         public SimulationConfig build() {
             validatePositive("secondsPerTick", secondsPerTick);
             validatePositive("motionScale", motionScale);
@@ -277,7 +373,20 @@ public final class SimulationConfig {
             }
             if (singleCellProfile == null) throw new IllegalArgumentException("singleCellProfile");
             validateProfile(singleCellProfile);
+            validateRange("kinematicsRefreshSeconds", kinematicsRefreshSeconds, 0.05D, 60.0D);
+            validateRange("bunkersDeviationMps", bunkersDeviationMps, 0.0D, 15.0D);
+            validateRange("maxMesocycloneRadiusMeters", maxMesocycloneRadiusMeters, 80.0D, 1500.0D);
+            validateIntRange("maxSplitGeneration", maxSplitGeneration, 0, 4);
+            validateRange("splitCooldownSeconds", splitCooldownSeconds, 0.0D, 3600.0D);
+            validateIntRange("maxSplitsPerStorm", maxSplitsPerStorm, 0, 4);
+            validateRange("splitSeparationMarginBlocks", splitSeparationMarginBlocks, 8.0D, 256.0D);
             return new SimulationConfig(this);
+        }
+
+        private static void validateIntRange(String name, int value, int min, int max) {
+            if (value < min || value > max) {
+                throw new IllegalArgumentException(name + " must be between " + min + " and " + max);
+            }
         }
 
         private static void validatePositive(String name, double value) {

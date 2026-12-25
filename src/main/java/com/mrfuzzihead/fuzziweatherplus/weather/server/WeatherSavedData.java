@@ -11,16 +11,21 @@ import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.CondensateBudget;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormEvolution;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSnapshot;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.WindVector;
 
 /** NBT-backed persistence for one dimension's prototype weather runtime. */
 public final class WeatherSavedData extends WorldSavedData {
 
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
+    private static final int LEGACY_VERSION = 1;
 
     private WeatherSnapshot snapshot;
 
@@ -44,8 +49,9 @@ public final class WeatherSavedData extends WorldSavedData {
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         try {
-            if (tag.getInteger("version") != VERSION) {
-                FuzziWeatherPlus.LOG.warn("Unknown weather save version {}; starting dry", tag.getInteger("version"));
+            int version = tag.getInteger("version");
+            if (version != VERSION && version != LEGACY_VERSION) {
+                FuzziWeatherPlus.LOG.warn("Unknown weather save version {}; starting dry", version);
                 snapshot = null;
                 return;
             }
@@ -134,9 +140,40 @@ public final class WeatherSavedData extends WorldSavedData {
     }
 
     private static StormSnapshot readStorm(NBTTagCompound tag) {
-        StormSnapshot snapshot = new StormSnapshot(
+        StormMode mode = StormMode.valueOf(tag.getString("mode"));
+        StormEvolution.Snapshot evolution = null;
+        if (tag.hasKey("evoMode")) {
+            evolution = new StormEvolution.Snapshot(
+                StormMode.valueOf(tag.getString("evoMode")),
+                tag.getDouble("evoDwell"),
+                tag.getDouble("evoOrg"),
+                tag.getDouble("evoBow"),
+                tag.getDouble("evoRear"),
+                tag.getDouble("evoSwathLength"),
+                tag.getDouble("evoSwathPeak"),
+                tag.getDouble("evoDensityCurrent"),
+                tag.getInteger("evoTransitions"),
+                tag.getString("evoReason"));
+        }
+        CondensateBudget.Snapshot condensate = null;
+        if (tag.hasKey("condensate")) {
+            condensate = new CondensateBudget.Snapshot(
+                tag.getDouble("condensate"),
+                tag.getDouble("precipFlux"),
+                tag.getDouble("evapRate"),
+                tag.getDouble("loading01"),
+                tag.getDouble("downdraft01"),
+                tag.getDouble("cumulativeIn"),
+                tag.getDouble("cumulativeOut"));
+        }
+        StormRotation.Snapshot rotation = tag.hasKey("rotation") ? readRotation(tag.getCompoundTag("rotation"))
+            : StormRotation.Snapshot.dormant();
+        StormKinematics.Snapshot kinematics = tag.hasKey("kinematics")
+            ? readKinematics(tag.getCompoundTag("kinematics"))
+            : null;
+        return new StormSnapshot(
             tag.getLong("id"),
-            StormMode.valueOf(tag.getString("mode")),
+            mode,
             tag.getDouble("x"),
             tag.getDouble("z"),
             tag.getDouble("vx"),
@@ -160,31 +197,63 @@ public final class WeatherSavedData extends WorldSavedData {
             tag.getDouble("lowMoistureSeconds"),
             tag.getBoolean("dryDissipationStarted"),
             tag.getDouble("offscreenSeconds"),
-            tag.hasKey("instability") ? tag.getDouble("instability") : 0.5D);
-        if (tag.hasKey("evoMode")) {
-            snapshot.evolution = new StormEvolution.Snapshot(
-                StormMode.valueOf(tag.getString("evoMode")),
-                tag.getDouble("evoDwell"),
-                tag.getDouble("evoOrg"),
-                tag.getDouble("evoBow"),
-                tag.getDouble("evoRear"),
-                tag.getDouble("evoSwathLength"),
-                tag.getDouble("evoSwathPeak"),
-                tag.getDouble("evoDensityCurrent"),
-                tag.getInteger("evoTransitions"),
-                tag.getString("evoReason"));
-        }
-        if (tag.hasKey("condensate")) {
-            snapshot.condensate = new CondensateBudget.Snapshot(
-                tag.getDouble("condensate"),
-                tag.getDouble("precipFlux"),
-                tag.getDouble("evapRate"),
-                tag.getDouble("loading01"),
-                tag.getDouble("downdraft01"),
-                tag.getDouble("cumulativeIn"),
-                tag.getDouble("cumulativeOut"));
-        }
-        return snapshot;
+            tag.hasKey("instability") ? tag.getDouble("instability") : 0.5D,
+            evolution,
+            condensate,
+            tag.hasKey("moverHand") ? MoverHand.valueOf(tag.getString("moverHand")) : MoverHand.NONE,
+            tag.getInteger("splitGeneration"),
+            tag.getInteger("splitsUsed"),
+            tag.getDouble("splitCooldownSeconds"),
+            tag.getDouble("kinematicsAgeSeconds"),
+            rotation,
+            kinematics);
+    }
+
+    private static StormRotation.Snapshot readRotation(NBTTagCompound tag) {
+        return new StormRotation.Snapshot(
+            tag.hasKey("stage") ? StormRotation.Stage.valueOf(tag.getString("stage")) : StormRotation.Stage.NASCENT,
+            tag.getDouble("updraftRotation01"),
+            tag.getDouble("mesocycloneRadiusMeters"),
+            tag.getDouble("tiltX"),
+            tag.getDouble("tiltZ"),
+            tag.getDouble("occlusion01"),
+            tag.getDouble("rfdNotch01"),
+            tag.getDouble("hookEcho01"),
+            tag.getDouble("wallCloud01"),
+            tag.getDouble("inflow01"),
+            tag.getDouble("outflow01"),
+            tag.getDouble("overshootingTop01"),
+            tag.getDouble("forcing01"),
+            tag.getDouble("stageSeconds"),
+            tag.getDouble("favorableSeconds"),
+            tag.getInteger("transitionCount"));
+    }
+
+    private static StormKinematics.Snapshot readKinematics(NBTTagCompound tag) {
+        return new StormKinematics.Snapshot(
+            tag.getBoolean("available"),
+            tag.getDouble("profileDepthMeters"),
+            readWind(tag, "surfaceWind"),
+            readWind(tag, "meanWind0to6"),
+            readWind(tag, "shearVector0to6"),
+            tag.getDouble("bulkShear0to6Mps"),
+            readWind(tag, "meanLow"),
+            readWind(tag, "meanUpper"),
+            tag.getDouble("directionalShearDegrees"),
+            readWind(tag, "bunkersRightMover"),
+            readWind(tag, "bunkersLeftMover"),
+            tag.getDouble("srhRight01"),
+            tag.getDouble("srhRight03"),
+            tag.getDouble("srhLeft01"),
+            tag.getDouble("srhLeft03"),
+            tag.hasKey("preferredHand") ? MoverHand.valueOf(tag.getString("preferredHand")) : MoverHand.NONE,
+            tag.getDouble("bunkersDeviationD"));
+    }
+
+    private static WindVector readWind(NBTTagCompound tag, String name) {
+        if (!tag.hasKey(name)) return WindVector.ZERO;
+        NBTTagCompound wind = tag.getCompoundTag(name);
+        return new WindVector(wind.getDouble("x"), wind.getDouble("z"));
     }
 
     private static NBTTagCompound writeStorm(StormSnapshot storm) {
@@ -235,6 +304,70 @@ public final class WeatherSavedData extends WorldSavedData {
             tag.setDouble("cumulativeIn", storm.condensate.cumulativeIn);
             tag.setDouble("cumulativeOut", storm.condensate.cumulativeOut);
         }
+        tag.setString("moverHand", storm.moverHand == null ? MoverHand.NONE.name() : storm.moverHand.name());
+        tag.setInteger("splitGeneration", storm.splitGeneration);
+        tag.setInteger("splitsUsed", storm.splitsUsed);
+        tag.setDouble("splitCooldownSeconds", storm.splitCooldownSeconds);
+        tag.setDouble("kinematicsAgeSeconds", storm.kinematicsAgeSeconds);
+        if (storm.rotation != null) {
+            tag.setTag("rotation", writeRotation(storm.rotation));
+        }
+        if (storm.kinematics != null) {
+            tag.setTag("kinematics", writeKinematics(storm.kinematics));
+        }
         return tag;
+    }
+
+    private static NBTTagCompound writeRotation(StormRotation.Snapshot rotation) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setString("stage", rotation.stage == null ? StormRotation.Stage.NASCENT.name() : rotation.stage.name());
+        tag.setDouble("updraftRotation01", rotation.updraftRotation01);
+        tag.setDouble("mesocycloneRadiusMeters", rotation.mesocycloneRadiusMeters);
+        tag.setDouble("tiltX", rotation.tiltX);
+        tag.setDouble("tiltZ", rotation.tiltZ);
+        tag.setDouble("occlusion01", rotation.occlusion01);
+        tag.setDouble("rfdNotch01", rotation.rfdNotch01);
+        tag.setDouble("hookEcho01", rotation.hookEcho01);
+        tag.setDouble("wallCloud01", rotation.wallCloud01);
+        tag.setDouble("inflow01", rotation.inflow01);
+        tag.setDouble("outflow01", rotation.outflow01);
+        tag.setDouble("overshootingTop01", rotation.overshootingTop01);
+        tag.setDouble("forcing01", rotation.forcing01);
+        tag.setDouble("stageSeconds", rotation.stageSeconds);
+        tag.setDouble("favorableSeconds", rotation.favorableSeconds);
+        tag.setInteger("transitionCount", rotation.transitionCount);
+        return tag;
+    }
+
+    private static NBTTagCompound writeKinematics(StormKinematics.Snapshot kinematics) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setBoolean("available", kinematics.available);
+        tag.setDouble("profileDepthMeters", kinematics.profileDepthMeters);
+        writeWind(tag, "surfaceWind", kinematics.surfaceWind);
+        writeWind(tag, "meanWind0to6", kinematics.meanWind0to6);
+        writeWind(tag, "shearVector0to6", kinematics.shearVector0to6);
+        tag.setDouble("bulkShear0to6Mps", kinematics.bulkShear0to6Mps);
+        writeWind(tag, "meanLow", kinematics.meanLow);
+        writeWind(tag, "meanUpper", kinematics.meanUpper);
+        tag.setDouble("directionalShearDegrees", kinematics.directionalShearDegrees);
+        writeWind(tag, "bunkersRightMover", kinematics.bunkersRightMover);
+        writeWind(tag, "bunkersLeftMover", kinematics.bunkersLeftMover);
+        tag.setDouble("srhRight01", kinematics.srhRight01);
+        tag.setDouble("srhRight03", kinematics.srhRight03);
+        tag.setDouble("srhLeft01", kinematics.srhLeft01);
+        tag.setDouble("srhLeft03", kinematics.srhLeft03);
+        tag.setString(
+            "preferredHand",
+            kinematics.preferredHand == null ? MoverHand.NONE.name() : kinematics.preferredHand.name());
+        tag.setDouble("bunkersDeviationD", kinematics.bunkersDeviationD);
+        return tag;
+    }
+
+    private static void writeWind(NBTTagCompound tag, String name, WindVector wind) {
+        NBTTagCompound windTag = new NBTTagCompound();
+        WindVector safe = wind == null ? WindVector.ZERO : wind;
+        windTag.setDouble("x", safe.x);
+        windTag.setDouble("z", safe.z);
+        tag.setTag(name, windTag);
     }
 }

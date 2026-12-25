@@ -38,9 +38,12 @@ import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.PlayerExposureMa
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.WorldShelterSampler;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 
 /**
  * {@code /fw} diagnostics and prototype weather controls.
@@ -59,7 +62,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|spawn [MODE]|clear | exposure status|sample [x y z]|clear | debug rain ...";
+        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE]|clear | exposure status|sample [x y z]|clear | debug rain ...";
     }
 
     @Override
@@ -228,20 +231,45 @@ public class CommandFuzziWeather extends CommandBase {
         WeatherForecast forecast = ForecastEngine.forecast(track, x, z, 0.0D, horizonSeconds);
         String eta = forecast.etaSeconds == WeatherForecast.UNKNOWN_ETA_SECONDS ? forecast.basis.name()
             : Math.round(forecast.etaSeconds) + "s";
-        return String.format(
-            java.util.Locale.ROOT,
-            "#%d %s %s %s %s hazard=%s bearing %.0f° range %.0fm eta %s conf %.0f%% remaining %.0fs",
-            storm.id(),
-            storm.mode(),
-            storm.stage(),
-            storm.precipitationType(),
-            forecast.basis,
-            forecast.hazard,
-            forecast.bearingDegrees,
-            forecast.rangeBlocks,
-            eta,
-            forecast.confidence01 * 100.0F,
-            storm.remainingSeconds());
+        StringBuilder summary = new StringBuilder(
+            String.format(
+                java.util.Locale.ROOT,
+                "#%d %s %s %s %s hazard=%s bearing %.0f° range %.0fm eta %s conf %.0f%% remaining %.0fs",
+                storm.id(),
+                storm.mode(),
+                storm.stage(),
+                storm.precipitationType(),
+                forecast.basis,
+                forecast.hazard,
+                forecast.bearingDegrees,
+                forecast.rangeBlocks,
+                eta,
+                forecast.confidence01 * 100.0F,
+                storm.remainingSeconds()));
+        if (storm.mode() == StormMode.SUPERCELL) {
+            MoverHand hand = storm.moverHand() == null ? MoverHand.NONE : storm.moverHand();
+            StormRotation rotation = storm.rotation();
+            StormKinematics kinematics = storm.kinematics();
+            double srh0to1 = kinematics == null ? 0.0D : kinematics.srh01ForHand(hand);
+            summary.append(
+                String.format(
+                    java.util.Locale.ROOT,
+                    " supercell hand=%s rotation=%.2f srh0to1=%.0f mesoRadius=%.0fm stage=%s occlusion=%.2f hook=%.2f rfd=%.2f wall=%.2f overshoot=%.2f",
+                    hand.name(),
+                    rotation == null ? 0.0D : rotation.updraftRotation01(),
+                    srh0to1,
+                    rotation == null ? 0.0D : rotation.mesocycloneRadiusMeters(),
+                    rotation == null ? StormRotation.Stage.NASCENT.name()
+                        : rotation.stage()
+                            .name(),
+                    rotation == null ? 0.0D : rotation.occlusion01(),
+                    rotation == null ? 0.0D : rotation.hookEcho01(),
+                    rotation == null ? 0.0D : rotation.rfdNotch01(),
+                    rotation == null ? 0.0D : rotation.wallCloud01(),
+                    rotation == null ? 0.0D : rotation.overshootingTop01()));
+        }
+        if (!storm.simulated()) summary.append(" simulated=false");
+        return summary.toString();
     }
 
     private void processForecast(ICommandSender sender, World world, String[] args) {
@@ -884,6 +912,7 @@ public class CommandFuzziWeather extends CommandBase {
             .split("\n")) {
             sender.addChatMessage(new ChatComponentText("  " + line));
         }
+        sender.addChatMessage(new ChatComponentText(supercellStatus(runtime)));
         if (sender instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer) sender;
             float local = runtime.intensityAt(player.posX, player.posZ);
@@ -896,6 +925,35 @@ public class CommandFuzziWeather extends CommandBase {
                         + runtime.precipitationTypeAt(player.posX, player.posZ)
                         + ")"));
         }
+    }
+
+    private static String supercellStatus(ServerWeatherRuntime runtime) {
+        int activeSupercells = 0;
+        double maxRotation = 0.0D;
+        StormRotation.Stage strongestStage = null;
+        for (Storm storm : runtime.simulation()
+            .field()
+            .storms()) {
+            if (!storm.active() || storm.mode() != StormMode.SUPERCELL) continue;
+            activeSupercells++;
+            StormRotation rotation = storm.rotation();
+            double strength = rotation == null ? 0.0D : rotation.updraftRotation01();
+            if (strongestStage == null || strength > maxRotation) {
+                maxRotation = strength;
+                strongestStage = rotation == null ? StormRotation.Stage.NASCENT : rotation.stage();
+            }
+        }
+        int splitEvents = 0;
+        for (SimulationEvent event : runtime.events()) {
+            if (event.type == SimulationEvent.Type.SPLIT) splitEvents++;
+        }
+        return String.format(
+            java.util.Locale.ROOT,
+            "  supercells: active=%d maxRotation=%.2f stage=%s splitEvents=%d",
+            activeSupercells,
+            maxRotation,
+            strongestStage == null ? "NONE" : strongestStage.name(),
+            splitEvents);
     }
 
     private static String formatPercent(float value) {

@@ -6,7 +6,8 @@ public final class SimulationEvent {
     public enum Type {
         SPAWNED,
         MERGED,
-        DISSIPATED
+        DISSIPATED,
+        SPLIT
     }
 
     public final Type type;
@@ -30,5 +31,9 @@ public final class SimulationEvent {
 
     public boolean isMerge() {
         return type == Type.MERGED;
+    }
+
+    public boolean isSplit() {
+        return type == Type.SPLIT;
     }
 }

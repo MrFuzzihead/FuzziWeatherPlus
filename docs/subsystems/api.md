@@ -42,7 +42,9 @@ ExposureReading preview = WeatherAPI.sampleExposure(world, x, y, z);
 - `WeatherSample.localized` tells a caller whether the answer came from the localized system.
 - `forecastAt` returns a `WeatherForecast` with basis (`NOWCAST`, `OUTLOOK`, `UNKNOWN`), hazard, bearing, range,
   ETA, type, mode, stage, confidence and a short summary. Paused/offscreen storms report `OUTLOOK`/`UNKNOWN` instead
-  of inventing an arrival time.
+  of inventing an arrival time. Supercell rotation/morphology fields are report-only metadata in `StormTrack`; they
+  never change ETA/hazard/confidence, and split or occlusion outcomes are not forecast. Tornadoes/funnels/hazards are
+  not exposed in M6.1.
 - `sampleWind` returns wind components, speed and bearing from the server runtime climate or the nearest synced
   sample on the client; unavailable data returns a zero sample with `localized=false`.
 - `sampleShelter` queries live roof/heat shelter at a position, returning `ShelterSample.open()` on failure.
@@ -50,6 +52,8 @@ ExposureReading preview = WeatherAPI.sampleExposure(world, x, y, z);
   neutral reading when untracked.
 - `sampleExposure` returns an instantaneous zero-history environmental preview; it does not replace per-player
   exposure state. See `docs/subsystems/exposure.md` for shelter/exposure details.
+- M6.1 adds no new `WeatherAPI` method. Supercell diagnostics are available through the existing forecast/debug
+  command surface and internal report/command APIs.
 
 ## For mod authors
 

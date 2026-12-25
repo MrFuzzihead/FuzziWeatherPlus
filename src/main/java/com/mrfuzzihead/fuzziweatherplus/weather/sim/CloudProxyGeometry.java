@@ -9,7 +9,8 @@ import java.util.List;
  * <p>
  * The result is intentionally low fidelity: a handful of axis-aligned translucent boxes that make the storm
  * silhouette readable (base slab, tower, cap and optional anvil) without any rendering, rotation model or
- * Minecraft dependency. The renderer is expected to turn these boxes into translucent quads.
+ * Minecraft dependency. The renderer is expected to turn these boxes into translucent quads. Supercells delegate
+ * to {@link SupercellProxyGeometry}, which adds mesocyclone morphology boxes for the same box budget.
  * </p>
  *
  * <p>
@@ -21,7 +22,7 @@ import java.util.List;
 public final class CloudProxyGeometry {
 
     /** Hard upper bound on the number of boxes returned for a single storm. */
-    public static final int MAX_BOXES = 8;
+    public static final int MAX_BOXES = 12;
 
     /** Vertical offset from the ground to the nominal cloud base. */
     private static final double BASE_OFFSET = 72.0D;
@@ -42,7 +43,12 @@ public final class CloudProxyGeometry {
         TOWER,
         TOP,
         ANVIL,
-        LINE
+        LINE,
+        MESOCYCLONE,
+        WALL_CLOUD,
+        HOOK,
+        RFD_NOTCH,
+        OVERSHOOT
     }
 
     /**
@@ -88,8 +94,9 @@ public final class CloudProxyGeometry {
                 addMcs(boxes, storm, base, top, width, depth, radius, intensity, elongation, orientation);
                 break;
             case SUPERCELL:
-                addSupercell(boxes, storm, base, top, width, depth, intensity, orientation);
-                break;
+                // Supercells carry mesocyclone morphology scalars, so their placeholder geometry lives in its own
+                // pure-geometry helper.
+                return SupercellProxyGeometry.boxesFor(storm, groundY);
             default:
                 addSingleCell(boxes, storm, base, top, width, depth, intensity);
                 break;
@@ -111,30 +118,6 @@ public final class CloudProxyGeometry {
 
         if (intensity >= ANVIL_INTENSITY) {
             addAnvil(boxes, storm.x, storm.z, top, width * 2.0D, depth * 0.7D);
-        }
-    }
-
-    private static void addSupercell(List<Box> boxes, SyncedStorm storm, double base, double top, double width,
-        double depth, double intensity, double orientation) {
-        double superTop = top + 18.0D + 22.0D * intensity;
-        double baseHeight = 16.0D + 12.0D * intensity;
-        add(boxes, storm.x, base, storm.z, width * 1.1D, baseHeight, depth * 1.1D, Part.BASE);
-
-        double mid = base + (superTop - base) * 0.5D;
-        double lowerBottom = base + baseHeight * 0.4D;
-        add(boxes, storm.x, lowerBottom, storm.z, width * 0.44D, mid - lowerBottom, depth * 0.44D, Part.TOWER);
-
-        // The upper tower leans along the storm orientation so the profile reads as a tilted updraft.
-        double tilt = 0.18D * width;
-        double upperX = storm.x + Math.cos(orientation) * tilt;
-        double upperZ = storm.z + Math.sin(orientation) * tilt;
-        add(boxes, upperX, mid, upperZ, width * 0.30D, superTop - mid, depth * 0.30D, Part.TOWER);
-
-        double topHeight = 10.0D + 10.0D * intensity;
-        add(boxes, upperX, superTop - topHeight, upperZ, width * 0.26D, topHeight, depth * 0.26D, Part.TOP);
-
-        if (intensity >= ANVIL_INTENSITY) {
-            addAnvil(boxes, storm.x, storm.z, superTop, width * 2.2D, depth * 0.75D);
         }
     }
 
@@ -310,6 +293,16 @@ public final class CloudProxyGeometry {
                 return 0.20F;
             case ANVIL:
                 return 0.11F;
+            case MESOCYCLONE:
+                return 0.22F;
+            case WALL_CLOUD:
+                return 0.24F;
+            case HOOK:
+                return 0.20F;
+            case RFD_NOTCH:
+                return 0.24F;
+            case OVERSHOOT:
+                return 0.15F;
             default:
                 return 0.13F;
         }

@@ -1,5 +1,7 @@
 package com.mrfuzzihead.fuzziweatherplus.gametest;
 
+import java.util.List;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.server.integrated.IntegratedServer;
@@ -240,6 +242,56 @@ public final class ClientWorldGameTests {
         } else {
             check("production runtime storm raises client-synced exposure wetness", true, totals);
         }
+        SyncedStorm supercell = null;
+        for (SyncedStorm storm : ClientWeatherState.field()
+            .storms()) {
+            if (storm.mode == StormMode.SUPERCELL) {
+                supercell = storm;
+                break;
+            }
+        }
+        check(
+            "production supercell mode survives client interpolation with finite bounded supercell fields",
+            supercell != null && supercell.moverHand != null
+                && supercell.mesocycloneStage != null
+                && Float.isFinite(supercell.updraftRotation01)
+                && supercell.updraftRotation01 >= 0.0F
+                && supercell.updraftRotation01 <= 1.0F
+                && Float.isFinite(supercell.mesocycloneRadiusMeters)
+                && supercell.mesocycloneRadiusMeters >= 0.0F
+                && Float.isFinite(supercell.occlusion01)
+                && supercell.occlusion01 >= 0.0F
+                && supercell.occlusion01 <= 1.0F
+                && Float.isFinite(supercell.hookEcho01)
+                && supercell.hookEcho01 >= 0.0F
+                && supercell.hookEcho01 <= 1.0F
+                && Float.isFinite(supercell.rfdNotch01)
+                && supercell.rfdNotch01 >= 0.0F
+                && supercell.rfdNotch01 <= 1.0F
+                && Float.isFinite(supercell.wallCloud01)
+                && supercell.wallCloud01 >= 0.0F
+                && supercell.wallCloud01 <= 1.0F
+                && Float.isFinite(supercell.inflow01)
+                && supercell.inflow01 >= 0.0F
+                && supercell.inflow01 <= 1.0F
+                && Float.isFinite(supercell.outflow01)
+                && supercell.outflow01 >= 0.0F
+                && supercell.outflow01 <= 1.0F
+                && Float.isFinite(supercell.overshootingTop01)
+                && supercell.overshootingTop01 >= 0.0F
+                && supercell.overshootingTop01 <= 1.0F,
+            totals);
+        if (supercell != null) {
+            int supercellGround = mc.theWorld
+                .getHeightValue((int) Math.floor(supercell.x), (int) Math.floor(supercell.z));
+            List<CloudProxyGeometry.Box> supercellBoxes = CloudProxyGeometry.boxesFor(supercell, supercellGround);
+            check(
+                "production supercell cloud proxies have readable geometry",
+                !supercellBoxes.isEmpty() && supercellBoxes.size() <= CloudProxyGeometry.MAX_BOXES,
+                totals);
+        } else {
+            check("production supercell cloud proxies have readable geometry", false, totals);
+        }
         ServerDriver.requestClear = true;
         return totals;
     }
@@ -298,6 +350,8 @@ public final class ClientWorldGameTests {
                 if (runtime != null) {
                     EntityPlayer player = world.playerEntities.get(0);
                     runtime.spawnTestStorm(StormMode.SQUALL_LINE, player.posX, player.posZ);
+                    // Separated so it does not merge with the squall; still inside the sync range.
+                    runtime.spawnTestStorm(StormMode.SUPERCELL, player.posX + 1200.0D, player.posZ);
                     PlayerExposureManager.clearPlayer(player, true);
                     productionStarted = true;
                     requestProduction = false;

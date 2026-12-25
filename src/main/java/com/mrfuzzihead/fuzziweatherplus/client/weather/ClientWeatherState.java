@@ -101,30 +101,7 @@ public final class ClientWeatherState {
         // Keep the current shape for a new id so it fades in instead of popping.
         for (SyncedStorm target : nextTargets.values()) {
             if (!CURRENT.containsKey(target.id)) {
-                CURRENT.put(
-                    target.id,
-                    new SyncedStorm(
-                        target.id,
-                        target.x,
-                        target.z,
-                        target.radius,
-                        0.0F,
-                        target.precipitationType,
-                        target.mode,
-                        target.hail,
-                        target.elongation,
-                        target.orientation,
-                        target.stage,
-                        target.velocityXMps,
-                        target.velocityZMps,
-                        target.remainingSeconds,
-                        target.hazard,
-                        target.simulated,
-                        target.organization01,
-                        target.bowApex01,
-                        target.rearInflowNotch01,
-                        target.windSwathLengthMeters,
-                        target.windSwathPeakMps));
+                CURRENT.put(target.id, fadingIn(target));
             }
         }
         TARGET.clear();
@@ -144,28 +121,7 @@ public final class ClientWeatherState {
         for (SyncedStorm target : TARGET.values()) {
             SyncedStorm old = CURRENT.get(target.id);
             if (old == null) {
-                old = new SyncedStorm(
-                    target.id,
-                    target.x,
-                    target.z,
-                    target.radius,
-                    0.0F,
-                    target.precipitationType,
-                    target.mode,
-                    target.hail,
-                    target.elongation,
-                    target.orientation,
-                    target.stage,
-                    target.velocityXMps,
-                    target.velocityZMps,
-                    target.remainingSeconds,
-                    target.hazard,
-                    target.simulated,
-                    target.organization01,
-                    target.bowApex01,
-                    target.rearInflowNotch01,
-                    target.windSwathLengthMeters,
-                    target.windSwathPeakMps);
+                old = fadingIn(target);
             }
             next.put(target.id, lerp(old, target, alpha));
         }
@@ -173,7 +129,7 @@ public final class ClientWeatherState {
             if (TARGET.containsKey(old.id)) continue;
             float faded = (float) (old.intensity * (1.0D - alpha));
             if (faded > 0.001F) {
-                next.put(old.id, new SyncedStorm(old.id, old.x, old.z, old.radius, faded, old.precipitationType));
+                next.put(old.id, fadingOut(old, faded));
             }
         }
 
@@ -309,6 +265,82 @@ public final class ClientWeatherState {
         return FIELD.typeAt(x, z);
     }
 
+    private static SyncedStorm fadingIn(SyncedStorm target) {
+        return new SyncedStorm(
+            target.id,
+            target.x,
+            target.z,
+            target.radius,
+            0.0F,
+            target.precipitationType,
+            target.mode,
+            target.hail,
+            target.elongation,
+            target.orientation,
+            target.stage,
+            target.velocityXMps,
+            target.velocityZMps,
+            target.remainingSeconds,
+            target.hazard,
+            target.simulated,
+            target.organization01,
+            target.bowApex01,
+            target.rearInflowNotch01,
+            target.windSwathLengthMeters,
+            target.windSwathPeakMps,
+            target.moverHand,
+            target.mesocycloneStage,
+            target.updraftRotation01,
+            target.mesocycloneRadiusMeters,
+            target.tiltX,
+            target.tiltZ,
+            target.occlusion01,
+            target.rfdNotch01,
+            target.hookEcho01,
+            target.wallCloud01,
+            target.inflow01,
+            target.outflow01,
+            target.overshootingTop01);
+    }
+
+    private static SyncedStorm fadingOut(SyncedStorm old, float faded) {
+        return new SyncedStorm(
+            old.id,
+            old.x,
+            old.z,
+            old.radius,
+            faded,
+            old.precipitationType,
+            old.mode,
+            old.hail,
+            old.elongation,
+            old.orientation,
+            old.stage,
+            old.velocityXMps,
+            old.velocityZMps,
+            old.remainingSeconds,
+            old.hazard,
+            old.simulated,
+            old.organization01,
+            old.bowApex01,
+            old.rearInflowNotch01,
+            old.windSwathLengthMeters,
+            old.windSwathPeakMps,
+            old.moverHand,
+            old.mesocycloneStage,
+            old.updraftRotation01,
+            old.mesocycloneRadiusMeters,
+            old.tiltX,
+            old.tiltZ,
+            old.occlusion01,
+            old.rfdNotch01,
+            old.hookEcho01,
+            old.wallCloud01,
+            old.inflow01,
+            old.outflow01,
+            old.overshootingTop01);
+    }
+
     private static SyncedStorm lerp(SyncedStorm from, SyncedStorm to, double alpha) {
         double t = Math.max(0.0D, Math.min(1.0D, alpha));
         float orientation = (float) interpolateAngle(from.orientation, to.orientation, t);
@@ -333,7 +365,20 @@ public final class ClientWeatherState {
             (float) (from.bowApex01 + (to.bowApex01 - from.bowApex01) * t),
             (float) (from.rearInflowNotch01 + (to.rearInflowNotch01 - from.rearInflowNotch01) * t),
             from.windSwathLengthMeters + (to.windSwathLengthMeters - from.windSwathLengthMeters) * t,
-            from.windSwathPeakMps + (to.windSwathPeakMps - from.windSwathPeakMps) * t);
+            from.windSwathPeakMps + (to.windSwathPeakMps - from.windSwathPeakMps) * t,
+            to.moverHand,
+            to.mesocycloneStage,
+            (float) (from.updraftRotation01 + (to.updraftRotation01 - from.updraftRotation01) * t),
+            (float) (from.mesocycloneRadiusMeters + (to.mesocycloneRadiusMeters - from.mesocycloneRadiusMeters) * t),
+            (float) (from.tiltX + (to.tiltX - from.tiltX) * t),
+            (float) (from.tiltZ + (to.tiltZ - from.tiltZ) * t),
+            (float) (from.occlusion01 + (to.occlusion01 - from.occlusion01) * t),
+            (float) (from.rfdNotch01 + (to.rfdNotch01 - from.rfdNotch01) * t),
+            (float) (from.hookEcho01 + (to.hookEcho01 - from.hookEcho01) * t),
+            (float) (from.wallCloud01 + (to.wallCloud01 - from.wallCloud01) * t),
+            (float) (from.inflow01 + (to.inflow01 - from.inflow01) * t),
+            (float) (from.outflow01 + (to.outflow01 - from.outflow01) * t),
+            (float) (from.overshootingTop01 + (to.overshootingTop01 - from.overshootingTop01) * t));
     }
 
     private static double interpolateAngle(float from, float to, double t) {

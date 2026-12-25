@@ -39,6 +39,19 @@ public class CommandFuzziWeatherTest {
     }
 
     @Test
+    public void weatherTrackAndSupercellSpawnAreDiscoverable() {
+        CommandFuzziWeather command = new CommandFuzziWeather();
+        ICommandSender sender = mock(ICommandSender.class);
+        String usage = command.getCommandUsage(sender);
+        assertTrue(usage.contains("weather status|track"));
+        List<String> actions = command.addTabCompletionOptions(sender, new String[] { "weather", "" });
+        assertTrue(
+            actions != null && actions.contains("status") && actions.contains("track") && actions.contains("spawn"));
+        List<String> modes = command.addTabCompletionOptions(sender, new String[] { "weather", "spawn", "SUP" });
+        assertTrue(modes != null && modes.contains("SUPERCELL"));
+    }
+
+    @Test
     public void temperatureFormattingFollowsConfiguredUnit() {
         String oldUnit = Config.climateTemperatureUnit;
         try {

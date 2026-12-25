@@ -367,6 +367,31 @@ public final class WeatherRenderer {
             red = 0.27F;
             green = 0.30F;
             blue = 0.38F;
+        } else if (box.part == CloudProxyGeometry.Part.MESOCYCLONE) {
+            // Mesocyclone core reads as a darker tower column.
+            red = 0.20F;
+            green = 0.22F;
+            blue = 0.30F;
+        } else if (box.part == CloudProxyGeometry.Part.WALL_CLOUD) {
+            // Wall cloud: dark blue-gray scud beneath the base.
+            red = 0.16F;
+            green = 0.19F;
+            blue = 0.26F;
+        } else if (box.part == CloudProxyGeometry.Part.HOOK) {
+            // Hook echo: precipitation gray appendage.
+            red = 0.34F;
+            green = 0.36F;
+            blue = 0.40F;
+        } else if (box.part == CloudProxyGeometry.Part.RFD_NOTCH) {
+            // Rear-flank downdraft notch: charcoal.
+            red = 0.10F;
+            green = 0.11F;
+            blue = 0.14F;
+        } else if (box.part == CloudProxyGeometry.Part.OVERSHOOT) {
+            // Overshooting top: pale, sunlit dome above the anvil.
+            red = 0.62F;
+            green = 0.66F;
+            blue = 0.74F;
         }
         if (storm.precipitationType == PrecipitationType.SNOW) {
             red += 0.20F;

@@ -143,6 +143,7 @@ public final class WeatherSimulation {
             }
         }
 
+        processSplitRequests();
         mergeOverlappingStorms();
         removeInactiveStorms();
         pruneLightning();
@@ -171,6 +172,79 @@ public final class WeatherSimulation {
             nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
         }
         return nearest;
+    }
+
+    /**
+     * Materializes eligible split decisions from the storm tick pass. Field order is deterministic and no random
+     * numbers are consumed, so split children preserve seeded reproducibility.
+     */
+    private void processSplitRequests() {
+        List<Storm> storms = new ArrayList<Storm>(field.storms());
+        StormProfile supercellProfile = config.profileForMode(StormMode.SUPERCELL);
+        for (Storm storm : storms) {
+            SupercellSplitPolicy.Decision decision = storm.peekPendingSplit();
+            if (decision == null) continue;
+            if (!storm.active() || !decision.eligible()) {
+                storm.denySplit(config);
+                continue;
+            }
+            if (field.size() >= config.maxStorms()) {
+                storm.denySplit(config);
+                continue;
+            }
+            StormKinematics kinematics = storm.kinematics();
+            if (kinematics == null || !kinematics.available()) {
+                storm.denySplit(config);
+                continue;
+            }
+            WindVector shear = kinematics.shearVector0to6();
+            WindVector rightPerp = shear == null ? WindVector.ZERO : new WindVector(shear.z, -shear.x).normalized();
+            if (!(rightPerp.magnitude() > 1.0E-9D)) {
+                storm.denySplit(config);
+                continue;
+            }
+            MoverHand childHand = decision.childHand();
+            if (childHand == MoverHand.NONE) {
+                storm.denySplit(config);
+                continue;
+            }
+            double sign = childHand == MoverHand.RIGHT ? 1.0D : -1.0D;
+            double contact = config.mergeContactFraction()
+                * (supercellProfile.minRadiusMeters() + storm.radiusMeters());
+            double separation = Math
+                .max(contact + config.splitSeparationMarginBlocks(), config.spawnSeparationFactor() * contact + 8.0D);
+            double childX = storm.x() + rightPerp.x * separation * sign;
+            double childZ = storm.z() + rightPerp.z * separation * sign;
+            if (!hasRoom(childX, childZ, supercellProfile)) {
+                storm.denySplit(config);
+                continue;
+            }
+
+            long childId = nextStormId++;
+            Storm child = Storm.createSplitChild(childId, storm, childHand, childX, childZ, config);
+            field.add(child);
+            createColdPool(child);
+            storm.commitSplit(decision.favoredHand(), config);
+            log(
+                new SimulationEvent(
+                    SimulationEvent.Type.SPLIT,
+                    timeSeconds,
+                    storm.id(),
+                    child.id(),
+                    child.x(),
+                    child.z(),
+                    storm.moverHand()
+                        .name() + "->"
+                        + child.moverHand()
+                            .name()
+                        + ", strength="
+                        + round(
+                            storm.rotation() == null ? 0.0D
+                                : storm.rotation()
+                                    .strength())
+                        + ", gen="
+                        + child.splitGeneration()));
+        }
     }
 
     private void mergeOverlappingStorms() {
@@ -431,6 +505,7 @@ public final class WeatherSimulation {
         field.add(storm);
         storm.setInstability(instability);
         storm.setInstabilityWeight(stormTuning.instabilityMaturityWeight);
+        storm.initializeSupercellDynamics(environment, config, false);
         createColdPool(storm);
         log(
             new SimulationEvent(
@@ -447,7 +522,10 @@ public final class WeatherSimulation {
     /** Debug/test helper: create a storm already in its mature stage at the requested position. */
     public Storm spawnMatureStorm(StormMode mode, double x, double z) {
         Storm storm = spawnStorm(mode, x, z);
-        if (storm != null) storm.forceMature();
+        if (storm != null) {
+            storm.forceMature();
+            storm.initializeSupercellDynamics(environment, config, true);
+        }
         return storm;
     }
 

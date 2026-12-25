@@ -31,11 +31,13 @@ import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.ClimateStormEnvironment;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
@@ -177,6 +179,10 @@ public final class ServerWeatherRuntime {
         for (Storm storm : simulation.field()
             .storms()) {
             if (!storm.active()) continue;
+            StormRotation rotation = storm.rotation();
+            MoverHand moverHand = storm.moverHand();
+            if (rotation == null) rotation = StormRotation.dormant();
+            if (moverHand == null) moverHand = MoverHand.NONE;
             storms.add(
                 new SyncedStorm(
                     storm.id(),
@@ -199,7 +205,20 @@ public final class ServerWeatherRuntime {
                     (float) storm.bowApex01(),
                     (float) storm.rearInflowNotch01(),
                     storm.windSwathLengthMeters(),
-                    storm.windSwathPeakMps()));
+                    storm.windSwathPeakMps(),
+                    moverHand,
+                    rotation.stage(),
+                    (float) rotation.updraftRotation01(),
+                    (float) rotation.mesocycloneRadiusMeters(),
+                    (float) rotation.tiltX(),
+                    (float) rotation.tiltZ(),
+                    (float) rotation.occlusion01(),
+                    (float) rotation.rfdNotch01(),
+                    (float) rotation.hookEcho01(),
+                    (float) rotation.wallCloud01(),
+                    (float) rotation.inflow01(),
+                    (float) rotation.outflow01(),
+                    (float) rotation.overshootingTop01()));
         }
         SyncedAtmosphere syncedAtmosphere = buildSyncedAtmosphere();
         List<SyncedLightning> lightning = new ArrayList<SyncedLightning>();

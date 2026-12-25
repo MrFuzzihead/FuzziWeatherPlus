@@ -5,8 +5,10 @@ import java.util.List;
 
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
@@ -77,6 +79,19 @@ public class MessageWeatherSync implements IMessage {
             float rearInflow = buf.readFloat();
             double swathLength = buf.readDouble();
             double swathPeak = buf.readDouble();
+            MoverHand moverHand = readEnum(buf, MoverHand.values());
+            StormRotation.Stage mesocycloneStage = readEnum(buf, StormRotation.Stage.values());
+            float updraftRotation = buf.readFloat();
+            float mesocycloneRadius = buf.readFloat();
+            float tiltX = buf.readFloat();
+            float tiltZ = buf.readFloat();
+            float occlusion = buf.readFloat();
+            float rfdNotch = buf.readFloat();
+            float hookEcho = buf.readFloat();
+            float wallCloud = buf.readFloat();
+            float inflow = buf.readFloat();
+            float outflow = buf.readFloat();
+            float overshootingTop = buf.readFloat();
             storms.add(
                 new SyncedStorm(
                     id,
@@ -99,7 +114,20 @@ public class MessageWeatherSync implements IMessage {
                     bowApex,
                     rearInflow,
                     swathLength,
-                    swathPeak));
+                    swathPeak,
+                    moverHand,
+                    mesocycloneStage,
+                    updraftRotation,
+                    mesocycloneRadius,
+                    tiltX,
+                    tiltZ,
+                    occlusion,
+                    rfdNotch,
+                    hookEcho,
+                    wallCloud,
+                    inflow,
+                    outflow,
+                    overshootingTop));
         }
         atmosphere = readAtmosphere(buf);
         int lightningCount = buf.readUnsignedByte();
@@ -148,6 +176,19 @@ public class MessageWeatherSync implements IMessage {
             buf.writeFloat(storm.rearInflowNotch01);
             buf.writeDouble(storm.windSwathLengthMeters);
             buf.writeDouble(storm.windSwathPeakMps);
+            buf.writeByte(storm.moverHand.ordinal());
+            buf.writeByte(storm.mesocycloneStage.ordinal());
+            buf.writeFloat(storm.updraftRotation01);
+            buf.writeFloat(storm.mesocycloneRadiusMeters);
+            buf.writeFloat(storm.tiltX);
+            buf.writeFloat(storm.tiltZ);
+            buf.writeFloat(storm.occlusion01);
+            buf.writeFloat(storm.rfdNotch01);
+            buf.writeFloat(storm.hookEcho01);
+            buf.writeFloat(storm.wallCloud01);
+            buf.writeFloat(storm.inflow01);
+            buf.writeFloat(storm.outflow01);
+            buf.writeFloat(storm.overshootingTop01);
         }
         writeAtmosphere(buf, atmosphere);
         int lightningCount = Math.min(MAX_LIGHTNING, lightning == null ? 0 : lightning.size());

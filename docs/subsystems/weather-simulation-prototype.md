@@ -51,8 +51,9 @@ These are the explicit hand-offs to prototypes 2 and 3.
 
 ## Time and space scaling
 
-`StormProfile` stores the real-world envelope: ordinary single cells 20–30 minutes. Supercells are recorded in the
-meteorology notes but deliberately excluded from prototype 1.
+`StormProfile` stores the real-world envelope: ordinary single cells 20–30 minutes. Supercells were deliberately
+excluded from prototype 1; M6.1 later adds bounded supercell dynamics, rotation proxies, splitting and placeholder
+geometry (see below).
 
 `SimulationConfig.secondsPerTick` converts game ticks to simulated seconds. Default is **0.05 simulated seconds per
 game tick (1:1 real time)**:
@@ -96,6 +97,35 @@ With default settings, seed 42, eight-storm cap, 5-minute spawn cadence:
 - storms can drift beyond a fixed ASCII extent because the prototype has no world bounds or player interest model.
 
 That last observation is intentional: interest management belongs to the server adapter, not this lab.
+
+## M6.1 supercell core
+
+M6.1 extends the pure simulation with a bounded supercell core rather than a full severe-weather solver:
+
+- `VerticalWindProfile`, `WindVector`, `StormKinematics` and `StormMotion` provide vertical wind-profile
+  diagnostics, 0-6 km bulk shear/directional turning and Bunkers right/left mover motion with legacy fallback when a
+  usable vertical profile is absent.
+- `MoverHand` and `StormRotation` model the rotating updraft lifecycle and bounded morphology proxies: occlusion,
+  hook echo, RFD notch, wall cloud, inflow/outflow and overshooting top.
+- `SupercellSplitPolicy`, `Storm.processSplitRequests` and `Storm.createSplitChild` create deterministic opposite-hand
+  split children subject to generation, per-storm, cooldown and field-room caps.
+- `SupercellProxyGeometry` turns synced supercell scalars into bounded placeholder boxes over the existing cloud
+  proxy schematic. It is placeholder geometry, not final art.
+- `StormTrackFactory`, `WeatherReportFactory`, `WeatherScenarioRunner` and the formatter expose supercell metrics in
+  awareness reports while preserving legacy output for rows without supercell metrics.
+
+Assumptions and simplifications:
+
+- `StormRotation` is a first-order state machine with fixed relaxation/forcing heuristics, not a 3D fluid solver.
+- Morphology scalars affect placeholder geometry and diagnostics only; they do not change precipitation sampling.
+- Bunkers motion is multiplied by `motionScale` and capped by `maxMotionBlocksPerSecond` like existing drift.
+- Split outcomes are deterministic; no random stream consumption is added.
+- No LP/HP/classic subtype split, kidney-bean echo, radar reflectivity field or full cyclic-mesocyclone climatology.
+
+Out of scope and deferred: tornadoes, funnels, tornado lifecycle/hazards/damage, barometer/siren warning redesign,
+full 3D solver, calibrated microphysics and final art. `ForecastEngine` preserves straight-line ETA/hazard math and
+never forecasts splitting or occlusion. Configuration lives under `weather.supercell`; see `docs/CONFIGURATION.md`
+and `docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`.
 
 ## Open questions
 

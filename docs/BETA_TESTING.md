@@ -9,12 +9,21 @@ Run from the repository root:
 
 ```text
 ./gradlew check
+./gradlew weatherReport
 ./gradlew gameTestServer
+```
+
+On a client-capable machine, run the client-world test sequentially (do not run it in parallel with the other
+game-test tasks):
+
+```text
+./gradlew gameTestClientWorld
 ```
 
 Expected current baseline:
 
 - unit tests: all passing;
+- deterministic weather report artifacts written to `build/reports/weather/`;
 - game tests: all server checks passing;
 - performance probe: 100 runtime ticks stay inside the loose headless budget.
 
@@ -86,6 +95,23 @@ Run a dedicated server and connect a client. Set the **same** `Climate Mode` on 
    behavior, then set both sides equal.
 3. Change a lifecycle/radius value, restart, and confirm `/fw status` reflects the new storm envelope.
 
+### 7. M6.1 supercell core smoke checks (manual, not yet recorded)
+
+1. Run `/fw weather spawn SUPERCELL` in a disposable world. Expect the spawn message and weather status including a
+   `supercells:` line with active count, max rotation, mesocyclone stage and split event count.
+2. Run `/fw track [id]` and `/fw weather track [id]`. Expect the base forecast line plus supercell hand/rotation/SRH/
+   mesocyclone radius/stage/occlusion/hook/RFD/wall/overshoot details. Pause the storm by moving far away and confirm
+   `simulated=false` and no invented ETA; `/fw forecast` should stay honest (`OUTLOOK`/unknown ETA).
+3. Run `/fw events [n]` after a split and look for `SPLIT`. Run `/fw dump text`, `/fw dump csv` and `/fw dump json`
+   and confirm supercell text suffix, existing CSV `detail` cell and JSON `supercell` object.
+4. Run `/fw snapshot save <name>`, `/fw snapshot diff <name>` and `/fw snapshot load <name>` (snapshot commands;
+   sometimes referred to as `/fw snapshots` in shorthand notes) and confirm storm/supercell state survives restore.
+5. Confirm cloud proxies show placeholder supercell boxes rather than final art, and that no tornado, funnel, damage
+   or tornado hazard appears. Barometer/siren redesign is out of scope; M4.1 behavior remains.
+
+Manual validation for M6.1 is **not done**; do not claim it complete until observations are recorded in
+`docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`.
+
 ## Known beta limitations
 
 - Cold pools affect server climate truth; the client uses the synced storm precipitation type rather than a local per-column climate sample.
@@ -93,4 +119,9 @@ Run a dedicated server and connect a client. Set the **same** `Climate Mode` on 
 - Fronts, air masses, pressure systems and moisture transport are not synced to the client or fully wired into the
   Minecraft runtime.
 - Advanced Forge tuning is not exposed yet; `ClimateTuning` is the pure-core home for those values.
-- Supercell mode changes the profile envelope only; there is no rotation/hook/mesocyclone simulation.
+- M6.1 adds a bounded supercell core (Bunkers motion, mesocyclone rotation/morphology proxies, deterministic splits
+  and placeholder supercell boxes), but it is not a full 3D fluid/cloud solver or final art. Tornadoes, funnels and
+  tornado hazards are deferred, and barometer/siren warning redesign remains out of scope.
+- Supercell forecast/report output is diagnostic only: `ForecastEngine` does not forecast splitting or occlusion and
+  paused/offscreen storms never produce an ETA.
+- Manual M6.1 in-game validation is not yet recorded.

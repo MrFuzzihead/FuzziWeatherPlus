@@ -91,6 +91,17 @@ public final class WeatherReport {
         private final String type;
         private final double hail;
         private final boolean active;
+        private final String moverHand;
+        private final double rotation;
+        private final double mesocycloneRadius;
+        private final double srh0to1;
+        private final double occlusion;
+        private final double hookEcho;
+        private final double rfdNotch;
+        private final double wallCloud;
+        private final double overshootingTop;
+        private final boolean simulated;
+        private final boolean supercellMetrics;
 
         public StormRow(long id, String mode, String stage, double x, double z, double velocity, double radius,
             double intensity, double remainingSeconds, String type, double hail, boolean active) {
@@ -106,6 +117,47 @@ public final class WeatherReport {
             this.type = required(type, "type");
             this.hail = hail;
             this.active = active;
+            this.moverHand = "NONE";
+            this.rotation = 0.0D;
+            this.mesocycloneRadius = 0.0D;
+            this.srh0to1 = 0.0D;
+            this.occlusion = 0.0D;
+            this.hookEcho = 0.0D;
+            this.rfdNotch = 0.0D;
+            this.wallCloud = 0.0D;
+            this.overshootingTop = 0.0D;
+            this.simulated = true;
+            this.supercellMetrics = false;
+        }
+
+        /** Extended constructor carrying optional supercell diagnostics for {@code SUPERCELL} rows. */
+        public StormRow(long id, String mode, String stage, double x, double z, double velocity, double radius,
+            double intensity, double remainingSeconds, String type, double hail, boolean active, String moverHand,
+            double rotation, double mesocycloneRadius, double srh0to1, double occlusion, double hookEcho,
+            double rfdNotch, double wallCloud, double overshootingTop, boolean simulated) {
+            this.id = id;
+            this.mode = required(mode, "mode");
+            this.stage = required(stage, "stage");
+            this.x = x;
+            this.z = z;
+            this.velocity = velocity;
+            this.radius = radius;
+            this.intensity = intensity;
+            this.remainingSeconds = remainingSeconds;
+            this.type = required(type, "type");
+            this.hail = hail;
+            this.active = active;
+            this.moverHand = moverHand == null ? "NONE" : moverHand;
+            this.rotation = rotation;
+            this.mesocycloneRadius = mesocycloneRadius;
+            this.srh0to1 = srh0to1;
+            this.occlusion = occlusion;
+            this.hookEcho = hookEcho;
+            this.rfdNotch = rfdNotch;
+            this.wallCloud = wallCloud;
+            this.overshootingTop = overshootingTop;
+            this.simulated = simulated;
+            this.supercellMetrics = "SUPERCELL".equals(this.mode);
         }
 
         public long id() {
@@ -156,6 +208,53 @@ public final class WeatherReport {
 
         public boolean active() {
             return active;
+        }
+
+        /** True when this row was built with the extended constructor for a supercell storm. */
+        public boolean hasSupercellMetrics() {
+            return supercellMetrics;
+        }
+
+        public String moverHand() {
+            return moverHand;
+        }
+
+        /** Rotating updraft strength, normalized 0..1. */
+        public double rotation() {
+            return rotation;
+        }
+
+        public double mesocycloneRadius() {
+            return mesocycloneRadius;
+        }
+
+        /** 0-1 km storm-relative helicity for the storm's mover hand, in m^2/s^2. */
+        public double srh0to1() {
+            return srh0to1;
+        }
+
+        public double occlusion() {
+            return occlusion;
+        }
+
+        public double hookEcho() {
+            return hookEcho;
+        }
+
+        public double rfdNotch() {
+            return rfdNotch;
+        }
+
+        public double wallCloud() {
+            return wallCloud;
+        }
+
+        public double overshootingTop() {
+            return overshootingTop;
+        }
+
+        public boolean simulated() {
+            return simulated;
         }
     }
 

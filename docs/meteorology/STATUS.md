@@ -22,25 +22,25 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | B3 | simplified | Mature updraft/downdraft/precipitation (S5, S6) | `Storm`, `LifecycleStage.MATURE` | Instability-scaled curves and derived cold pools; no downdraft physics. |
 | B4 | simplified | Downdraft cuts inflow and dissipates (S5, S6) | `Storm`, `LifecycleStage.DISSIPATING` | Age/moisture curve, not cold-pool physics. |
 | B5 | simplified | Precipitation loading/evaporative cooling/cold pool (S6, S7) | `CondensateBudget`, `ColdPool.updateDynamics` | A single bulk condensate category tracks loading/evaporation/downdraft; cold pools deepen, spread and decay; no warm-rain/ice microphysics. |
-| B6 | simplified | Ordinary cells ~20-30 min; supercells 1-4 h (S1, S2) | `StormProfile.SINGLE_CELL` | Prototype 1 uses ordinary cells only; supercell range is future work. |
+| B6 | simplified | Ordinary cells ~20-30 min; supercells 1-4 h (S1, S2) | `StormProfile.SINGLE_CELL`, `StormProfile.SUPERCELL`, `StormRotation` | Ordinary cells use the 20-30 min envelope; the supercell envelope and bounded rotating-updraft proxy exist, but durations are design envelopes and not calibrated. |
 | B7 | done | Time-compression factor (DESIGN) | `SimulationConfig.secondsPerTick` | Default 0.05 simulated seconds per game tick (1:1 real time); configurable for pack compression. |
 | C1 | simplified | Mode chosen by environment, not random (S8) | `StormModeSelector`, `StormEvolution`, `ConvectiveStormEnvironment` | Spawn selection uses CAPE/shear/lift; mature storms evolve through dwell/hysteresis using CAPE, shear, moisture, lift and cold-pool state. |
 | C2 | simplified | Single-cell/pulse storms (S1) | `StormProfile.SINGLE_CELL` | One profile; no pulse splitting. |
 | C3 | simplified | Multicell clusters/gust front (S1, S10) | `StormMode.MULTICELL`, `StormProfile.MULTICELL`, `StormEvolution` | Multicell mode can evolve from a mature pulse under CAPE/shear/lift and has a longer, wider envelope; gust-front interaction remains simplified. |
 | C4 | simplified | Squall line/bow echo (S1, S10) | `StormMode.SQUALL_LINE`, `StormMode.BOW_ECHO`, `StormEvolution`, anisotropic `Storm.distanceTo` | Squall lines can bow under cold-pool/shear organization with bow-apex and rear-inflow-notch scalars; continuous bow dynamics and visual structure are deferred. |
-| C5 | simplified | Supercell subtypes (S4) | `StormProfile.SUPERCELL` | One supercell envelope; no LP/HP/classic subtype split. |
+| C5 | simplified | Supercell subtypes (S4) | `StormProfile.SUPERCELL`, `StormRotation` | One supercell envelope and morphology proxy; no LP/HP/classic subtype split. |
 | C6 | simplified | MCS (S1) | `StormMode.MCS`, `StormProfile.MCS`, `StormEvolution` | Sustained organized lines can evolve into an MCS with an elongated footprint and wind-swath track; no full MCS lifecycle climatology. |
 | C7 | todo | SCP/STP sanity scores (S9, R1) | — | Deferred. |
-| D1 | todo | Sustained rotating updraft (S2) | — | No mesocyclone. |
-| D2 | todo | FFD/RFD/inflow (S2, S3) | — | No downdrafts. |
-| D3 | todo | WER/BWER (S2) | — | No radar/reflectivity field. |
-| D4 | todo | Hook emerges from precipitation (S2, S3) | — | No hook; explicitly not painted. |
-| D5 | todo | Hook is not a tornado guarantee (S2, S15) | — | Deferred. |
+| D1 | simplified | Sustained rotating updraft (S2) | `StormRotation` | Bounded deterministic mesocyclone state machine (NASCENT/ORGANIZING/MATURE/OCCLUDING/DECAYING) with relaxation time constants; no rotating fluid solver. |
+| D2 | simplified | FFD/RFD/inflow (S2, S3) | `StormRotation` inflow/outflow/RFD scalars | Bounded morphology proxies drive placeholder geometry only; no full downdraft/FFD physics. |
+| D3 | todo | WER/BWER (S2) | — | No radar/reflectivity field; reduced to placeholder cloud geometry. |
+| D4 | simplified | Hook emerges from precipitation (S2, S3) | `StormRotation.hookEcho01`, `SupercellProxyGeometry` | Bounded hook scalar and placeholder hook boxes; not radar-derived precipitation and not final art. |
+| D5 | simplified | Hook is not a tornado guarantee (S2, S15) | `StormRotation`, `SupercellProxyGeometry` | Hook proxy never spawns tornadoes, funnels or hazards; M6.1 defers all tornado work. |
 | D6 | todo | Kidney-bean supercells (S3) | — | Deferred. |
 | D7 | todo | HP/LP storm types (S4) | — | Deferred. |
-| D8 | todo | Storm motion deviates from mean wind (S7, R1) | — | Storms follow scaled wind only. |
-| D9 | todo | Storm splitting/cyclic mesocyclone (S1) | — | Deferred. |
-| E1 | todo | Tornadogenesis tied to low-level mesocyclone/RFD (S1, S2) | — | No tornadoes. |
+| D8 | simplified | Storm motion deviates from mean wind (S7, R1) | `StormMotion`, `StormKinematics`, `Storm` | Bunkers right/left mover motion is used for rotating supercells, scaled/capped; non-supercells still follow scaled wind. |
+| D9 | simplified | Storm splitting/cyclic mesocyclone (S1) | `SupercellSplitPolicy`, `WeatherSimulation.processSplitRequests`, `Storm.createSplitChild` | Deterministic opposite-hand split with generation/cooldown/room caps; heuristic eligibility, not calibrated cyclic-mesocyclone climatology. |
+| E1 | todo | Tornadogenesis tied to low-level mesocyclone/RFD (S1, S2) | — | Deferred; no tornadoes/funnels/hazards in M6.1. |
 | E2 | todo | Tornado lifecycle/vortex (F18) | — | Deferred. |
 | E3 | todo | EF scale (S12) | — | Deferred. |
 | E4 | simplified | Hail size/updraft (S15, F20) | `Storm.hailIntensity`, `SyncedStorm.hail`, `WeatherRenderer` | Cosmetic hail is gated by updraft intensity and configurable; no hail size spectrum or damage. |
@@ -72,7 +72,7 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 | I7 | todo | 1.7.10 / Forge limits | — | No adapter yet. |
 | J1 | done | Every rule cites a source | `docs/meteorology/*.md` | Prototype scope only. |
 | J2 | simplified | Golden numeric tests | `docs/meteorology/merging.md` | No MetPy/CAPE tests yet. |
-| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `StormMoistureFeedbackTest`, `StormSevereWeatherTest`, `StormEvolutionTest`, `CondensateBudgetTest`, `ColdPoolDynamicsTest`, `OrganizedConvectionIntegrationTest`, `MessageWeatherSyncTest`, `ClientWeatherStateTest`, `CloudProxyGeometryTest`, `PrecipitationShaftGeometryTest`, `ServerRuntimeGameTests` | Headless multi-field, multi-hour, boundary, severe-weather sync, cloud/shaft geometry, organized-convection and synoptic snapshot scenarios exist. |
+| J3 | simplified | Scenario tests | `WeatherFieldTest`, `StormLifecycleTest`, `StormMergeTest`, `WeatherSimulationTest`, `WeatherInterestTest`, `WeatherTruthProjectionTest`, `WeatherSnapshotTest`, `WeatherSavedDataTest`, `SimulationPerformanceTest`, `AtmosphericRuntimeTest`, `BoundaryCollisionTest`, `StormMoistureFeedbackTest`, `StormSevereWeatherTest`, `StormEvolutionTest`, `CondensateBudgetTest`, `ColdPoolDynamicsTest`, `OrganizedConvectionIntegrationTest`, `MessageWeatherSyncTest`, `ClientWeatherStateTest`, `CloudProxyGeometryTest`, `SupercellProxyGeometryTest`, `StormRotationTest`, `SupercellSplitPolicyTest`, `WindKinematicsGoldenTest`, `ForecastEngineTest`, `WeatherReportTest`, `PrecipitationShaftGeometryTest`, `ServerRuntimeGameTests` | Headless multi-field, multi-hour, boundary, severe-weather sync, cloud/shaft geometry, organized-convection, supercell kinematics/rotation/split/report and synoptic snapshot scenarios exist. |
 | J4 | todo | Final review of simplified/skipped items | — | Prototype 1 review still open. |
 
 ## Assumptions
@@ -87,6 +87,10 @@ Status values: `todo`, `simplified`, `done`, `skipped`.
 - `ASSUMPTION` — moisture is a normalised 0..1 budget, not a mixing ratio; source/sink rates are design values.
 - `ASSUMPTION` — overlapping storms merge into one object with mass-weighted position/velocity and a strengthening
   intensity; real merger outcomes vary and can weaken a storm.
+- `ASSUMPTION` — M6.1 supercell rotation, hook/RFD/wall-cloud/overshoot scalars and splitting are bounded design
+  proxies. `StormRotation` is not a 3D fluid solver, `SupercellProxyGeometry` is placeholder art, Bunkers motion is
+  scaled/capped, and splits are deterministic cap/cooldown/room checks. Tornadoes, funnels and tornado hazards are
+  deferred; barometer/siren redesign is out of scope.
 
 ## Open questions for the owner
 
