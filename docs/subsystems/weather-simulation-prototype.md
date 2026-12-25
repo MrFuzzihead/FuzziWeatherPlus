@@ -45,7 +45,8 @@ Meteorology tracking: `docs/meteorology/STATUS.md`; source notes: `docs/meteorol
 - Offscreen interest management, chunk unload, persistence or multiplayer sync.
 - Client rendering, interpolation or visual smoothness.
 - Merger outcomes that weaken a storm. The prototype only combines.
-- Radar/reflectivity, hooks, rotation, hail, lightning or tornadoes.
+- Radar/reflectivity or calibrated microphysics; later M6.1/M6.2a slices add bounded hook/rotation, hail,
+  lightning and tornado proxies as documented below, not full solvers.
 
 These are the explicit hand-offs to prototypes 2 and 3.
 
@@ -122,10 +123,42 @@ Assumptions and simplifications:
 - Split outcomes are deterministic; no random stream consumption is added.
 - No LP/HP/classic subtype split, kidney-bean echo, radar reflectivity field or full cyclic-mesocyclone climatology.
 
-Out of scope and deferred: tornadoes, funnels, tornado lifecycle/hazards/damage, barometer/siren warning redesign,
-full 3D solver, calibrated microphysics and final art. `ForecastEngine` preserves straight-line ETA/hazard math and
-never forecasts splitting or occlusion. Configuration lives under `weather.supercell`; see `docs/CONFIGURATION.md`
-and `docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`.
+Out of scope for M6.1: barometer/siren warning redesign, full 3D solver, calibrated microphysics and final art.
+`ForecastEngine` preserves straight-line ETA/hazard math and never forecasts splitting or occlusion. Configuration
+lives under `weather.supercell`; see `docs/CONFIGURATION.md` and `docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`. M6.2a
+later adds a bounded deterministic tornado core as described next; warnings/hazards/damage/gameplay remain deferred
+to M6.3.
+
+## M6.2a tornado core
+
+M6.2a extends the pure simulation with a bounded, deterministic tornado core, not a vortex solver or damage model:
+
+- `Tornado`, `TornadoStage`, `TornadoIntensity`, `TornadoMotion` and `TornadoProxyGeometry` provide a first-order
+  lifecycle/motion proxy, wind-speed-derived EF presentation classes and placeholder funnel boxes.
+- `TornadoForcing` and `Tornadogenesis` compute bounded forcing/eligibility and deterministic dwell/cooldown/
+  hysteresis with per-storm, per-supercell and global caps. No random numbers are consumed.
+- `WeatherSimulation.processTornadoes` / `processTornadoGenesis` update linked tornados, log
+  `TORNADO_GENESIS`/`TORNADO_STAGE`/`TORNADO_DISSIPATED`, pause offscreen tornados with paused parents and expose
+  `tornados()`, `snapshot()`/`restore()` and debug `spawnTestTornado`/`forceTornadoGenesis` hooks.
+- `TornadoTrack`/`TornadoTrackFactory` and `WeatherReport.TornadoRow` expose tornado diagnostics to awareness
+  reports and commands without future prediction or gameplay fields.
+
+Assumptions and simplifications:
+
+- `ASSUMPTION` — tornadogenesis is a bounded deterministic surrogate blending mesocyclone rotation, low-level SRH,
+  bulk shear, RFD notch, occlusion window, moisture, cold-pool and downdraft/inflow proxies; threshold gates,
+  dwell/cooldown hysteresis and caps are design values, not calibrated climatology.
+- `ASSUMPTION` — tornado lifecycle stages and motion are bounded first-order/kinematic relaxations with a bounded
+  track offset; not a 3D fluid/vortex solver.
+- `ASSUMPTION` — `TornadoIntensity` maps lifetime peak wind speed to EF presentation lower bounds; it is a
+  wind-speed proxy, not a damage survey, and no block or entity damage is modeled.
+- `Simplified` — paused/offscreen tornados and paused parents report `simulated=false`; there is no future
+  tornadogenesis/path/ETA/EF prediction and no hazard/gameplay effect.
+
+Out of scope and deferred: **M6.2b** jet-stream/synoptic backend expansion and **M6.3** warnings/sirens/hazards/
+damage/gameplay; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art.
+Configuration lives under `weather.tornado`; see `docs/CONFIGURATION.md` and `docs/M6.2a_TORNADO_CORE_CHECKLIST.md`.
+W6 game tests are pending until integrated; main updates counts later. Manual in-game validation is not done.
 
 ## Open questions
 

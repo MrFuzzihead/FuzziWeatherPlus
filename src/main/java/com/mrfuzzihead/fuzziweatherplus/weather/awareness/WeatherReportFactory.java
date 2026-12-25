@@ -1,7 +1,9 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.awareness;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
@@ -10,6 +12,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
 
 /** Converts the live server runtime into the pure debug report shape. */
 public final class WeatherReportFactory {
@@ -23,10 +26,17 @@ public final class WeatherReportFactory {
         // and simulation accessors are reentrant synchronized, so this cannot deadlock on itself.
         synchronized (runtime) {
             List<WeatherReport.StormRow> storms = new ArrayList<WeatherReport.StormRow>();
+            Map<Long, Storm> stormsById = new HashMap<Long, Storm>();
             for (Storm storm : runtime.simulation()
                 .field()
                 .storms()) {
                 storms.add(stormRow(storm));
+                stormsById.put(Long.valueOf(storm.id()), storm);
+            }
+            List<WeatherReport.TornadoRow> tornados = new ArrayList<WeatherReport.TornadoRow>();
+            for (Tornado tornado : runtime.simulation()
+                .tornados()) {
+                tornados.add(tornadoRow(tornado, stormsById.get(Long.valueOf(tornado.parentStormId()))));
             }
             List<WeatherReport.EventRow> events = new ArrayList<WeatherReport.EventRow>();
             for (SimulationEvent event : runtime.events()) {
@@ -72,8 +82,28 @@ public final class WeatherReportFactory {
                 storms,
                 events,
                 environments,
-                java.util.Collections.singletonList("live server runtime"));
+                java.util.Collections.singletonList("live server runtime"),
+                tornados);
         }
+    }
+
+    static WeatherReport.TornadoRow tornadoRow(Tornado tornado, Storm parent) {
+        TornadoTrack track = TornadoTrackFactory.fromTornado(tornado, parent);
+        return new WeatherReport.TornadoRow(
+            track.id,
+            track.parentStormId,
+            track.x,
+            track.z,
+            track.stage.name(),
+            track.strength01,
+            track.radiusMeters,
+            track.heightMeters,
+            track.condensation01,
+            track.windMps,
+            track.peakWindMps,
+            track.efProxy.label(),
+            track.ageSeconds,
+            track.simulated);
     }
 
     private static WeatherReport.StormRow stormRow(Storm storm) {

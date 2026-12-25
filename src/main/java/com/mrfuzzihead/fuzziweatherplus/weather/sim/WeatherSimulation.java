@@ -2,7 +2,9 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateTuning;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
@@ -40,8 +42,10 @@ public final class WeatherSimulation {
     private SeededRandom spawnRandom;
     private final List<SimulationEvent> events = new ArrayList<SimulationEvent>();
     private final List<LightningStrike> lightningStrikes = new ArrayList<LightningStrike>();
+    private final Map<Long, Tornado> tornados = new LinkedHashMap<Long, Tornado>();
 
     private volatile long nextStormId = 1L;
+    private volatile long nextTornadoId = 1L;
     private volatile double timeSeconds;
     private double secondsUntilSpawn;
     private double boundaryCollisionCooldownSeconds;
@@ -146,8 +150,214 @@ public final class WeatherSimulation {
         processSplitRequests();
         mergeOverlappingStorms();
         removeInactiveStorms();
+        processTornadoes(dtSeconds, observers);
         pruneLightning();
         maybeSpawn(dtSeconds, observers);
+    }
+
+    /**
+     * Advances existing tornados and then evaluates deterministic genesis for simulated supercells. Existing
+     * tornados are updated in insertion/id order; a missing or inactive parent drives decay, while an offscreen
+     * parent pauses growth and marks the tornado offscreen. Genesis is gated by the storm's {@link Tornadogenesis}
+     * dwell/cooldown state and the per-parent/global caps without consuming any random numbers.
+     */
+    private void processTornadoes(double dtSeconds, List<WeatherObserver> observers) {
+        List<Tornado> active = new ArrayList<Tornado>(tornados.values());
+        for (Tornado tornado : active) {
+            if (tornados.get(Long.valueOf(tornado.id())) != tornado) continue;
+            Storm parent = stormById(tornado.parentStormId());
+            boolean parentAvailable = parent != null && parent.active();
+            boolean parentSimulated = parent != null && parent.simulated();
+            if (!tornado.finished() && parentAvailable && !parentSimulated) {
+                tornado.markOffscreen(dtSeconds);
+                continue;
+            }
+            TornadoStage previousStage = tornado.stage();
+            int previousTransitions = tornado.transitionCount();
+            Tornado.Input input;
+            if (parentAvailable) {
+                TornadoForcing.Result forcing = forcingFor(parent);
+                input = Tornado.Input.fromStorm(parent, forcing, config, true);
+            } else {
+                input = Tornado.Input.fromStorm(null, null, config, true);
+            }
+            tornado.update(dtSeconds, input);
+            if (tornado.stage() != previousStage || tornado.transitionCount() != previousTransitions) {
+                log(
+                    new SimulationEvent(
+                        SimulationEvent.Type.TORNADO_STAGE,
+                        timeSeconds,
+                        tornado.parentStormId(),
+                        tornado.id(),
+                        tornado.x(),
+                        tornado.z(),
+                        tornado.stage()
+                            .name() + ", transitions="
+                            + tornado.transitionCount()
+                            + ", strength="
+                            + round(tornado.strength())));
+            }
+            if (!tornado.finished()) continue;
+            log(
+                new SimulationEvent(
+                    SimulationEvent.Type.TORNADO_DISSIPATED,
+                    timeSeconds,
+                    tornado.parentStormId(),
+                    tornado.id(),
+                    tornado.x(),
+                    tornado.z(),
+                    tornado.finishReason() + ", stage="
+                        + tornado.stage()
+                            .name()
+                        + ", ef="
+                        + tornado.intensity()
+                            .label()));
+            tornados.remove(Long.valueOf(tornado.id()));
+            if (parentAvailable) {
+                parent.tornadogenesis()
+                    .onTornadoEnded(config.tornadoGenesisCooldownSeconds());
+            }
+        }
+
+        processTornadoGenesis(dtSeconds);
+    }
+
+    private void processTornadoGenesis(double dtSeconds) {
+        List<Storm> storms = new ArrayList<Storm>(field.storms());
+        int globalCap = globalTornadoCap();
+        for (Storm storm : storms) {
+            if (!storm.active() || !storm.simulated() || storm.mode() != StormMode.SUPERCELL) continue;
+            Tornadogenesis genesis = storm.tornadogenesis();
+            if (genesis == null) continue;
+            TornadoForcing.Result forcing = forcingFor(storm);
+            Tornadogenesis.Decision decision = genesis.update(dtSeconds, new Tornadogenesis.Input(forcing, config));
+            if (!decision.pending && !genesis.pendingRequest()) continue;
+            if (!config.tornadoesEnabled() || config.tornadoMaxActivePerSupercell() <= 0
+                || tornados.size() >= globalCap
+                || activeTornadoCount(storm.id()) >= config.tornadoMaxActivePerSupercell()
+                || genesis.cooldownSeconds() > 0.0D
+                || genesis.spawnedCount() >= config.tornadoMaxPerStorm()) {
+                genesis.deny();
+                continue;
+            }
+            Tornado tornado = spawnGenesisTornado(storm, forcing);
+            if (tornado == null) {
+                genesis.deny();
+                continue;
+            }
+            genesis.commit();
+            tornados.put(Long.valueOf(tornado.id()), tornado);
+            log(
+                new SimulationEvent(
+                    SimulationEvent.Type.TORNADO_GENESIS,
+                    timeSeconds,
+                    storm.id(),
+                    tornado.id(),
+                    tornado.x(),
+                    tornado.z(),
+                    (storm.moverHand() == null ? MoverHand.NONE : storm.moverHand()).name() + ", stage="
+                        + tornado.stage()
+                            .name()
+                        + ", forcing="
+                        + round(forcing == null ? 0.0D : forcing.forcing01)
+                        + ", ef="
+                        + tornado.intensity()
+                            .label()));
+        }
+    }
+
+    private TornadoForcing.Result forcingFor(Storm storm) {
+        if (storm == null) return TornadoForcing.Result.denied("no-storm");
+        StormRotation rotation = storm.rotation();
+        StormKinematics kinematics = storm.kinematics();
+        MoverHand hand = storm.moverHand() == null ? MoverHand.NONE : storm.moverHand();
+        ColdPool pool = coldPools.get(storm.id());
+        TornadoForcing.Input input = new TornadoForcing.Input(
+            rotation == null ? 0.0D : rotation.strength(),
+            rotation == null ? StormRotation.Stage.NASCENT : rotation.stage(),
+            rotation == null ? 0.0D : rotation.occlusion01(),
+            rotation == null ? 0.0D : rotation.rfdNotch01(),
+            rotation == null ? 0.0D : rotation.hookEcho01(),
+            rotation == null ? 0.0D : rotation.wallCloud01(),
+            rotation == null ? 0.0D : rotation.inflow01(),
+            rotation == null ? 0.0D : rotation.outflow01(),
+            kinematics == null ? 0.0D : kinematics.srh01ForHand(hand),
+            kinematics == null ? 0.0D : kinematics.bulkShear0to6Mps(),
+            storm.moisture(),
+            pool == null ? 0.0D : pool.strength01(),
+            storm.downdraft01(),
+            storm.precipitationRate01(),
+            storm.intensity(),
+            storm.radiusMeters(),
+            storm.stage(),
+            storm.simulated(),
+            kinematics != null && kinematics.available(),
+            hand,
+            config.supercellDynamicsEnabled());
+        return TornadoForcing.compute(input, config);
+    }
+
+    private int activeTornadoCount(long parentStormId) {
+        int count = 0;
+        for (Tornado tornado : tornados.values()) {
+            if (tornado.parentStormId() == parentStormId && !tornado.finished()) count++;
+        }
+        return count;
+    }
+
+    private int globalTornadoCap() {
+        long product = (long) Math.max(0, config.maxStorms())
+            * (long) Math.max(0, config.tornadoMaxActivePerSupercell());
+        return (int) Math.min(64L, Math.max(0L, product));
+    }
+
+    private Storm stormById(long id) {
+        for (Storm storm : field.storms()) {
+            if (storm.id() == id) return storm;
+        }
+        return null;
+    }
+
+    private Tornado spawnGenesisTornado(Storm parent, TornadoForcing.Result forcing) {
+        long id = nextTornadoId++;
+        StormRotation rotation = parent.rotation();
+        double meso = rotation == null ? StormRotation.MIN_MESOCYCLONE_RADIUS_METERS
+            : rotation.mesocycloneRadiusMeters();
+        double maxRadius = Math.max(Tornado.MIN_RADIUS, config.tornadoMaxRadiusMeters());
+        double initialRadius = Math.max(Tornado.MIN_RADIUS, Math.min(maxRadius, 0.15D * meso));
+        double tiltX = rotation == null ? 0.0D : rotation.tiltX();
+        double tiltZ = rotation == null ? 0.0D : rotation.tiltZ();
+        double forcing01 = forcing == null ? 0.0D : forcing.forcing01;
+        Tornado.Snapshot snapshot = new Tornado.Snapshot(
+            id,
+            parent.id(),
+            parent.x(),
+            parent.z(),
+            parent.vxBlocksPerSecond(),
+            parent.vzBlocksPerSecond(),
+            0.0D,
+            TornadoStage.NASCENT,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            initialRadius,
+            Tornado.MIN_HEIGHT,
+            tiltX,
+            tiltZ,
+            0.0D,
+            0.0D,
+            0.0D,
+            forcing01,
+            0.0D,
+            0.0D,
+            0,
+            0.0D,
+            config.tornadoMaxLifetimeSeconds(),
+            "genesis",
+            false,
+            "");
+        return Tornado.fromSnapshot(snapshot);
     }
 
     private void pruneLightning() {
@@ -536,6 +746,8 @@ public final class WeatherSimulation {
         }
         List<ColdPool.Snapshot> coldPoolSnapshots = new ArrayList<ColdPool.Snapshot>();
         for (ColdPool pool : coldPools.pools()) coldPoolSnapshots.add(pool.snapshot());
+        List<Tornado.Snapshot> tornadoSnapshots = new ArrayList<Tornado.Snapshot>();
+        for (Tornado tornado : tornados.values()) tornadoSnapshots.add(tornado.snapshot());
         return new WeatherSnapshot(
             seed,
             timeSeconds,
@@ -544,7 +756,9 @@ public final class WeatherSimulation {
             spawnRandom.state(),
             boundaryCollisionCooldownSeconds,
             stormSnapshots,
-            coldPoolSnapshots);
+            coldPoolSnapshots,
+            nextTornadoId,
+            tornadoSnapshots);
     }
 
     /** Restores a snapshot produced by {@link #snapshot()}; the config and environment must be equivalent. */
@@ -555,6 +769,7 @@ public final class WeatherSimulation {
         coldPools.clear();
         events.clear();
         lightningStrikes.clear();
+        tornados.clear();
         lightningCount = 0L;
         timeSeconds = snapshot.timeSeconds;
         nextStormId = snapshot.nextStormId;
@@ -568,6 +783,61 @@ public final class WeatherSimulation {
             if (snapshot.coldPools.isEmpty()) restoreColdPool(restored);
         }
         for (ColdPool.Snapshot pool : snapshot.coldPools) coldPools.add(ColdPool.fromSnapshot(pool));
+        long maxTornadoId = 0L;
+        if (snapshot.tornados != null) {
+            for (Tornado.Snapshot tornadoSnapshot : snapshot.tornados) {
+                if (tornadoSnapshot == null) continue;
+                Tornado tornado = Tornado.fromSnapshot(tornadoSnapshot);
+                if (tornado.id() <= 0L || tornados.containsKey(Long.valueOf(tornado.id()))) continue;
+                tornados.put(Long.valueOf(tornado.id()), tornado);
+                maxTornadoId = Math.max(maxTornadoId, tornado.id());
+            }
+        }
+        long sanitizedNext = Math.max(1L, snapshot.nextTornadoId);
+        if (maxTornadoId > 0L) {
+            long afterMax = maxTornadoId == Long.MAX_VALUE ? Long.MAX_VALUE : maxTornadoId + 1L;
+            sanitizedNext = Math.max(sanitizedNext, afterMax);
+        }
+        nextTornadoId = sanitizedNext;
+    }
+
+    /**
+     * Deterministic test/manual hook that creates a linked nascent tornado for an active supercell. The same
+     * caps and enabled flag still apply and no random numbers are consumed. Returns null when not permitted.
+     */
+    public synchronized Tornado spawnTestTornado(Storm parent) {
+        if (parent == null || !parent.active() || parent.mode() != StormMode.SUPERCELL) return null;
+        if (!config.tornadoesEnabled() || config.tornadoMaxActivePerSupercell() <= 0) return null;
+        if (!field.storms()
+            .contains(parent)) return null;
+        if (tornados.size() >= globalTornadoCap()) return null;
+        if (activeTornadoCount(parent.id()) >= config.tornadoMaxActivePerSupercell()) return null;
+        TornadoForcing.Result forcing = forcingFor(parent);
+        Tornado tornado = spawnGenesisTornado(parent, forcing);
+        if (tornado == null) return null;
+        tornados.put(Long.valueOf(tornado.id()), tornado);
+        log(
+            new SimulationEvent(
+                SimulationEvent.Type.TORNADO_GENESIS,
+                timeSeconds,
+                parent.id(),
+                tornado.id(),
+                tornado.x(),
+                tornado.z(),
+                (parent.moverHand() == null ? MoverHand.NONE : parent.moverHand()).name() + ", test, stage="
+                    + tornado.stage()
+                        .name()
+                    + ", forcing="
+                    + round(forcing == null ? 0.0D : forcing.forcing01)
+                    + ", ef="
+                    + tornado.intensity()
+                        .label()));
+        return tornado;
+    }
+
+    /** Alias for {@link #spawnTestTornado(Storm)}. */
+    public synchronized Tornado forceTornadoGenesis(Storm parent) {
+        return spawnTestTornado(parent);
     }
 
     public synchronized void clear() {
@@ -578,9 +848,11 @@ public final class WeatherSimulation {
         coldPools.clear();
         events.clear();
         lightningStrikes.clear();
+        tornados.clear();
         lightningCount = 0L;
         timeSeconds = 0.0D;
         nextStormId = 1L;
+        nextTornadoId = 1L;
         spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
         secondsUntilSpawn = config.initialSpawnDelaySeconds();
         boundaryCollisionCooldownSeconds = 0.0D;
@@ -671,6 +943,15 @@ public final class WeatherSimulation {
         return Collections.unmodifiableList(new ArrayList<LightningStrike>(lightningStrikes));
     }
 
+    /** Active tornados in deterministic insertion/id order. */
+    public synchronized List<Tornado> tornados() {
+        return Collections.unmodifiableList(new ArrayList<Tornado>(tornados.values()));
+    }
+
+    public synchronized Tornado tornadoById(long id) {
+        return tornados.get(Long.valueOf(id));
+    }
+
     public long lightningCount() {
         return lightningCount;
     }
@@ -685,6 +966,10 @@ public final class WeatherSimulation {
 
     public long nextStormId() {
         return nextStormId;
+    }
+
+    public long nextTornadoId() {
+        return nextTornadoId;
     }
 
     double boundaryCollisionCooldownSeconds() {

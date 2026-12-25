@@ -48,7 +48,11 @@ public final class CloudProxyGeometry {
         WALL_CLOUD,
         HOOK,
         RFD_NOTCH,
-        OVERSHOOT
+        OVERSHOOT,
+        FUNNEL_TOP,
+        FUNNEL_MID,
+        FUNNEL_BASE,
+        GROUND_SWIRL
     }
 
     /**
@@ -303,6 +307,14 @@ public final class CloudProxyGeometry {
                 return 0.24F;
             case OVERSHOOT:
                 return 0.15F;
+            case FUNNEL_TOP:
+                return 0.12F;
+            case FUNNEL_MID:
+                return 0.16F;
+            case FUNNEL_BASE:
+                return 0.22F;
+            case GROUND_SWIRL:
+                return 0.28F;
             default:
                 return 0.13F;
         }

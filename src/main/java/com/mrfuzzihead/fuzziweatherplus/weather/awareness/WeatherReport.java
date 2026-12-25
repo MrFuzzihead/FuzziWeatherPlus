@@ -26,20 +26,34 @@ public final class WeatherReport {
     private final List<EventRow> events;
     private final List<EnvironmentRow> environments;
     private final List<String> notes;
+    private final List<TornadoRow> tornados;
 
     public WeatherReport(long seed, double simulatedSeconds, List<StormRow> storms, List<EventRow> events,
         List<EnvironmentRow> environments, List<String> notes) {
+        this(seed, simulatedSeconds, storms, events, environments, notes, null);
+    }
+
+    /** Full constructor including optional tornado rows; {@code tornados == null} means no tornado section. */
+    public WeatherReport(long seed, double simulatedSeconds, List<StormRow> storms, List<EventRow> events,
+        List<EnvironmentRow> environments, List<String> notes, List<TornadoRow> tornados) {
         this.seed = seed;
         this.simulatedSeconds = simulatedSeconds;
         this.storms = copy(storms, "storms");
         this.events = copy(events, "events");
         this.environments = copy(environments, "environments");
         this.notes = copy(notes, "notes");
+        this.tornados = copy(tornados, "tornados");
     }
 
     /** Convenience constructor for reports without environment snapshots or notes. */
     public WeatherReport(long seed, double simulatedSeconds, List<StormRow> storms, List<EventRow> events) {
-        this(seed, simulatedSeconds, storms, events, null, null);
+        this(seed, simulatedSeconds, storms, events, null, null, null);
+    }
+
+    /** Convenience constructor for a minimal report carrying only storms, events and tornado rows. */
+    public WeatherReport(long seed, double simulatedSeconds, List<StormRow> storms, List<EventRow> events,
+        List<TornadoRow> tornados) {
+        this(seed, simulatedSeconds, storms, events, null, null, tornados);
     }
 
     public long seed() {
@@ -64,6 +78,15 @@ public final class WeatherReport {
 
     public List<String> notes() {
         return notes;
+    }
+
+    public List<TornadoRow> tornados() {
+        return tornados;
+    }
+
+    /** Alias matching the JSON/text section name. */
+    public List<TornadoRow> tornadoes() {
+        return tornados;
     }
 
     private static <T> List<T> copy(List<T> source, String name) {
@@ -357,6 +380,106 @@ public final class WeatherReport {
 
         public int eventCount() {
             return eventCount;
+        }
+    }
+
+    /** One tornado diagnostic row with deterministic fields and no damage or future-prediction data. */
+    public static final class TornadoRow {
+
+        private final long id;
+        private final long parentStormId;
+        private final double x;
+        private final double z;
+        private final String stage;
+        private final double strength;
+        private final double radius;
+        private final double height;
+        private final double condensation;
+        private final double windMps;
+        private final double peakWindMps;
+        private final String efProxy;
+        private final double ageSeconds;
+        private final boolean simulated;
+
+        public TornadoRow(long id, long parentStormId, double x, double z, String stage, double strength, double radius,
+            double height, double condensation, double windMps, double peakWindMps, String efProxy, double ageSeconds,
+            boolean simulated) {
+            this.id = id;
+            this.parentStormId = parentStormId;
+            this.x = x;
+            this.z = z;
+            this.stage = required(stage, "stage");
+            this.strength = strength;
+            this.radius = radius;
+            this.height = height;
+            this.condensation = condensation;
+            this.windMps = windMps;
+            this.peakWindMps = peakWindMps;
+            this.efProxy = required(efProxy, "efProxy");
+            this.ageSeconds = ageSeconds;
+            this.simulated = simulated;
+        }
+
+        public long id() {
+            return id;
+        }
+
+        public long parentStormId() {
+            return parentStormId;
+        }
+
+        public double x() {
+            return x;
+        }
+
+        public double z() {
+            return z;
+        }
+
+        public String stage() {
+            return stage;
+        }
+
+        /** Normalized vortex strength, 0..1. */
+        public double strength() {
+            return strength;
+        }
+
+        /** Radius proxy in blocks/meters. */
+        public double radius() {
+            return radius;
+        }
+
+        /** Height proxy in blocks/meters. */
+        public double height() {
+            return height;
+        }
+
+        /** Condensation funnel proxy, 0..1. */
+        public double condensation() {
+            return condensation;
+        }
+
+        public double windMps() {
+            return windMps;
+        }
+
+        public double peakWindMps() {
+            return peakWindMps;
+        }
+
+        /** Wind-speed-derived EF class proxy, not a damage survey. */
+        public String efProxy() {
+            return efProxy;
+        }
+
+        public double ageSeconds() {
+            return ageSeconds;
+        }
+
+        /** False while paused offscreen, paused with its parent, or finished. */
+        public boolean simulated() {
+            return simulated;
         }
     }
 

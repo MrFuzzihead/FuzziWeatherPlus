@@ -18,13 +18,17 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSnapshot;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornadogenesis;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WindVector;
 
 /** NBT-backed persistence for one dimension's prototype weather runtime. */
 public final class WeatherSavedData extends WorldSavedData {
 
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
+    private static final int TORNADO_LESS_VERSION = 2;
     private static final int LEGACY_VERSION = 1;
 
     private WeatherSnapshot snapshot;
@@ -50,7 +54,7 @@ public final class WeatherSavedData extends WorldSavedData {
     public void readFromNBT(NBTTagCompound tag) {
         try {
             int version = tag.getInteger("version");
-            if (version != VERSION && version != LEGACY_VERSION) {
+            if (version != VERSION && version != TORNADO_LESS_VERSION && version != LEGACY_VERSION) {
                 FuzziWeatherPlus.LOG.warn("Unknown weather save version {}; starting dry", version);
                 snapshot = null;
                 return;
@@ -70,6 +74,14 @@ public final class WeatherSavedData extends WorldSavedData {
                 NBTTagList poolTags = tag.getTagList("coldPools", 10);
                 for (int i = 0; i < poolTags.tagCount(); i++) pools.add(readColdPool(poolTags.getCompoundTagAt(i)));
             }
+            long nextTornadoId = tag.hasKey("nextTornadoId") ? tag.getLong("nextTornadoId") : 1L;
+            List<Tornado.Snapshot> tornados = new ArrayList<Tornado.Snapshot>();
+            if (tag.hasKey("tornadoes")) {
+                NBTTagList tornadoTags = tag.getTagList("tornadoes", 10);
+                for (int i = 0; i < tornadoTags.tagCount(); i++) {
+                    tornados.add(readTornado(tornadoTags.getCompoundTagAt(i)));
+                }
+            }
             snapshot = new WeatherSnapshot(
                 seed,
                 timeSeconds,
@@ -78,7 +90,9 @@ public final class WeatherSavedData extends WorldSavedData {
                 spawnRandomState,
                 0.0D,
                 storms,
-                pools);
+                pools,
+                nextTornadoId,
+                tornados);
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Could not read weather save; starting dry", e);
             snapshot = null;
@@ -102,6 +116,95 @@ public final class WeatherSavedData extends WorldSavedData {
         NBTTagList pools = new NBTTagList();
         for (ColdPool.Snapshot pool : snapshot.coldPools) pools.appendTag(writeColdPool(pool));
         tag.setTag("coldPools", pools);
+        tag.setLong("nextTornadoId", snapshot.nextTornadoId);
+        NBTTagList tornadoes = new NBTTagList();
+        for (Tornado.Snapshot tornado : snapshot.tornados) tornadoes.appendTag(writeTornado(tornado));
+        tag.setTag("tornadoes", tornadoes);
+    }
+
+    private static Tornadogenesis.Snapshot readTornadogenesis(NBTTagCompound tag) {
+        return new Tornadogenesis.Snapshot(
+            tag.getDouble("dwellSeconds"),
+            tag.getDouble("cooldownSeconds"),
+            tag.getInteger("spawnedCount"),
+            tag.getBoolean("pendingRequest"),
+            tag.getDouble("configuredCooldownSeconds"));
+    }
+
+    private static NBTTagCompound writeTornadogenesis(Tornadogenesis.Snapshot genesis) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setDouble("dwellSeconds", genesis.dwellSeconds);
+        tag.setDouble("cooldownSeconds", genesis.cooldownSeconds);
+        tag.setInteger("spawnedCount", genesis.spawnedCount);
+        tag.setBoolean("pendingRequest", genesis.pendingRequest);
+        tag.setDouble("configuredCooldownSeconds", genesis.configuredCooldownSeconds);
+        return tag;
+    }
+
+    private static Tornado.Snapshot readTornado(NBTTagCompound tag) {
+        TornadoStage stage = tag.hasKey("stage") ? TornadoStage.valueOf(tag.getString("stage")) : TornadoStage.NASCENT;
+        return new Tornado.Snapshot(
+            tag.getLong("id"),
+            tag.getLong("parentStormId"),
+            tag.getDouble("x"),
+            tag.getDouble("z"),
+            tag.getDouble("vx"),
+            tag.getDouble("vz"),
+            tag.getDouble("age"),
+            stage,
+            tag.getDouble("stageSeconds"),
+            tag.getDouble("conditionSeconds"),
+            tag.getDouble("parentLostSeconds"),
+            tag.getDouble("strength"),
+            tag.getDouble("radius"),
+            tag.getDouble("height"),
+            tag.getDouble("tiltX"),
+            tag.getDouble("tiltZ"),
+            tag.getDouble("condensation01"),
+            tag.getDouble("windMps"),
+            tag.getDouble("peakWindMps"),
+            tag.getDouble("forcing01"),
+            tag.getDouble("pathDistanceMeters"),
+            tag.getDouble("pathPhase"),
+            tag.getInteger("transitionCount"),
+            tag.getDouble("offscreenSeconds"),
+            tag.getDouble("maxLifetimeSeconds"),
+            tag.getString("lastReason"),
+            tag.getBoolean("finished"),
+            tag.getString("finishReason"));
+    }
+
+    private static NBTTagCompound writeTornado(Tornado.Snapshot tornado) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("id", tornado.id);
+        tag.setLong("parentStormId", tornado.parentStormId);
+        tag.setDouble("x", tornado.x);
+        tag.setDouble("z", tornado.z);
+        tag.setDouble("vx", tornado.vxBlocksPerSecond);
+        tag.setDouble("vz", tornado.vzBlocksPerSecond);
+        tag.setDouble("age", tornado.ageSeconds);
+        tag.setString("stage", tornado.stage == null ? TornadoStage.NASCENT.name() : tornado.stage.name());
+        tag.setDouble("stageSeconds", tornado.stageSeconds);
+        tag.setDouble("conditionSeconds", tornado.conditionSeconds);
+        tag.setDouble("parentLostSeconds", tornado.parentLostSeconds);
+        tag.setDouble("strength", tornado.strength);
+        tag.setDouble("radius", tornado.radiusMeters);
+        tag.setDouble("height", tornado.heightMeters);
+        tag.setDouble("tiltX", tornado.tiltX);
+        tag.setDouble("tiltZ", tornado.tiltZ);
+        tag.setDouble("condensation01", tornado.condensation01);
+        tag.setDouble("windMps", tornado.windMps);
+        tag.setDouble("peakWindMps", tornado.peakWindMps);
+        tag.setDouble("forcing01", tornado.forcing01);
+        tag.setDouble("pathDistanceMeters", tornado.pathDistanceMeters);
+        tag.setDouble("pathPhase", tornado.pathPhase);
+        tag.setInteger("transitionCount", tornado.transitionCount);
+        tag.setDouble("offscreenSeconds", tornado.offscreenSeconds);
+        tag.setDouble("maxLifetimeSeconds", tornado.maxLifetimeSeconds);
+        tag.setString("lastReason", tornado.lastReason == null ? "" : tornado.lastReason);
+        tag.setBoolean("finished", tornado.finished);
+        tag.setString("finishReason", tornado.finishReason == null ? "" : tornado.finishReason);
+        return tag;
     }
 
     private static ColdPool.Snapshot readColdPool(NBTTagCompound tag) {
@@ -171,6 +274,9 @@ public final class WeatherSavedData extends WorldSavedData {
         StormKinematics.Snapshot kinematics = tag.hasKey("kinematics")
             ? readKinematics(tag.getCompoundTag("kinematics"))
             : null;
+        Tornadogenesis.Snapshot genesis = tag.hasKey("tornadoGenesis")
+            ? readTornadogenesis(tag.getCompoundTag("tornadoGenesis"))
+            : Tornadogenesis.Snapshot.fresh();
         return new StormSnapshot(
             tag.getLong("id"),
             mode,
@@ -206,7 +312,8 @@ public final class WeatherSavedData extends WorldSavedData {
             tag.getDouble("splitCooldownSeconds"),
             tag.getDouble("kinematicsAgeSeconds"),
             rotation,
-            kinematics);
+            kinematics,
+            genesis);
     }
 
     private static StormRotation.Snapshot readRotation(NBTTagCompound tag) {
@@ -314,6 +421,9 @@ public final class WeatherSavedData extends WorldSavedData {
         }
         if (storm.kinematics != null) {
             tag.setTag("kinematics", writeKinematics(storm.kinematics));
+        }
+        if (storm.genesis != null) {
+            tag.setTag("tornadoGenesis", writeTornadogenesis(storm.genesis));
         }
         return tag;
     }

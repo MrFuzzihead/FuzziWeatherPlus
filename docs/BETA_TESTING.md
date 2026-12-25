@@ -106,11 +106,36 @@ Run a dedicated server and connect a client. Set the **same** `Climate Mode` on 
    and confirm supercell text suffix, existing CSV `detail` cell and JSON `supercell` object.
 4. Run `/fw snapshot save <name>`, `/fw snapshot diff <name>` and `/fw snapshot load <name>` (snapshot commands;
    sometimes referred to as `/fw snapshots` in shorthand notes) and confirm storm/supercell state survives restore.
-5. Confirm cloud proxies show placeholder supercell boxes rather than final art, and that no tornado, funnel, damage
-   or tornado hazard appears. Barometer/siren redesign is out of scope; M4.1 behavior remains.
+5. Confirm cloud proxies show placeholder supercell boxes rather than final art. M6.1 itself adds no tornado
+   hazard; M6.2a tornado probes are in section 8. Barometer/siren redesign is out of scope; M4.1 behavior remains.
 
 Manual validation for M6.1 is **not done**; do not claim it complete until observations are recorded in
 `docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`.
+
+### 8. M6.2a tornado core smoke checks (manual, not yet recorded)
+
+1. With `Enable Simulation Runtime=true` and `weather.tornado` defaults (`Enable Tornadoes=true`), run
+   `/fw weather spawn TORNADO`. Expect a chat line for a mature `SUPERCELL` plus a linked `TORNADO` (id, state,
+   radius, EF proxy). Confirm `/fw weather status` includes both the `supercells:` and `tornadoes: active=...`
+   summary lines.
+2. Run `/fw track [id]` and `/fw weather track [id]` (or omit id near the storm). Expect forecast summary plus
+   `tornado[...]=state=... strength=... ... ef=...`. Move far away until the storm pauses or wait for the tornado
+   to finish; expect `simulated=false` and no invented ETA. `/fw forecast` should stay honest (`OUTLOOK`/
+   unknown ETA) and never predict tornado genesis, path or EF.
+3. Let the tornado progress through stages and run `/fw events [n]`. Expect `TORNADO_GENESIS`, `TORNADO_STAGE`
+   and `TORNADO_DISSIPATED` events with linked parent/tornado ids.
+4. Run `/fw dump text`, `/fw dump csv` and `/fw dump json` while a tornado is active. Expect the deterministic
+   `tornadoes (n):` text section, `record_type=tornado` CSV rows using the existing header/columns, and the JSON
+   `tornadoes` array. A report with no tornados should keep the legacy text/CSV/JSON bytes (no tornado section or
+   array).
+5. Run `/fw snapshot save pre`, let the tornado age, run `/fw snapshot diff pre`, then `/fw snapshot load pre`.
+   Confirm linked tornado state round-trips and continues deterministically.
+6. Confirm no block or entity damage, fire, crop/soil change or hunger effect occurs, and that tornados appear as
+   placeholder funnel boxes, not final art. The EF class is a wind-speed proxy, not a damage survey.
+
+Manual M6.2a validation is **not done**; W6 game tests are pending until integrated and main updates counts later.
+M6.2b jet-stream/synoptic backend expansion is deferred; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
+Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
 
 ## Known beta limitations
 
@@ -120,8 +145,12 @@ Manual validation for M6.1 is **not done**; do not claim it complete until obser
   Minecraft runtime.
 - Advanced Forge tuning is not exposed yet; `ClimateTuning` is the pure-core home for those values.
 - M6.1 adds a bounded supercell core (Bunkers motion, mesocyclone rotation/morphology proxies, deterministic splits
-  and placeholder supercell boxes), but it is not a full 3D fluid/cloud solver or final art. Tornadoes, funnels and
-  tornado hazards are deferred, and barometer/siren warning redesign remains out of scope.
+  and placeholder supercell boxes), but it is not a full 3D fluid/cloud solver or final art. M6.2a adds a bounded
+  deterministic tornado core (lifecycle/kinematics, EF wind-speed proxy, placeholder funnel boxes, persistence/sync
+  and awareness/report/commands), but not calibrated physics, a damage survey, or block/entity damage. M6.2b
+  jet-stream/synoptic backend expansion and M6.3 warnings/sirens/hazards/damage/gameplay are deferred; barometer/
+  siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art remain out of scope.
 - Supercell forecast/report output is diagnostic only: `ForecastEngine` does not forecast splitting or occlusion and
   paused/offscreen storms never produce an ETA.
-- Manual M6.1 in-game validation is not yet recorded.
+- Manual M6.1 in-game validation is not yet recorded. Manual M6.2a in-game validation is also not yet recorded;
+  W6 game tests are pending until integrated and main updates counts later.

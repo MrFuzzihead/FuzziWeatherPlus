@@ -43,8 +43,10 @@ ExposureReading preview = WeatherAPI.sampleExposure(world, x, y, z);
 - `forecastAt` returns a `WeatherForecast` with basis (`NOWCAST`, `OUTLOOK`, `UNKNOWN`), hazard, bearing, range,
   ETA, type, mode, stage, confidence and a short summary. Paused/offscreen storms report `OUTLOOK`/`UNKNOWN` instead
   of inventing an arrival time. Supercell rotation/morphology fields are report-only metadata in `StormTrack`; they
-  never change ETA/hazard/confidence, and split or occlusion outcomes are not forecast. Tornadoes/funnels/hazards are
-  not exposed in M6.1.
+  never change ETA/hazard/confidence, and split or occlusion outcomes are not forecast. M6.2a adds no `WeatherAPI`
+  method and no future tornadogenesis, path, ETA or EF prediction; paused/offscreen tornados and paused parents
+  report `simulated=false` in internal reports/commands. The EF class is a wind-speed proxy, not a damage survey.
+  M6.3 tornado warnings/hazards/damage/gameplay are deferred; M6.2b jet-stream/synoptic backend expansion is deferred.
 - `sampleWind` returns wind components, speed and bearing from the server runtime climate or the nearest synced
   sample on the client; unavailable data returns a zero sample with `localized=false`.
 - `sampleShelter` queries live roof/heat shelter at a position, returning `ShelterSample.open()` on failure.
@@ -53,7 +55,10 @@ ExposureReading preview = WeatherAPI.sampleExposure(world, x, y, z);
 - `sampleExposure` returns an instantaneous zero-history environmental preview; it does not replace per-player
   exposure state. See `docs/subsystems/exposure.md` for shelter/exposure details.
 - M6.1 adds no new `WeatherAPI` method. Supercell diagnostics are available through the existing forecast/debug
-  command surface and internal report/command APIs.
+  command surface and internal report/command APIs. M6.2a likewise adds no `WeatherAPI` method; tornado
+  diagnostics are available through `/fw weather status`, `/fw track`, `/fw weather track`, `/fw events`,
+  `/fw dump` and internal `TornadoTrack`/`WeatherReport.TornadoRow` APIs. No block/entity damage or gameplay
+  hazard is exposed, and no future tornado prediction or offscreen ETA is provided.
 
 ## For mod authors
 

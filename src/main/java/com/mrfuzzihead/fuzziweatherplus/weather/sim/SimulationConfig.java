@@ -42,6 +42,22 @@ public final class SimulationConfig {
     private final double splitCooldownSeconds;
     private final int maxSplitsPerStorm;
     private final double splitSeparationMarginBlocks;
+    private final boolean tornadoesEnabled;
+    private final double tornadoGenesisForcingThreshold;
+    private final double tornadoMaintainForcingThreshold;
+    private final double tornadoDecayForcingThreshold;
+    private final double tornadoGenesisDwellSeconds;
+    private final double tornadoGenesisCooldownSeconds;
+    private final double tornadoMinSrh0to1;
+    private final double tornadoMinBulkShearMps;
+    private final double tornadoMinRotation;
+    private final double tornadoMinRfd;
+    private final double tornadoMinMoisture;
+    private final int tornadoMaxActivePerSupercell;
+    private final int tornadoMaxPerStorm;
+    private final double tornadoMaxLifetimeSeconds;
+    private final double tornadoMaxRadiusMeters;
+    private final double tornadoMaxSpeedBlocksPerSecond;
 
     private SimulationConfig(Builder builder) {
         this.secondsPerTick = builder.secondsPerTick;
@@ -70,6 +86,22 @@ public final class SimulationConfig {
         this.splitCooldownSeconds = builder.splitCooldownSeconds;
         this.maxSplitsPerStorm = builder.maxSplitsPerStorm;
         this.splitSeparationMarginBlocks = builder.splitSeparationMarginBlocks;
+        this.tornadoesEnabled = builder.tornadoesEnabled;
+        this.tornadoGenesisForcingThreshold = builder.tornadoGenesisForcingThreshold;
+        this.tornadoMaintainForcingThreshold = builder.tornadoMaintainForcingThreshold;
+        this.tornadoDecayForcingThreshold = builder.tornadoDecayForcingThreshold;
+        this.tornadoGenesisDwellSeconds = builder.tornadoGenesisDwellSeconds;
+        this.tornadoGenesisCooldownSeconds = builder.tornadoGenesisCooldownSeconds;
+        this.tornadoMinSrh0to1 = builder.tornadoMinSrh0to1;
+        this.tornadoMinBulkShearMps = builder.tornadoMinBulkShearMps;
+        this.tornadoMinRotation = builder.tornadoMinRotation;
+        this.tornadoMinRfd = builder.tornadoMinRfd;
+        this.tornadoMinMoisture = builder.tornadoMinMoisture;
+        this.tornadoMaxActivePerSupercell = builder.tornadoMaxActivePerSupercell;
+        this.tornadoMaxPerStorm = builder.tornadoMaxPerStorm;
+        this.tornadoMaxLifetimeSeconds = builder.tornadoMaxLifetimeSeconds;
+        this.tornadoMaxRadiusMeters = builder.tornadoMaxRadiusMeters;
+        this.tornadoMaxSpeedBlocksPerSecond = builder.tornadoMaxSpeedBlocksPerSecond;
     }
 
     public static Builder builder() {
@@ -184,6 +216,70 @@ public final class SimulationConfig {
         return splitSeparationMarginBlocks;
     }
 
+    public boolean tornadoesEnabled() {
+        return tornadoesEnabled;
+    }
+
+    public double tornadoGenesisForcingThreshold() {
+        return tornadoGenesisForcingThreshold;
+    }
+
+    public double tornadoMaintainForcingThreshold() {
+        return tornadoMaintainForcingThreshold;
+    }
+
+    public double tornadoDecayForcingThreshold() {
+        return tornadoDecayForcingThreshold;
+    }
+
+    public double tornadoGenesisDwellSeconds() {
+        return tornadoGenesisDwellSeconds;
+    }
+
+    public double tornadoGenesisCooldownSeconds() {
+        return tornadoGenesisCooldownSeconds;
+    }
+
+    public double tornadoMinSrh0to1() {
+        return tornadoMinSrh0to1;
+    }
+
+    public double tornadoMinBulkShearMps() {
+        return tornadoMinBulkShearMps;
+    }
+
+    public double tornadoMinRotation() {
+        return tornadoMinRotation;
+    }
+
+    public double tornadoMinRfd() {
+        return tornadoMinRfd;
+    }
+
+    public double tornadoMinMoisture() {
+        return tornadoMinMoisture;
+    }
+
+    public int tornadoMaxActivePerSupercell() {
+        return tornadoMaxActivePerSupercell;
+    }
+
+    public int tornadoMaxPerStorm() {
+        return tornadoMaxPerStorm;
+    }
+
+    public double tornadoMaxLifetimeSeconds() {
+        return tornadoMaxLifetimeSeconds;
+    }
+
+    public double tornadoMaxRadiusMeters() {
+        return tornadoMaxRadiusMeters;
+    }
+
+    public double tornadoMaxSpeedBlocksPerSecond() {
+        return tornadoMaxSpeedBlocksPerSecond;
+    }
+
     public StormProfile profileForMode(StormMode mode) {
         if (mode == StormMode.SINGLE_CELL) return singleCellProfile;
         return StormProfile.forMode(mode);
@@ -217,6 +313,22 @@ public final class SimulationConfig {
         private double splitCooldownSeconds = 120.0D;
         private int maxSplitsPerStorm = 1;
         private double splitSeparationMarginBlocks = 32.0D;
+        private boolean tornadoesEnabled = true;
+        private double tornadoGenesisForcingThreshold = 0.58D;
+        private double tornadoMaintainForcingThreshold = 0.42D;
+        private double tornadoDecayForcingThreshold = 0.24D;
+        private double tornadoGenesisDwellSeconds = 60.0D;
+        private double tornadoGenesisCooldownSeconds = 180.0D;
+        private double tornadoMinSrh0to1 = 75.0D;
+        private double tornadoMinBulkShearMps = 15.0D;
+        private double tornadoMinRotation = 0.55D;
+        private double tornadoMinRfd = 0.20D;
+        private double tornadoMinMoisture = 0.35D;
+        private int tornadoMaxActivePerSupercell = 1;
+        private int tornadoMaxPerStorm = 3;
+        private double tornadoMaxLifetimeSeconds = 1200.0D;
+        private double tornadoMaxRadiusMeters = 120.0D;
+        private double tornadoMaxSpeedBlocksPerSecond = 6.0D;
 
         private Builder() {}
 
@@ -350,6 +462,86 @@ public final class SimulationConfig {
             return this;
         }
 
+        public Builder tornadoesEnabled(boolean value) {
+            this.tornadoesEnabled = value;
+            return this;
+        }
+
+        public Builder tornadoGenesisForcingThreshold(double value) {
+            this.tornadoGenesisForcingThreshold = value;
+            return this;
+        }
+
+        public Builder tornadoMaintainForcingThreshold(double value) {
+            this.tornadoMaintainForcingThreshold = value;
+            return this;
+        }
+
+        public Builder tornadoDecayForcingThreshold(double value) {
+            this.tornadoDecayForcingThreshold = value;
+            return this;
+        }
+
+        public Builder tornadoGenesisDwellSeconds(double value) {
+            this.tornadoGenesisDwellSeconds = value;
+            return this;
+        }
+
+        public Builder tornadoGenesisCooldownSeconds(double value) {
+            this.tornadoGenesisCooldownSeconds = value;
+            return this;
+        }
+
+        public Builder tornadoMinSrh0to1(double value) {
+            this.tornadoMinSrh0to1 = value;
+            return this;
+        }
+
+        public Builder tornadoMinBulkShearMps(double value) {
+            this.tornadoMinBulkShearMps = value;
+            return this;
+        }
+
+        public Builder tornadoMinRotation(double value) {
+            this.tornadoMinRotation = value;
+            return this;
+        }
+
+        public Builder tornadoMinRfd(double value) {
+            this.tornadoMinRfd = value;
+            return this;
+        }
+
+        public Builder tornadoMinMoisture(double value) {
+            this.tornadoMinMoisture = value;
+            return this;
+        }
+
+        public Builder tornadoMaxActivePerSupercell(int value) {
+            this.tornadoMaxActivePerSupercell = value;
+            return this;
+        }
+
+        public Builder tornadoMaxPerStorm(int value) {
+            this.tornadoMaxPerStorm = value;
+            return this;
+        }
+
+        public Builder tornadoMaxLifetimeSeconds(double value) {
+            this.tornadoMaxLifetimeSeconds = value;
+            return this;
+        }
+
+        public Builder tornadoMaxRadiusMeters(double value) {
+            this.tornadoMaxRadiusMeters = value;
+            return this;
+        }
+
+        public Builder tornadoMaxSpeedBlocksPerSecond(double value) {
+            this.tornadoMaxSpeedBlocksPerSecond = value;
+            return this;
+        }
+
         public SimulationConfig build() {
             validatePositive("secondsPerTick", secondsPerTick);
             validatePositive("motionScale", motionScale);
@@ -380,6 +572,21 @@ public final class SimulationConfig {
             validateRange("splitCooldownSeconds", splitCooldownSeconds, 0.0D, 3600.0D);
             validateIntRange("maxSplitsPerStorm", maxSplitsPerStorm, 0, 4);
             validateRange("splitSeparationMarginBlocks", splitSeparationMarginBlocks, 8.0D, 256.0D);
+            validateRange("tornadoGenesisForcingThreshold", tornadoGenesisForcingThreshold, 0.0D, 1.0D);
+            validateRange("tornadoMaintainForcingThreshold", tornadoMaintainForcingThreshold, 0.0D, 1.0D);
+            validateRange("tornadoDecayForcingThreshold", tornadoDecayForcingThreshold, 0.0D, 1.0D);
+            validateRange("tornadoGenesisDwellSeconds", tornadoGenesisDwellSeconds, 0.0D, 600.0D);
+            validateRange("tornadoGenesisCooldownSeconds", tornadoGenesisCooldownSeconds, 0.0D, 3600.0D);
+            validateRange("tornadoMinSrh0to1", tornadoMinSrh0to1, 0.0D, 500.0D);
+            validateRange("tornadoMinBulkShearMps", tornadoMinBulkShearMps, 0.0D, 60.0D);
+            validateRange("tornadoMinRotation", tornadoMinRotation, 0.0D, 1.0D);
+            validateRange("tornadoMinRfd", tornadoMinRfd, 0.0D, 1.0D);
+            validateRange("tornadoMinMoisture", tornadoMinMoisture, 0.0D, 1.0D);
+            validateIntRange("tornadoMaxActivePerSupercell", tornadoMaxActivePerSupercell, 0, 4);
+            validateIntRange("tornadoMaxPerStorm", tornadoMaxPerStorm, 0, 8);
+            validateRange("tornadoMaxLifetimeSeconds", tornadoMaxLifetimeSeconds, 60.0D, 3600.0D);
+            validateRange("tornadoMaxRadiusMeters", tornadoMaxRadiusMeters, 20.0D, 600.0D);
+            validateRange("tornadoMaxSpeedBlocksPerSecond", tornadoMaxSpeedBlocksPerSecond, 0.5D, 32.0D);
             return new SimulationConfig(this);
         }
 

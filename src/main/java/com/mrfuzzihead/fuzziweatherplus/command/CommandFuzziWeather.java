@@ -25,6 +25,8 @@ import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrack;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.TornadoTrack;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.TornadoTrackFactory;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReport;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReportFactory;
@@ -44,6 +46,8 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoIntensity;
 
 /**
  * {@code /fw} diagnostics and prototype weather controls.
@@ -62,7 +66,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE]|clear | exposure status|sample [x y z]|clear | debug rain ...";
+        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE|TORNADO]|clear | exposure status|sample [x y z]|clear | debug rain ...";
     }
 
     @Override
@@ -111,7 +115,8 @@ public class CommandFuzziWeather extends CommandBase {
                 "SQUALL_LINE",
                 "BOW_ECHO",
                 "MCS",
-                "SUPERCELL");
+                "SUPERCELL",
+                "TORNADO");
         }
         if (args.length == 3 && "exposure".equalsIgnoreCase(args[0])
             && ("status".equalsIgnoreCase(args[1]) || "clear".equalsIgnoreCase(args[1]))) {
@@ -302,8 +307,7 @@ public class CommandFuzziWeather extends CommandBase {
             }
             Storm storm = runtime.stormById(id);
             if (storm == null) throw new CommandException("No storm with id " + id + ".");
-            sender
-                .addChatMessage(new ChatComponentText(stormSummary(storm, p[0], p[1], Config.forecastHorizonSeconds)));
+            sender.addChatMessage(new ChatComponentText(trackSummary(runtime, storm, p[0], p[1])));
             return;
         }
         Storm nearest = runtime.nearestStorm(p[0], p[1], Config.awarenessRangeBlocks);
@@ -313,7 +317,14 @@ public class CommandFuzziWeather extends CommandBase {
                     "Track: no active storm within " + Math.round(Config.awarenessRangeBlocks) + " blocks."));
             return;
         }
-        sender.addChatMessage(new ChatComponentText(stormSummary(nearest, p[0], p[1], Config.forecastHorizonSeconds)));
+        sender.addChatMessage(new ChatComponentText(trackSummary(runtime, nearest, p[0], p[1])));
+    }
+
+    private static String trackSummary(ServerWeatherRuntime runtime, Storm storm, double x, double z) {
+        return stormSummary(storm, x, z, Config.forecastHorizonSeconds) + tornadoDiagnostics(
+            storm,
+            runtime.simulation()
+                .tornados());
     }
 
     private void processDiagnostics(ICommandSender sender, World world) {
@@ -695,10 +706,14 @@ public class CommandFuzziWeather extends CommandBase {
 
         if ("spawn".equalsIgnoreCase(action)) {
             requireOp(sender);
-            StormMode mode = StormMode.SINGLE_CELL;
-            if (args.length >= 3) {
+            String requested = args.length >= 3 ? args[2].toUpperCase(java.util.Locale.ROOT) : "SINGLE_CELL";
+            boolean tornadoSpawn = "TORNADO".equals(requested);
+            StormMode mode;
+            if (tornadoSpawn) {
+                mode = StormMode.SUPERCELL;
+            } else {
                 try {
-                    mode = StormMode.valueOf(args[2].toUpperCase(java.util.Locale.ROOT));
+                    mode = StormMode.valueOf(requested);
                 } catch (IllegalArgumentException e) {
                     throw new CommandException("Unknown storm mode: " + args[2]);
                 }
@@ -714,30 +729,73 @@ public class CommandFuzziWeather extends CommandBase {
                 x = coordinates == null ? 0.0D : coordinates.posX;
                 z = coordinates == null ? 0.0D : coordinates.posZ;
             }
-            Storm storm = runtime.spawnTestStorm(mode, x, z);
-            if (storm == null) {
-                // The auto-spawner may already have filled the cap. For a debug spawn, replace the current
-                // field with the requested test storm instead of failing the command.
-                runtime.clearWeather();
+            Storm storm;
+            Tornado tornado = null;
+            synchronized (runtime) {
+                if (tornadoSpawn && (!runtime.simulation()
+                    .config()
+                    .tornadoesEnabled()
+                    || runtime.simulation()
+                        .config()
+                        .tornadoMaxActivePerSupercell() <= 0
+                    || runtime.simulation()
+                        .config()
+                        .tornadoMaxPerStorm() <= 0)) {
+                    throw new CommandException("Tornado spawning is disabled by config (weather.tornado).");
+                }
                 storm = runtime.spawnTestStorm(mode, x, z);
+                if (storm == null) {
+                    // The auto-spawner may already have filled the cap. For a debug spawn, replace the current
+                    // field with the requested test storm instead of failing the command.
+                    runtime.clearWeather();
+                    storm = runtime.spawnTestStorm(mode, x, z);
+                }
+                if (storm == null) {
+                    throw new CommandException("Could not spawn a test storm (storm cap/config).");
+                }
+                if (tornadoSpawn) {
+                    tornado = runtime.simulation()
+                        .forceTornadoGenesis(storm);
+                    if (tornado == null) {
+                        throw new CommandException("Could not force a linked tornado (weather.tornado config/caps).");
+                    }
+                }
             }
-            if (storm == null) {
-                throw new CommandException("Could not spawn a test storm (storm cap/config).");
+            if (tornado != null) {
+                sender.addChatMessage(
+                    new ChatComponentText(
+                        "Spawned mature " + mode
+                            + " storm #"
+                            + storm.id()
+                            + " with linked TORNADO #"
+                            + tornado.id()
+                            + " at "
+                            + MathHelper.floor_double(tornado.x())
+                            + ", "
+                            + MathHelper.floor_double(tornado.z())
+                            + " state="
+                            + tornado.stage()
+                            + " radius="
+                            + Math.round(tornado.radiusMeters())
+                            + " ef="
+                            + tornado.intensity()
+                                .label()));
+            } else {
+                sender.addChatMessage(
+                    new ChatComponentText(
+                        "Spawned mature " + mode
+                            + " storm #"
+                            + storm.id()
+                            + " at "
+                            + MathHelper.floor_double(storm.x())
+                            + ", "
+                            + MathHelper.floor_double(storm.z())
+                            + " radius="
+                            + Math.round(storm.radiusMeters())
+                            + " intensity="
+                            + Math.round(storm.intensity() * 100.0D)
+                            + "%"));
             }
-            sender.addChatMessage(
-                new ChatComponentText(
-                    "Spawned mature " + mode
-                        + " storm #"
-                        + storm.id()
-                        + " at "
-                        + MathHelper.floor_double(storm.x())
-                        + ", "
-                        + MathHelper.floor_double(storm.z())
-                        + " radius="
-                        + Math.round(storm.radiusMeters())
-                        + " intensity="
-                        + Math.round(storm.intensity() * 100.0D)
-                        + "%"));
             sendWeatherStatus(sender, runtime);
             return;
         }
@@ -764,8 +822,7 @@ public class CommandFuzziWeather extends CommandBase {
             }
             Storm storm = runtime.stormById(id);
             if (storm == null) throw new CommandException("No storm with id " + id + ".");
-            sender
-                .addChatMessage(new ChatComponentText(stormSummary(storm, p[0], p[1], Config.forecastHorizonSeconds)));
+            sender.addChatMessage(new ChatComponentText(trackSummary(runtime, storm, p[0], p[1])));
             return;
         }
         Storm nearest = runtime.nearestStorm(p[0], p[1], Config.awarenessRangeBlocks);
@@ -773,7 +830,7 @@ public class CommandFuzziWeather extends CommandBase {
             sender.addChatMessage(new ChatComponentText("No storm nearby."));
             return;
         }
-        sender.addChatMessage(new ChatComponentText(stormSummary(nearest, p[0], p[1], Config.forecastHorizonSeconds)));
+        sender.addChatMessage(new ChatComponentText(trackSummary(runtime, nearest, p[0], p[1])));
     }
 
     private void processDebugRain(ICommandSender sender, World world, String[] args) {
@@ -913,6 +970,7 @@ public class CommandFuzziWeather extends CommandBase {
             sender.addChatMessage(new ChatComponentText("  " + line));
         }
         sender.addChatMessage(new ChatComponentText(supercellStatus(runtime)));
+        sender.addChatMessage(new ChatComponentText(tornadoStatus(runtime)));
         if (sender instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer) sender;
             float local = runtime.intensityAt(player.posX, player.posZ);
@@ -954,6 +1012,68 @@ public class CommandFuzziWeather extends CommandBase {
             maxRotation,
             strongestStage == null ? "NONE" : strongestStage.name(),
             splitEvents);
+    }
+
+    private static String tornadoStatus(ServerWeatherRuntime runtime) {
+        return tornadoStatus(
+            runtime.simulation()
+                .tornados(),
+            runtime.events());
+    }
+
+    static String tornadoStatus(List<Tornado> tornados, List<SimulationEvent> events) {
+        int active = 0;
+        double maxStrength = 0.0D;
+        double maxPeakWind = 0.0D;
+        if (tornados != null) {
+            for (Tornado tornado : tornados) {
+                if (tornado == null || tornado.finished()) continue;
+                active++;
+                maxStrength = Math.max(maxStrength, tornado.strength());
+                maxPeakWind = Math.max(maxPeakWind, tornado.peakWindMps());
+            }
+        }
+        int tornadoEvents = 0;
+        if (events != null) {
+            for (SimulationEvent event : events) {
+                if (event != null && event.isTornado()) tornadoEvents++;
+            }
+        }
+        return String.format(
+            java.util.Locale.ROOT,
+            "  tornadoes: active=%d maxStrength=%.2f peakEF=%s peakWind=%.0fmps events=%d",
+            active,
+            maxStrength,
+            TornadoIntensity.fromPeakWindMps(maxPeakWind)
+                .label(),
+            maxPeakWind,
+            tornadoEvents);
+    }
+
+    static String tornadoDiagnostics(Storm parent, List<Tornado> tornados) {
+        if (parent == null || tornados == null) return "";
+        StringBuilder out = new StringBuilder();
+        for (Tornado tornado : tornados) {
+            if (tornado == null || tornado.parentStormId() != parent.id()) continue;
+            TornadoTrack track = TornadoTrackFactory.fromTornado(tornado, parent);
+            if (track == null) continue;
+            out.append(
+                String.format(
+                    java.util.Locale.ROOT,
+                    " tornado[%d]=state=%s strength=%.2f radius=%.0fm height=%.0fm condensed=%.2f wind=%.0fmps peakWind=%.0fmps ef=%s age=%.0fs",
+                    track.id,
+                    track.stage,
+                    track.strength01,
+                    track.radiusMeters,
+                    track.heightMeters,
+                    track.condensation01,
+                    track.windMps,
+                    track.peakWindMps,
+                    track.efProxy.label(),
+                    track.ageSeconds));
+            if (!track.simulated) out.append(" simulated=false");
+        }
+        return out.toString();
     }
 
     private static String formatPercent(float value) {

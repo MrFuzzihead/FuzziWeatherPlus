@@ -3,6 +3,7 @@ package com.mrfuzzihead.fuzziweatherplus.weather.server;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Collections;
 
@@ -19,6 +20,9 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSnapshot;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoForcing;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornadogenesis;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSimulation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WindVector;
@@ -34,8 +38,33 @@ public class WeatherSavedDataTest {
                 .build(),
             new ConstantStormEnvironment(8.0D, 2.0D, 0.8D));
         simulation.spawnStorm(StormMode.SINGLE_CELL, 12.5D, -7.5D);
+        com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm parent = simulation
+            .spawnMatureStorm(StormMode.SUPERCELL, 500.0D, 0.0D);
         simulation.tickSeconds(100.0D);
+        TornadoForcing.Result favorable = new TornadoForcing.Result(
+            1.0D,
+            1.0D,
+            1.0D,
+            1.0D,
+            1.0D,
+            1.0D,
+            1.0D,
+            1.0D,
+            0.9D,
+            0.9D,
+            0.9D,
+            true,
+            "eligible");
+        parent.tornadogenesis()
+            .update(60.0D, new Tornadogenesis.Input(favorable, simulation.config()));
+        assertTrue(
+            parent.tornadogenesis()
+                .commit());
+        assertNotNull(simulation.forceTornadoGenesis(parent));
+        simulation.tickSeconds(10.0D);
         WeatherSnapshot original = simulation.snapshot();
+        assertEquals(1, original.tornados.size());
+        assertTrue(original.nextTornadoId >= 2L);
 
         WeatherSavedData written = new WeatherSavedData("test");
         written.setSnapshot(original);
@@ -61,9 +90,14 @@ public class WeatherSavedDataTest {
             assertEquals(a.leadingEdgeMps, b.leadingEdgeMps, 0.0D);
             assertEquals(a.precipitationRate01, b.precipitationRate01, 0.0D);
         }
+        assertEquals(original.nextTornadoId, restored.nextTornadoId);
+        assertEquals(original.tornados.size(), restored.tornados.size());
+        assertEquals(1, restored.tornados.size());
+        assertTornadoEquals(original.tornados.get(0), restored.tornados.get(0));
         for (int i = 0; i < original.storms.size(); i++) {
             StormSnapshot a = original.storms.get(i);
             StormSnapshot b = restored.storms.get(i);
+            assertGenesisEquals(a.genesis, b.genesis);
             assertEquals(a.id, b.id);
             assertEquals(a.mode, b.mode);
             assertEquals(a.x, b.x, 0.0D);
@@ -111,7 +145,7 @@ public class WeatherSavedDataTest {
         NBTTagCompound tag = new NBTTagCompound();
         written.writeToNBT(tag);
 
-        assertEquals(2, tag.getInteger("version"));
+        assertEquals(3, tag.getInteger("version"));
 
         WeatherSavedData read = new WeatherSavedData("test");
         read.readFromNBT(tag);
@@ -182,6 +216,9 @@ public class WeatherSavedDataTest {
         stormTag.removeTag("kinematicsAgeSeconds");
         stormTag.removeTag("rotation");
         stormTag.removeTag("kinematics");
+        stormTag.removeTag("tornadoGenesis");
+        tag.removeTag("nextTornadoId");
+        tag.removeTag("tornadoes");
 
         WeatherSavedData read = new WeatherSavedData("test");
         read.readFromNBT(tag);
@@ -212,6 +249,54 @@ public class WeatherSavedDataTest {
         assertEquals(originalStorm.evolution.mode, restoredStorm.evolution.mode);
         assertEquals(originalStorm.evolution.dwellSeconds, restoredStorm.evolution.dwellSeconds, 0.0D);
         assertEquals(originalStorm.condensate.condensate, restoredStorm.condensate.condensate, 0.0D);
+        assertEquals(1L, restored.nextTornadoId);
+        assertTrue(restored.tornados.isEmpty());
+        assertGenesisEquals(Tornadogenesis.Snapshot.fresh(), restoredStorm.genesis);
+    }
+
+    @Test
+    public void versionTwoSaveLoadsWithEmptyTornadoDefaultsAndPreservesGenesisDefaults() {
+        StormSnapshot originalStorm = supercellSnapshot();
+        WeatherSnapshot original = new WeatherSnapshot(
+            123L,
+            456.5D,
+            7L,
+            30.25D,
+            999L,
+            0.0D,
+            Collections.singletonList(originalStorm));
+
+        WeatherSavedData written = new WeatherSavedData("test");
+        written.setSnapshot(original);
+        NBTTagCompound tag = new NBTTagCompound();
+        written.writeToNBT(tag);
+        tag.setInteger("version", 2);
+        tag.removeTag("nextTornadoId");
+        tag.removeTag("tornadoes");
+        tag.getTagList("storms", 10)
+            .getCompoundTagAt(0)
+            .removeTag("tornadoGenesis");
+
+        WeatherSavedData read = new WeatherSavedData("test");
+        read.readFromNBT(tag);
+        WeatherSnapshot restored = read.snapshot();
+
+        assertNotNull(restored);
+        assertEquals(123L, restored.seed);
+        assertEquals(456.5D, restored.timeSeconds, 0.0D);
+        assertEquals(7L, restored.nextStormId);
+        assertEquals(1L, restored.nextTornadoId);
+        assertTrue(restored.tornados.isEmpty());
+        assertEquals(1, restored.storms.size());
+        StormSnapshot restoredStorm = restored.storms.get(0);
+        assertEquals(originalStorm.id, restoredStorm.id);
+        assertEquals(originalStorm.mode, restoredStorm.mode);
+        assertEquals(originalStorm.x, restoredStorm.x, 0.0D);
+        assertEquals(originalStorm.z, restoredStorm.z, 0.0D);
+        assertEquals(originalStorm.intensity, restoredStorm.intensity, 0.0D);
+        assertGenesisEquals(Tornadogenesis.Snapshot.fresh(), restoredStorm.genesis);
+        assertRotationEquals(originalStorm.rotation, restoredStorm.rotation);
+        assertKinematicsEquals(originalStorm.kinematics, restoredStorm.kinematics);
     }
 
     @Test
@@ -230,6 +315,46 @@ public class WeatherSavedDataTest {
         WeatherSavedData data = new WeatherSavedData("test");
         data.readFromNBT(new NBTTagCompound());
         assertNull(data.snapshot());
+    }
+
+    private static void assertGenesisEquals(Tornadogenesis.Snapshot expected, Tornadogenesis.Snapshot actual) {
+        assertNotNull(actual);
+        assertEquals(expected.dwellSeconds, actual.dwellSeconds, 0.0D);
+        assertEquals(expected.cooldownSeconds, actual.cooldownSeconds, 0.0D);
+        assertEquals(expected.spawnedCount, actual.spawnedCount);
+        assertEquals(expected.pendingRequest, actual.pendingRequest);
+        assertEquals(expected.configuredCooldownSeconds, actual.configuredCooldownSeconds, 0.0D);
+    }
+
+    private static void assertTornadoEquals(Tornado.Snapshot expected, Tornado.Snapshot actual) {
+        assertEquals(expected.id, actual.id);
+        assertEquals(expected.parentStormId, actual.parentStormId);
+        assertEquals(expected.x, actual.x, 0.0D);
+        assertEquals(expected.z, actual.z, 0.0D);
+        assertEquals(expected.vxBlocksPerSecond, actual.vxBlocksPerSecond, 0.0D);
+        assertEquals(expected.vzBlocksPerSecond, actual.vzBlocksPerSecond, 0.0D);
+        assertEquals(expected.ageSeconds, actual.ageSeconds, 0.0D);
+        assertEquals(expected.stage, actual.stage);
+        assertEquals(expected.stageSeconds, actual.stageSeconds, 0.0D);
+        assertEquals(expected.conditionSeconds, actual.conditionSeconds, 0.0D);
+        assertEquals(expected.parentLostSeconds, actual.parentLostSeconds, 0.0D);
+        assertEquals(expected.strength, actual.strength, 0.0D);
+        assertEquals(expected.radiusMeters, actual.radiusMeters, 0.0D);
+        assertEquals(expected.heightMeters, actual.heightMeters, 0.0D);
+        assertEquals(expected.tiltX, actual.tiltX, 0.0D);
+        assertEquals(expected.tiltZ, actual.tiltZ, 0.0D);
+        assertEquals(expected.condensation01, actual.condensation01, 0.0D);
+        assertEquals(expected.windMps, actual.windMps, 0.0D);
+        assertEquals(expected.peakWindMps, actual.peakWindMps, 0.0D);
+        assertEquals(expected.forcing01, actual.forcing01, 0.0D);
+        assertEquals(expected.pathDistanceMeters, actual.pathDistanceMeters, 0.0D);
+        assertEquals(expected.pathPhase, actual.pathPhase, 0.0D);
+        assertEquals(expected.transitionCount, actual.transitionCount);
+        assertEquals(expected.offscreenSeconds, actual.offscreenSeconds, 0.0D);
+        assertEquals(expected.maxLifetimeSeconds, actual.maxLifetimeSeconds, 0.0D);
+        assertEquals(expected.lastReason, actual.lastReason);
+        assertEquals(expected.finished, actual.finished);
+        assertEquals(expected.finishReason, actual.finishReason);
     }
 
     private static StormSnapshot supercellSnapshot() {

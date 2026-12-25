@@ -56,6 +56,7 @@ public final class Storm {
     private volatile int splitsUsed;
     private volatile double splitCooldownSeconds;
     private volatile SupercellSplitPolicy.Decision pendingSplitDecision;
+    private volatile Tornadogenesis genesis = new Tornadogenesis();
 
     Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
         double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction) {
@@ -390,6 +391,7 @@ public final class Storm {
         child.instabilityWeight = parent.instabilityWeight;
         child.evolution = new StormEvolution(StormMode.SUPERCELL);
         child.rotation = StormRotation.fromSplit(parent.rotation, StormRotation.DEFAULT_SPLIT_STRENGTH_SCALE);
+        child.genesis = Tornadogenesis.fromSplit(parent.genesis);
         child.moverHand = childHand == null ? MoverHand.NONE : childHand;
         child.splitGeneration = Math.max(0, parent.splitGeneration + 1);
         child.splitsUsed = 0;
@@ -463,6 +465,8 @@ public final class Storm {
         if (moverHand == MoverHand.NONE && other.moverHand != null && other.moverHand != MoverHand.NONE) {
             moverHand = other.moverHand;
         }
+        if (genesis == null) genesis = new Tornadogenesis();
+        genesis.merge(other.genesis);
         splitGeneration = Math.min(splitGeneration, other.splitGeneration);
         splitsUsed = Math.max(splitsUsed, other.splitsUsed);
         splitCooldownSeconds = Math.max(splitCooldownSeconds, other.splitCooldownSeconds);
@@ -565,7 +569,8 @@ public final class Storm {
             splitCooldownSeconds,
             kinematicsAgeSeconds,
             rotation == null ? null : rotation.snapshot(),
-            kinematics == null ? null : kinematics.snapshot());
+            kinematics == null ? null : kinematics.snapshot(),
+            genesis == null ? Tornadogenesis.Snapshot.fresh() : genesis.snapshot());
     }
 
     static Storm fromSnapshot(StormSnapshot snapshot, SimulationConfig config) {
@@ -612,6 +617,7 @@ public final class Storm {
         storm.splitsUsed = Math.max(0, snapshot.splitsUsed);
         storm.splitCooldownSeconds = Math.max(0.0D, snapshot.splitCooldownSeconds);
         storm.pendingSplitDecision = null;
+        storm.genesis = Tornadogenesis.fromSnapshot(snapshot.genesis);
         storm.applyEvolutionMode();
         return storm;
     }
@@ -776,6 +782,11 @@ public final class Storm {
 
     public StormRotation rotation() {
         return rotation;
+    }
+
+    /** Per-storm tornado genesis dwell/cooldown/spawn state. */
+    public Tornadogenesis tornadogenesis() {
+        return genesis;
     }
 
     public MoverHand moverHand() {

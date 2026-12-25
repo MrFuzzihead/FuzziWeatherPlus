@@ -23,6 +23,9 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormFootprintGeometry;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedTornado;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoProxyGeometry;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoStage;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -49,7 +52,8 @@ public final class WeatherRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         WorldClient world = mc.theWorld;
         if (world == null || mc.thePlayer == null || mc.renderViewEntity == null) return;
-        if (!ClientWeatherState.isActive(world) && !ClientWeatherState.hasAtmosphere()) return;
+        if (!ClientWeatherState.isActive(world) && !ClientWeatherState.hasAtmosphere()
+            && !ClientTornadoState.isActive(world)) return;
         if (ClientDebugWeather.isActive(world)) return;
 
         EntityLivingBase view = mc.renderViewEntity;
@@ -72,6 +76,7 @@ public final class WeatherRenderer {
         renderPass(mc, world, viewX, viewY, viewZ, playerX, playerZ, PrecipitationType.SNOW);
         if (Config.enableHail) renderHail(world, viewX, viewY, viewZ, playerX, playerZ);
         if (Config.enableCloudProxies) renderCloudProxies(world, viewX, viewY, viewZ);
+        if (Config.simTornadoesEnabled && Config.enableCloudProxies) renderTornadoes(world, viewX, viewY, viewZ);
         if (Config.enableDistantPrecipitation) renderShafts(world, viewX, viewY, viewZ);
         renderAtmosphere(world, viewX, viewY, viewZ);
         renderLightning(world, viewX, viewY, viewZ);
@@ -428,6 +433,105 @@ public final class WeatherRenderer {
         tessellator.addVertex(x0, y0, z0);
     }
 
+    private void renderTornadoes(WorldClient world, double viewX, double viewY, double viewZ) {
+        List<SyncedTornado> tornadoes = ClientTornadoState.tornados();
+        if (tornadoes == null || tornadoes.isEmpty()) return;
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glDepthMask(false);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        tessellator.setTranslation(-viewX, -viewY, -viewZ);
+        tessellator.setBrightness(15728880);
+        for (SyncedTornado tornado : tornadoes) {
+            if (tornado == null) continue;
+            double dx = tornado.x - viewX;
+            double dz = tornado.z - viewZ;
+            double distanceSq = dx * dx + dz * dz;
+            double visible = 700.0D + tornado.radiusMeters;
+            if (distanceSq > visible * visible) continue;
+            int ground = world.getHeightValue((int) Math.floor(tornado.x), (int) Math.floor(tornado.z));
+            List<CloudProxyGeometry.Box> boxes = TornadoProxyGeometry.boxesFor(tornado, ground, Config.cloudBaseY);
+            if (boxes.isEmpty()) continue;
+            float distanceFade = (float) Math.max(0.30D, 1.0D - Math.sqrt(distanceSq) / visible);
+            for (CloudProxyGeometry.Box box : boxes) {
+                addTornadoBoxFaces(tessellator, box, box.alpha * distanceFade, tornado.stage);
+            }
+        }
+        tessellator.setTranslation(0.0D, 0.0D, 0.0D);
+        tessellator.draw();
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+    }
+
+    private static void addTornadoBoxFaces(Tessellator tessellator, CloudProxyGeometry.Box box, float alpha,
+        TornadoStage stage) {
+        double x0 = box.x - box.sizeX * 0.5D;
+        double x1 = box.x + box.sizeX * 0.5D;
+        double z0 = box.z - box.sizeZ * 0.5D;
+        double z1 = box.z + box.sizeZ * 0.5D;
+        double y0 = box.y;
+        double y1 = box.y + box.sizeY;
+        float red = 0.16F;
+        float green = 0.17F;
+        float blue = 0.20F;
+        switch (box.part) {
+            case FUNNEL_TOP:
+                red = 0.20F;
+                green = 0.21F;
+                blue = 0.24F;
+                break;
+            case FUNNEL_MID:
+                red = 0.16F;
+                green = 0.17F;
+                blue = 0.20F;
+                break;
+            case FUNNEL_BASE:
+                red = 0.12F;
+                green = 0.13F;
+                blue = 0.16F;
+                break;
+            case GROUND_SWIRL:
+                red = 0.36F;
+                green = 0.32F;
+                blue = 0.27F;
+                break;
+            default:
+                break;
+        }
+        if (stage == TornadoStage.ROPE_OUT) alpha *= 0.75F;
+        tessellator.setColorRGBA_F(red, green, blue, alpha);
+        // bottom and top
+        tessellator.addVertex(x0, y0, z0);
+        tessellator.addVertex(x1, y0, z0);
+        tessellator.addVertex(x1, y0, z1);
+        tessellator.addVertex(x0, y0, z1);
+        tessellator.addVertex(x0, y1, z0);
+        tessellator.addVertex(x0, y1, z1);
+        tessellator.addVertex(x1, y1, z1);
+        tessellator.addVertex(x1, y1, z0);
+        // four sides
+        tessellator.addVertex(x0, y0, z0);
+        tessellator.addVertex(x0, y1, z0);
+        tessellator.addVertex(x1, y1, z0);
+        tessellator.addVertex(x1, y0, z0);
+        tessellator.addVertex(x1, y0, z0);
+        tessellator.addVertex(x1, y1, z0);
+        tessellator.addVertex(x1, y1, z1);
+        tessellator.addVertex(x1, y0, z1);
+        tessellator.addVertex(x1, y0, z1);
+        tessellator.addVertex(x1, y1, z1);
+        tessellator.addVertex(x0, y1, z1);
+        tessellator.addVertex(x0, y0, z1);
+        tessellator.addVertex(x0, y0, z1);
+        tessellator.addVertex(x0, y1, z1);
+        tessellator.addVertex(x0, y1, z0);
+        tessellator.addVertex(x0, y0, z0);
+    }
+
     private static void addBoxEdges(Tessellator tessellator, CloudProxyGeometry.Box box, float alpha) {
         double x0 = box.x - box.sizeX * 0.5D;
         double x1 = box.x + box.sizeX * 0.5D;
@@ -651,6 +755,7 @@ public final class WeatherRenderer {
     @SubscribeEvent
     public void onWorldUnload(WorldEvent.Unload event) {
         ClientWeatherState.clear();
+        ClientTornadoState.clear();
         ClientExposureState.clear();
         ClientExposureEffectHandler.clearLocalPlayer();
     }
