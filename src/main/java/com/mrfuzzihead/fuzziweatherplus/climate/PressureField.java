@@ -29,6 +29,16 @@ public final class PressureField implements PressureSource {
         for (PressureSystem system : systems) system.advance(seconds);
     }
 
+    public void advance(double seconds, WindSource wind, double steering, double maxSpeedMps, double timeSeconds) {
+        if (steering <= 0.0D) {
+            advance(seconds);
+            return;
+        }
+        for (PressureSystem system : systems) {
+            system.advance(seconds, wind, steering, maxSpeedMps, timeSeconds);
+        }
+    }
+
     @Override
     public double pressureOffsetHpa(double x, double z, double timeSeconds) {
         double offset = 0.0D;

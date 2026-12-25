@@ -589,6 +589,7 @@ public final class WeatherSimulation {
                     double sign = side == 0 ? 1.0D : -1.0D;
                     double contactX = baseX + normalX * (height + BOUNDARY_SPAWN_OFFSET_METERS) * sign;
                     double contactZ = baseZ + normalZ * (height + BOUNDARY_SPAWN_OFFSET_METERS) * sign;
+                    if (!environment.allowsInitiationAt(contactX, contactZ, timeSeconds)) continue;
                     StormMode mode = environment.preferredStormMode(contactX, contactZ, timeSeconds);
                     if (mode == null) mode = StormMode.SINGLE_CELL;
                     if (!hasRoom(contactX, contactZ, config.profileForMode(mode))) continue;
@@ -636,6 +637,7 @@ public final class WeatherSimulation {
             double x = centerX - Math.cos(angle) * lead;
             double z = centerZ - Math.sin(angle) * lead;
             if (!hasRoom(x, z, profile)) continue;
+            if (!environment.allowsInitiationAt(x, z, timeSeconds)) continue;
             double lift = environment.frontLiftAt(x, z, timeSeconds);
             if (!found || lift > bestLift) {
                 found = true;

@@ -65,6 +65,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `ClimateConvectiveEnvironment` | live LCL/CAPE/CIN/shear and storm-mode selection from that sounding |
 | `ClimateStormEnvironment` wind | samples the provider wind, so gust fronts steer nearby storms |
 | `ColdPoolField.influenceAt` / `inflowCutoffAt` | non-owning outflow overlap and wind-relative inflow cutoff |
+| `AtmosphereGridConfig` / `BoundaryLayerConfig` / `AtmosphereGrid` | opt-in bounded multi-level grid, boundary layer/CIN, frontogenesis/jet lift/thermal wind, pressure steering and storm feedback (M6.2c) |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
@@ -141,6 +142,9 @@ All values are live in the Forge `weather.climate` category:
 | `Sea Level Pressure HPA` | `1013.25` |
 
 Invalid ranges fall back to `ClimateConfig.defaults()` with a warning.
+
+M6.2c adds `weather.grid` and `weather.boundary` categories (grid disabled by default; `ClimateMode.SIMPLE` bypasses). See
+`docs/subsystems/atmosphere-grid.md` and `docs/CONFIGURATION.md` §5.3/§5.4.
 
 M6.2b adds the live Forge `weather.jet` category (axis offset/direction/peak/width/wavelength/wave amplitude/phase
 speed/meander, pressure-scale/coupling, seasonal/intensity modulation, southern hemisphere, vertical coupling/core,
@@ -238,6 +242,9 @@ These are the next phases; the point of Phase 1 is that they can now plug into o
 - `FrontTest` / `ClimateFrontTest` / `PolylineFrontSourceTest` — frontal transition, finite endpoints, movement, additive anomalies, climate integration and arc segments.
 - `AirMassTest` / `PressureFieldTest` — air-mass offsets, strongest-region selection, pressure signs, motion and combination.
 - `JetStreamWindSourceTest` — legacy jet-core speed and cross-stream falloff.
+- `AtmosphereGridTest` / `AtmosphereGridPhysicsTest` / `AtmosphereGridRuntimeTest` — multi-level grid storage,
+  advection/snapshots/bounds, boundary layer/CIN, frontogenesis/jet lift/thermal wind, pressure steering, storm
+  feedback/recovery and runtime domain/fallback behavior.
 - `SynopticJetWindSourceTest` / `JetStreamConfigTest` — defaults/legacy equivalence, direction/axis/envelope,
   wave motion, meander, pressure/season/intensity modulation, caps, clamps and vertical weights.
 - `JetStreamRuntimeCouplingTest` / `ConfigJetMappingTest` — runtime profile/shear/kinematics/front/storm response,

@@ -505,6 +505,68 @@ the enhanced synoptic path: the jet then advects air masses/fronts using current
 wind and coupled sounding, and applies pressure/low coupling. The live `weather.jet` values are mapped by
 `Config.jetStreamConfig()` into `ServerWeatherRuntime`; invalid live values fall back to defaults.
 
+### 5.3 Atmosphere-grid knobs (`weather.grid`)
+
+M6.2c adds an opt-in bounded multi-level atmosphere grid (default `Enable Atmosphere Grid=false`). Pure defaults
+and clamps live in `AtmosphereGridConfig`; all defaults are legacy-compatible, and `ClimateMode.SIMPLE` bypasses the
+grid even when enabled. The grid is limited to at most 64x64x8 points (hard caps) and clamps every field to finite
+bounds. See `docs/subsystems/atmosphere-grid.md` for formulas, base state, sampling bounds and known gaps.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Atmosphere Grid` | `false` | boolean | Opt in to the multi-level grid; false keeps the legacy analytic M2–M6.2b path. |
+| `Width Cells` | `32` | 8..64 | Grid columns along X; capped at 64 for bounded memory/step cost. |
+| `Height Cells` | `32` | 8..64 | Grid columns along Z; capped at 64. |
+| `Cell Size Meters` | `128` | 32..512 | Horizontal cell spacing in blocks/meters. |
+| `Update Interval Seconds` | `5` | 1..60 | Simulated seconds between bounded grid updates. |
+| `Max Advection Substeps` | `4` | 1..8 | Maximum CFL-limited semi-Lagrangian substeps per update. |
+| `Max Wind Mps` | `120` | 10..200 | Hard cap on horizontal wind vector magnitude. |
+| `Max Vertical Mps` | `12` | 0.5..40 | Hard cap on |vertical motion|. |
+| `Max Pressure Perturb Hpa` | `60` | 5..200 | Hard cap on pressure perturbation. |
+| `Recovery Seconds` | `1800` | 30..86400 | Timescale for pressure/background anomaly recovery. |
+| `Cloud Decay Seconds` | `180` | 10..3600 | Cloud/condensate proxy formation/decay timescale. |
+| `Moisture Relax Seconds` | `900` | 30..86400 | Moisture recovery timescale toward the background source. |
+| `Diffusion M2 Per Sec` | `500` | 0..20000 | Horizontal scalar diffusion coefficient (bounded blend). |
+| `Frontogenesis Gain` | `1` | 0..5 | Strength of bounded thermal-gradient frontogenesis sharpening. |
+| `Frontogenesis Max C Per Update` | `0.5` | 0..5 | Maximum temperature sharpening per grid update in Celsius. |
+| `Front Lift Gain` | `1` | 0..3 | Multiplier on convergence/frontogenesis lift. |
+| `Jet Lift Gain` | `1` | 0..3 | Multiplier on jet-streak ascent/frontal lift coupling. |
+| `Jet Vertical Mps` | `4` | 0..20 | Vertical-motion proxy from an active jet streak. |
+| `Thermal Wind Coupling` | `0.15` | 0..0.5 | Blend of clamped thermal-wind shear into upper-level wind. |
+| `Pressure Steering` | `0.35` | 0..1 | Fraction of pressure-system velocity replaced by steering wind. |
+| `Pressure Steer Max Mps` | `25` | 0..80 | Cap on steered pressure-system speed. |
+| `Storm Cooling C Per Sec` | `0.02` | 0..0.2 | Precipitation/evaporation cooling rate from storm feedback. |
+| `Storm Downdraft Mps` | `20` | 0..50 | Downdraft/downburst radial wind proxy strength. |
+| `Storm Evap Fraction` | `0.15` | 0..1 | Fraction of precipitation returned as surface moisture evaporation. |
+| `Storm Cold Pool Relax Seconds` | `600` | 30..86400 | Cold-pool depth recovery timescale. |
+| `Storm Feedback Radius Factor` | `1.25` | 1..2 | Feedback influence radius as a factor of storm radius. |
+| `Storm Feedback Max` | `16` | 1..32 | Maximum storms contributing to one grid update. |
+
+### 5.4 Boundary-layer and cap/CIN knobs (`weather.boundary`)
+
+Pure defaults/clamps live in `BoundaryLayerConfig`; `BoundaryLayerConfig` rejects `Pbl Max Meters < Pbl Min Meters`
+and `Config.boundaryConfig()` falls back to defaults with a warning. Boundary physics only runs when the grid is
+enabled; legacy default behavior is unchanged.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Pbl Min Meters` | `150` | 50..1000 | Minimum planetary boundary-layer depth. |
+| `Pbl Max Meters` | `1800` | 300..5000 | Maximum planetary boundary-layer depth. |
+| `Heating C Per Hour` | `2` | 0..20 | Daytime surface heating rate. |
+| `Cooling C Per Hour` | `1` | 0..20 | Nighttime surface cooling rate. |
+| `Moisture Flux Per Hour` | `0.06` | 0..1 | Surface moisture exchange rate toward the background source. |
+| `Friction Per Hour` | `0.15` | 0..2 | Boundary-layer exponential surface friction rate. |
+| `Mixing Per Hour` | `1` | 0..10 | Heat/moisture mixing rate inside the PBL depth. |
+| `Cin Scale J Per Kg` | `200` | 20..2000 | CIN magnitude mapping to full cap suppression. |
+| `Pbl Suppression Weight` | `0.2` | 0..1 | Weight of shallow-PBL deficit in the suppression proxy. |
+| `Min Initiation Factor` | `0.25` | 0..1 | Minimum initiation factor for automatic/boundary-collision storms. |
+
+Suppression uses `cap01 = clamp01(max(0, -CIN)/Cin Scale + max(0, T[200m]-T[surface])/4)` and
+`initiationFactor01 = 1 - clamp01(cap01 + Pbl Suppression Weight * (1 - pblDepth/pblMax))`. Automatic spawning is
+rejected below `Min Initiation Factor`; explicit `/fw weather spawn`/preset spawns bypass the gate. Winter/cold
+stable columns with a low-level inversion and shallow PBL suppress initiation, while daytime heating/mixing and a
+warm humid column raise the factor.
+
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.
@@ -560,6 +622,8 @@ weather
   supercell                 supercell dynamics, kinematics refresh, Bunkers deviation, mesocyclone radius, split generation/cooldown/caps/margin
   tornado                   enable, forcing thresholds, dwell/cooldown, SRH/shear/rotation/RFD/moisture gates, caps, lifetime/radius/speed bounds
   jet                       axis offset/direction/peak/width/wavelength/wave/phase/meander, pressure/seasonal/intensity coupling, vertical profile and front-lift coupling, cap
+  grid                      opt-in bounded multi-level grid dimensions/cadence/advection/diffusion, frontogenesis/jet/thermal-wind/pressure steering and storm-feedback tuning
+  boundary                  PBL depth, diurnal heating/cooling, moisture flux, friction, mixing, CIN/cap suppression and initiation threshold
 
 debug
   logging, diagnostics, weather lab, seed controls
@@ -637,11 +701,15 @@ M6.2b adds a Minecraft-agnostic console that drives the same `AtmosphericRuntime
 ./gradlew weatherApp --args="--preset=seasonal --duration=7200 --timeline=hourly --slot-seconds=1200 --format=all --output=build/reports/weather-app/seasonal"
 ./gradlew weatherApp --args="--preset=supercell --set jet.peakSpeedMps=50 --set jet.verticalCoupling=0.9"
 ./gradlew weatherApp --args="--preset=tornado --duration=420 --set tornado.tornadoGenesisForcingThreshold=0.30"
+./gradlew weatherApp --args="--preset=grid --duration=300 --format=all --output=build/reports/weather-app/grid"
+./gradlew weatherApp --args="--preset=capped --duration=240 --format=all"
+./gradlew weatherApp --args="--preset=front --duration=300 --format=all"
+./gradlew weatherApp --args="--preset=feedback --duration=240 --format=all"
 ./gradlew weatherApp --args="--help"
 ./gradlew weatherApp --args="--list-presets"
 ```
 
-Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
+Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke|grid|capped|front|feedback`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
 `--duration`, `--step`, `--horizon`, `--timeline=hourly|daily|none`, `--slot-seconds`, `--pause-at`, `--resume-at`,
 `--format=text|json|csv|all`, `--output`, repeatable `--set key=value` (bare `key=value` also accepted), `--help` and
 `--list-presets`. Pause timestamps are whole seconds: `0 <= pauseAt < resumeAt <= duration` (resume equal to duration
@@ -652,6 +720,13 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
 
 - `jet.*` — every `JetStreamConfig` field listed in §5.2, e.g. `jet.peakSpeedMps`, `jet.meanderAmplitudeMeters`,
   `jet.lowPressureCoupling`, `jet.seasonalAmplitude`, `jet.verticalCoupling`, `jet.frontLiftCoupling`, `jet.maxSpeedMps`.
+- `grid.*` — every `AtmosphereGridConfig` field listed in §5.3, e.g. `grid.enabled`, `grid.widthCells`,
+  `grid.heightCells`, `grid.cellSizeMeters`, `grid.updateIntervalSeconds`, `grid.frontogenesisGain`,
+  `grid.jetLiftGain`, `grid.thermalWindCoupling`, `grid.pressureSteering`, `grid.stormCoolingCPerSec`,
+  `grid.stormDowndraftMps`, `grid.stormEvapFraction`, `grid.stormFeedbackRadiusFactor`.
+- `boundary.*` — every `BoundaryLayerConfig` field listed in §5.4, e.g. `boundary.pblMinMeters`,
+  `boundary.pblMaxMeters`, `boundary.minInitiationFactor`, `boundary.cinScaleJPerKg`, `boundary.heatingCPerHour`,
+  `boundary.coolingCPerHour`, `boundary.moistureFluxPerHour`, `boundary.frictionPerHour`, `boundary.mixingPerHour`.
 - `storm.*` — main `SimulationConfig` controls including `storm.maxStorms`, `storm.autoSpawn`,
   `storm.spawnIntervalSeconds`, `storm.maxStepSeconds`, `storm.motionScale`, `storm.supercellDynamicsEnabled`,
   `storm.kinematicsRefreshSeconds`, `storm.bunkersDeviationMps`, `storm.maxSplitGeneration`, `storm.maxSplitsPerStorm`.
@@ -666,8 +741,13 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
 Precedence is default → preset → CLI override. Unknown keys, malformed values or out-of-range overrides fail with
 exit code `2`; successful runs print `FUZZIWEATHERPLUS_WEATHER_APP_OK <output>` and write `report.txt`,
 `weather-report.txt` (shared `WeatherReportFormatter` view), `report.json`, `effective-config.csv`, `timeline.csv`,
-`wind-profile.csv` and `tracks.csv` according to `--format`. `report.json` uses finite numbers only and `null` for
-unavailable data; paused/offscreen storms and tornados carry `simulated=false` and never receive invented ETAs.
-The app outlook is final-state straight-line storm forecast only and never predicts future tornado genesis, path or
-ETA. See `docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` for the full knob provenance, output schema and manual
-inspection steps.
+`wind-profile.csv` and `tracks.csv` according to `--format`. M6.2c bumps the JSON schema version to
+`m6.2c-weather-app-1` and adds `grid`, `boundary`, `gridProfile` and `stormFeedback` sections plus grid/front/boundary
+metrics on timeline rows. When the grid is enabled, csv/all also write `atmosphere.csv` (one final-state summary
+row; per-slot grid history is in timeline.csv/JSON), `grid-profile.csv` (observer column levels) and
+`storm-feedback.csv` (ten files with text/JSON/CSV); legacy/grid-disabled presets keep the seven-file set and report
+`disabled (legacy path)`. `report.json` uses finite numbers only and `null` for unavailable data; paused/offscreen
+storms and tornados carry `simulated=false` and never receive invented ETAs. The app outlook is final-state
+straight-line storm forecast only and never predicts future tornado genesis, path or ETA. See
+`docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md` for the M6.2c knob provenance/presets/manual steps and
+`docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` for the base app CLI/outputs.

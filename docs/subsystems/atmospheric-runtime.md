@@ -19,6 +19,7 @@ This file documents the pure-core assembly and the M3 adapter boundary. Client r
 | Pressure | `PressureField` | Additive moving high/low anomalies. |
 | Wind | `PressureWindSource` + `LayeredWindSource` + `SynopticJetWindSource` | Geostrophic surface anomaly blended with the bounded M6.2b jet; optional pressure/season/intensity modulation, meander and vertical core weighting. |
 | Jet/profile coupling | `JetStreamConfig`, `JetAwareAtmosphericProfileFactory`, `JetCoupledFrontSource` | Bounded jet tuning, optional coupled vertical sounding and jet-streak frontal lift; legacy defaults preserve M2 behavior. |
+| Multi-level grid (M6.2c) | `AtmosphereGrid`, `AtmosphereGridConfig`, `BoundaryLayerConfig`, `GridStormInput` | Opt-in bounded 32x32x8 grid (max 64x64x8) with temperature/humidity/pressure/wind/cloud/cold-pool state, boundary layer/CIN, frontogenesis/jet lift/thermal wind, pressure steering and storm feedback; disabled by default. |
 | Moisture | `MoistureGrid` | Semi-Lagrangian humidity transport with a front-aware source target and storm sink. |
 | Cold pools | `ColdPoolField` | Shared by climate and storm simulation; outflow edges extend beyond the precipitation radius by default (1.25x). |
 | Convection | `ClimateConvectiveEnvironment` | Live sounding, LCL, CAPE/CIN, shear and mode selection. |
@@ -52,7 +53,7 @@ entire cold-side half-plane. This keeps moisture convergence, instability and st
 
 `advance(seconds)` splits work into fixed steps, one simulated second by default. Each step:
 
-1. advances the simulated clock and world-tick equivalent;
+1. advances the simulated clock and world-tick equivalent; initializes the optional grid lazily on the first step;
 2. advects air masses and explicit fronts with the current wind (time-aware sampling when the enhanced jet is active,
    legacy `t=0` sampling on the untouched default path);
 3. merges colliding cold/warm fronts and rebuilds derived fronts;
@@ -60,7 +61,12 @@ entire cold-side half-plane. This keeps moisture convergence, instability and st
 5. advances the moisture grid with the wind field;
 6. advances the storm simulation and its shared cold pools;
 7. removes storm-consumed moisture from the shared grid;
-8. checks colliding outflow boundaries and can initiate a new cell on the boundary bridge.
+8. checks colliding outflow boundaries and can initiate a new cell on the boundary bridge;
+9. when M6.2c grid is enabled, accumulates pending time and runs a bounded grid update every
+   `grid.updateIntervalSeconds` with active-storm feedback inputs; `flushGrid()` applies any remaining pending interval.
+   Inside the grid domain the grid is authoritative for climate samples/profiles/CAPE/CIN/lift; outside and when
+   disabled the legacy analytic path answers. Automatic/collision initiation requires
+   `StormEnvironment.allowsInitiationAt` from the grid cap/CIN proxy; explicit spawns bypass it.
 
 The same clock feeds the storm environment through `ClimateStormEnvironment.WorldTimeSupplier`, so diurnal and
 seasonal terms do not drift between the climate sample and the storm model.
@@ -68,7 +74,9 @@ seasonal terms do not drift between the climate sample and the storm model.
 ## Convective diagnostics
 
 `ClimateConvectiveEnvironment` builds an `AtmosphericProfile` at each point from the composed surface sample using
-`StandardAtmosphericProfileFactory` (or `JetAwareAtmosphericProfileFactory` for enhanced jet configs):
+`StandardAtmosphericProfileFactory` (or `JetAwareAtmosphericProfileFactory` for enhanced jet configs), unless the
+M6.2c grid is active inside its domain, in which case it uses the grid's 8-level profile (`grid.profileAt`) and derived
+surface/diagnostic values:
 
 - surface temperature, dew point, pressure and wind;
 - constant environmental temperature lapse (default 8.0 K/km);
@@ -126,6 +134,9 @@ covers the local simulation area while keeping the adapter tick cost bounded.
   the minimum cooldown, and cooldown snapshot round-trip.
 - `StormMoistureFeedbackTest` verifies that an active storm calls the environmental moisture sink.
 - `AtmosphericRuntimeTest` also verifies synoptic snapshot/restore determinism, including derived fronts and moisture.
+- `AtmosphereGridTest`, `AtmosphereGridPhysicsTest`, `AtmosphereGridRuntimeTest`, `AtmosphereGridPerformanceTest`
+  and `ConfigGridMappingTest` cover the M6.2c multi-level grid, boundary/CIN, frontogenesis/jet/thermal-wind/pressure
+  steering, storm feedback/recovery, snapshots, runtime integration, budgets and config mapping.
 - `JetStreamRuntimeCouplingTest` covers enhanced profile shear/kinematics, pressure coupling, front lift/advection,
   storm-response changes and seasonal runtime progression; `JetStreamConfigTest`/`SynopticJetWindSourceTest` cover
   geometry, modulation, clamps and legacy equivalence.
@@ -152,4 +163,8 @@ Run:
 - `AtmosphericSnapshot` is an in-memory pure-core snapshot. NBT persistence for synoptic fields is not wired yet.
 
 M6.2b adds the bounded `weather.jet` synoptic layer described above; it is still a design-level Gaussian band/wave
-model, not primitive-equation fluid dynamics. These are the remaining M2/M6.2b gaps, not hidden assumptions.
+model, not primitive-equation fluid dynamics. M6.2c adds the opt-in bounded `weather.grid`/`weather.boundary` layer
+(see `atmosphere-grid.md`); default `enabled=false` and `ClimateMode.SIMPLE` preserve the legacy path. Remaining
+grid gaps include non-conservative advection, single-column turbulence/boundary-layer closure, simplified
+frontogenesis/thermal-wind formulas and no Minecraft grid persistence/sync. These are the remaining M2/M6.2c gaps,
+not hidden assumptions.

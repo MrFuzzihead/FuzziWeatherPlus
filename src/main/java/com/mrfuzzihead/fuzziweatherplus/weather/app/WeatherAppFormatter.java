@@ -20,16 +20,26 @@ import java.util.Locale;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.2b-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.2c-weather-app-1";
 
     private static final String NA = "n/a";
 
     public static final String EFFECTIVE_CONFIG_HEADER = "key,effective_value,default_value,preset_value,source,unit,range,description";
     public static final String TIMELINE_HEADER = "slot_index,start_seconds,end_seconds,observer_present,sample_count,min_temperature_c,max_temperature_c,"
-        + "max_wind_speed_mps,max_jet_speed_mps,active_storm_count,max_storm_intensity,storm_ids,tornado_ids";
+        + "max_wind_speed_mps,max_jet_speed_mps,active_storm_count,max_storm_intensity,storm_ids,tornado_ids,"
+        + "grid_active,max_frontogenesis,max_jet_lift,min_initiation_factor,max_cin_j_per_kg,max_cold_pool_depth_m,max_cloud";
     public static final String WIND_PROFILE_HEADER = "height_m,temperature_c,dew_point_c,pressure_hpa,wind_x_mps,wind_z_mps,wind_speed_mps";
     public static final String TRACKS_HEADER = "record_type,id,parent_storm_id,mode,stage,x,z,velocity,radius,intensity,active,simulated,mover_hand,"
         + "rotation,srh_0to1,wind,peak_wind,ef_proxy,age_seconds";
+    public static final String ATMOSPHERE_HEADER = "slot_index,start_seconds,end_seconds,grid_active,update_count,mean_temperature_c,min_temperature_c,"
+        + "max_temperature_c,mean_humidity,mean_pressure_perturb_hpa,max_wind_mps,mean_cloud,max_cold_pool_depth_m,"
+        + "mean_pbl_depth_m,max_cin_j_per_kg,min_initiation_factor,max_frontogenesis,max_jet_lift,feedback_storm_count,"
+        + "feedback_cooling_c,feedback_moisture_sink";
+    public static final String GRID_PROFILE_HEADER = "level,height_m,temperature_c,dew_point_c,pressure_hpa,humidity,wind_x_mps,wind_z_mps,"
+        + "cloud,column_frontogenesis,column_jet_lift,column_front_lift,cold_pool_depth_m";
+    public static final String STORM_FEEDBACK_HEADER = "time,storm_id,x,z,radius_m,precipitation01,downdraft01,cold_pool_strength01,"
+        + "grid_feedback_storm_count,grid_feedback_cooling_c,grid_feedback_moisture_sink,grid_feedback_evap_return,"
+        + "grid_feedback_cold_pool_added_m,grid_feedback_wind_peak_mps";
 
     /** Renders a human-readable dashboard report. */
     public String toText(WeatherAppReport report) {
@@ -207,6 +217,211 @@ public final class WeatherAppFormatter {
                 .append("m/s\n");
         }
 
+        WeatherAppReport.GridSummary gs = report.grid();
+        out.append("grid (")
+            .append(gs.enabled ? "enabled" : "disabled")
+            .append("):\n");
+        out.append("  active=")
+            .append(gs.active)
+            .append(" initialized=")
+            .append(gs.initialized)
+            .append(" width=")
+            .append(gs.widthCells)
+            .append(" height=")
+            .append(gs.heightCells)
+            .append(" levels=")
+            .append(gs.levelCount)
+            .append(" cellSize=")
+            .append(number(gs.cellSizeMeters))
+            .append("m origin=(")
+            .append(number(gs.originX))
+            .append(", ")
+            .append(number(gs.originZ))
+            .append(")m time=")
+            .append(number(gs.timeSeconds))
+            .append("s updates=")
+            .append(gs.updateCount)
+            .append('\n');
+        out.append("  temperature mean=")
+            .append(number(gs.meanTemperatureC))
+            .append("C min=")
+            .append(number(gs.minTemperatureC))
+            .append("C max=")
+            .append(number(gs.maxTemperatureC))
+            .append("C humidity mean=")
+            .append(number(gs.meanHumidity))
+            .append(" min=")
+            .append(number(gs.minHumidity))
+            .append(" max=")
+            .append(number(gs.maxHumidity))
+            .append(" pressurePerturb mean=")
+            .append(number(gs.meanPressurePerturbHpa))
+            .append("hPa maxWind=")
+            .append(number(gs.maxWindMps))
+            .append("m/s maxVertical=")
+            .append(number(gs.maxVerticalMps))
+            .append("m/s\n");
+        out.append("  cloud mean=")
+            .append(number(gs.meanCloud01))
+            .append(" max=")
+            .append(number(gs.maxCloud01))
+            .append(" coldPool mean=")
+            .append(number(gs.meanColdPoolDepthMeters))
+            .append("m max=")
+            .append(number(gs.maxColdPoolDepthMeters))
+            .append("m pbl mean=")
+            .append(number(gs.meanPblDepthMeters))
+            .append("m min=")
+            .append(number(gs.minPblDepthMeters))
+            .append("m max=")
+            .append(number(gs.maxPblDepthMeters))
+            .append("m cin mean=")
+            .append(number(gs.meanCinJPerKg))
+            .append("J/kg max=")
+            .append(number(gs.maxCinJPerKg))
+            .append("J/kg initiation min=")
+            .append(number(gs.minInitiationFactor01))
+            .append(" mean=")
+            .append(number(gs.meanInitiationFactor01))
+            .append('\n');
+        out.append("  frontogenesisMax=")
+            .append(number(gs.maxFrontogenesis01))
+            .append(" jetLiftMax=")
+            .append(number(gs.maxJetLift01))
+            .append(" suppressedCells=")
+            .append(gs.suppressedCellCount)
+            .append(" feedbackStorms=")
+            .append(gs.feedbackStormCount)
+            .append(" feedbackCooling=")
+            .append(number(gs.feedbackCoolingC))
+            .append("C feedbackMoistureSink=")
+            .append(number(gs.feedbackMoistureSink))
+            .append(" feedbackEvapReturn=")
+            .append(number(gs.feedbackEvapReturn))
+            .append(" feedbackColdPoolAdded=")
+            .append(number(gs.feedbackColdPoolAddedMeters))
+            .append("m feedbackWindPeak=")
+            .append(number(gs.feedbackWindPeakMps))
+            .append("m/s\n");
+        out.append("  config minInitiationFactor=")
+            .append(number(gs.minInitiationFactor))
+            .append(" pblMin=")
+            .append(number(gs.pblMinMeters))
+            .append("m pblMax=")
+            .append(number(gs.pblMaxMeters))
+            .append("m cinScale=")
+            .append(number(gs.cinScaleJPerKg))
+            .append("J/kg frontogenesisGain=")
+            .append(number(gs.frontogenesisGain))
+            .append(" jetLiftGain=")
+            .append(number(gs.jetLiftGain))
+            .append(" pressureSteering=")
+            .append(number(gs.pressureSteering))
+            .append(" stormCooling=")
+            .append(number(gs.stormCoolingCPerSec))
+            .append("C/s stormDowndraft=")
+            .append(number(gs.stormDowndraftMps))
+            .append("m/s\n");
+
+        WeatherAppReport.BoundarySummary bs = report.boundary();
+        out.append("boundary (")
+            .append(gs.enabled ? "enabled" : "disabled")
+            .append("):\n");
+        out.append("  pblMin=")
+            .append(number(bs.pblMinMeters))
+            .append("m mean=")
+            .append(number(bs.pblMeanMeters))
+            .append("m max=")
+            .append(number(bs.pblMaxMeters))
+            .append("m meanCin=")
+            .append(number(bs.meanCinJPerKg))
+            .append("J/kg maxCin=")
+            .append(number(bs.maxCinJPerKg))
+            .append("J/kg initiationMin=")
+            .append(number(bs.minInitiationFactor01))
+            .append(" initiationMean=")
+            .append(number(bs.meanInitiationFactor01))
+            .append(" suppressedCells=")
+            .append(bs.suppressedCellCount)
+            .append('\n');
+        out.append("  config minInitiationFactor=")
+            .append(number(bs.boundaryMinInitiationFactor))
+            .append(" pblMin=")
+            .append(number(bs.configPblMinMeters))
+            .append("m pblMax=")
+            .append(number(bs.configPblMaxMeters))
+            .append("m cinScale=")
+            .append(number(bs.cinScaleJPerKg))
+            .append("J/kg moistureFlux=")
+            .append(number(bs.moistureFluxPerHour))
+            .append("/h friction=")
+            .append(number(bs.frictionPerHour))
+            .append("/h heating=")
+            .append(number(bs.heatingCPerHour))
+            .append("C/h cooling=")
+            .append(number(bs.coolingCPerHour))
+            .append("C/h suppressionWeight=")
+            .append(number(bs.pblSuppressionWeight))
+            .append('\n');
+
+        out.append("gridProfile (")
+            .append(
+                report.gridProfile()
+                    .size())
+            .append("):\n");
+        for (WeatherAppReport.GridLevelRow row : report.gridProfile()) {
+            out.append("  level=")
+                .append(row.levelIndex)
+                .append(" height=")
+                .append(number(row.heightMeters))
+                .append("m temp=")
+                .append(number(row.temperatureC))
+                .append("C dew=")
+                .append(number(row.dewPointC))
+                .append("C pressure=")
+                .append(number(row.pressureHpa))
+                .append("hPa humidity=")
+                .append(number(row.humidity))
+                .append(" wind=(")
+                .append(number(row.windXMps))
+                .append(", ")
+                .append(number(row.windZMps))
+                .append(")m/s cloud=")
+                .append(number(row.cloud01))
+                .append(" columnFrontogenesis=")
+                .append(number(row.columnFrontogenesis01))
+                .append(" columnJetLift=")
+                .append(number(row.columnJetLift01))
+                .append(" columnFrontLift=")
+                .append(number(row.columnFrontLift01))
+                .append(" coldPoolDepth=")
+                .append(number(row.coldPoolDepthMeters))
+                .append("m\n");
+        }
+
+        out.append("stormFeedback (")
+            .append(
+                report.stormFeedback()
+                    .size())
+            .append("):\n");
+        for (WeatherAppReport.StormFeedbackRow row : report.stormFeedback()) {
+            out.append("  stormId=")
+                .append(row.stormId)
+                .append(" x=")
+                .append(number(row.x))
+                .append(" z=")
+                .append(number(row.z))
+                .append(" radius=")
+                .append(number(row.radiusMeters))
+                .append("m precipitation=")
+                .append(number(row.precipitation01))
+                .append(" downdraft=")
+                .append(number(row.downdraft01))
+                .append(" coldPoolStrength=")
+                .append(number(row.coldPoolStrength01))
+                .append('\n');
+        }
+
         out.append("pressureSystems (")
             .append(
                 report.pressureSystems()
@@ -345,6 +560,20 @@ public final class WeatherAppFormatter {
                 .append(idsText(slot.stormIds, slot.sampleCount))
                 .append(" tornadoIds=")
                 .append(idsText(slot.tornadoIds, slot.sampleCount))
+                .append(" gridActive=")
+                .append(slot.gridActive)
+                .append(" maxFrontogenesis=")
+                .append(number(slot.maxFrontogenesis01))
+                .append(" maxJetLift=")
+                .append(number(slot.maxJetLift01))
+                .append(" minInitiationFactor=")
+                .append(number(slot.minInitiationFactor01))
+                .append(" maxCin=")
+                .append(number(slot.maxCinJPerKg))
+                .append(" maxColdPool=")
+                .append(number(slot.maxColdPoolDepthMeters))
+                .append(" maxCloud=")
+                .append(number(slot.maxCloud01))
                 .append('\n');
         }
 
@@ -601,6 +830,204 @@ public final class WeatherAppFormatter {
             .nullValue();
         json.endObject();
 
+        WeatherAppReport.GridSummary gs = report.grid();
+        json.name("grid")
+            .beginObject();
+        json.name("enabled")
+            .value(gs.enabled);
+        json.name("initialized")
+            .value(gs.initialized);
+        json.name("active")
+            .value(gs.active);
+        json.name("widthCells")
+            .value(gs.widthCells);
+        json.name("heightCells")
+            .value(gs.heightCells);
+        json.name("levelCount")
+            .value(gs.levelCount);
+        json.name("cellSizeMeters")
+            .value(gs.cellSizeMeters);
+        json.name("originX")
+            .value(gs.originX);
+        json.name("originZ")
+            .value(gs.originZ);
+        json.name("timeSeconds")
+            .value(gs.timeSeconds);
+        json.name("updateCount")
+            .value(gs.updateCount);
+        json.name("meanTemperatureC")
+            .value(gs.meanTemperatureC);
+        json.name("minTemperatureC")
+            .value(gs.minTemperatureC);
+        json.name("maxTemperatureC")
+            .value(gs.maxTemperatureC);
+        json.name("meanHumidity")
+            .value(gs.meanHumidity);
+        json.name("minHumidity")
+            .value(gs.minHumidity);
+        json.name("maxHumidity")
+            .value(gs.maxHumidity);
+        json.name("meanPressurePerturbHpa")
+            .value(gs.meanPressurePerturbHpa);
+        json.name("maxWindMps")
+            .value(gs.maxWindMps);
+        json.name("meanCloud01")
+            .value(gs.meanCloud01);
+        json.name("maxCloud01")
+            .value(gs.maxCloud01);
+        json.name("meanColdPoolDepthMeters")
+            .value(gs.meanColdPoolDepthMeters);
+        json.name("maxColdPoolDepthMeters")
+            .value(gs.maxColdPoolDepthMeters);
+        json.name("meanPblDepthMeters")
+            .value(gs.meanPblDepthMeters);
+        json.name("minPblDepthMeters")
+            .value(gs.minPblDepthMeters);
+        json.name("maxPblDepthMeters")
+            .value(gs.maxPblDepthMeters);
+        json.name("meanCinJPerKg")
+            .value(gs.meanCinJPerKg);
+        json.name("maxCinJPerKg")
+            .value(gs.maxCinJPerKg);
+        json.name("minInitiationFactor01")
+            .value(gs.minInitiationFactor01);
+        json.name("meanInitiationFactor01")
+            .value(gs.meanInitiationFactor01);
+        json.name("maxFrontogenesis01")
+            .value(gs.maxFrontogenesis01);
+        json.name("maxJetLift01")
+            .value(gs.maxJetLift01);
+        json.name("maxVerticalMps")
+            .value(gs.maxVerticalMps);
+        json.name("suppressedCellCount")
+            .value(gs.suppressedCellCount);
+        json.name("feedbackStormCount")
+            .value(gs.feedbackStormCount);
+        json.name("feedbackMoistureSink")
+            .value(gs.feedbackMoistureSink);
+        json.name("feedbackCoolingC")
+            .value(gs.feedbackCoolingC);
+        json.name("feedbackEvapReturn")
+            .value(gs.feedbackEvapReturn);
+        json.name("feedbackColdPoolAddedMeters")
+            .value(gs.feedbackColdPoolAddedMeters);
+        json.name("feedbackWindPeakMps")
+            .value(gs.feedbackWindPeakMps);
+        json.name("minInitiationFactor")
+            .value(gs.minInitiationFactor);
+        json.name("pblMinMeters")
+            .value(gs.pblMinMeters);
+        json.name("pblMaxMeters")
+            .value(gs.pblMaxMeters);
+        json.name("cinScaleJPerKg")
+            .value(gs.cinScaleJPerKg);
+        json.name("frontogenesisGain")
+            .value(gs.frontogenesisGain);
+        json.name("jetLiftGain")
+            .value(gs.jetLiftGain);
+        json.name("pressureSteering")
+            .value(gs.pressureSteering);
+        json.name("stormCoolingCPerSec")
+            .value(gs.stormCoolingCPerSec);
+        json.name("stormDowndraftMps")
+            .value(gs.stormDowndraftMps);
+        json.endObject();
+
+        WeatherAppReport.BoundarySummary bs = report.boundary();
+        json.name("boundary")
+            .beginObject();
+        json.name("pblMinMeters")
+            .value(bs.pblMinMeters);
+        json.name("pblMeanMeters")
+            .value(bs.pblMeanMeters);
+        json.name("pblMaxMeters")
+            .value(bs.pblMaxMeters);
+        json.name("meanCinJPerKg")
+            .value(bs.meanCinJPerKg);
+        json.name("maxCinJPerKg")
+            .value(bs.maxCinJPerKg);
+        json.name("minInitiationFactor01")
+            .value(bs.minInitiationFactor01);
+        json.name("meanInitiationFactor01")
+            .value(bs.meanInitiationFactor01);
+        json.name("suppressedCellCount")
+            .value(bs.suppressedCellCount);
+        json.name("boundaryMinInitiationFactor")
+            .value(bs.boundaryMinInitiationFactor);
+        json.name("configPblMinMeters")
+            .value(bs.configPblMinMeters);
+        json.name("configPblMaxMeters")
+            .value(bs.configPblMaxMeters);
+        json.name("cinScaleJPerKg")
+            .value(bs.cinScaleJPerKg);
+        json.name("moistureFluxPerHour")
+            .value(bs.moistureFluxPerHour);
+        json.name("frictionPerHour")
+            .value(bs.frictionPerHour);
+        json.name("heatingCPerHour")
+            .value(bs.heatingCPerHour);
+        json.name("coolingCPerHour")
+            .value(bs.coolingCPerHour);
+        json.name("pblSuppressionWeight")
+            .value(bs.pblSuppressionWeight);
+        json.endObject();
+
+        json.name("gridProfile")
+            .beginArray();
+        for (WeatherAppReport.GridLevelRow row : report.gridProfile()) {
+            json.beginObject();
+            json.name("index")
+                .value(row.index);
+            json.name("heightMeters")
+                .value(row.heightMeters);
+            json.name("temperatureC")
+                .value(row.temperatureC);
+            json.name("dewPointC")
+                .value(row.dewPointC);
+            json.name("pressureHpa")
+                .value(row.pressureHpa);
+            json.name("humidity")
+                .value(row.humidity);
+            json.name("windXMps")
+                .value(row.windXMps);
+            json.name("windZMps")
+                .value(row.windZMps);
+            json.name("cloud01")
+                .value(row.cloud01);
+            json.name("columnFrontogenesis01")
+                .value(row.columnFrontogenesis01);
+            json.name("columnJetLift01")
+                .value(row.columnJetLift01);
+            json.name("columnFrontLift01")
+                .value(row.columnFrontLift01);
+            json.name("coldPoolDepthMeters")
+                .value(row.coldPoolDepthMeters);
+            json.endObject();
+        }
+        json.endArray();
+
+        json.name("stormFeedback")
+            .beginArray();
+        for (WeatherAppReport.StormFeedbackRow row : report.stormFeedback()) {
+            json.beginObject();
+            json.name("stormId")
+                .value(row.stormId);
+            json.name("x")
+                .value(row.x);
+            json.name("z")
+                .value(row.z);
+            json.name("radiusMeters")
+                .value(row.radiusMeters);
+            json.name("precipitation01")
+                .value(row.precipitation01);
+            json.name("downdraft01")
+                .value(row.downdraft01);
+            json.name("coldPoolStrength01")
+                .value(row.coldPoolStrength01);
+            json.endObject();
+        }
+        json.endArray();
+
         json.name("pressureSystems")
             .beginArray();
         for (WeatherAppReport.PressureRow row : report.pressureSystems()) {
@@ -761,6 +1188,20 @@ public final class WeatherAppFormatter {
                 .beginArray();
             for (Long id : slot.tornadoIds) json.value(id.longValue());
             json.endArray();
+            json.name("gridActive")
+                .value(slot.gridActive);
+            json.name("maxFrontogenesis01")
+                .value(slot.maxFrontogenesis01);
+            json.name("maxJetLift01")
+                .value(slot.maxJetLift01);
+            json.name("minInitiationFactor01")
+                .value(slot.minInitiationFactor01);
+            json.name("maxCinJPerKg")
+                .value(slot.maxCinJPerKg);
+            json.name("maxColdPoolDepthMeters")
+                .value(slot.maxColdPoolDepthMeters);
+            json.name("maxCloud01")
+                .value(slot.maxCloud01);
             json.endObject();
         }
         json.endArray();
@@ -856,6 +1297,20 @@ public final class WeatherAppFormatter {
                 .append(csv(unavailable ? NA : joinIds(slot.stormIds)))
                 .append(',')
                 .append(csv(unavailable ? NA : joinIds(slot.tornadoIds)))
+                .append(',')
+                .append(slot.gridActive)
+                .append(',')
+                .append(number(slot.maxFrontogenesis01))
+                .append(',')
+                .append(number(slot.maxJetLift01))
+                .append(',')
+                .append(number(slot.minInitiationFactor01))
+                .append(',')
+                .append(number(slot.maxCinJPerKg))
+                .append(',')
+                .append(number(slot.maxColdPoolDepthMeters))
+                .append(',')
+                .append(number(slot.maxCloud01))
                 .append('\n');
         }
         return out.toString();
@@ -972,6 +1427,154 @@ public final class WeatherAppFormatter {
     }
 
     /**
+     * Renders one clearly final-state atmosphere-grid summary row (time 0..final simulated seconds). Per-slot grid
+     * history lives in timeline.csv/timeline JSON so final state is never mislabeled as a historical slot.
+     */
+    public String toAtmosphereCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.GridSummary gs = report.grid();
+        StringBuilder out = new StringBuilder();
+        out.append(ATMOSPHERE_HEADER)
+            .append('\n');
+        appendAtmosphereRow(
+            out,
+            0,
+            0.0D,
+            report.current().timeSeconds,
+            gs.active,
+            gs,
+            gs.maxFrontogenesis01,
+            gs.maxJetLift01,
+            gs.minInitiationFactor01,
+            gs.maxCinJPerKg);
+        return out.toString();
+    }
+
+    private static void appendAtmosphereRow(StringBuilder out, int slotIndex, double startSeconds, double endSeconds,
+        boolean gridActive, WeatherAppReport.GridSummary gs, double maxFrontogenesis, double maxJetLift,
+        double minInitiation, double maxCin) {
+        out.append(slotIndex)
+            .append(',')
+            .append(number(startSeconds))
+            .append(',')
+            .append(number(endSeconds))
+            .append(',')
+            .append(gridActive)
+            .append(',')
+            .append(gridActive ? Long.toString(gs.updateCount) : NA)
+            .append(',')
+            .append(number(gridActive ? gs.meanTemperatureC : Double.NaN))
+            .append(',')
+            .append(number(gridActive ? gs.minTemperatureC : Double.NaN))
+            .append(',')
+            .append(number(gridActive ? gs.maxTemperatureC : Double.NaN))
+            .append(',')
+            .append(number(gridActive ? gs.meanHumidity : Double.NaN))
+            .append(',')
+            .append(number(gridActive ? gs.meanPressurePerturbHpa : Double.NaN))
+            .append(',')
+            .append(number(gridActive ? gs.maxWindMps : Double.NaN))
+            .append(',')
+            .append(number(gridActive ? gs.meanCloud01 : Double.NaN))
+            .append(',')
+            .append(number(gridActive ? gs.maxColdPoolDepthMeters : Double.NaN))
+            .append(',')
+            .append(number(gridActive ? gs.meanPblDepthMeters : Double.NaN))
+            .append(',')
+            .append(number(maxCin))
+            .append(',')
+            .append(number(minInitiation))
+            .append(',')
+            .append(number(maxFrontogenesis))
+            .append(',')
+            .append(number(maxJetLift))
+            .append(',')
+            .append(gridActive ? Integer.toString(gs.feedbackStormCount) : NA)
+            .append(',')
+            .append(number(gridActive ? gs.feedbackCoolingC : Double.NaN))
+            .append(',')
+            .append(number(gridActive ? gs.feedbackMoistureSink : Double.NaN))
+            .append('\n');
+    }
+
+    /** Renders the observer-column multi-level grid profile as CSV. */
+    public String toGridProfileCsv(WeatherAppReport report) {
+        require(report);
+        StringBuilder out = new StringBuilder();
+        out.append(GRID_PROFILE_HEADER)
+            .append('\n');
+        for (WeatherAppReport.GridLevelRow row : report.gridProfile()) {
+            out.append(row.levelIndex)
+                .append(',')
+                .append(number(row.heightMeters))
+                .append(',')
+                .append(number(row.temperatureC))
+                .append(',')
+                .append(number(row.dewPointC))
+                .append(',')
+                .append(number(row.pressureHpa))
+                .append(',')
+                .append(number(row.humidity))
+                .append(',')
+                .append(number(row.windXMps))
+                .append(',')
+                .append(number(row.windZMps))
+                .append(',')
+                .append(number(row.cloud01))
+                .append(',')
+                .append(number(row.columnFrontogenesis01))
+                .append(',')
+                .append(number(row.columnJetLift01))
+                .append(',')
+                .append(number(row.columnFrontLift01))
+                .append(',')
+                .append(number(row.coldPoolDepthMeters))
+                .append('\n');
+        }
+        return out.toString();
+    }
+
+    /** Renders final active-storm grid feedback inputs and aggregate grid feedback metrics as CSV. */
+    public String toStormFeedbackCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.GridSummary gs = report.grid();
+        StringBuilder out = new StringBuilder();
+        out.append(STORM_FEEDBACK_HEADER)
+            .append('\n');
+        for (WeatherAppReport.StormFeedbackRow row : report.stormFeedback()) {
+            out.append(number(report.current().timeSeconds))
+                .append(',')
+                .append(row.stormId)
+                .append(',')
+                .append(number(row.x))
+                .append(',')
+                .append(number(row.z))
+                .append(',')
+                .append(number(row.radiusMeters))
+                .append(',')
+                .append(number(row.precipitation01))
+                .append(',')
+                .append(number(row.downdraft01))
+                .append(',')
+                .append(number(row.coldPoolStrength01))
+                .append(',')
+                .append(gs.feedbackStormCount)
+                .append(',')
+                .append(number(gs.feedbackCoolingC))
+                .append(',')
+                .append(number(gs.feedbackMoistureSink))
+                .append(',')
+                .append(number(gs.feedbackEvapReturn))
+                .append(',')
+                .append(number(gs.feedbackColdPoolAddedMeters))
+                .append(',')
+                .append(number(gs.feedbackWindPeakMps))
+                .append('\n');
+        }
+        return out.toString();
+    }
+
+    /**
      * Renders the shared M4/M6 deterministic weather-report text from the app's final runtime state.
      */
     public String toSharedWeatherReportText(WeatherAppReport report) {
@@ -986,7 +1589,8 @@ public final class WeatherAppFormatter {
     /**
      * Writes the selected output files into {@code outputDir}, creating directories as needed. File order is fixed:
      * report.txt, weather-report.txt (shared WeatherReport text), report.json, effective-config.csv, timeline.csv,
-     * wind-profile.csv, tracks.csv.
+     * wind-profile.csv, tracks.csv, and when the grid is enabled additionally atmosphere.csv, grid-profile.csv and
+     * storm-feedback.csv.
      */
     public List<Path> writeFiles(WeatherAppReport report, WeatherAppOptions.OutputFormat format, String outputDir)
         throws IOException {
@@ -1024,6 +1628,17 @@ public final class WeatherAppFormatter {
             path = directory.resolve("tracks.csv");
             writeUtf8(path, toTracksCsv(report));
             written.add(path);
+            if (report.grid().enabled) {
+                path = directory.resolve("atmosphere.csv");
+                writeUtf8(path, toAtmosphereCsv(report));
+                written.add(path);
+                path = directory.resolve("grid-profile.csv");
+                writeUtf8(path, toGridProfileCsv(report));
+                written.add(path);
+                path = directory.resolve("storm-feedback.csv");
+                writeUtf8(path, toStormFeedbackCsv(report));
+                written.add(path);
+            }
         }
         return written;
     }

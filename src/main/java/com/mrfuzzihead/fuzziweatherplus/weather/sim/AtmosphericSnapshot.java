@@ -9,6 +9,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.AirMassFrontField;
 import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.MoistureGrid;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
 
 /** Portable snapshot for the pure-core atmosphere and its storm field. */
 public final class AtmosphericSnapshot {
@@ -21,10 +22,28 @@ public final class AtmosphericSnapshot {
     public final List<PressureSystem.Snapshot> pressureSystems;
     public final MoistureGrid.Snapshot moisture;
     public final WeatherSnapshot simulation;
+    /** Optional M6.2c multi-level grid snapshot; null for the legacy/disabled path or old snapshots. */
+    public final AtmosphereGrid.Snapshot grid;
 
     public AtmosphericSnapshot(double timeSeconds, long worldTimeTicks, List<AirMass.Snapshot> airMasses,
         List<Front.Snapshot> fronts, List<AirMassFrontField.Snapshot> derivedFronts,
         List<PressureSystem.Snapshot> pressureSystems, MoistureGrid.Snapshot moisture, WeatherSnapshot simulation) {
+        this(
+            timeSeconds,
+            worldTimeTicks,
+            airMasses,
+            fronts,
+            derivedFronts,
+            pressureSystems,
+            moisture,
+            simulation,
+            null);
+    }
+
+    public AtmosphericSnapshot(double timeSeconds, long worldTimeTicks, List<AirMass.Snapshot> airMasses,
+        List<Front.Snapshot> fronts, List<AirMassFrontField.Snapshot> derivedFronts,
+        List<PressureSystem.Snapshot> pressureSystems, MoistureGrid.Snapshot moisture, WeatherSnapshot simulation,
+        AtmosphereGrid.Snapshot grid) {
         if (moisture == null) throw new IllegalArgumentException("moisture");
         if (simulation == null) throw new IllegalArgumentException("simulation");
         this.timeSeconds = timeSeconds;
@@ -35,5 +54,6 @@ public final class AtmosphericSnapshot {
         this.pressureSystems = Collections.unmodifiableList(new ArrayList<PressureSystem.Snapshot>(pressureSystems));
         this.moisture = moisture;
         this.simulation = simulation;
+        this.grid = grid;
     }
 }

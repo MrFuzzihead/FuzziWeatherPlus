@@ -244,6 +244,19 @@ windows and validated key=value overrides. `./gradlew weatherApp` is the smoke t
 `docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` and `docs/CONFIGURATION.md` §5.2/§9. Manual in-game validation
 remains **not done**.
 
+## M6.2c multi-level atmosphere grid
+
+M6.2c adds an opt-in bounded multi-level grid (`weather.grid`, `weather.boundary`, disabled by default) to the shared
+runtime. `AtmosphericRuntime` wires grid configuration/origin, lazy initialization, update cadence, pressure-system
+steering, grid-routed storm environment sampling/profiles/CAPE/CIN/lift, initiation gating and storm feedback inputs;
+`AtmosphericSnapshot` appends a nullable grid snapshot while old constructors keep working. `ServerWeatherRuntime`
+maps live Forge grid/boundary config and centers the grid on world spawn. Legacy/M2–M6.2b behavior, SIMPLE mode and
+all existing game-test expectations stay unchanged while the grid is disabled. The Minecraft-free weather app adds
+`grid`, `capped`, `front`, `feedback` presets and grid/boundary diagnostics/CSVs. Grid NBT persistence and client
+sync remain future integration work; no M6.3 warnings/hazards/damage/gameplay is added. See
+`docs/subsystems/atmosphere-grid.md` and `docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md`. Manual in-game validation is
+**not done**.
+
 ## Next
 
 M3/M3.5 is accepted as an experimental readability milestone with manual visual/audio validation deferred. M4 is the
@@ -255,4 +268,7 @@ bounded supercell core; see [`docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`](../M6.1_SU
 adds the bounded deterministic tornado core; see
 [`docs/M6.2a_TORNADO_CORE_CHECKLIST.md`](../M6.2a_TORNADO_CORE_CHECKLIST.md). M6.2b adds the bounded `weather.jet` synoptic backend and the Minecraft-free
 headless `weatherApp` console; see [`docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md`](../M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md).
-M6.3 warnings/sirens/hazards/damage/gameplay and final art remain deferred.
+M6.2c adds the opt-in multi-level atmosphere grid and storm-environment feedback; see
+[`docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md`](../M6.2c_ATMOSPHERE_GRID_CHECKLIST.md) and
+[`docs/subsystems/atmosphere-grid.md`](atmosphere-grid.md). M6.3 warnings/sirens/hazards/damage/gameplay and final
+art remain deferred.

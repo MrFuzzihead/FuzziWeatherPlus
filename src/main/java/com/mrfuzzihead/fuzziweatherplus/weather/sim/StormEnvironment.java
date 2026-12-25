@@ -58,4 +58,17 @@ public interface StormEnvironment {
     default StormMode preferredStormMode(double x, double z, double timeSeconds) {
         return StormModeSelector.select(capeJPerKg(x, z, timeSeconds), bulkShearMps(x, z, timeSeconds));
     }
+
+    /**
+     * Normalized initiation factor, 0..1. Legacy/simple environments return 1. A multi-level grid environment uses
+     * this to express cap/CIN and shallow-boundary-layer suppression. Explicit spawn methods bypass this gate.
+     */
+    default double initiationFactorAt(double x, double z, double timeSeconds) {
+        return 1.0D;
+    }
+
+    /** True when automatic or boundary-collision initiation is allowed at this point. */
+    default boolean allowsInitiationAt(double x, double z, double timeSeconds) {
+        return true;
+    }
 }
