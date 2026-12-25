@@ -41,11 +41,11 @@ public final class WeatherSimulation {
     private final List<SimulationEvent> events = new ArrayList<SimulationEvent>();
     private final List<LightningStrike> lightningStrikes = new ArrayList<LightningStrike>();
 
-    private long nextStormId = 1L;
-    private double timeSeconds;
+    private volatile long nextStormId = 1L;
+    private volatile double timeSeconds;
     private double secondsUntilSpawn;
     private double boundaryCollisionCooldownSeconds;
-    private long lightningCount;
+    private volatile long lightningCount;
 
     public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment) {
         this(seed, config, environment, ClimateTuning.Storm.defaults(), new ColdPoolField());
@@ -78,18 +78,18 @@ public final class WeatherSimulation {
     }
 
     /** Advances a whole number of game ticks without interest management. */
-    public void tick(int ticks) {
+    public synchronized void tick(int ticks) {
         tick(ticks, null);
     }
 
     /** Advances game ticks while only simulating storms near the supplied observers. */
-    public void tick(int ticks, List<WeatherObserver> observers) {
+    public synchronized void tick(int ticks, List<WeatherObserver> observers) {
         if (ticks <= 0) return;
         tickSeconds(ticks * config.secondsPerTick(), observers);
     }
 
     /** Advances simulated seconds without interest management. */
-    public void tickSeconds(double seconds) {
+    public synchronized void tickSeconds(double seconds) {
         tickSeconds(seconds, null);
     }
 
@@ -98,7 +98,7 @@ public final class WeatherSimulation {
      * field" for the trace lab; an empty observer list means there are no players, so offscreen storms pause and
      * no new storms spawn.
      */
-    public void tickSeconds(double seconds, List<WeatherObserver> observers) {
+    public synchronized void tickSeconds(double seconds, List<WeatherObserver> observers) {
         if (Double.isNaN(seconds) || Double.isInfinite(seconds)) {
             throw new IllegalArgumentException("seconds must be finite");
         }
@@ -452,7 +452,7 @@ public final class WeatherSimulation {
      * Spawns a storm manually. Returns null when the configured cap is already reached. The storm's lifetime,
      * radius and intensity are drawn from its profile using a seed derived from the simulation seed and storm id.
      */
-    public Storm spawnStorm(StormMode mode, double x, double z) {
+    public synchronized Storm spawnStorm(StormMode mode, double x, double z) {
         if (mode == null) throw new IllegalArgumentException("mode");
         if (Double.isNaN(x) || Double.isInfinite(x) || Double.isNaN(z) || Double.isInfinite(z)) {
             throw new IllegalArgumentException("storm position must be finite");
@@ -520,7 +520,7 @@ public final class WeatherSimulation {
     }
 
     /** Debug/test helper: create a storm already in its mature stage at the requested position. */
-    public Storm spawnMatureStorm(StormMode mode, double x, double z) {
+    public synchronized Storm spawnMatureStorm(StormMode mode, double x, double z) {
         Storm storm = spawnStorm(mode, x, z);
         if (storm != null) {
             storm.forceMature();
@@ -529,7 +529,7 @@ public final class WeatherSimulation {
         return storm;
     }
 
-    public WeatherSnapshot snapshot() {
+    public synchronized WeatherSnapshot snapshot() {
         List<StormSnapshot> stormSnapshots = new ArrayList<StormSnapshot>();
         for (Storm storm : field.storms()) {
             stormSnapshots.add(storm.snapshot());
@@ -548,7 +548,7 @@ public final class WeatherSimulation {
     }
 
     /** Restores a snapshot produced by {@link #snapshot()}; the config and environment must be equivalent. */
-    public void restore(WeatherSnapshot snapshot) {
+    public synchronized void restore(WeatherSnapshot snapshot) {
         if (snapshot == null) throw new IllegalArgumentException("snapshot");
         if (snapshot.seed != seed) throw new IllegalArgumentException("snapshot seed does not match simulation");
         field.clear();
@@ -570,7 +570,7 @@ public final class WeatherSimulation {
         for (ColdPool.Snapshot pool : snapshot.coldPools) coldPools.add(ColdPool.fromSnapshot(pool));
     }
 
-    public void clear() {
+    public synchronized void clear() {
         for (Storm storm : new ArrayList<Storm>(field.storms())) {
             storm.deactivate(-1L);
         }
@@ -667,8 +667,8 @@ public final class WeatherSimulation {
         return coldPools;
     }
 
-    public List<LightningStrike> lightningStrikes() {
-        return Collections.unmodifiableList(lightningStrikes);
+    public synchronized List<LightningStrike> lightningStrikes() {
+        return Collections.unmodifiableList(new ArrayList<LightningStrike>(lightningStrikes));
     }
 
     public long lightningCount() {
@@ -679,8 +679,8 @@ public final class WeatherSimulation {
         return timeSeconds;
     }
 
-    public List<SimulationEvent> events() {
-        return Collections.unmodifiableList(events);
+    public synchronized List<SimulationEvent> events() {
+        return Collections.unmodifiableList(new ArrayList<SimulationEvent>(events));
     }
 
     public long nextStormId() {

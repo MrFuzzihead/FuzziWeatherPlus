@@ -1,7 +1,7 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.server;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -19,7 +19,7 @@ public final class WeatherRuntimeManager {
 
     public static final WeatherRuntimeManager INSTANCE = new WeatherRuntimeManager();
 
-    private final Map<Integer, ServerWeatherRuntime> runtimes = new HashMap<Integer, ServerWeatherRuntime>();
+    private final Map<Integer, ServerWeatherRuntime> runtimes = new ConcurrentHashMap<Integer, ServerWeatherRuntime>();
 
     /** Fast path for WeatherTruth: every entity/tile tick asks whether any local field is active. */
     private volatile boolean anyActive;
@@ -49,7 +49,7 @@ public final class WeatherRuntimeManager {
         return INSTANCE.ensureRuntimeInternal(world);
     }
 
-    private ServerWeatherRuntime ensureRuntimeInternal(WorldServer world) {
+    private synchronized ServerWeatherRuntime ensureRuntimeInternal(WorldServer world) {
         Integer dimension = world.provider.dimensionId;
         ServerWeatherRuntime runtime = runtimes.get(dimension);
         if (runtime == null) {
@@ -107,10 +107,12 @@ public final class WeatherRuntimeManager {
     }
 
     public static void stopAll() {
-        for (ServerWeatherRuntime runtime : INSTANCE.runtimes.values()) {
-            runtime.shutdown();
+        synchronized (INSTANCE) {
+            for (ServerWeatherRuntime runtime : INSTANCE.runtimes.values()) {
+                runtime.shutdown();
+            }
+            INSTANCE.runtimes.clear();
+            INSTANCE.anyActive = false;
         }
-        INSTANCE.runtimes.clear();
-        INSTANCE.anyActive = false;
     }
 }
