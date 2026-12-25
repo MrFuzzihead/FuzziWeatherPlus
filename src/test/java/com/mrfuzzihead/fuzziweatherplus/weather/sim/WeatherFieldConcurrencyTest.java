@@ -182,5 +182,121 @@ public class WeatherFieldConcurrencyTest {
         List<String> messages = new ArrayList<String>();
         for (Throwable failure : failures) messages.add(String.valueOf(failure));
         assertTrue("concurrent access failed: " + messages, failures.isEmpty());
+
+        // Final-state invariants: no mutation is in flight after both threads join, so the cap and the
+        // snapshot must be stable and the sampled values bounded. No thread-timing assertions are made.
+        assertTrue(
+            "field size " + simulation.field()
+                .size() + " exceeds cap 32",
+            simulation.field()
+                .size() <= 32);
+        List<Storm> finalSnapshot = simulation.field()
+            .storms();
+        assertEquals(
+            simulation.field()
+                .size(),
+            finalSnapshot.size());
+        try {
+            finalSnapshot.add(finalSnapshot.isEmpty() ? null : finalSnapshot.get(0));
+            fail("final storms() snapshot must be unmodifiable");
+        } catch (UnsupportedOperationException expected) {
+            // Expected.
+        }
+        if (!finalSnapshot.isEmpty()) {
+            // clear() on an empty unmodifiable list is a no-op in Java 8, so only assert it when non-empty.
+            try {
+                finalSnapshot.clear();
+                fail("final storms() snapshot must be unmodifiable");
+            } catch (UnsupportedOperationException expected) {
+                // Expected.
+            }
+        }
+        assertEquals(
+            finalSnapshot.size(),
+            simulation.field()
+                .storms()
+                .size());
+        double intensity = simulation.field()
+            .intensityAt(0.0D, 0.0D);
+        assertTrue("intensityAt must be finite", Double.isFinite(intensity));
+        assertTrue("intensityAt must be in [0, 1]", intensity >= 0.0D && intensity <= 1.0D);
+        FieldSample sample = simulation.field()
+            .sample(0.0D, 0.0D);
+        assertTrue("sample intensity must be finite", Double.isFinite(sample.intensity));
+        assertTrue("sample intensity must be in [0, 1]", sample.intensity >= 0.0D && sample.intensity <= 1.0D);
+        assertTrue(
+            "sample steering must be finite",
+            Double.isFinite(sample.steeringXMps) && Double.isFinite(sample.steeringZMps));
+    }
+
+    @Test
+    public void synchronizedMutateAndReadCyclesProduceFiniteBoundedField() {
+        // Mirrors ServerWeatherRuntime, whose tick/spawn/clear and accessors share one monitor: every
+        // mutate/read cycle below runs under synchronized(simulation), and the reads must observe finite,
+        // bounded state. Fixed iteration counts keep the test deterministic and short.
+        final WeatherSimulation simulation = simulation(8);
+        for (int cycle = 0; cycle < 20; cycle++) {
+            synchronized (simulation) {
+                simulation.spawnStorm(StormMode.SINGLE_CELL, (cycle % 4) * 1000.0D, (cycle % 3) * 1000.0D);
+                simulation.tickSeconds(1.0D);
+                assertTrue(
+                    "field size exceeds cap",
+                    simulation.field()
+                        .size() <= 8);
+                assertTrue(
+                    "storm count must match snapshot",
+                    simulation.field()
+                        .storms()
+                        .size()
+                        == simulation.field()
+                            .size());
+                for (Storm storm : simulation.field()
+                    .storms()) {
+                    assertTrue("storm x must be finite", Double.isFinite(storm.x()));
+                    assertTrue("storm z must be finite", Double.isFinite(storm.z()));
+                    assertTrue(
+                        "storm radius must be finite and non-negative",
+                        Double.isFinite(storm.radiusMeters()) && storm.radiusMeters() >= 0.0D);
+                    assertTrue(
+                        "storm intensity must be in [0, 1]",
+                        storm.intensity() >= 0.0D && storm.intensity() <= 1.0D);
+                    assertTrue(
+                        "storm moisture must be in [0, 1]",
+                        storm.moisture() >= 0.0D && storm.moisture() <= 1.0D);
+                    assertTrue(
+                        "storm age must be finite and non-negative",
+                        Double.isFinite(storm.ageSeconds()) && storm.ageSeconds() >= 0.0D);
+                    assertTrue(
+                        "storm lifetime must be finite and positive",
+                        Double.isFinite(storm.lifetimeSeconds()) && storm.lifetimeSeconds() > 0.0D);
+                    assertTrue(
+                        "storm velocities must be finite",
+                        Double.isFinite(storm.vxBlocksPerSecond()) && Double.isFinite(storm.vzBlocksPerSecond()));
+                }
+                for (int probe = 0; probe < 4; probe++) {
+                    double x = probe * 500.0D;
+                    double z = -probe * 500.0D;
+                    double intensity = simulation.field()
+                        .intensityAt(x, z);
+                    assertTrue("intensityAt must be finite", Double.isFinite(intensity));
+                    assertTrue("intensityAt must be in [0, 1]", intensity >= 0.0D && intensity <= 1.0D);
+                    FieldSample sample = simulation.field()
+                        .sample(x, z);
+                    assertTrue(
+                        "sample intensity must be in [0, 1]",
+                        sample.intensity >= 0.0D && sample.intensity <= 1.0D);
+                }
+                assertTrue("simulated time must be finite", Double.isFinite(simulation.timeSeconds()));
+                assertTrue("events snapshot must not be null", simulation.events() != null);
+                if (cycle % 5 == 4) simulation.clear();
+            }
+        }
+        synchronized (simulation) {
+            assertTrue(
+                "field size exceeds cap after cycles",
+                simulation.field()
+                    .size() <= 8);
+            assertTrue("simulated time must be finite after cycles", Double.isFinite(simulation.timeSeconds()));
+        }
     }
 }

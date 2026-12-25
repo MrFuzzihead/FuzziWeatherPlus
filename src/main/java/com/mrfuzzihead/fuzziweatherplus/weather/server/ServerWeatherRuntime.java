@@ -407,24 +407,24 @@ public final class ServerWeatherRuntime {
             + ".";
     }
 
-    public WeatherField field() {
+    public synchronized WeatherField field() {
         return simulation.field();
     }
 
-    public WeatherSimulation simulation() {
+    public synchronized WeatherSimulation simulation() {
         return simulation;
     }
 
-    public AtmosphericRuntime atmosphere() {
+    public synchronized AtmosphericRuntime atmosphere() {
         return atmosphere;
     }
 
-    public boolean hasActiveWeather() {
+    public synchronized boolean hasActiveWeather() {
         return !simulation.field()
             .isEmpty();
     }
 
-    public String status() {
+    public synchronized String status() {
         StringBuilder builder = new StringBuilder("simulation t=");
         builder.append(Math.round(simulation.timeSeconds()))
             .append("s storms=")
@@ -482,21 +482,21 @@ public final class ServerWeatherRuntime {
         return builder.toString();
     }
 
-    public String localStatus(double x, double z) {
+    public synchronized String localStatus(double x, double z) {
         return "local field at " + Math
             .round(x) + "," + Math.round(z) + " = " + intensityAt(x, z) + " (" + precipitationTypeAt(x, z) + ")";
     }
 
-    public float intensityAt(double x, double z) {
+    public synchronized float intensityAt(double x, double z) {
         return (float) simulation.field()
             .intensityAt(x, z);
     }
 
-    public ClimateSample climateAt(double x, double z) {
+    public synchronized ClimateSample climateAt(double x, double z) {
         return environment.climateAt(x, z);
     }
 
-    public Storm nearestStorm(double x, double z, double maxDistance) {
+    public synchronized Storm nearestStorm(double x, double z, double maxDistance) {
         Storm nearest = null;
         double best = maxDistance * maxDistance;
         for (Storm storm : simulation.field()
@@ -513,7 +513,7 @@ public final class ServerWeatherRuntime {
         return nearest;
     }
 
-    public WeatherForecast forecastAt(double x, double z) {
+    public synchronized WeatherForecast forecastAt(double x, double z) {
         Storm nearest = nearestStorm(x, z, Config.awarenessRangeBlocks);
         return ForecastEngine.forecast(
             StormTrackFactory.fromStorm(nearest),
@@ -523,7 +523,7 @@ public final class ServerWeatherRuntime {
             Config.forecastHorizonSeconds);
     }
 
-    public Storm stormById(long id) {
+    public synchronized Storm stormById(long id) {
         for (Storm storm : simulation.field()
             .storms()) {
             if (storm.id() == id) return storm;
@@ -531,19 +531,19 @@ public final class ServerWeatherRuntime {
         return null;
     }
 
-    public ConvectiveDiagnostics diagnosticsAt(double x, double z) {
+    public synchronized ConvectiveDiagnostics diagnosticsAt(double x, double z) {
         return atmosphere.diagnosticsAt(x, z);
     }
 
-    public java.util.List<SimulationEvent> events() {
+    public synchronized java.util.List<SimulationEvent> events() {
         return simulation.events();
     }
 
-    public PrecipitationType precipitationTypeAt(double x, double z) {
+    public synchronized PrecipitationType precipitationTypeAt(double x, double z) {
         return PrecipitationType.fromTemperature(environment.temperatureAt(x, z, simulation.timeSeconds()));
     }
 
-    public float thunderStrengthAt(double x, double z) {
+    public synchronized float thunderStrengthAt(double x, double z) {
         if (!Config.enableLightning) return 0.0F;
         float max = 0.0F;
         for (LightningStrike strike : simulation.lightningStrikes()) {
