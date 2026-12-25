@@ -242,6 +242,280 @@ public class ConfigSimulationMappingTest {
                 .splitSeparationMarginBlocks(256.1D));
     }
 
+    @Test
+    public void simulationConfigDefaultsIncludeTheTornadoEnvelope() {
+        assertTornadoDefaults(SimulationConfig.defaults());
+    }
+
+    @Test
+    public void forgeValuesMapIntoTornadoSimulationConfig() {
+        boolean oldEnabled = Config.simTornadoesEnabled;
+        double oldGenesis = Config.simTornadoGenesisForcingThreshold;
+        double oldMaintain = Config.simTornadoMaintainForcingThreshold;
+        double oldDecay = Config.simTornadoDecayForcingThreshold;
+        double oldDwell = Config.simTornadoGenesisDwellSeconds;
+        double oldCooldown = Config.simTornadoGenesisCooldownSeconds;
+        double oldSrh = Config.simTornadoMinSrh0to1;
+        double oldShear = Config.simTornadoMinBulkShearMps;
+        double oldRotation = Config.simTornadoMinRotation;
+        double oldRfd = Config.simTornadoMinRfd;
+        double oldMoisture = Config.simTornadoMinMoisture;
+        int oldMaxActive = Config.simTornadoMaxActivePerSupercell;
+        int oldMaxPerStorm = Config.simTornadoMaxPerStorm;
+        double oldLifetime = Config.simTornadoMaxLifetimeSeconds;
+        double oldRadius = Config.simTornadoMaxRadiusMeters;
+        double oldSpeed = Config.simTornadoMaxSpeedBlocksPerSecond;
+        try {
+            Config.simTornadoesEnabled = false;
+            Config.simTornadoGenesisForcingThreshold = 0.61D;
+            Config.simTornadoMaintainForcingThreshold = 0.44D;
+            Config.simTornadoDecayForcingThreshold = 0.25D;
+            Config.simTornadoGenesisDwellSeconds = 75.0D;
+            Config.simTornadoGenesisCooldownSeconds = 240.0D;
+            Config.simTornadoMinSrh0to1 = 90.0D;
+            Config.simTornadoMinBulkShearMps = 18.0D;
+            Config.simTornadoMinRotation = 0.62D;
+            Config.simTornadoMinRfd = 0.24D;
+            Config.simTornadoMinMoisture = 0.38D;
+            Config.simTornadoMaxActivePerSupercell = 2;
+            Config.simTornadoMaxPerStorm = 4;
+            Config.simTornadoMaxLifetimeSeconds = 900.0D;
+            Config.simTornadoMaxRadiusMeters = 150.0D;
+            Config.simTornadoMaxSpeedBlocksPerSecond = 8.0D;
+
+            SimulationConfig config = Config.simulationConfig();
+
+            assertFalse(config.tornadoesEnabled());
+            assertEquals(0.61D, config.tornadoGenesisForcingThreshold(), 0.0D);
+            assertEquals(0.44D, config.tornadoMaintainForcingThreshold(), 0.0D);
+            assertEquals(0.25D, config.tornadoDecayForcingThreshold(), 0.0D);
+            assertEquals(75.0D, config.tornadoGenesisDwellSeconds(), 0.0D);
+            assertEquals(240.0D, config.tornadoGenesisCooldownSeconds(), 0.0D);
+            assertEquals(90.0D, config.tornadoMinSrh0to1(), 0.0D);
+            assertEquals(18.0D, config.tornadoMinBulkShearMps(), 0.0D);
+            assertEquals(0.62D, config.tornadoMinRotation(), 0.0D);
+            assertEquals(0.24D, config.tornadoMinRfd(), 0.0D);
+            assertEquals(0.38D, config.tornadoMinMoisture(), 0.0D);
+            assertEquals(2, config.tornadoMaxActivePerSupercell());
+            assertEquals(4, config.tornadoMaxPerStorm());
+            assertEquals(900.0D, config.tornadoMaxLifetimeSeconds(), 0.0D);
+            assertEquals(150.0D, config.tornadoMaxRadiusMeters(), 0.0D);
+            assertEquals(8.0D, config.tornadoMaxSpeedBlocksPerSecond(), 0.0D);
+        } finally {
+            Config.simTornadoesEnabled = oldEnabled;
+            Config.simTornadoGenesisForcingThreshold = oldGenesis;
+            Config.simTornadoMaintainForcingThreshold = oldMaintain;
+            Config.simTornadoDecayForcingThreshold = oldDecay;
+            Config.simTornadoGenesisDwellSeconds = oldDwell;
+            Config.simTornadoGenesisCooldownSeconds = oldCooldown;
+            Config.simTornadoMinSrh0to1 = oldSrh;
+            Config.simTornadoMinBulkShearMps = oldShear;
+            Config.simTornadoMinRotation = oldRotation;
+            Config.simTornadoMinRfd = oldRfd;
+            Config.simTornadoMinMoisture = oldMoisture;
+            Config.simTornadoMaxActivePerSupercell = oldMaxActive;
+            Config.simTornadoMaxPerStorm = oldMaxPerStorm;
+            Config.simTornadoMaxLifetimeSeconds = oldLifetime;
+            Config.simTornadoMaxRadiusMeters = oldRadius;
+            Config.simTornadoMaxSpeedBlocksPerSecond = oldSpeed;
+        }
+    }
+
+    @Test
+    public void invalidTornadoConfigFallsBackToDefaults() {
+        double oldDwell = Config.simTornadoGenesisDwellSeconds;
+        int oldMaxPerStorm = Config.simTornadoMaxPerStorm;
+        double oldRotation = Config.simTornadoMinRotation;
+        double oldRadius = Config.simTornadoMaxRadiusMeters;
+        try {
+            Config.simTornadoGenesisDwellSeconds = -1.0D;
+            assertTornadoDefaults(Config.simulationConfig());
+
+            Config.simTornadoGenesisDwellSeconds = oldDwell;
+            Config.simTornadoMaxPerStorm = 99;
+            assertTornadoDefaults(Config.simulationConfig());
+
+            Config.simTornadoMaxPerStorm = oldMaxPerStorm;
+            Config.simTornadoMinRotation = 2.0D;
+            assertTornadoDefaults(Config.simulationConfig());
+
+            Config.simTornadoMinRotation = oldRotation;
+            Config.simTornadoMaxRadiusMeters = 10.0D;
+            assertTornadoDefaults(Config.simulationConfig());
+        } finally {
+            Config.simTornadoGenesisDwellSeconds = oldDwell;
+            Config.simTornadoMaxPerStorm = oldMaxPerStorm;
+            Config.simTornadoMinRotation = oldRotation;
+            Config.simTornadoMaxRadiusMeters = oldRadius;
+        }
+    }
+
+    @Test
+    public void invertedTornadoForcingThresholdsAreRejectedByBuilderAndFallBackToDefaults() {
+        assertRejected(
+            "decay above maintain",
+            SimulationConfig.builder()
+                .tornadoDecayForcingThreshold(0.50D)
+                .tornadoMaintainForcingThreshold(0.42D));
+        assertRejected(
+            "maintain above genesis",
+            SimulationConfig.builder()
+                .tornadoGenesisForcingThreshold(0.40D)
+                .tornadoMaintainForcingThreshold(0.42D));
+        assertRejected(
+            "decay above genesis",
+            SimulationConfig.builder()
+                .tornadoDecayForcingThreshold(0.90D)
+                .tornadoGenesisForcingThreshold(0.58D));
+        // Equal thresholds are a valid (degenerate) ordering.
+        SimulationConfig equal = SimulationConfig.builder()
+            .tornadoGenesisForcingThreshold(0.42D)
+            .tornadoMaintainForcingThreshold(0.42D)
+            .tornadoDecayForcingThreshold(0.42D)
+            .build();
+        assertEquals(0.42D, equal.tornadoGenesisForcingThreshold(), 0.0D);
+        assertEquals(0.42D, equal.tornadoMaintainForcingThreshold(), 0.0D);
+        assertEquals(0.42D, equal.tornadoDecayForcingThreshold(), 0.0D);
+
+        double oldGenesis = Config.simTornadoGenesisForcingThreshold;
+        double oldMaintain = Config.simTornadoMaintainForcingThreshold;
+        double oldDecay = Config.simTornadoDecayForcingThreshold;
+        try {
+            Config.simTornadoDecayForcingThreshold = 0.50D;
+            assertTornadoDefaults(Config.simulationConfig());
+
+            Config.simTornadoDecayForcingThreshold = oldDecay;
+            Config.simTornadoGenesisForcingThreshold = 0.40D;
+            assertTornadoDefaults(Config.simulationConfig());
+        } finally {
+            Config.simTornadoGenesisForcingThreshold = oldGenesis;
+            Config.simTornadoMaintainForcingThreshold = oldMaintain;
+            Config.simTornadoDecayForcingThreshold = oldDecay;
+        }
+    }
+
+    @Test
+    public void tornadoBuilderValidatesDocumentedRanges() {
+        SimulationConfig edges = SimulationConfig.builder()
+            .tornadoesEnabled(false)
+            .tornadoGenesisForcingThreshold(0.0D)
+            .tornadoMaintainForcingThreshold(0.0D)
+            .tornadoDecayForcingThreshold(0.0D)
+            .tornadoGenesisDwellSeconds(600.0D)
+            .tornadoGenesisCooldownSeconds(3600.0D)
+            .tornadoMinSrh0to1(500.0D)
+            .tornadoMinBulkShearMps(60.0D)
+            .tornadoMinRotation(1.0D)
+            .tornadoMinRfd(1.0D)
+            .tornadoMinMoisture(1.0D)
+            .tornadoMaxActivePerSupercell(4)
+            .tornadoMaxPerStorm(8)
+            .tornadoMaxLifetimeSeconds(3600.0D)
+            .tornadoMaxRadiusMeters(600.0D)
+            .tornadoMaxSpeedBlocksPerSecond(32.0D)
+            .build();
+        assertFalse(edges.tornadoesEnabled());
+        assertEquals(0.0D, edges.tornadoGenesisForcingThreshold(), 0.0D);
+        assertEquals(0.0D, edges.tornadoMaintainForcingThreshold(), 0.0D);
+        assertEquals(0.0D, edges.tornadoDecayForcingThreshold(), 0.0D);
+        assertEquals(600.0D, edges.tornadoGenesisDwellSeconds(), 0.0D);
+        assertEquals(3600.0D, edges.tornadoGenesisCooldownSeconds(), 0.0D);
+        assertEquals(500.0D, edges.tornadoMinSrh0to1(), 0.0D);
+        assertEquals(60.0D, edges.tornadoMinBulkShearMps(), 0.0D);
+        assertEquals(1.0D, edges.tornadoMinRotation(), 0.0D);
+        assertEquals(1.0D, edges.tornadoMinRfd(), 0.0D);
+        assertEquals(1.0D, edges.tornadoMinMoisture(), 0.0D);
+        assertEquals(4, edges.tornadoMaxActivePerSupercell());
+        assertEquals(8, edges.tornadoMaxPerStorm());
+        assertEquals(3600.0D, edges.tornadoMaxLifetimeSeconds(), 0.0D);
+        assertEquals(600.0D, edges.tornadoMaxRadiusMeters(), 0.0D);
+        assertEquals(32.0D, edges.tornadoMaxSpeedBlocksPerSecond(), 0.0D);
+
+        assertRejected(
+            "tornadoGenesisForcingThreshold above maximum",
+            SimulationConfig.builder()
+                .tornadoGenesisForcingThreshold(1.1D));
+        assertRejected(
+            "tornadoMaintainForcingThreshold below minimum",
+            SimulationConfig.builder()
+                .tornadoMaintainForcingThreshold(-0.1D));
+        assertRejected(
+            "tornadoDecayForcingThreshold above maximum",
+            SimulationConfig.builder()
+                .tornadoDecayForcingThreshold(1.1D));
+        assertRejected(
+            "tornadoGenesisDwellSeconds below minimum",
+            SimulationConfig.builder()
+                .tornadoGenesisDwellSeconds(-0.1D));
+        assertRejected(
+            "tornadoGenesisDwellSeconds above maximum",
+            SimulationConfig.builder()
+                .tornadoGenesisDwellSeconds(600.1D));
+        assertRejected(
+            "tornadoGenesisCooldownSeconds above maximum",
+            SimulationConfig.builder()
+                .tornadoGenesisCooldownSeconds(3600.1D));
+        assertRejected(
+            "tornadoMinSrh0to1 above maximum",
+            SimulationConfig.builder()
+                .tornadoMinSrh0to1(500.1D));
+        assertRejected(
+            "tornadoMinBulkShearMps above maximum",
+            SimulationConfig.builder()
+                .tornadoMinBulkShearMps(60.1D));
+        assertRejected(
+            "tornadoMinRotation below minimum",
+            SimulationConfig.builder()
+                .tornadoMinRotation(-0.1D));
+        assertRejected(
+            "tornadoMinRfd above maximum",
+            SimulationConfig.builder()
+                .tornadoMinRfd(1.1D));
+        assertRejected(
+            "tornadoMinMoisture above maximum",
+            SimulationConfig.builder()
+                .tornadoMinMoisture(1.1D));
+        assertRejected(
+            "tornadoMaxActivePerSupercell above maximum",
+            SimulationConfig.builder()
+                .tornadoMaxActivePerSupercell(5));
+        assertRejected(
+            "tornadoMaxPerStorm above maximum",
+            SimulationConfig.builder()
+                .tornadoMaxPerStorm(9));
+        assertRejected(
+            "tornadoMaxLifetimeSeconds above maximum",
+            SimulationConfig.builder()
+                .tornadoMaxLifetimeSeconds(3600.1D));
+        assertRejected(
+            "tornadoMaxRadiusMeters below minimum",
+            SimulationConfig.builder()
+                .tornadoMaxRadiusMeters(19.9D));
+        assertRejected(
+            "tornadoMaxSpeedBlocksPerSecond below minimum",
+            SimulationConfig.builder()
+                .tornadoMaxSpeedBlocksPerSecond(0.4D));
+    }
+
+    private static void assertTornadoDefaults(SimulationConfig config) {
+        assertTrue(config.tornadoesEnabled());
+        assertEquals(0.58D, config.tornadoGenesisForcingThreshold(), 0.0D);
+        assertEquals(0.42D, config.tornadoMaintainForcingThreshold(), 0.0D);
+        assertEquals(0.24D, config.tornadoDecayForcingThreshold(), 0.0D);
+        assertEquals(60.0D, config.tornadoGenesisDwellSeconds(), 0.0D);
+        assertEquals(180.0D, config.tornadoGenesisCooldownSeconds(), 0.0D);
+        assertEquals(75.0D, config.tornadoMinSrh0to1(), 0.0D);
+        assertEquals(15.0D, config.tornadoMinBulkShearMps(), 0.0D);
+        assertEquals(0.55D, config.tornadoMinRotation(), 0.0D);
+        assertEquals(0.20D, config.tornadoMinRfd(), 0.0D);
+        assertEquals(0.35D, config.tornadoMinMoisture(), 0.0D);
+        assertEquals(1, config.tornadoMaxActivePerSupercell());
+        assertEquals(3, config.tornadoMaxPerStorm());
+        assertEquals(1200.0D, config.tornadoMaxLifetimeSeconds(), 0.0D);
+        assertEquals(120.0D, config.tornadoMaxRadiusMeters(), 0.0D);
+        assertEquals(6.0D, config.tornadoMaxSpeedBlocksPerSecond(), 0.0D);
+    }
+
     private static void assertSupercellDefaults(SimulationConfig config) {
         assertTrue(config.supercellDynamicsEnabled());
         assertEquals(5.0D, config.kinematicsRefreshSeconds(), 0.0D);

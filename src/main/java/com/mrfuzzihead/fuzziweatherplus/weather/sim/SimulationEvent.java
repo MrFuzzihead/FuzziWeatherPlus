@@ -7,7 +7,10 @@ public final class SimulationEvent {
         SPAWNED,
         MERGED,
         DISSIPATED,
-        SPLIT
+        SPLIT,
+        TORNADO_GENESIS,
+        TORNADO_STAGE,
+        TORNADO_DISSIPATED
     }
 
     public final Type type;
@@ -35,5 +38,9 @@ public final class SimulationEvent {
 
     public boolean isSplit() {
         return type == Type.SPLIT;
+    }
+
+    public boolean isTornado() {
+        return type == Type.TORNADO_GENESIS || type == Type.TORNADO_STAGE || type == Type.TORNADO_DISSIPATED;
     }
 }

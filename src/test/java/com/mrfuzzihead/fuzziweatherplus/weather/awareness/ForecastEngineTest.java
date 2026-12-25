@@ -7,6 +7,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Locale;
+
 import org.junit.Test;
 
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
@@ -15,6 +17,8 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoIntensity;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoStage;
 
 public class ForecastEngineTest {
 
@@ -553,6 +557,103 @@ public class ForecastEngineTest {
         assertEquals(first.etaSeconds, second.etaSeconds, 0.0D);
         assertEquals(first.confidence01, second.confidence01, 0.0F);
         assertEquals(first.summary, second.summary);
+    }
+
+    @Test
+    public void forecastNeverPredictsTornadoesPathsOrEf() {
+        StormTrack supercell = new StormTrack(
+            9L,
+            1200.0D,
+            0.0D,
+            -20.0D,
+            0.0D,
+            RADIUS,
+            0.9F,
+            StormMode.SUPERCELL,
+            LifecycleStage.MATURE,
+            PrecipitationType.RAIN,
+            LIFE,
+            0.85F,
+            true,
+            MoverHand.RIGHT,
+            StormRotation.Stage.MATURE,
+            0.9F,
+            200.0D,
+            240.0D,
+            0.25F,
+            0.6F,
+            0.3F,
+            0.5F,
+            0.4F);
+
+        WeatherForecast forecast = ForecastEngine.forecast(supercell, OBSERVER_X, OBSERVER_Z, 100.0D, HORIZON);
+        String summary = forecast.summary.toLowerCase(Locale.ROOT);
+        assertFalse(summary.contains("tornado"));
+        assertFalse(summary.contains("ef"));
+        assertFalse(summary.contains("genesis"));
+        assertEquals(ForecastBasis.NOWCAST, forecast.basis);
+        assertEquals((1200.0D - RADIUS) / 20.0D, forecast.etaSeconds, TOLERANCE);
+        assertEquals(HazardLevel.HIGH, forecast.hazard);
+        assertFinite(forecast);
+
+        // A paused supercell (and any linked tornado state) still cannot supply an ETA or hazard claim.
+        StormTrack pausedSupercell = new StormTrack(
+            9L,
+            1200.0D,
+            0.0D,
+            -20.0D,
+            0.0D,
+            RADIUS,
+            0.9F,
+            StormMode.SUPERCELL,
+            LifecycleStage.MATURE,
+            PrecipitationType.RAIN,
+            LIFE,
+            0.85F,
+            false,
+            MoverHand.RIGHT,
+            StormRotation.Stage.MATURE,
+            0.9F,
+            200.0D,
+            240.0D,
+            0.25F,
+            0.6F,
+            0.3F,
+            0.5F,
+            0.4F);
+        WeatherForecast pausedForecast = ForecastEngine
+            .forecast(pausedSupercell, OBSERVER_X, OBSERVER_Z, 100.0D, HORIZON);
+        assertEquals(ForecastBasis.OUTLOOK, pausedForecast.basis);
+        assertEquals(HazardLevel.NONE, pausedForecast.hazard);
+        assertEquals(WeatherForecast.UNKNOWN_ETA_SECONDS, pausedForecast.etaSeconds, TOLERANCE);
+        assertFalse(
+            pausedForecast.summary.toLowerCase(Locale.ROOT)
+                .contains("tornado"));
+
+        TornadoTrack activeTornado = new TornadoTrack(
+            3L,
+            9L,
+            1200.0D,
+            0.0D,
+            -20.0D,
+            0.0D,
+            30.0D,
+            TornadoStage.ORGANIZING,
+            0.7F,
+            30.0F,
+            20.0F,
+            0.8F,
+            45.0F,
+            60.0F,
+            TornadoIntensity.EF1,
+            true);
+        assertTrue(activeTornado.simulated());
+        assertEquals(TornadoIntensity.EF1, activeTornado.efProxy());
+        assertEquals(
+            forecast.etaSeconds,
+            ForecastEngine.forecast(supercell, OBSERVER_X, OBSERVER_Z, 100.0D, HORIZON).etaSeconds,
+            0.0D);
+        assertFinite(pausedForecast);
     }
 
     private static void assertBearing(double expected, double dx, double dz) {

@@ -23,6 +23,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureKind;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageTornadoSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
@@ -41,6 +42,8 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedTornado;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.TruthMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.TruthSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherField;
@@ -221,6 +224,30 @@ public final class ServerWeatherRuntime {
                     (float) rotation.overshootingTop01()));
         }
         SyncedAtmosphere syncedAtmosphere = buildSyncedAtmosphere();
+        List<SyncedTornado> tornados = new ArrayList<SyncedTornado>();
+        for (Tornado tornado : simulation.tornados()) {
+            if (tornado == null || tornado.finished()) continue;
+            tornados.add(
+                new SyncedTornado(
+                    tornado.id(),
+                    tornado.parentStormId(),
+                    tornado.x(),
+                    tornado.z(),
+                    tornado.vxBlocksPerSecond(),
+                    tornado.vzBlocksPerSecond(),
+                    tornado.ageSeconds(),
+                    tornado.stage(),
+                    (float) tornado.strength(),
+                    (float) tornado.radiusMeters(),
+                    (float) tornado.heightMeters(),
+                    (float) tornado.tiltX(),
+                    (float) tornado.tiltZ(),
+                    (float) tornado.condensation01(),
+                    (float) tornado.windMps(),
+                    (float) tornado.peakWindMps(),
+                    tornado.intensity(),
+                    tornado.simulated()));
+        }
         List<SyncedLightning> lightning = new ArrayList<SyncedLightning>();
         if (Config.enableLightning) {
             for (LightningStrike strike : simulation.lightningStrikes()) {
@@ -248,6 +275,18 @@ public final class ServerWeatherRuntime {
                 syncedAtmosphere,
                 lightning);
             CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
+            List<SyncedTornado> visibleTornados = new ArrayList<SyncedTornado>();
+            double tornadoRange = Config.awarenessRangeBlocks;
+            for (SyncedTornado tornado : tornados) {
+                double dx = tornado.x - player.posX;
+                double dz = tornado.z - player.posZ;
+                if (dx * dx + dz * dz <= tornadoRange * tornadoRange) {
+                    visibleTornados.add(tornado);
+                }
+            }
+            MessageTornadoSync tornadoMessage = MessageTornadoSync
+                .snapshot(world.provider.dimensionId, visibleTornados);
+            CommonProxy.NETWORK.sendTo(tornadoMessage, (EntityPlayerMP) player);
         }
     }
 
@@ -339,9 +378,11 @@ public final class ServerWeatherRuntime {
             new ArrayList<SyncedStorm>(),
             SyncedAtmosphere.empty(),
             new ArrayList<SyncedLightning>());
+        MessageTornadoSync tornadoMessage = MessageTornadoSync.clear(world.provider.dimensionId);
         for (EntityPlayer player : world.playerEntities) {
             if (player instanceof EntityPlayerMP) {
                 CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
+                CommonProxy.NETWORK.sendTo(tornadoMessage, (EntityPlayerMP) player);
             }
         }
     }

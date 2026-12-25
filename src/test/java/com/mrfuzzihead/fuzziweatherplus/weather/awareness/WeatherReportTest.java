@@ -12,7 +12,17 @@ import java.util.List;
 
 import org.junit.Test;
 
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.ConstantStormEnvironment;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormEnvironment;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.VerticalWindProfile;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherObserver;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSimulation;
 
 /** Contract tests for the Minecraft-free weather report core. */
 public class WeatherReportTest {
@@ -162,7 +172,23 @@ public class WeatherReportTest {
                     "bad numbers")),
             Collections.singletonList(
                 new WeatherReport.EnvironmentRow("bad", Double.NaN, 1, 1, Double.POSITIVE_INFINITY, 0L, 1)),
-            Collections.singletonList("non-finite fixture"));
+            Collections.singletonList("non-finite fixture"),
+            Collections.singletonList(
+                new WeatherReport.TornadoRow(
+                    4L,
+                    1L,
+                    Double.NaN,
+                    Double.POSITIVE_INFINITY,
+                    "NASCENT",
+                    Double.NaN,
+                    Double.NEGATIVE_INFINITY,
+                    Double.POSITIVE_INFINITY,
+                    Double.NaN,
+                    Double.POSITIVE_INFINITY,
+                    Double.NaN,
+                    "EFU",
+                    Double.NEGATIVE_INFINITY,
+                    false)));
 
         assertNoNonFiniteTokens(FORMATTER.toText(report));
         assertNoNonFiniteTokens(FORMATTER.toCsv(report));
@@ -171,6 +197,7 @@ public class WeatherReportTest {
         String json = FORMATTER.toJson(report);
         assertTrue(json.contains("\"x\": null"));
         assertTrue(json.contains("\"simulatedSeconds\": null"));
+        assertTrue(json.contains("\"tornadoes\": ["));
     }
 
     @Test
@@ -429,6 +456,246 @@ public class WeatherReportTest {
         String text = FORMATTER.toText(report);
         assertTrue(text.contains("mode=SUPERCELL"));
         assertTrue(text.contains("supercell[moverHand=NONE rotation=0.000"));
+    }
+
+    @Test
+    public void tornadoRowsAreOmittedFromLegacyOutputWhenEmpty() {
+        WeatherReport legacy = fixture();
+        WeatherReport empty = new WeatherReport(
+            42L,
+            300.0D,
+            legacy.storms(),
+            legacy.events(),
+            legacy.environments(),
+            Collections.singletonList("fixed fixture"),
+            Collections.<WeatherReport.TornadoRow>emptyList());
+
+        assertEquals(FIXTURE_TEXT, FORMATTER.toText(empty));
+        assertEquals(FORMATTER.toCsv(legacy), FORMATTER.toCsv(empty));
+        assertEquals(FORMATTER.toJson(legacy), FORMATTER.toJson(empty));
+        assertFalse(
+            FORMATTER.toText(empty)
+                .contains("tornado"));
+        assertFalse(
+            FORMATTER.toCsv(empty)
+                .contains("tornado"));
+        assertFalse(
+            FORMATTER.toJson(empty)
+                .contains("tornadoes"));
+    }
+
+    @Test
+    public void tornadoRowsAppendDeterministicTextCsvDetailAndJsonArray() {
+        WeatherReport report = new WeatherReport(
+            7L,
+            10.0D,
+            Collections.<WeatherReport.StormRow>emptyList(),
+            Collections.<WeatherReport.EventRow>emptyList(),
+            Collections.<WeatherReport.EnvironmentRow>emptyList(),
+            Collections.<String>emptyList(),
+            Collections.singletonList(
+                new WeatherReport.TornadoRow(
+                    3L,
+                    2L,
+                    600.0D,
+                    -20.0D,
+                    "NASCENT",
+                    0.5D,
+                    24.0D,
+                    20.0D,
+                    0.75D,
+                    30.0D,
+                    42.0D,
+                    "EF1",
+                    45.0D,
+                    false)));
+
+        String text = FORMATTER.toText(report);
+        String expectedLine = "  tornado id=3 parent=2 state=NASCENT x=600.000 z=-20.000 ageSeconds=45.000 "
+            + "strength=0.500 radius=24.000 height=20.000 condensed=0.750 wind=30.000 peakWind=42.000 "
+            + "ef=EF1 simulated=false\n";
+        assertTrue(text.contains("tornadoes (1):\n"));
+        assertTrue(text.endsWith(expectedLine));
+        assertEquals(text, new WeatherReportFormatter().toText(report));
+
+        String csv = FORMATTER.toCsv(report);
+        String[] lines = csv.split("\n", -1);
+        assertEquals(FIXTURE_CSV_HEADER.trim(), lines[0]);
+        String[] cells = lines[1].split(",", -1);
+        assertEquals(WeatherReportFormatter.CSV_COLUMNS.size(), cells.length);
+        assertEquals("7", cells[0]);
+        assertEquals("10.000", cells[1]);
+        assertEquals("tornado", cells[2]);
+        assertEquals("2", cells[6]);
+        assertEquals("3", cells[7]);
+        assertEquals("NASCENT", cells[9]);
+        assertEquals("600.000", cells[10]);
+        assertEquals("-20.000", cells[11]);
+        assertEquals("24.000", cells[13]);
+        assertEquals("0.500", cells[14]);
+        assertEquals("true", cells[18]);
+        assertEquals(
+            "tornado id=3 parent=2 state=NASCENT strength=0.500 radius=24.000 height=20.000 condensed=0.750 "
+                + "wind=30.000 peakWind=42.000 ef=EF1 ageSeconds=45.000 simulated=false",
+            cells[24]);
+        assertEquals(csv, new WeatherReportFormatter().toCsv(report));
+
+        String json = FORMATTER.toJson(report);
+        assertTrue(json.contains("  \"tornadoes\": [\n"));
+        assertTrue(json.contains("      \"id\": 3,\n"));
+        assertTrue(json.contains("      \"parentStormId\": 2,\n"));
+        assertTrue(json.contains("      \"efProxy\": \"EF1\",\n"));
+        assertTrue(json.contains("      \"simulated\": false\n"));
+        assertEquals(json, new WeatherReportFormatter().toJson(report));
+        assertNoNonFiniteTokens(text);
+        assertNoNonFiniteTokens(csv);
+        assertNoNonFiniteTokens(json);
+    }
+
+    @Test
+    public void tornadoRowFactoryMarksOffscreenAndPausedParentHonestly() {
+        WeatherSimulation simulation = new WeatherSimulation(
+            42L,
+            SimulationConfig.builder()
+                .autoSpawn(false)
+                .maxStorms(4)
+                .maxStepSeconds(1.0D)
+                .build(),
+            new ConstantStormEnvironment(8.0D, 0.0D, 0.75D));
+        Storm parent = simulation.spawnMatureStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+        assertNotNull(parent);
+        Tornado tornado = simulation.forceTornadoGenesis(parent);
+        assertNotNull(tornado);
+
+        WeatherReport.TornadoRow active = WeatherReportFactory.tornadoRow(tornado, parent);
+        assertEquals(tornado.id(), active.id());
+        assertEquals(parent.id(), active.parentStormId());
+        assertEquals(TornadoStage.NASCENT.name(), active.stage());
+        assertEquals("EFU", active.efProxy());
+        assertTrue(active.simulated());
+
+        simulation.tickSeconds(1.0D, Collections.<WeatherObserver>emptyList());
+        assertFalse(parent.simulated());
+        assertFalse(tornado.simulated());
+        WeatherReport.TornadoRow paused = WeatherReportFactory.tornadoRow(tornado, parent);
+        assertFalse(paused.simulated());
+        assertEquals(active.id(), paused.id());
+    }
+
+    @Test
+    public void scenarioRunnerPopulatesTornadoRowsWhenSimulationHasOne() {
+        SimulationConfig config = SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxSplitsPerStorm(0)
+            .maxStorms(4)
+            .maxStepSeconds(1.0D)
+            .singleCellProfile(StormProfile.singleCell(3000.0D, 3600.0D, 0.20D, 0.75D, 120.0D, 300.0D, 0.60D, 0.80D))
+            .tornadoesEnabled(true)
+            .tornadoGenesisForcingThreshold(0.12D)
+            .tornadoMaintainForcingThreshold(0.08D)
+            .tornadoDecayForcingThreshold(0.04D)
+            .tornadoGenesisDwellSeconds(20.0D)
+            .tornadoGenesisCooldownSeconds(120.0D)
+            .tornadoMinSrh0to1(60.0D)
+            .tornadoMinBulkShearMps(15.0D)
+            .tornadoMinRotation(0.55D)
+            .tornadoMinRfd(0.05D)
+            .tornadoMinMoisture(0.35D)
+            .build();
+        WeatherScenario scenario = WeatherScenario.builder("tornado-runner")
+            .seed(42L)
+            .stepSeconds(1.0D)
+            .config(config)
+            .environment(new TornadoEnvironment())
+            .spawnMature(StormMode.SINGLE_CELL, 0.0D, 0.0D)
+            .advance(900.0D)
+            .build();
+
+        WeatherReport report = new WeatherScenarioRunner().run(scenario);
+        assertEquals(
+            1,
+            report.tornados()
+                .size());
+        WeatherReport.TornadoRow row = report.tornados()
+            .get(0);
+        assertTrue(row.id() > 0L);
+        assertTrue(row.parentStormId() > 0L);
+        assertTrue(row.simulated());
+        assertTrue(row.radius() > 0.0D);
+        assertTrue(row.height() > 0.0D);
+        assertNotNull(row.efProxy());
+        assertTrue(
+            FORMATTER.toText(report)
+                .contains("tornado id="));
+        assertTrue(
+            FORMATTER.toJson(report)
+                .contains("\"tornadoes\": ["));
+        assertTrue(
+            FORMATTER.toCsv(report)
+                .contains(",tornado,"));
+    }
+
+    private static final class TornadoEnvironment implements StormEnvironment {
+
+        private final VerticalWindProfile profile = new VerticalWindProfile(
+            new double[] { 0.0D, 1000.0D, 3000.0D, 6000.0D },
+            new double[] { 0.0D, 6.0D, 16.0D, 28.0D },
+            new double[] { 12.0D, 12.0D, 7.0D, 0.0D });
+
+        @Override
+        public double windXMps(double x, double z, double timeSeconds) {
+            return profile.surface().x;
+        }
+
+        @Override
+        public double windZMps(double x, double z, double timeSeconds) {
+            return profile.surface().z;
+        }
+
+        @Override
+        public double moistureSupplyAt(double x, double z, double timeSeconds) {
+            return 0.9D;
+        }
+
+        @Override
+        public double temperatureAt(double x, double z, double timeSeconds) {
+            return 0.75D;
+        }
+
+        @Override
+        public double instabilityAt(double x, double z, double timeSeconds) {
+            return 0.9D;
+        }
+
+        @Override
+        public double frontLiftAt(double x, double z, double timeSeconds) {
+            return 0.7D;
+        }
+
+        @Override
+        public double capeJPerKg(double x, double z, double timeSeconds) {
+            return 2200.0D;
+        }
+
+        @Override
+        public double bulkShearMps(double x, double z, double timeSeconds) {
+            return 30.0D;
+        }
+
+        @Override
+        public boolean hasVerticalWindProfile() {
+            return true;
+        }
+
+        @Override
+        public VerticalWindProfile windProfileAt(double x, double z, double timeSeconds) {
+            return profile;
+        }
+
+        @Override
+        public StormMode preferredStormMode(double x, double z, double timeSeconds) {
+            return StormMode.SUPERCELL;
+        }
     }
 
     private static WeatherReport supercellReport(boolean simulated) {

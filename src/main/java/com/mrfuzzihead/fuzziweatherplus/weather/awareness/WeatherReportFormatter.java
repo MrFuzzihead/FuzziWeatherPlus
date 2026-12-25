@@ -176,6 +176,46 @@ public final class WeatherReportFormatter {
                 .append(row.eventCount())
                 .append('\n');
         }
+
+        if (!report.tornados()
+            .isEmpty()) {
+            out.append("tornadoes (")
+                .append(
+                    report.tornados()
+                        .size())
+                .append("):\n");
+            for (WeatherReport.TornadoRow row : report.tornados()) {
+                out.append("  tornado id=")
+                    .append(row.id())
+                    .append(" parent=")
+                    .append(row.parentStormId())
+                    .append(" state=")
+                    .append(oneLine(row.stage()))
+                    .append(" x=")
+                    .append(number(row.x()))
+                    .append(" z=")
+                    .append(number(row.z()))
+                    .append(" ageSeconds=")
+                    .append(number(row.ageSeconds()))
+                    .append(" strength=")
+                    .append(number(row.strength()))
+                    .append(" radius=")
+                    .append(number(row.radius()))
+                    .append(" height=")
+                    .append(number(row.height()))
+                    .append(" condensed=")
+                    .append(number(row.condensation()))
+                    .append(" wind=")
+                    .append(number(row.windMps()))
+                    .append(" peakWind=")
+                    .append(number(row.peakWindMps()))
+                    .append(" ef=")
+                    .append(oneLine(row.efProxy()))
+                    .append(" simulated=")
+                    .append(row.simulated())
+                    .append('\n');
+            }
+        }
         return out.toString();
     }
 
@@ -274,6 +314,35 @@ public final class WeatherReportFormatter {
                 Long.toString(row.lightningCount()),
                 Integer.toString(row.eventCount()),
                 "");
+        }
+
+        for (WeatherReport.TornadoRow row : report.tornados()) {
+            appendCells(
+                out,
+                report,
+                "tornado",
+                "",
+                "",
+                "",
+                Long.toString(row.parentStormId()),
+                Long.toString(row.id()),
+                "",
+                row.stage(),
+                number(row.x()),
+                number(row.z()),
+                "",
+                number(row.radius()),
+                number(row.strength()),
+                "",
+                "",
+                "",
+                Boolean.toString(true),
+                "",
+                "",
+                "",
+                "",
+                "",
+                tornadoDetail(row));
         }
         return out.toString();
     }
@@ -455,6 +524,63 @@ public final class WeatherReportFormatter {
             out.append("  ],\n");
         }
 
+        if (!report.tornados()
+            .isEmpty()) {
+            out.append("  \"tornadoes\": [");
+            for (int i = 0; i < report.tornados()
+                .size(); i++) {
+                WeatherReport.TornadoRow row = report.tornados()
+                    .get(i);
+                out.append("\n    {\n");
+                out.append("      \"id\": ")
+                    .append(row.id())
+                    .append(",\n");
+                out.append("      \"parentStormId\": ")
+                    .append(row.parentStormId())
+                    .append(",\n");
+                out.append("      \"x\": ")
+                    .append(jsonNumber(row.x()))
+                    .append(",\n");
+                out.append("      \"z\": ")
+                    .append(jsonNumber(row.z()))
+                    .append(",\n");
+                out.append("      \"stage\": ")
+                    .append(jsonString(row.stage()))
+                    .append(",\n");
+                out.append("      \"strength\": ")
+                    .append(jsonNumber(row.strength()))
+                    .append(",\n");
+                out.append("      \"radius\": ")
+                    .append(jsonNumber(row.radius()))
+                    .append(",\n");
+                out.append("      \"height\": ")
+                    .append(jsonNumber(row.height()))
+                    .append(",\n");
+                out.append("      \"condensation\": ")
+                    .append(jsonNumber(row.condensation()))
+                    .append(",\n");
+                out.append("      \"windMps\": ")
+                    .append(jsonNumber(row.windMps()))
+                    .append(",\n");
+                out.append("      \"peakWindMps\": ")
+                    .append(jsonNumber(row.peakWindMps()))
+                    .append(",\n");
+                out.append("      \"efProxy\": ")
+                    .append(jsonString(row.efProxy()))
+                    .append(",\n");
+                out.append("      \"ageSeconds\": ")
+                    .append(jsonNumber(row.ageSeconds()))
+                    .append(",\n");
+                out.append("      \"simulated\": ")
+                    .append(row.simulated())
+                    .append('\n');
+                out.append("    }");
+                if (i + 1 < report.tornados()
+                    .size()) out.append(',');
+            }
+            out.append("\n  ],\n");
+        }
+
         out.append("  \"notes\": [");
         for (int i = 0; i < report.notes()
             .size(); i++) {
@@ -475,6 +601,32 @@ public final class WeatherReportFormatter {
         }
         out.append("}\n");
         return out.toString();
+    }
+
+    private static String tornadoDetail(WeatherReport.TornadoRow row) {
+        return "tornado id=" + row.id()
+            + " parent="
+            + row.parentStormId()
+            + " state="
+            + row.stage()
+            + " strength="
+            + number(row.strength())
+            + " radius="
+            + number(row.radius())
+            + " height="
+            + number(row.height())
+            + " condensed="
+            + number(row.condensation())
+            + " wind="
+            + number(row.windMps())
+            + " peakWind="
+            + number(row.peakWindMps())
+            + " ef="
+            + row.efProxy()
+            + " ageSeconds="
+            + number(row.ageSeconds())
+            + " simulated="
+            + row.simulated();
     }
 
     private static String stormDetail(WeatherReport.StormRow row) {

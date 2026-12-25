@@ -38,6 +38,7 @@ public class Config {
     public static final String CATEGORY_WEATHER_MOVEMENT = "weather.movement";
     public static final String CATEGORY_WEATHER_MERGING = "weather.merging";
     public static final String CATEGORY_WEATHER_SUPERCELL = "weather.supercell";
+    public static final String CATEGORY_WEATHER_TORNADO = "weather.tornado";
     public static final String CATEGORY_WEATHER_INTEREST = "weather.interest";
     public static final String CATEGORY_WEATHER_PROFILE = "weather.profile.single_cell";
     public static final String CATEGORY_WEATHER_SEVERE = "weather.severe";
@@ -143,6 +144,24 @@ public class Config {
     public static double simSplitCooldownSeconds = 120.0D;
     public static int simMaxSplitsPerStorm = 1;
     public static double simSplitSeparationMarginBlocks = 32.0D;
+
+    // M6.2a tornado foundation and genesis knobs.
+    public static boolean simTornadoesEnabled = true;
+    public static double simTornadoGenesisForcingThreshold = 0.58D;
+    public static double simTornadoMaintainForcingThreshold = 0.42D;
+    public static double simTornadoDecayForcingThreshold = 0.24D;
+    public static double simTornadoGenesisDwellSeconds = 60.0D;
+    public static double simTornadoGenesisCooldownSeconds = 180.0D;
+    public static double simTornadoMinSrh0to1 = 75.0D;
+    public static double simTornadoMinBulkShearMps = 15.0D;
+    public static double simTornadoMinRotation = 0.55D;
+    public static double simTornadoMinRfd = 0.20D;
+    public static double simTornadoMinMoisture = 0.35D;
+    public static int simTornadoMaxActivePerSupercell = 1;
+    public static int simTornadoMaxPerStorm = 3;
+    public static double simTornadoMaxLifetimeSeconds = 1200.0D;
+    public static double simTornadoMaxRadiusMeters = 120.0D;
+    public static double simTornadoMaxSpeedBlocksPerSecond = 6.0D;
 
     public static double singleMinLifetimeSeconds = 1200.0D;
     public static double singleMaxLifetimeSeconds = 1800.0D;
@@ -513,6 +532,7 @@ public class Config {
 
         loadSingleCellProfile(configuration);
         loadSupercellConfig(configuration);
+        loadTornadoConfig(configuration);
         loadClimateConfig(configuration);
     }
 
@@ -582,6 +602,135 @@ public class Config {
             8.0F,
             256.0F,
             "Extra separation beyond the merge-contact distance for a split child, so it does not merge on birth.");
+    }
+
+    private static void loadTornadoConfig(Configuration configuration) {
+        simTornadoesEnabled = configuration.getBoolean(
+            "Enable Tornadoes",
+            CATEGORY_WEATHER_TORNADO,
+            simTornadoesEnabled,
+            "Allow tornado genesis, lifecycle and vortex proxies. Disabling keeps tornado forcing "
+                + "diagnostics available but blocks every new tornado.");
+
+        simTornadoGenesisForcingThreshold = configuration.getFloat(
+            "Genesis Forcing Threshold",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoGenesisForcingThreshold,
+            0.0F,
+            1.0F,
+            "Tornado forcing (0..1) at or above which an eligible supercell accumulates genesis dwell.");
+
+        simTornadoMaintainForcingThreshold = configuration.getFloat(
+            "Maintain Forcing Threshold",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoMaintainForcingThreshold,
+            0.0F,
+            1.0F,
+            "Forcing floor below which genesis dwell resets. Values between maintain and genesis hold dwell.");
+
+        simTornadoDecayForcingThreshold = configuration.getFloat(
+            "Decay Forcing Threshold",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoDecayForcingThreshold,
+            0.0F,
+            1.0F,
+            "Forcing floor below which an existing tornado begins decay in later lifecycle phases.");
+
+        simTornadoGenesisDwellSeconds = configuration.getFloat(
+            "Genesis Dwell Seconds",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoGenesisDwellSeconds,
+            0.0F,
+            600.0F,
+            "Simulated seconds of at-or-above-genesis forcing required before requesting a tornado spawn.");
+
+        simTornadoGenesisCooldownSeconds = configuration.getFloat(
+            "Genesis Cooldown Seconds",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoGenesisCooldownSeconds,
+            0.0F,
+            3600.0F,
+            "Simulated seconds after a committed or denied tornado request before another request may be made.");
+
+        simTornadoMinSrh0to1 = configuration.getFloat(
+            "Min 0-1 km SRH",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoMinSrh0to1,
+            0.0F,
+            500.0F,
+            "Minimum 0-1 km storm-relative helicity for the storm's mover hand, in square meters per second squared.");
+
+        simTornadoMinBulkShearMps = configuration.getFloat(
+            "Min Bulk Shear Mps",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoMinBulkShearMps,
+            0.0F,
+            60.0F,
+            "Minimum 0-6 km bulk wind shear required for tornado eligibility, in meters per second.");
+
+        simTornadoMinRotation = configuration.getFloat(
+            "Min Parent Rotation",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoMinRotation,
+            0.0F,
+            1.0F,
+            "Minimum normalized parent mesocyclone rotation required for tornado eligibility.");
+
+        simTornadoMinRfd = configuration.getFloat(
+            "Min RFD",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoMinRfd,
+            0.0F,
+            1.0F,
+            "Minimum normalized rear-flank downdraft notch proxy required for tornado eligibility.");
+
+        simTornadoMinMoisture = configuration.getFloat(
+            "Min Moisture",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoMinMoisture,
+            0.0F,
+            1.0F,
+            "Minimum normalized storm moisture required for tornado eligibility.");
+
+        simTornadoMaxActivePerSupercell = configuration.getInt(
+            "Max Active Per Supercell",
+            CATEGORY_WEATHER_TORNADO,
+            simTornadoMaxActivePerSupercell,
+            0,
+            4,
+            "Maximum simultaneous tornadoes a supercell may maintain. 0 disables tornado spawning.");
+
+        simTornadoMaxPerStorm = configuration.getInt(
+            "Max Per Storm",
+            CATEGORY_WEATHER_TORNADO,
+            simTornadoMaxPerStorm,
+            0,
+            8,
+            "Maximum successful tornadoes one storm may produce over its lifetime.");
+
+        simTornadoMaxLifetimeSeconds = configuration.getFloat(
+            "Max Lifetime Seconds",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoMaxLifetimeSeconds,
+            60.0F,
+            3600.0F,
+            "Upper bound on a tornado's simulated lifetime in seconds.");
+
+        simTornadoMaxRadiusMeters = configuration.getFloat(
+            "Max Radius Meters",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoMaxRadiusMeters,
+            20.0F,
+            600.0F,
+            "Upper bound on the tornado vortex radius proxy in blocks/meters.");
+
+        simTornadoMaxSpeedBlocksPerSecond = configuration.getFloat(
+            "Max Speed Blocks Per Second",
+            CATEGORY_WEATHER_TORNADO,
+            (float) simTornadoMaxSpeedBlocksPerSecond,
+            0.5F,
+            32.0F,
+            "Upper bound on tornado translation speed in blocks per second.");
     }
 
     private static void loadInteractionConfig(Configuration configuration) {
@@ -999,6 +1148,22 @@ public class Config {
                 .splitCooldownSeconds(simSplitCooldownSeconds)
                 .maxSplitsPerStorm(simMaxSplitsPerStorm)
                 .splitSeparationMarginBlocks(simSplitSeparationMarginBlocks)
+                .tornadoesEnabled(simTornadoesEnabled)
+                .tornadoGenesisForcingThreshold(simTornadoGenesisForcingThreshold)
+                .tornadoMaintainForcingThreshold(simTornadoMaintainForcingThreshold)
+                .tornadoDecayForcingThreshold(simTornadoDecayForcingThreshold)
+                .tornadoGenesisDwellSeconds(simTornadoGenesisDwellSeconds)
+                .tornadoGenesisCooldownSeconds(simTornadoGenesisCooldownSeconds)
+                .tornadoMinSrh0to1(simTornadoMinSrh0to1)
+                .tornadoMinBulkShearMps(simTornadoMinBulkShearMps)
+                .tornadoMinRotation(simTornadoMinRotation)
+                .tornadoMinRfd(simTornadoMinRfd)
+                .tornadoMinMoisture(simTornadoMinMoisture)
+                .tornadoMaxActivePerSupercell(simTornadoMaxActivePerSupercell)
+                .tornadoMaxPerStorm(simTornadoMaxPerStorm)
+                .tornadoMaxLifetimeSeconds(simTornadoMaxLifetimeSeconds)
+                .tornadoMaxRadiusMeters(simTornadoMaxRadiusMeters)
+                .tornadoMaxSpeedBlocksPerSecond(simTornadoMaxSpeedBlocksPerSecond)
                 .build();
         } catch (IllegalArgumentException e) {
             FuzziWeatherPlus.LOG.warn("Invalid weather simulation config; using defaults", e);

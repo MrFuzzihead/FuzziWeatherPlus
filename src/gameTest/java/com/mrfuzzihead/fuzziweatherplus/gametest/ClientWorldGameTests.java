@@ -9,9 +9,11 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
 
+import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientExposureState;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientTornadoState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
@@ -22,8 +24,12 @@ import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.CloudProxyGeometry;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationShaftGeometry;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedTornado;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoProxyGeometry;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -68,6 +74,8 @@ public final class ClientWorldGameTests {
     private static boolean productionPhase;
     private static boolean debugClearChecked;
     private static int productionTicks;
+    private static int productionWaitPhase;
+    private static int productionWaitTicks;
     private static int[] totals;
 
     private ClientWorldGameTests() {}
@@ -159,29 +167,69 @@ public final class ClientWorldGameTests {
             productionPhase = true;
             ServerDriver.requestProduction = true;
             productionTicks = 0;
+            productionWaitPhase = 0;
+            productionWaitTicks = 0;
             return null;
         }
 
         productionTicks++;
         if (productionTicks < 50) return null;
-        if (!ClientWeatherState.hasAtmosphere()) {
-            if (productionTicks > ACTIVATION_TIMEOUT_TICKS) {
-                check("production atmosphere synced to the client", false, totals);
-                return totals;
+        // Wait sequentially, without running any production check, so the production conditions do not have
+        // to be true on the same tick: first the core (atmosphere/storm/supercell), then exposure, then a
+        // linked tornado with nonempty proxy boxes. Each phase falls through on timeout so the full suite
+        // still runs once (with failures as appropriate) instead of aborting on a single readiness condition.
+        productionWaitTicks++;
+        if (productionWaitPhase == 0) {
+            boolean supercellReady = false;
+            for (SyncedStorm storm : ClientWeatherState.field()
+                .storms()) {
+                if (storm.mode == StormMode.SUPERCELL) {
+                    supercellReady = true;
+                    break;
+                }
             }
+            boolean coreReady = ClientWeatherState.hasAtmosphere() && ClientWeatherState.isActive(mc.theWorld)
+                && supercellReady;
+            if (!coreReady && productionWaitTicks < ACTIVATION_TIMEOUT_TICKS) return null;
+            productionWaitPhase = 1;
+            productionWaitTicks = 0;
             return null;
+        } else if (productionWaitPhase == 1) {
+            ExposureReading waitExposure = ClientExposureState.reading();
+            boolean exposureReady = waitExposure != null && waitExposure.getState()
+                .getWetness01() >= 0.01D;
+            if (!exposureReady && productionWaitTicks < ACTIVATION_TIMEOUT_TICKS) return null;
+            productionWaitPhase = 2;
+            productionWaitTicks = 0;
+            return null;
+        } else if (productionWaitPhase == 2) {
+            SyncedTornado readyLinkedTornado = null;
+            for (SyncedTornado candidate : ClientTornadoState.tornados()) {
+                for (SyncedStorm storm : ClientWeatherState.field()
+                    .storms()) {
+                    if (storm.id == candidate.parentStormId) {
+                        readyLinkedTornado = candidate;
+                        break;
+                    }
+                }
+                if (readyLinkedTornado != null) break;
+            }
+            List<CloudProxyGeometry.Box> readyTornadoBoxes = null;
+            if (readyLinkedTornado != null) {
+                int readyTornadoGround = mc.theWorld
+                    .getHeightValue((int) Math.floor(readyLinkedTornado.x), (int) Math.floor(readyLinkedTornado.z));
+                readyTornadoBoxes = TornadoProxyGeometry
+                    .boxesFor(readyLinkedTornado, readyTornadoGround, Config.cloudBaseY);
+            }
+            boolean tornadoReady = readyLinkedTornado != null && readyTornadoBoxes != null
+                && !readyTornadoBoxes.isEmpty();
+            if (!tornadoReady && productionWaitTicks < ACTIVATION_TIMEOUT_TICKS) return null;
+            productionWaitPhase = 3;
         }
+        boolean stormReady = ClientWeatherState.isActive(mc.theWorld);
 
         check("production atmosphere exposes synced fronts", !ClientWeatherState.atmosphere().fronts.isEmpty(), totals);
-        if (!ClientWeatherState.isActive(mc.theWorld)) {
-            if (productionTicks > ACTIVATION_TIMEOUT_TICKS) {
-                check("production storm synced to the client", false, totals);
-                return totals;
-            }
-            return null;
-        }
-
-        check("production storm synced to the client", true, totals);
+        check("production storm synced to the client", stormReady, totals);
         boolean squall = false;
         for (SyncedStorm storm : ClientWeatherState.field()
             .storms()) {
@@ -220,7 +268,6 @@ public final class ClientWorldGameTests {
         ExposureReading productionExposure = ClientExposureState.reading();
         if (productionExposure == null || productionExposure.getState()
             .getWetness01() < 0.01D) {
-            if (productionTicks < 200) return null;
             System.out.println(
                 "[FWP-GAMETEST] info production exposure data=" + (productionExposure != null)
                     + (productionExposure == null ? ""
@@ -292,6 +339,57 @@ public final class ClientWorldGameTests {
         } else {
             check("production supercell cloud proxies have readable geometry", false, totals);
         }
+        List<SyncedTornado> clientTornados = ClientTornadoState.tornados();
+        SyncedTornado linkedTornado = null;
+        for (SyncedTornado candidate : clientTornados) {
+            for (SyncedStorm storm : ClientWeatherState.field()
+                .storms()) {
+                if (storm.id == candidate.parentStormId) {
+                    linkedTornado = candidate;
+                    break;
+                }
+            }
+            if (linkedTornado != null) break;
+        }
+        List<CloudProxyGeometry.Box> tornadoBoxes = null;
+        if (linkedTornado != null) {
+            int tornadoGround = mc.theWorld
+                .getHeightValue((int) Math.floor(linkedTornado.x), (int) Math.floor(linkedTornado.z));
+            tornadoBoxes = TornadoProxyGeometry.boxesFor(linkedTornado, tornadoGround, Config.cloudBaseY);
+        }
+        check("production tornado synced to the client", !clientTornados.isEmpty(), totals);
+        boolean linkedTornadoOk = linkedTornado != null && linkedTornado.stage != null
+            && linkedTornado.efProxy != null
+            && Float.isFinite(linkedTornado.strength01)
+            && linkedTornado.strength01 >= 0.0F
+            && linkedTornado.strength01 <= 1.0F
+            && Float.isFinite(linkedTornado.condensation01)
+            && linkedTornado.condensation01 >= 0.0F
+            && linkedTornado.condensation01 <= 1.0F
+            && Float.isFinite(linkedTornado.radiusMeters)
+            && linkedTornado.radiusMeters >= 0.0F
+            && Float.isFinite(linkedTornado.heightMeters)
+            && linkedTornado.heightMeters >= 0.0F
+            && Float.isFinite(linkedTornado.windMps)
+            && linkedTornado.windMps >= 0.0F
+            && Float.isFinite(linkedTornado.peakWindMps)
+            && linkedTornado.peakWindMps >= 0.0F;
+        check("production tornado is linked to a synced storm with finite bounded fields", linkedTornadoOk, totals);
+        boolean tornadoBoxesOk = tornadoBoxes != null && !tornadoBoxes.isEmpty()
+            && tornadoBoxes.size() <= TornadoProxyGeometry.MAX_BOXES;
+        if (tornadoBoxesOk) {
+            for (CloudProxyGeometry.Box box : tornadoBoxes) {
+                tornadoBoxesOk &= Double.isFinite(box.x) && Double.isFinite(box.y)
+                    && Double.isFinite(box.z)
+                    && Double.isFinite(box.sizeX)
+                    && box.sizeX > 0.0D
+                    && Double.isFinite(box.sizeY)
+                    && box.sizeY > 0.0D
+                    && Double.isFinite(box.sizeZ)
+                    && box.sizeZ > 0.0D;
+            }
+        }
+        check("production tornado proxy geometry has readable boxes", tornadoBoxesOk, totals);
         ServerDriver.requestClear = true;
         return totals;
     }
@@ -351,7 +449,15 @@ public final class ClientWorldGameTests {
                     EntityPlayer player = world.playerEntities.get(0);
                     runtime.spawnTestStorm(StormMode.SQUALL_LINE, player.posX, player.posZ);
                     // Separated so it does not merge with the squall; still inside the sync range.
-                    runtime.spawnTestStorm(StormMode.SUPERCELL, player.posX + 1200.0D, player.posZ);
+                    Storm supercell = runtime.spawnTestStorm(StormMode.SUPERCELL, player.posX + 1200.0D, player.posZ);
+                    if (supercell != null) {
+                        Tornado tornado = runtime.simulation()
+                            .spawnTestTornado(supercell);
+                        if (tornado == null) {
+                            System.out.println(
+                                "[FWP-GAMETEST] info spawnTestTornado returned null for supercell " + supercell.id());
+                        }
+                    }
                     PlayerExposureManager.clearPlayer(player, true);
                     productionStarted = true;
                     requestProduction = false;

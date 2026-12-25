@@ -8,6 +8,7 @@ import com.mrfuzzihead.fuzziweatherplus.api.WindSample;
 import com.mrfuzzihead.fuzziweatherplus.command.CommandFuzziWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageExposureSync;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageTornadoSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherContent;
@@ -41,6 +42,7 @@ public class CommonProxy {
         NETWORK.registerMessage(MessageDebugWeather.Handler.class, MessageDebugWeather.class, 0, Side.CLIENT);
         NETWORK.registerMessage(MessageWeatherSync.Handler.class, MessageWeatherSync.class, 1, Side.CLIENT);
         NETWORK.registerMessage(MessageExposureSync.Handler.class, MessageExposureSync.class, 2, Side.CLIENT);
+        NETWORK.registerMessage(MessageTornadoSync.Handler.class, MessageTornadoSync.class, 3, Side.CLIENT);
 
         FuzziWeatherPlus.LOG.info(
             "FuzziWeatherPlus {} — localized={} runtime={} ownership={} projection={} writer={}",
@@ -99,6 +101,9 @@ public class CommonProxy {
 
     /** Client-only production snapshot application. */
     public void handleWeatherSync(MessageWeatherSync message) {}
+
+    /** Client-only tornado snapshot application. */
+    public void handleTornadoSync(MessageTornadoSync message) {}
 
     /** Client-only per-player exposure application. */
     public void handleExposureSync(MessageExposureSync message) {}

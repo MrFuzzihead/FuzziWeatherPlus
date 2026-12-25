@@ -1408,7 +1408,7 @@ Each milestone must be shippable or testable on its own, and each PR must leave 
 | M3.5 — Weather Readability | merged into M3 / experimental | Placeholder cloud bodies, distant shafts, leading-edge bands, visible lightning, wind cues. Manual validation deferred. |
 | M4 — Weather Awareness & Organized Convection | M4.1 complete; M4.2 in progress | M4.1 tracking/forecast/observability; M4.2 environment-driven organized convection. |
 | M5 — Living Weather Interaction | implemented / experimental; manual validation remaining | Deterministic wetness/chill and wind chill/effective temperature, real-world shelter (solid/glass/leaves), per-player server state with reversible mild movement/mining effects, client sync/HUD/wind audio, optional budgeted snow accumulation/melt (default off), WeatherAPI wind/shelter/exposure queries, `/fw exposure` commands, tests and docs. |
-| M6 — Supercells and Rotation | M6.1 supercell core implemented / experimental; tornadoes deferred | M6.1 adds vertical wind-profile kinematics, Bunkers motion, bounded mesocyclone rotation/morphology proxies, deterministic splitting, placeholder supercell geometry and awareness/report/commands. Tornadoes/funnels/hazards, final art, and compatibility/performance polish remain deferred. |
+| M6 — Supercells, Rotation and Tornadoes | M6.1 supercell core implemented; M6.2a tornado core implemented (W5 awareness/report/commands/docs); M6.2b deferred; M6.3 deferred | M6.1 adds vertical wind-profile kinematics, Bunkers motion, bounded mesocyclone rotation/morphology proxies, deterministic splitting, placeholder supercell geometry and awareness/report/commands. M6.2a adds a bounded deterministic tornado core, lifecycle/kinematics, placeholder funnel proxy geometry, persistence/sync and tornado awareness/report/commands. M6.2b jet-stream/synoptic backend expansion and M6.3 warnings/sirens/hazards/damage/gameplay are deferred. Out of scope: barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD/final art. |
 | M7 — Stretch | deferred | Advanced clouds, shaders, aurora, wind power, historical weather, deeper gameplay hooks. |
 
 Current M4 planning detail lives in
@@ -1420,7 +1420,8 @@ manual validation gate is tracked in
 [`docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md`](M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md); architecture,
 formulas, API and simplifications are in
 [`docs/subsystems/exposure.md`](subsystems/exposure.md). M6.1's supercell core gate is tracked in
-[`docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`](M6.1_SUPERCELL_CORE_CHECKLIST.md).
+[`docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`](M6.1_SUPERCELL_CORE_CHECKLIST.md). M6.2a's tornado core gate is tracked in
+[`docs/M6.2a_TORNADO_CORE_CHECKLIST.md`](M6.2a_TORNADO_CORE_CHECKLIST.md).
 
 ### M4.1 — Weather Awareness & Observability
 
@@ -1487,13 +1488,48 @@ children inherit lifecycle/environment budget deterministically; geometry is pla
 
 Explicitly out of scope for M6.1: tornadoes, funnels, tornado lifecycle/hazards/damage, barometer/siren warning
 redesign, full 3D solver, calibrated microphysics, radar/reflectivity view and final cloud art. These remain
-deferred.
+deferred. M6.2a later adds a bounded deterministic tornado core; M6.3 tornado warnings/hazards/damage/gameplay
+remain deferred.
 
 - **Gate:** `./gradlew check`, `./gradlew weatherReport`, `./gradlew gameTestServer`, and sequential
   `./gradlew gameTestClientWorld` on a client-capable machine, plus manual/debug checks with
   `/fw weather spawn SUPERCELL`, `/fw weather status`, `/fw track`, `/fw forecast`, `/fw events` and
   `/fw snapshot save|load|diff <name>` (`/fw snapshots` in shorthand notes). Manual validation is **not done** and
   is not claimed complete.
+
+### M6.2a — Tornado Core
+
+M6.2a is implemented/experimental as a bounded, deterministic tornado core rather than full severe-weather physics.
+Scope:
+
+- pure tornado state, lifecycle stages, wind-speed EF presentation proxy, bounded motion and placeholder funnel
+  proxy geometry (`Tornado`, `TornadoStage`, `TornadoIntensity`, `TornadoMotion`, `TornadoProxyGeometry`);
+- deterministic tornadogenesis surrogate (`TornadoForcing`, `Tornadogenesis`, `WeatherSimulation` caps/dwell/
+  cooldown/events) with no random stream consumed;
+- `SyncedTornado`, snapshot/restore and client tornado mirror/presentation;
+- awareness/report/commands: `TornadoTrack`, `TornadoTrackFactory`, `WeatherReport.TornadoRow`, deterministic
+  text/CSV/JSON tornado output, `/fw weather status` tornado summary, `/fw track` and `/fw weather track` linked
+  tornado diagnostics with honest `simulated=false`, `/fw weather spawn TORNADO` debug helper and `/fw dump`
+  tornado rows;
+- `weather.tornado` config keys documented in `docs/CONFIGURATION.md`.
+
+Assumptions and simplifications: tornadogenesis is a bounded deterministic surrogate (forcing gates, dwell/
+cooldown hysteresis and caps), not calibrated climatology or a 3D vortex solver; tornado lifecycle and motion are
+bounded first-order/kinematic proxies; the EF proxy is derived from peak wind speed and is not a damage survey; no
+block or entity damage, fire, crop/soil or hunger effects are modeled. There is no future tornadogenesis, path,
+ETA or EF prediction, and paused/offscreen tornados or paused parents report `simulated=false` without inventing
+an ETA/hazard. Existing `ForecastEngine` storm math is unchanged.
+
+Explicitly deferred: **M6.2b** jet-stream/synoptic backend expansion; **M6.3** tornado warnings, sirens, hazards,
+damage and gameplay. Excluded scope: barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D
+CFD/cloud solver and final art. W6 game tests remain pending until integrated; main updates test counts later.
+Manual in-game validation is **not done** and is not claimed complete.
+
+- **Gate:** `./gradlew check`, `./gradlew weatherReport`, `./gradlew gameTestServer`, and sequential
+  `./gradlew gameTestClientWorld` on a client-capable machine, plus manual/debug checks with
+  `/fw weather spawn TORNADO`, `/fw weather status`, `/fw track [id]`, `/fw weather track [id]`, `/fw forecast`,
+  `/fw events`, `/fw dump [text|csv|json]` and `/fw snapshot save|load|diff <name>`. See
+  [`docs/M6.2a_TORNADO_CORE_CHECKLIST.md`](M6.2a_TORNADO_CORE_CHECKLIST.md).
 
 ---
 
@@ -1802,6 +1838,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D75 | Optional `BoundaryLayer` applies day/night surface heating, friction, humidity mixing and elevation exposure after climate composition | Implemented (prototype) |
 | D76 | Gust fronts contribute outward radial wind; `ClimateProvider` and `ClimateStormEnvironment` expose it to samples and storm steering | Implemented (prototype) |
 | D77 | M6.1 adds bounded supercell kinematics/Bunkers motion, mesocyclone rotation/morphology proxies, deterministic splitting, placeholder supercell geometry and supercell awareness/report output; tornadoes/funnels/hazards and final art remain deferred | Implemented (prototype) |
+| D78 | M6.2a adds bounded deterministic tornado genesis lifecycle/motion, EF wind-speed proxy, placeholder funnel geometry, sync/persistence and tornado awareness/report/commands (`/fw weather spawn TORNADO`, status/track/dump); M6.2b jet-stream/synoptic backend expansion and M6.3 warnings/hazards/damage/gameplay remain deferred; no future prediction/offscreen ETA, no block/entity damage, no barometer/siren redesign, crop/soil, hunger/fire/block grief or full 3D CFD/final art | Implemented (prototype, W5) |
 
 ---
 

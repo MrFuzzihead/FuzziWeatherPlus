@@ -353,10 +353,118 @@ public final class ServerRuntimeGameTests {
                     .executeCommand(server, "fw dump json");
                 check("fw weather status, fw track and fw dump json execute for a supercell", true, totals);
                 server.getCommandManager()
+                    .executeCommand(server, "fw weather spawn TORNADO");
+                check(
+                    "fw weather spawn TORNADO creates a managed runtime tornado",
+                    managed != null && !managed.simulation()
+                        .tornados()
+                        .isEmpty(),
+                    totals);
+                boolean tornadoOk = false;
+                if (managed != null && !managed.simulation()
+                    .tornados()
+                    .isEmpty()) {
+                    tornadoOk = true;
+                    for (com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado tornado : managed.simulation()
+                        .tornados()) {
+                        boolean parentIsSupercell = false;
+                        for (com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm candidate : managed.simulation()
+                            .field()
+                            .storms()) {
+                            if (candidate.active() && candidate.mode() == StormMode.SUPERCELL
+                                && candidate.id() == tornado.parentStormId()) {
+                                parentIsSupercell = true;
+                            }
+                        }
+                        tornadoOk &= !tornado.finished() && tornado.stage() != null
+                            && tornado.intensity() != null
+                            && parentIsSupercell
+                            && Double.isFinite(tornado.x())
+                            && Double.isFinite(tornado.z())
+                            && Double.isFinite(tornado.strength())
+                            && tornado.strength() >= 0.0D
+                            && tornado.strength() <= 1.0D
+                            && Double.isFinite(tornado.radiusMeters())
+                            && tornado.radiusMeters()
+                                >= com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado.MIN_RADIUS_METERS
+                            && tornado.radiusMeters()
+                                <= com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedTornado.MAX_RADIUS_METERS
+                            && Double.isFinite(tornado.heightMeters())
+                            && tornado.heightMeters() >= com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado.MIN_HEIGHT
+                            && tornado.heightMeters() <= com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado.MAX_HEIGHT
+                            && Double.isFinite(tornado.condensation01())
+                            && tornado.condensation01() >= 0.0D
+                            && tornado.condensation01() <= 1.0D
+                            && Double.isFinite(tornado.windMps())
+                            && tornado.windMps() >= 0.0D
+                            && Double.isFinite(tornado.peakWindMps())
+                            && tornado.peakWindMps() >= 0.0D;
+                    }
+                }
+                check(
+                    "runtime tornadoes are linked to active supercells with finite bounded fields",
+                    tornadoOk,
+                    totals);
+                boolean tornadoReportOk = false;
+                String tornadoReportText = null;
+                if (managed != null) {
+                    WeatherReport report = WeatherReportFactory.fromRuntime(managed);
+                    tornadoReportText = new WeatherReportFormatter().toText(report);
+                    if (!report.tornadoes()
+                        .isEmpty()) {
+                        tornadoReportOk = true;
+                        for (WeatherReport.TornadoRow row : report.tornadoes()) {
+                            tornadoReportOk &= row.stage() != null && !row.stage()
+                                .isEmpty()
+                                && row.efProxy() != null
+                                && !row.efProxy()
+                                    .isEmpty()
+                                && Double.isFinite(row.x())
+                                && Double.isFinite(row.z())
+                                && Double.isFinite(row.strength())
+                                && row.strength() >= 0.0D
+                                && row.strength() <= 1.0D
+                                && Double.isFinite(row.radius())
+                                && row.radius() >= 0.0D
+                                && Double.isFinite(row.height())
+                                && row.height() >= 0.0D
+                                && Double.isFinite(row.condensation())
+                                && row.condensation() >= 0.0D
+                                && row.condensation() <= 1.0D
+                                && Double.isFinite(row.windMps())
+                                && row.windMps() >= 0.0D
+                                && Double.isFinite(row.peakWindMps())
+                                && row.peakWindMps() >= 0.0D
+                                && Double.isFinite(row.ageSeconds())
+                                && row.ageSeconds() >= 0.0D;
+                        }
+                    }
+                }
+                check("runtime report includes finite tornado rows", tornadoReportOk, totals);
+                check(
+                    "runtime report text includes tornadoes",
+                    tornadoReportText != null && tornadoReportText.contains("tornado"),
+                    totals);
+                server.getCommandManager()
+                    .executeCommand(server, "fw weather status");
+                server.getCommandManager()
+                    .executeCommand(server, "fw track");
+                server.getCommandManager()
+                    .executeCommand(server, "fw events 3");
+                server.getCommandManager()
+                    .executeCommand(server, "fw dump json");
+                check("fw weather status, fw track, fw events and fw dump json execute for a tornado", true, totals);
+                server.getCommandManager()
                     .executeCommand(server, "fw weather clear");
                 check(
                     "fw weather clear removes the managed runtime field",
                     managed == null || managed.intensityAt(0.0D, 0.0D) <= 0.0F,
+                    totals);
+                check(
+                    "fw weather clear removes managed tornadoes",
+                    managed == null || managed.simulation()
+                        .tornados()
+                        .isEmpty(),
                     totals);
                 server.getCommandManager()
                     .executeCommand(server, "fw exposure status");

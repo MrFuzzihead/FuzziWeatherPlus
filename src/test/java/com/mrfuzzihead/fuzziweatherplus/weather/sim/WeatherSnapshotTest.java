@@ -1,7 +1,10 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+
+import java.util.Collections;
 
 import org.junit.Test;
 
@@ -50,6 +53,70 @@ public class WeatherSnapshotTest {
             assertEquals(a.moisture(), b.moisture(), 1.0E-9D);
             assertEquals(a.stage(), b.stage());
         }
+    }
+
+    @Test
+    public void snapshotRoundTripPreservesTornadoStreamIdentityAndSnapshots() {
+        SimulationConfig config = SimulationConfig.builder()
+            .autoSpawn(false)
+            .build();
+        WeatherSimulation simulation = new WeatherSimulation(77L, config, ENV);
+        Storm parent = simulation.spawnMatureStorm(StormMode.SUPERCELL, 10.0D, 20.0D);
+        Tornado tornado = simulation.forceTornadoGenesis(parent);
+        assertTrue(tornado != null);
+        simulation.tickSeconds(5.0D);
+        WeatherSnapshot snapshot = simulation.snapshot();
+        assertEquals(2L, snapshot.nextTornadoId);
+        assertEquals(1, snapshot.tornados.size());
+        assertEquals(tornado.id(), snapshot.tornados.get(0).id);
+
+        WeatherSimulation restored = new WeatherSimulation(77L, config, ENV);
+        restored.restore(snapshot);
+        assertEquals(2L, restored.nextTornadoId());
+        assertEquals(
+            1,
+            restored.tornados()
+                .size());
+        assertEquals(
+            tornado.id(),
+            restored.tornadoById(tornado.id())
+                .id());
+        assertFalse(snapshot.tornados.isEmpty());
+    }
+
+    @Test
+    public void legacySnapshotConstructorsDefaultToEmptyTornadoState() {
+        WeatherSnapshot legacy = new WeatherSnapshot(5L, 12.5D, 3L, 4.5D, 77L, Collections.<StormSnapshot>emptyList());
+
+        assertEquals(1L, legacy.nextTornadoId);
+        assertTrue(legacy.tornados.isEmpty());
+        assertTrue(legacy.storms.isEmpty());
+        assertTrue(legacy.coldPools.isEmpty());
+
+        WeatherSnapshot legacyWithExtras = new WeatherSnapshot(
+            5L,
+            12.5D,
+            3L,
+            4.5D,
+            77L,
+            0.0D,
+            Collections.<StormSnapshot>emptyList(),
+            Collections.<com.mrfuzzihead.fuzziweatherplus.climate.ColdPool.Snapshot>emptyList());
+        assertEquals(1L, legacyWithExtras.nextTornadoId);
+        assertTrue(legacyWithExtras.tornados.isEmpty());
+
+        WeatherSimulation restored = new WeatherSimulation(
+            5L,
+            SimulationConfig.builder()
+                .autoSpawn(false)
+                .build(),
+            ENV);
+        restored.restore(legacy);
+        assertEquals(1L, restored.nextTornadoId());
+        assertTrue(
+            restored.tornados()
+                .isEmpty());
+        assertEquals(12.5D, restored.timeSeconds(), 0.0D);
     }
 
     @Test

@@ -8,8 +8,8 @@ There are currently **two layers of configuration**:
 1. **Forge config** in `Config.java` — real user-facing settings written to `config/fuzziweatherplus.cfg`. This now
    includes the simulation categories (`weather.frequency`, `weather.lifecycle`, `weather.size`,
    `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`,
-   `weather.visuals`, `weather.awareness`, `weather.exposure`, `weather.snow`, `weather.supercell`, and
-   `weather.profile.single_cell`).
+   `weather.visuals`, `weather.awareness`, `weather.exposure`, `weather.snow`, `weather.supercell`,
+   `weather.tornado`, and `weather.profile.single_cell`).
 2. **SimulationConfig builder** — the typed object those values map into, also used directly by the headless tests
    and trace lab. The defaults are the same as the Forge defaults.
 3. **ClimateTuning** — the pure-core advanced schema for model coefficients that are not ready for a player-facing
@@ -39,7 +39,7 @@ Source files:
 
 ## 1. Live Forge config knobs
 
-These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, `weather.visuals`, `weather.awareness`, `weather.exposure`, `weather.snow`, `weather.supercell` and `weather.profile.single_cell` sections.
+These are in the `weather` / `debug` categories today, including the nested `weather.frequency`, `weather.lifecycle`, `weather.size`, `weather.moisture`, `weather.movement`, `weather.merging`, `weather.interest`, `weather.severe`, `weather.visuals`, `weather.awareness`, `weather.exposure`, `weather.snow`, `weather.supercell`, `weather.tornado` and `weather.profile.single_cell` sections.
 
 | Config name | Default | What it actually does | Safe range / notes |
 |---|---:|---|---|
@@ -127,7 +127,9 @@ It does now ask the environment for a preferred storm mode, and a `ConvectiveSto
 `SINGLE_CELL`, `MULTICELL`, `SQUALL_LINE`, or `SUPERCELL` from CAPE/bulk shear and resolved front/outflow lift.
 `SQUALL_LINE` uses an anisotropic field footprint and orients across the wind. In `SIMPLE` climate mode it always
 falls back to `SINGLE_CELL`. M6.1 adds supercell rotation, Bunkers motion, morphology proxies and splitting under
-`weather.supercell`; supercell visuals are still placeholder boxes, and tornadoes/funnels/hazards remain deferred.
+`weather.supercell`; supercell visuals are still placeholder boxes. M6.2a adds a bounded deterministic tornado
+core under `weather.tornado`; tornado warnings/hazards/damage/gameplay remain deferred to M6.3, and M6.2b
+jet-stream/synoptic backend expansion is deferred.
 
 ---
 
@@ -316,6 +318,9 @@ Exact defaults and Forge ranges from `Config.java`:
 - No LP/HP/classic subtype split, no kidney-bean echo, no full cyclic-mesocyclone climatology.
 - No tornadoes, funnels, tornado hazards/damage, barometer/siren redesign, full 3D solver or final art.
 
+M6.2a later adds a bounded tornado core under `weather.tornado`; see below. Tornado warnings/hazards/damage and
+gameplay are deferred to M6.3.
+
 #### M6.1 verification and commands
 
 ```text
@@ -330,6 +335,69 @@ mesocyclone stage, split event count), `/fw track [id]` or `/fw weather track [i
 `/fw events [n]` (shows `SPLIT`), `/fw dump [text|csv|json]`, and `/fw snapshot save|load|diff <name>` (snapshot
 inspection; `/fw snapshots` in shorthand debug notes). See `docs/M6.1_SUPERCELL_CORE_CHECKLIST.md` for assumptions,
 manual checks and current status. Manual validation is **not done** and must not be claimed complete until recorded.
+
+### M6.2a tornado core tuning (`weather.tornado`)
+
+M6.2a adds a bounded, deterministic tornado core: a pure tornado lifecycle/kinematic proxy (`Tornado`,
+`TornadoStage`, `TornadoMotion`, `TornadoIntensity`), deterministic tornadogenesis forcing/hysteresis/caps
+(`TornadoForcing`, `Tornadogenesis`) and awareness/report/command diagnostics (`TornadoTrack`,
+`WeatherReport.TornadoRow`, `/fw weather spawn TORNADO`, `/fw track`, `/fw dump`). Tornadogenesis is a bounded
+deterministic surrogate, not a 3D vortex solver or calibrated climatology. The EF value is a wind-speed proxy,
+not a damage survey; no block or entity damage is modeled. There is no future tornadogenesis, path, ETA or EF
+prediction, and paused/offscreen tornados or paused parents report `simulated=false`. M6.2b jet-stream/synoptic
+backend expansion is deferred; M6.3 warnings/sirens/hazards/damage/gameplay are deferred. Barometer/siren redesign,
+crop/soil, hunger/damage/fire/block grief, full 3D CFD/cloud solver and final art are out of scope.
+
+Exact defaults and Forge ranges from `Config.java`:
+
+| Knob | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Tornadoes` | `true` | boolean | Allows tornado genesis and lifecycle. `false` keeps forcing diagnostics available but blocks every new tornado. |
+| `Genesis Forcing Threshold` | `0.58` | 0.0–1.0 | Tornado forcing at or above which an eligible supercell accumulates genesis dwell. |
+| `Maintain Forcing Threshold` | `0.42` | 0.0–1.0 | Forcing floor below which genesis dwell resets. Values between maintain and genesis hold dwell. |
+| `Decay Forcing Threshold` | `0.24` | 0.0–1.0 | Forcing floor below which an existing tornado begins decay in later lifecycle phases. |
+| `Genesis Dwell Seconds` | `60.0` | 0.0–600.0 | Simulated seconds of at-or-above-genesis forcing required before requesting a tornado spawn. |
+| `Genesis Cooldown Seconds` | `180.0` | 0.0–3600.0 | Simulated seconds after a committed or denied tornado request before another request may be made. |
+| `Min 0-1 km SRH` | `75.0` | 0.0–500.0 | Minimum 0-1 km storm-relative helicity for the storm's mover hand, in m²/s². |
+| `Min Bulk Shear Mps` | `15.0` | 0.0–60.0 | Minimum 0-6 km bulk wind shear required for tornado eligibility, in m/s. |
+| `Min Parent Rotation` | `0.55` | 0.0–1.0 | Minimum normalized parent mesocyclone rotation required for eligibility. |
+| `Min RFD` | `0.20` | 0.0–1.0 | Minimum normalized rear-flank downdraft notch proxy required for eligibility. |
+| `Min Moisture` | `0.35` | 0.0–1.0 | Minimum normalized storm moisture required for eligibility. |
+| `Max Active Per Supercell` | `1` | 0–4 | Maximum simultaneous tornados one supercell may maintain. `0` disables tornado spawning. |
+| `Max Per Storm` | `3` | 0–8 | Maximum successful tornados one storm may produce over its lifetime. |
+| `Max Lifetime Seconds` | `1200.0` | 60.0–3600.0 | Upper bound on a tornado's simulated lifetime in seconds. |
+| `Max Radius Meters` | `120.0` | 20.0–600.0 | Upper bound on the tornado vortex radius proxy in blocks/meters. |
+| `Max Speed Blocks Per Second` | `6.0` | 0.5–32.0 | Upper bound on tornado translation speed in blocks per second. |
+
+#### M6.2a assumptions and simplifications
+
+- `Tornadogenesis` is deterministic dwell/cooldown/hysteresis with forcing gates and caps; no random numbers are
+  consumed and no future tornadogenesis is predicted.
+- `Tornado` lifecycle and motion are bounded first-order state machines/kinematic proxies, not a 3D vortex/CFD
+  solver or fluid dynamics.
+- `TornadoIntensity` maps lifetime peak wind to EF presentation classes using wind-speed thresholds only; it is
+  not a damage survey and never applies block or entity damage.
+- Paused/offscreen tornados and tornados whose parent is paused report `simulated=false`; forecasts never invent
+  an ETA or hazard for them and `ForecastEngine` storm math is unchanged.
+- Out of scope/deferred: M6.2b jet-stream/synoptic backend expansion, M6.3 warnings/sirens/hazards/damage/
+  gameplay, barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art.
+
+#### M6.2a verification and commands
+
+```text
+./gradlew check
+./gradlew weatherReport
+./gradlew gameTestServer
+./gradlew gameTestClientWorld   (sequentially on a client-capable machine)
+```
+
+In game, use `/fw weather spawn TORNADO` (operator debug helper: mature supercell plus forced linked tornado),
+`/fw weather status` (`tornadoes: active=... maxStrength=... peakEF=... peakWind=... events=...`),
+`/fw track [id]` or `/fw weather track [id]` (linked tornado diagnostics with `simulated=false` when paused),
+`/fw forecast [minutes]` (unchanged honest storm forecast), `/fw events [n]` (`TORNADO_GENESIS`,
+`TORNADO_STAGE`, `TORNADO_DISSIPATED`), `/fw dump [text|csv|json]` (tornado rows/section/array), and
+`/fw snapshot save|load|diff <name>`. See `docs/M6.2a_TORNADO_CORE_CHECKLIST.md` for assumptions, gates and current
+status. Manual in-game validation is **not done** and must not be claimed complete until recorded.
 
 ### Time-scale warning
 
@@ -441,6 +509,7 @@ weather
   exposure                  enable, effects, HUD, scan/sync intervals, shelter/heat scans, thresholds, block names
   snow                      enable accumulation/melt, intervals, op budgets, radius, intensity/temperature gates
   supercell                 supercell dynamics, kinematics refresh, Bunkers deviation, mesocyclone radius, split generation/cooldown/caps/margin
+  tornado                   enable, forcing thresholds, dwell/cooldown, SRH/shear/rotation/RFD/moisture gates, caps, lifetime/radius/speed bounds
 debug
   logging, diagnostics, weather lab, seed controls
 ```

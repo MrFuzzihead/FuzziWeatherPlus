@@ -1,10 +1,12 @@
 # Weather runtime prototype 2
 
-Status: M3/M3.5/M5 player-visible slice with M6.1 supercell core. The gated `WorldServer` adapter drives the M2
-`AtmosphericRuntime`, persists storm state, and synchronizes a bounded atmosphere/lightning/supercell payload. The
-client presents fronts, gust fronts, wind-slanted precipitation, fog, hail, lightning, placeholder box-cloud storm
-bodies, placeholder supercell boxes and distant precipitation shafts. These cloud/shaft/supercell cues are
-readability placeholders, not final art. Tornadoes, funnels and tornado hazards remain deferred.
+Status: M3/M3.5/M5 player-visible slice with M6.1 supercell core and M6.2a bounded tornado core. The gated
+`WorldServer` adapter drives the M2 `AtmosphericRuntime`, persists storm/tornado state, and synchronizes a bounded
+atmosphere/lightning/supercell/tornado payload. The client presents fronts, gust fronts, wind-slanted
+precipitation, fog, hail, lightning, placeholder box-cloud storm bodies, placeholder supercell boxes, placeholder
+tornado funnel boxes and distant precipitation shafts. These cloud/shaft/supercell/tornado cues are readability
+placeholders, not final art. M6.2b jet-stream/synoptic backend expansion is deferred; M6.3 tornado warnings,
+sirens, hazards, damage/gameplay are deferred.
 
 Prototype 1 proved the field and lifecycle. Prototype 2 adds the server-side contracts that production weather needs:
 
@@ -101,10 +103,14 @@ hail, wind particles and a lightning bolt/flash. Debug storm outlines use the sa
 footprint as the synced field. Thunder uses the client presentation path, and `ClientWindAudio` provides placeholder wind
 ambience.
 
-Limits: the cloud bodies and supercell parts are deliberately crude placeholder boxes; no textures, volumetric
-clouds, final art, delta compression, snow particle model, splash particles, tornadoes/funnels/hazards, or full 3D
-solver. Hail is cosmetic. Interpolation is a fixed 10-tick window matching the current 2 Hz sync; packet loss still
-causes visible catch-up.
+`MessageTornadoSync` and `ClientTornadoState` mirror synced tornado shapes in their own bounded payload with
+`simulated=false` retained for paused/offscreen tornados; `WeatherRenderer` draws placeholder funnel boxes through
+`TornadoProxyGeometry`. No tornado hazard/damage/gameplay is rendered or applied.
+
+Limits: the cloud bodies, supercell parts and tornado funnels are deliberately crude placeholder boxes; no
+textures, volumetric clouds, final art, delta compression, snow particle model, splash particles, tornado
+hazards/damage/gameplay, or full 3D solver. Hail is cosmetic. Interpolation is a fixed 10-tick window matching the
+current 2 Hz sync; packet loss still causes visible catch-up.
 
 ## Persistence
 
@@ -123,7 +129,9 @@ crashing the world.
 - simulation seed, time, next storm id, spawn timer;
 - spawn RNG state;
 - every active storm's position, motion, wind, age, lifetime, radius, intensity, moisture, phase, lifecycle stage,
-  merge count, dry/offscreen state and phase offset.
+  merge count, dry/offscreen state and phase offset;
+- the next tornado id and every active tornado's id, parent storm id, position, velocity, age, stage, strength,
+  radius, height, tilt, condensation, wind, peak wind, forcing, path state, offscreen time and lifecycle flags.
 
 `restore(snapshot)` recreates the field exactly and resets the event log. The same config/environment and seed are
 required. Tests continue both original and restored simulations and compare state.
@@ -157,7 +165,11 @@ knob. Existing config files retain their previous value; reset the config to ado
 - `ServerRuntimeGameTests`: the real `WorldServer` adapter writes the global flag/strength, exposes a local sample,
   clears the flag on shutdown, round-trips a snapshot through NBT, restores the runtime, and measures 100 runtime ticks.
   The dev test reported `100 ticks = 2 ms` in the current tiny scenario; this is a smoke budget, not a production
-  benchmark.
+  benchmark. M6.2a W6 game-test additions are pending until integrated; main updates counts later.
+- M6.2a awareness tests: `TornadoTrackTest` covers live/synced mapping and paused/offscreen honesty;
+  `WeatherReportTest` covers deterministic tornado text/CSV/JSON (legacy bytes unchanged when empty) and runtime/
+  scenario population; `CommandFuzziWeatherTest` covers tornado status/track diagnostics and `TORNADO` completion;
+  `ForecastEngineTest` covers no tornado prediction and paused-supercell honesty.
 - `WeatherSavedDataTest`: NBT round-trip, unknown version, empty compound fallback and precipitation type.
 - `PrecipitationTypeTest`: cold biome temperature spawns snow, warm spawns rain.
 - `MessageWeatherSyncTest`: codec round-trip for storms, modes, hail, atmosphere fields and lightning.
@@ -197,8 +209,27 @@ state through `Storm`, `SyncedStorm`, `MessageWeatherSync` and `ClientWeatherSta
 fields to `StormTrack`/reports/commands without changing legacy report bytes or forecast ETA/hazard math.
 
 Assumptions/simplifications: bounded mesocyclone state machine, proxy morphology scalars, deterministic cap-limited
-splits, placeholder geometry, no full 3D solver or final art. Tornadoes/funnels/hazards are deferred; barometer/siren
-warning redesign is out of scope. Manual validation is **not done**.
+splits, placeholder geometry, no full 3D solver or final art. Barometer/siren warning redesign is out of scope.
+Manual validation is **not done**.
+
+## M6.2a tornado runtime additions
+
+M6.2a adds `weather.tornado` config knobs (enable, forcing thresholds, dwell/cooldown, SRH/shear/rotation/RFD/
+moisture gates, caps, lifetime/radius/speed bounds) and wires tornado state through `WeatherSimulation`,
+`WeatherSavedData` snapshots, `SyncedTornado`, `MessageTornadoSync`, `ClientTornadoState` and `WeatherRenderer`
+placeholder funnel boxes. Because tornadogenesis is a bounded deterministic surrogate and the EF class is a
+wind-speed proxy (not a damage survey), commands/reports expose diagnostics only: no block/entity damage, no
+future tornadogenesis/path/ETA/EF prediction and no gameplay hazard. Paused/offscreen tornados and paused parents
+report `simulated=false`. M6.2b jet-stream/synoptic backend expansion is deferred; M6.3 warning/siren/hazard/damage/
+gameplay is deferred; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD/final art are
+out of scope. Manual validation is **not done**.
+
+`/fw weather status` appends `tornadoes: active=... maxStrength=... peakEF=... peakWind=... events=...`;
+`/fw track [id]` and `/fw weather track [id]` append linked `tornado[id]=state=... strength=... ef=...` diagnostics
+(adding `simulated=false` when paused/offscreen/parent paused); `/fw weather spawn TORNADO` spawns a mature
+supercell plus forced linked tornado for debugging; `/fw events` shows `TORNADO_GENESIS`/`TORNADO_STAGE`/
+`TORNADO_DISSIPATED`; `/fw dump [text|csv|json]` includes deterministic tornado rows/sections/array; `/fw forecast`
+stays honest and unchanged. See `docs/M6.2a_TORNADO_CORE_CHECKLIST.md`.
 
 ## Next
 
@@ -207,5 +238,7 @@ weather-awareness/observability plus organized-convection milestone. M5 is livin
 shelter, HUD/audio, optional snow, API/commands); see
 [`docs/subsystems/exposure.md`](exposure.md) and
 [`docs/M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md`](../M5_LIVING_WEATHER_INTERACTION_CHECKLIST.md). M6.1 adds the
-bounded supercell core; see [`docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`](../M6.1_SUPERCELL_CORE_CHECKLIST.md).
-Tornadoes, funnels, tornado hazards and final art remain deferred.
+bounded supercell core; see [`docs/M6.1_SUPERCELL_CORE_CHECKLIST.md`](../M6.1_SUPERCELL_CORE_CHECKLIST.md). M6.2a
+adds the bounded deterministic tornado core; see
+[`docs/M6.2a_TORNADO_CORE_CHECKLIST.md`](../M6.2a_TORNADO_CORE_CHECKLIST.md). M6.2b jet-stream/synoptic backend
+expansion is deferred; M6.3 warnings/sirens/hazards/damage/gameplay and final art remain deferred.

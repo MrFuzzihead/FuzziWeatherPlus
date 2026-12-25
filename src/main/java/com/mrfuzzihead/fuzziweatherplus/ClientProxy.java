@@ -9,6 +9,7 @@ import com.mrfuzzihead.fuzziweatherplus.api.WindSample;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientExposureEffectHandler;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientExposureState;
+import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientTornadoState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWindAudio;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.DebugWeatherRenderer;
@@ -17,6 +18,7 @@ import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherHudRenderer;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherRenderer;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageExposureSync;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageTornadoSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
@@ -43,6 +45,9 @@ public class ClientProxy extends CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(ClientWeatherState.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(ClientTornadoState.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
             .register(ClientWindAudio.INSTANCE);
@@ -128,6 +133,19 @@ public class ClientProxy extends CommonProxy {
             @Override
             public void run() {
                 ClientWeatherState.handle(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleTornadoSync(final MessageTornadoSync message) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) return;
+        mc.func_152344_a(new Runnable() {
+
+            @Override
+            public void run() {
+                ClientTornadoState.handle(message);
             }
         });
     }
