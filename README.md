@@ -71,6 +71,9 @@ developed against a regression net.
 ./gradlew test                  # JUnit 4 + Mockito 4 unit tests (Java 8 launcher)
 ./gradlew check                 # tests, Spotless/Checkstyle, JaCoCo floor, compile game tests
 ./gradlew jacocoTestReport      # HTML/XML unit-test coverage
+./gradlew weatherReport         # deterministic M4/M6 headless weather reports
+./gradlew weatherApp            # Minecraft-free weather app/dashboard smoke scenario
+./gradlew weatherApp --args="--preset=seasonal --duration=7200 --format=all"
 
 ./gradlew gameTestServer        # non-shipped in-game server assertions, exits with result
 ./gradlew gameTestClient        # non-shipped in-game client startup assertions, exits with result
@@ -146,6 +149,9 @@ The simulation tuning categories are also live in Forge config:
 - `weather.visuals` — placeholder cloud bodies, shafts, wind particles and wind audio.
 - `weather.awareness` — barometer range, siren radius/cooldown and forecast horizon.
 - `weather.profile.single_cell` — lifetime, radius, intensity and stage envelope.
+- `weather.supercell` — vertical kinematics refresh, Bunkers deviation, mesocyclone cap and split limits.
+- `weather.tornado` — bounded tornado enable, forcing/gates, dwell/cooldown and caps.
+- `weather.jet` — bounded meandering/coupled synoptic jet (axis, direction, peak, width, wave, meander, pressure/season/intensity and vertical/front-lift coupling).
 
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.
 

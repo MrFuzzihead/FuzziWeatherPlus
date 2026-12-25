@@ -7,6 +7,7 @@ import net.minecraftforge.common.config.Configuration;
 
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
@@ -47,6 +48,7 @@ public class Config {
     public static final String CATEGORY_WEATHER_EXPOSURE = "weather.exposure";
     public static final String CATEGORY_WEATHER_SNOW = "weather.snow";
     public static final String CATEGORY_CLIMATE = "weather.climate";
+    public static final String CATEGORY_WEATHER_JET = "weather.jet";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -184,6 +186,29 @@ public class Config {
     public static boolean climateSouthernHemisphere = false;
     public static String climateTemperatureUnit = TemperatureUnit.FAHRENHEIT.name();
     public static double climateSeaLevelPressureHpa = 1013.25D;
+
+    // M6.2b synoptic jet-stream tuning. Defaults are legacy-equivalent until a knob is changed.
+    public static double jetAxisOffsetMeters = JetStreamConfig.DEFAULT_AXIS_OFFSET_METERS;
+    public static double jetDirectionDegrees = JetStreamConfig.DEFAULT_DIRECTION_DEGREES;
+    public static double jetPeakSpeedMps = JetStreamConfig.DEFAULT_PEAK_SPEED_MPS;
+    public static double jetWidthMeters = JetStreamConfig.DEFAULT_WIDTH_METERS;
+    public static double jetWavelengthMeters = JetStreamConfig.DEFAULT_WAVELENGTH_METERS;
+    public static double jetWaveAmplitude = JetStreamConfig.DEFAULT_WAVE_AMPLITUDE;
+    public static double jetPhaseSpeedMps = JetStreamConfig.DEFAULT_PHASE_SPEED_MPS;
+    public static double jetMeanderAmplitudeMeters = JetStreamConfig.DEFAULT_MEANDER_AMPLITUDE_METERS;
+    public static double jetMeanderWavelengthMeters = JetStreamConfig.DEFAULT_MEANDER_WAVELENGTH_METERS;
+    public static double jetPhaseOffsetRadians = JetStreamConfig.DEFAULT_PHASE_OFFSET_RADIANS;
+    public static double jetLowPressureCoupling = JetStreamConfig.DEFAULT_LOW_PRESSURE_COUPLING;
+    public static double jetLowPressureScaleHpa = JetStreamConfig.DEFAULT_LOW_PRESSURE_SCALE_HPA;
+    public static double jetSeasonalAmplitude = JetStreamConfig.DEFAULT_SEASONAL_AMPLITUDE;
+    public static double jetIntensityScale = JetStreamConfig.DEFAULT_INTENSITY_SCALE;
+    public static boolean jetSouthernHemisphere = false;
+    public static double jetVerticalCoupling = JetStreamConfig.DEFAULT_VERTICAL_COUPLING;
+    public static double jetCoreHeightMeters = JetStreamConfig.DEFAULT_CORE_HEIGHT_METERS;
+    public static double jetHalfWidthMeters = JetStreamConfig.DEFAULT_HALF_WIDTH_METERS;
+    public static double jetFrontLiftCoupling = JetStreamConfig.DEFAULT_FRONT_LIFT_COUPLING;
+    public static double jetMaxSpeedMps = JetStreamConfig.DEFAULT_MAX_SPEED_MPS;
+    public static double jetCrossFlowFraction = JetStreamConfig.DEFAULT_CROSS_FLOW_FRACTION;
 
     public static void synchronizeConfiguration(File configFile) {
         Configuration configuration = new Configuration(configFile);
@@ -534,6 +559,7 @@ public class Config {
         loadSupercellConfig(configuration);
         loadTornadoConfig(configuration);
         loadClimateConfig(configuration);
+        loadJetConfig(configuration);
     }
 
     private static void loadSupercellConfig(Configuration configuration) {
@@ -1023,6 +1049,154 @@ public class Config {
             "Reference sea-level pressure used by the barometric pressure approximation.");
     }
 
+    private static void loadJetConfig(Configuration configuration) {
+        jetAxisOffsetMeters = configuration.getFloat(
+            "Axis Offset Meters",
+            CATEGORY_WEATHER_JET,
+            (float) jetAxisOffsetMeters,
+            -8192.0F,
+            8192.0F,
+            "Cross-stream offset of the jet axis from the world origin in blocks/meters.");
+        jetDirectionDegrees = configuration.getFloat(
+            "Direction Degrees",
+            CATEGORY_WEATHER_JET,
+            (float) jetDirectionDegrees,
+            0.0F,
+            360.0F,
+            "Compass flow direction of the upper jet: 0 north (+Z), 90 east (+X), 180 south, 270 west.");
+        jetPeakSpeedMps = configuration.getFloat(
+            "Peak Speed Mps",
+            CATEGORY_WEATHER_JET,
+            (float) jetPeakSpeedMps,
+            0.0F,
+            120.0F,
+            "Base upper-level jet peak speed at the center of the band, in m/s.");
+        jetWidthMeters = configuration.getFloat(
+            "Width Meters",
+            CATEGORY_WEATHER_JET,
+            (float) jetWidthMeters,
+            100.0F,
+            20000.0F,
+            "Gaussian cross-stream half-width of the jet envelope in blocks/meters.");
+        jetWavelengthMeters = configuration.getFloat(
+            "Wavelength Meters",
+            CATEGORY_WEATHER_JET,
+            (float) jetWavelengthMeters,
+            500.0F,
+            100000.0F,
+            "Along-flow wavelength of the jet speed wave in blocks/meters.");
+        jetWaveAmplitude = configuration.getFloat(
+            "Wave Amplitude",
+            CATEGORY_WEATHER_JET,
+            (float) jetWaveAmplitude,
+            0.0F,
+            0.8F,
+            "Along-flow speed modulation fraction (0 retains a steady peak).");
+        jetPhaseSpeedMps = configuration.getFloat(
+            "Phase Speed Mps",
+            CATEGORY_WEATHER_JET,
+            (float) jetPhaseSpeedMps,
+            -100.0F,
+            100.0F,
+            "Along-flow translation speed of the jet speed wave and meander in m/s.");
+        jetMeanderAmplitudeMeters = configuration.getFloat(
+            "Meander Amplitude Meters",
+            CATEGORY_WEATHER_JET,
+            (float) jetMeanderAmplitudeMeters,
+            0.0F,
+            8192.0F,
+            "Cross-stream meander amplitude of the jet axis in blocks/meters; 0 is a straight axis.");
+        jetMeanderWavelengthMeters = configuration.getFloat(
+            "Meander Wavelength Meters",
+            CATEGORY_WEATHER_JET,
+            (float) jetMeanderWavelengthMeters,
+            500.0F,
+            100000.0F,
+            "Along-flow wavelength of the jet-axis meander in blocks/meters.");
+        jetPhaseOffsetRadians = configuration.getFloat(
+            "Phase Offset Radians",
+            CATEGORY_WEATHER_JET,
+            (float) jetPhaseOffsetRadians,
+            -6.2832F,
+            6.2832F,
+            "Phase offset for the speed wave and meander, in radians.");
+        jetLowPressureCoupling = configuration.getFloat(
+            "Low Pressure Coupling",
+            CATEGORY_WEATHER_JET,
+            (float) jetLowPressureCoupling,
+            0.0F,
+            2.0F,
+            "Fractional jet peak boost per unit normalized low-pressure anomaly (0 disables coupling).");
+        jetLowPressureScaleHpa = configuration.getFloat(
+            "Low Pressure Scale Hpa",
+            CATEGORY_WEATHER_JET,
+            (float) jetLowPressureScaleHpa,
+            1.0F,
+            100.0F,
+            "Low-pressure anomaly depth in hPa that maps to full pressure-coupling strength.");
+        jetSeasonalAmplitude = configuration.getFloat(
+            "Seasonal Amplitude",
+            CATEGORY_WEATHER_JET,
+            (float) jetSeasonalAmplitude,
+            0.0F,
+            0.5F,
+            "Fractional seasonal jet peak swing; positive values strengthen the jet in local winter.");
+        jetIntensityScale = configuration.getFloat(
+            "Intensity Scale",
+            CATEGORY_WEATHER_JET,
+            (float) jetIntensityScale,
+            0.0F,
+            2.0F,
+            "Explicit multiplicative intensity scale for the jet peak speed.");
+        jetSouthernHemisphere = configuration.getBoolean(
+            "Southern Hemisphere",
+            CATEGORY_WEATHER_JET,
+            jetSouthernHemisphere,
+            "Flip the jet seasonal curve by six months for the Southern Hemisphere.");
+        jetVerticalCoupling = configuration.getFloat(
+            "Vertical Coupling",
+            CATEGORY_WEATHER_JET,
+            (float) jetVerticalCoupling,
+            0.0F,
+            1.0F,
+            "0 uses the legacy linear blend to 6 km; 1 couples the sounding to a Gaussian jet core.");
+        jetCoreHeightMeters = configuration.getFloat(
+            "Core Height Meters",
+            CATEGORY_WEATHER_JET,
+            (float) jetCoreHeightMeters,
+            3000.0F,
+            12000.0F,
+            "Height of the coupled jet core above the surface in blocks/meters.");
+        jetHalfWidthMeters = configuration.getFloat(
+            "Half Width Meters",
+            CATEGORY_WEATHER_JET,
+            (float) jetHalfWidthMeters,
+            500.0F,
+            6000.0F,
+            "Vertical Gaussian half-width of the coupled jet core in blocks/meters.");
+        jetFrontLiftCoupling = configuration.getFloat(
+            "Front Lift Coupling",
+            CATEGORY_WEATHER_JET,
+            (float) jetFrontLiftCoupling,
+            0.0F,
+            1.0F,
+            "Extra frontal lift fraction near an active jet streak (0 disables the jet-front coupling).");
+        jetMaxSpeedMps = configuration.getFloat(
+            "Max Speed Mps",
+            CATEGORY_WEATHER_JET,
+            (float) jetMaxSpeedMps,
+            0.0F,
+            200.0F,
+            "Hard cap for the effective jet wind vector magnitude in m/s.");
+        jetCrossFlowFraction = configuration.getFloat(
+            "Cross Flow Fraction",
+            CATEGORY_WEATHER_JET,
+            (float) jetCrossFlowFraction,
+            0.0F,
+            0.25F,
+            "Cross-stream wind component as a fraction of the local jet peak speed.");
+    }
+
     private static void loadSingleCellProfile(Configuration configuration) {
         singleMinLifetimeSeconds = configuration.getFloat(
             "Min Lifetime Seconds",
@@ -1107,6 +1281,38 @@ public class Config {
         } catch (IllegalArgumentException e) {
             FuzziWeatherPlus.LOG.warn("Invalid climate config; using defaults", e);
             return ClimateConfig.defaults();
+        }
+    }
+
+    /** Builds the bounded synoptic jet config; invalid live values fall back to legacy-compatible defaults. */
+    public static JetStreamConfig jetStreamConfig() {
+        try {
+            return JetStreamConfig.builder()
+                .axisOffsetMeters(jetAxisOffsetMeters)
+                .directionDegrees(jetDirectionDegrees)
+                .peakSpeedMps(jetPeakSpeedMps)
+                .widthMeters(jetWidthMeters)
+                .wavelengthMeters(jetWavelengthMeters)
+                .waveAmplitude(jetWaveAmplitude)
+                .phaseSpeedMps(jetPhaseSpeedMps)
+                .meanderAmplitudeMeters(jetMeanderAmplitudeMeters)
+                .meanderWavelengthMeters(jetMeanderWavelengthMeters)
+                .phaseOffsetRadians(jetPhaseOffsetRadians)
+                .lowPressureCoupling(jetLowPressureCoupling)
+                .lowPressureScaleHpa(jetLowPressureScaleHpa)
+                .seasonalAmplitude(jetSeasonalAmplitude)
+                .intensityScale(jetIntensityScale)
+                .southernHemisphere(jetSouthernHemisphere)
+                .verticalCoupling(jetVerticalCoupling)
+                .coreHeightMeters(jetCoreHeightMeters)
+                .halfWidthMeters(jetHalfWidthMeters)
+                .frontLiftCoupling(jetFrontLiftCoupling)
+                .maxSpeedMps(jetMaxSpeedMps)
+                .crossFlowFraction(jetCrossFlowFraction)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid jet config; using defaults", e);
+            return JetStreamConfig.defaults();
         }
     }
 

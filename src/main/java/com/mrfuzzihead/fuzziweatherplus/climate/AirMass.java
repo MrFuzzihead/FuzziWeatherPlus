@@ -51,8 +51,13 @@ public final class AirMass {
     }
 
     public void advance(double seconds, WindSource wind, double windScale) {
-        x += (velocityXMps + wind.windXMps(x, z, 0.0D) * windScale) * seconds;
-        z += (velocityZMps + wind.windZMps(x, z, 0.0D) * windScale) * seconds;
+        advance(seconds, wind, windScale, 0.0D);
+    }
+
+    /** Time-aware advection overload used when a moving jet or pressure field steers the synoptic flow. */
+    public void advance(double seconds, WindSource wind, double windScale, double timeSeconds) {
+        x += (velocityXMps + wind.windXMps(x, z, timeSeconds) * windScale) * seconds;
+        z += (velocityZMps + wind.windZMps(x, z, timeSeconds) * windScale) * seconds;
     }
 
     public double influenceAt(double sampleX, double sampleZ) {

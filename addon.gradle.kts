@@ -134,6 +134,20 @@ val weatherReport = tasks.register<JavaExec>("weatherReport") {
     mainClass.set("com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReportCli")
 }
 
+val weatherApp = tasks.register<JavaExec>("weatherApp") {
+    group = "verification"
+    description = "Runs the Minecraft-agnostic headless weather app/dashboard smoke scenario"
+    dependsOn(tasks.named("testClasses"))
+    classpath = project.extensions.getByType(SourceSetContainer::class.java).getByName("test").runtimeClasspath
+    mainClass.set("com.mrfuzzihead.fuzziweatherplus.weather.app.WeatherApp")
+    args(
+        "--preset=smoke",
+        "--duration=120",
+        "--step=1",
+        "--format=all",
+        "--output=build/reports/weather-app/smoke")
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // In-game test mod (never shipped)
 // ---------------------------------------------------------------------------------------------------------

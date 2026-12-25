@@ -10,6 +10,7 @@ Run from the repository root:
 ```text
 ./gradlew check
 ./gradlew weatherReport
+./gradlew weatherApp
 ./gradlew gameTestServer
 ```
 
@@ -24,6 +25,7 @@ Expected current baseline:
 
 - unit tests: all passing;
 - deterministic weather report artifacts written to `build/reports/weather/`;
+- headless weather-app smoke artifacts written to `build/reports/weather-app/smoke/`;
 - game tests: all server checks passing;
 - performance probe: 100 runtime ticks stay inside the loose headless budget.
 
@@ -133,8 +135,29 @@ Manual validation for M6.1 is **not done**; do not claim it complete until obser
 6. Confirm no block or entity damage, fire, crop/soil change or hunger effect occurs, and that tornados appear as
    placeholder funnel boxes, not final art. The EF class is a wind-speed proxy, not a damage survey.
 
-Manual M6.2a validation is **not done**; W6 game tests are pending until integrated and main updates counts later.
-M6.2b jet-stream/synoptic backend expansion is deferred; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
+Manual M6.2a validation is **not done**; do not claim it complete until observations are recorded.
+
+### 9. M6.2b jet stream and headless weather app smoke checks
+
+1. Run `./gradlew weatherApp` (no Minecraft boot). Confirm `FUZZIWEATHERPLUS_WEATHER_APP_OK build/reports/weather-app/smoke`
+   and artifacts `report.txt`, `weather-report.txt`, `report.json`, `effective-config.csv`, `timeline.csv`,
+   `wind-profile.csv`, `tracks.csv`.
+2. Open `report.txt`; confirm scenario/effective-config provenance, current conditions, jet envelope/wave/streak,
+   wind profile, pressure/fronts, storms, timeline, outlook and honesty notes. Confirm `weather-report.txt` matches
+   the shared `weather-report` format.
+3. Run baseline and synoptic presets for equal duration and compare jet/current sections; confirm synoptic shows the
+   stronger coupled meandering jet and vertical profile levels. Run the seasonal multi-hour command in
+   `docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` and compare timeline jet/temperature progression across slots.
+4. Run a paused scenario (`--pause-at=20 --resume-at=60`): confirm paused slots show `observerPresent=false`,
+   `samples=0`, `n/a`, storm/tornado `simulated=false`, outlook `OUTLOOK` with no ETA and never `NOWCAST`.
+5. Run the tornado preset and confirm observed tornado rows appear only after natural deterministic genesis; JSON
+   outlook contains no tornado fields or tornado forecast/genesis/path/ETA.
+6. Run `--set jet.peakSpeedMps=500` or `--preset=nope`; confirm exit code 2 and concise error.
+7. Optional in-game: keep default `weather.jet` values to preserve previous behavior, then change `Peak Speed Mps`,
+   `Vertical Coupling`, `Low Pressure Coupling` or `Front Lift Coupling` after restart and observe changed synoptic
+   wind/sounding/storm diagnostics. M6.2b adds no new in-game warnings, damage or block/entity behavior.
+
+Manual M6.2b validation is **not done**; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
 Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
 
 ## Known beta limitations
@@ -147,10 +170,10 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 - M6.1 adds a bounded supercell core (Bunkers motion, mesocyclone rotation/morphology proxies, deterministic splits
   and placeholder supercell boxes), but it is not a full 3D fluid/cloud solver or final art. M6.2a adds a bounded
   deterministic tornado core (lifecycle/kinematics, EF wind-speed proxy, placeholder funnel boxes, persistence/sync
-  and awareness/report/commands), but not calibrated physics, a damage survey, or block/entity damage. M6.2b
-  jet-stream/synoptic backend expansion and M6.3 warnings/sirens/hazards/damage/gameplay are deferred; barometer/
-  siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art remain out of scope.
+  and awareness/report/commands), but not calibrated physics, a damage survey, or block/entity damage. M6.2b adds a bounded jet-stream/synoptic backend and a Minecraft-free headless weather app; M6.3 warnings/sirens/
+  hazards/damage/gameplay are deferred; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full
+  3D CFD and final art remain out of scope.
 - Supercell forecast/report output is diagnostic only: `ForecastEngine` does not forecast splitting or occlusion and
   paused/offscreen storms never produce an ETA.
-- Manual M6.1 in-game validation is not yet recorded. Manual M6.2a in-game validation is also not yet recorded;
-  W6 game tests are pending until integrated and main updates counts later.
+- Manual M6.1/M6.2a/M6.2b in-game validation is not yet recorded; do not claim it complete until observations are
+  recorded in the milestone checklists.

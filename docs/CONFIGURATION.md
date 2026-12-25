@@ -128,8 +128,8 @@ It does now ask the environment for a preferred storm mode, and a `ConvectiveSto
 `SQUALL_LINE` uses an anisotropic field footprint and orients across the wind. In `SIMPLE` climate mode it always
 falls back to `SINGLE_CELL`. M6.1 adds supercell rotation, Bunkers motion, morphology proxies and splitting under
 `weather.supercell`; supercell visuals are still placeholder boxes. M6.2a adds a bounded deterministic tornado
-core under `weather.tornado`; tornado warnings/hazards/damage/gameplay remain deferred to M6.3, and M6.2b
-jet-stream/synoptic backend expansion is deferred.
+core under `weather.tornado`; tornado warnings/hazards/damage/gameplay remain deferred to M6.3. M6.2b adds the
+bounded jet-stream/synoptic backend and headless weather app (see §5.2 and §9).
 
 ---
 
@@ -344,8 +344,8 @@ M6.2a adds a bounded, deterministic tornado core: a pure tornado lifecycle/kinem
 `WeatherReport.TornadoRow`, `/fw weather spawn TORNADO`, `/fw track`, `/fw dump`). Tornadogenesis is a bounded
 deterministic surrogate, not a 3D vortex solver or calibrated climatology. The EF value is a wind-speed proxy,
 not a damage survey; no block or entity damage is modeled. There is no future tornadogenesis, path, ETA or EF
-prediction, and paused/offscreen tornados or paused parents report `simulated=false`. M6.2b jet-stream/synoptic
-backend expansion is deferred; M6.3 warnings/sirens/hazards/damage/gameplay are deferred. Barometer/siren redesign,
+prediction, and paused/offscreen tornados or paused parents report `simulated=false`. M6.2b adds the bounded
+jet-stream/synoptic backend and headless weather app; M6.3 warnings/sirens/hazards/damage/gameplay are deferred. Barometer/siren redesign,
 crop/soil, hunger/damage/fire/block grief, full 3D CFD/cloud solver and final art are out of scope.
 
 Exact defaults and Forge ranges from `Config.java`:
@@ -379,8 +379,9 @@ Exact defaults and Forge ranges from `Config.java`:
   not a damage survey and never applies block or entity damage.
 - Paused/offscreen tornados and tornados whose parent is paused report `simulated=false`; forecasts never invent
   an ETA or hazard for them and `ForecastEngine` storm math is unchanged.
-- Out of scope/deferred: M6.2b jet-stream/synoptic backend expansion, M6.3 warnings/sirens/hazards/damage/
-  gameplay, barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art.
+- Out of scope/deferred: M6.3 warnings/sirens/hazards/damage/gameplay, barometer/siren redesign, crop/soil,
+  hunger/damage/fire/block grief, full 3D CFD and final art. M6.2b jet-stream/synoptic backend and weather app
+  are documented in §5.2 and §9.
 
 #### M6.2a verification and commands
 
@@ -456,6 +457,54 @@ value. In pure core, a `ColdPoolField` can be shared by `ClimateProvider` and `W
 now does this, so a storm's outflow cools, moistens and raises pressure in later climate samples. See
 `docs/subsystems/climate-provider.md`.
 
+### 5.2 Jet-stream knobs (`weather.jet`)
+
+The M6.2b synoptic jet is a bounded Gaussian upper-level band. Every default below reproduces the original M2
+`JetStreamWindSource` band (eastward, 24 m/s peak, 1,800 m width, 8,000 m wavelength, 0.15 wave amplitude, 12 m/s
+phase speed, 0.08 cross-flow) so existing worlds and tests keep their previous behavior until a value is changed.
+All fields are clamped and sanitized by `JetStreamConfig`; non-finite values fall back to the defaults.
+
+| Forge name | Default | Range | What it does |
+|---|---:|---|---|
+| `Axis Offset Meters` | `0` | -8192..8192 | Cross-stream offset of the jet axis from the origin. For eastward flow (90°), positive values place the axis south (`-Z`). |
+| `Direction Degrees` | `90` | 0..360 | Compass flow direction: 0 north (`+Z`), 90 east (`+X`), 180 south (`-Z`), 270 west (`-X`). |
+| `Peak Speed Mps` | `24` | 0..120 | Base peak speed at the jet axis before modulation. |
+| `Width Meters` | `1800` | 100..20000 | Gaussian cross-stream half-width of the envelope (`exp(-(offset/width)^2)`). |
+| `Wavelength Meters` | `8000` | 500..100000 | Along-flow wavelength of the speed wave. |
+| `Wave Amplitude` | `0.15` | 0..0.8 | Along-flow speed modulation fraction; 0 gives a steady peak. |
+| `Phase Speed Mps` | `12` | -100..100 | Along-flow translation speed of the speed wave and meander. |
+| `Meander Amplitude Meters` | `0` | 0..8192 | Cross-stream meander amplitude of the axis; 0 keeps the axis straight. |
+| `Meander Wavelength Meters` | `12000` | 500..100000 | Along-flow wavelength of the axis meander. |
+| `Phase Offset Radians` | `0` | -2π..2π | Phase offset shared by the speed wave and meander. |
+| `Low Pressure Coupling` | `0` | 0..2 | Fractional peak boost per unit low-pressure anomaly; 0 disables coupling. |
+| `Low Pressure Scale Hpa` | `20` | 1..100 | Low-pressure anomaly depth mapped to a full `lowPressureFactor` of 1. |
+| `Seasonal Amplitude` | `0` | 0..0.5 | Fractional seasonal peak swing; positive strengthens the jet in local winter. |
+| `Intensity Scale` | `1` | 0..2 | Explicit multiplicative scale on the jet peak speed. |
+| `Southern Hemisphere` | `false` | boolean | Shifts the seasonal jet curve by six months. |
+| `Vertical Coupling` | `0` | 0..1 | 0 keeps the legacy linear blend toward 6 km; 1 couples the sounding toward a Gaussian jet core. |
+| `Core Height Meters` | `6000` | 3000..12000 | Height of the coupled jet core above the surface. |
+| `Half Width Meters` | `3000` | 500..6000 | Vertical Gaussian half-width of the coupled jet core. |
+| `Front Lift Coupling` | `0` | 0..1 | Extra frontal lift fraction near an active jet streak; 0 disables jet-front coupling. |
+| `Max Speed Mps` | `120` | 0..200 | Hard cap on the effective jet wind vector magnitude. |
+| `Cross Flow Fraction` | `0.08` | 0..0.25 | Cross-stream wind component as a fraction of the local peak speed. |
+
+Pressure coupling uses the existing pressure anomaly at the sampled point and time:
+`low01 = clamp01(-pressureOffsetHpa / lowPressureScaleHpa)`, `pressureFactor = 1 + lowPressureCoupling * low01`.
+Effective peak is `clamp(peakSpeedMps * intensityScale * pressureFactor * (1 + seasonalAmplitude * winterSignal), 0, maxSpeedMps)`.
+In local winter the seasonal signal is +1 and in local summer -1; `Southern Hemisphere` flips it.
+
+When `Vertical Coupling` is above 0, `JetAwareAtmosphericProfileFactory` adds 9 km and 12 km levels and blends each
+level's wind toward the jet using the coupled Gaussian core weight. This changes bulk shear, directional shear/SRH,
+Bunkers motion, mesocyclone rotation, supercell evolution and tornado forcing through the existing M6.1/M6.2a
+kinematics; it never runs a second physics path. Temperature/dew point/pressure still use the simple M2 sounding, so
+CAPE remains a thermodynamic diagnostic. A nonzero `Front Lift Coupling` scales only existing frontal lift near a
+jet streak, which then reaches `StormModeSelector`/`StormEvolution` and the composed climate sample.
+
+Jet stream settings remain optional tuning. Changing any value from the defaults switches `AtmosphericRuntime` to
+the enhanced synoptic path: the jet then advects air masses/fronts using current simulated time, feeds the layered
+wind and coupled sounding, and applies pressure/low coupling. The live `weather.jet` values are mapped by
+`Config.jetStreamConfig()` into `ServerWeatherRuntime`; invalid live values fall back to defaults.
+
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.
@@ -510,6 +559,8 @@ weather
   snow                      enable accumulation/melt, intervals, op budgets, radius, intensity/temperature gates
   supercell                 supercell dynamics, kinematics refresh, Bunkers deviation, mesocyclone radius, split generation/cooldown/caps/margin
   tornado                   enable, forcing thresholds, dwell/cooldown, SRH/shear/rotation/RFD/moisture gates, caps, lifetime/radius/speed bounds
+  jet                       axis offset/direction/peak/width/wavelength/wave/phase/meander, pressure/seasonal/intensity coupling, vertical profile and front-lift coupling, cap
+
 debug
   logging, diagnostics, weather lab, seed controls
 ```
@@ -572,3 +623,51 @@ category with a warning such as:
 
 Do not promote every internal constant. Micro-values such as the moisture floor, dry-dissipation tail, unit
 conversions, and event-log cap should stay code-owned unless a concrete tuning need appears.
+
+---
+
+## 9. Headless weather app (`weatherApp`)
+
+M6.2b adds a Minecraft-agnostic console that drives the same `AtmosphericRuntime`, `WeatherSimulation`,
+`ForecastEngine` and `WeatherReport` code as the server, with deterministic observer scenarios and knob overrides.
+
+```text
+./gradlew weatherApp
+./gradlew weatherApp --args="--preset=synoptic --duration=600 --format=all"
+./gradlew weatherApp --args="--preset=seasonal --duration=7200 --timeline=hourly --slot-seconds=1200 --format=all --output=build/reports/weather-app/seasonal"
+./gradlew weatherApp --args="--preset=supercell --set jet.peakSpeedMps=50 --set jet.verticalCoupling=0.9"
+./gradlew weatherApp --args="--preset=tornado --duration=420 --set tornado.tornadoGenesisForcingThreshold=0.30"
+./gradlew weatherApp --args="--help"
+./gradlew weatherApp --args="--list-presets"
+```
+
+Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
+`--duration`, `--step`, `--horizon`, `--timeline=hourly|daily|none`, `--slot-seconds`, `--pause-at`, `--resume-at`,
+`--format=text|json|csv|all`, `--output`, repeatable `--set key=value` (bare `key=value` also accepted), `--help` and
+`--list-presets`. Pause timestamps are whole seconds: `0 <= pauseAt < resumeAt <= duration` (resume equal to duration
+pauses through the end of the run).
+
+Supported override prefixes (exact keys, ranges, units and defaults are printed by `--help` and tracked in
+`WeatherAppKnobOverrides` / `WeatherAppEffectiveConfig`):
+
+- `jet.*` — every `JetStreamConfig` field listed in §5.2, e.g. `jet.peakSpeedMps`, `jet.meanderAmplitudeMeters`,
+  `jet.lowPressureCoupling`, `jet.seasonalAmplitude`, `jet.verticalCoupling`, `jet.frontLiftCoupling`, `jet.maxSpeedMps`.
+- `storm.*` — main `SimulationConfig` controls including `storm.maxStorms`, `storm.autoSpawn`,
+  `storm.spawnIntervalSeconds`, `storm.maxStepSeconds`, `storm.motionScale`, `storm.supercellDynamicsEnabled`,
+  `storm.kinematicsRefreshSeconds`, `storm.bunkersDeviationMps`, `storm.maxSplitGeneration`, `storm.maxSplitsPerStorm`.
+- `tornado.*` — all `weather.tornado` controls: `tornado.tornadoesEnabled`, forcing/dwell/cooldown thresholds,
+  SRH/shear/rotation/RFD/moisture gates and lifetime/radius/speed/cap limits.
+- `weather.*` — `weather.mode`, climate fields (`minTemperatureCelsius`, `maxTemperatureCelsius`,
+  `referenceElevationMeters`, `lapseRate`, `diurnalAmplitudeCelsius`, `seasonAmplitudeCelsius`, `daysPerSeason`,
+  `seasonHumidityAmplitude`, `southernHemisphere`, `seaLevelPressureHpa`, `temperatureUnit`), `initialMoisture`,
+  `moistureFrontGain`, headless source parameters (`sourceNormalizedTemperature`, `sourceRelativeHumidity`,
+  `sourceElevationMeters`) and `seedSynoptic`.
+
+Precedence is default → preset → CLI override. Unknown keys, malformed values or out-of-range overrides fail with
+exit code `2`; successful runs print `FUZZIWEATHERPLUS_WEATHER_APP_OK <output>` and write `report.txt`,
+`weather-report.txt` (shared `WeatherReportFormatter` view), `report.json`, `effective-config.csv`, `timeline.csv`,
+`wind-profile.csv` and `tracks.csv` according to `--format`. `report.json` uses finite numbers only and `null` for
+unavailable data; paused/offscreen storms and tornados carry `simulated=false` and never receive invented ETAs.
+The app outlook is final-state straight-line storm forecast only and never predicts future tornado genesis, path or
+ETA. See `docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` for the full knob provenance, output schema and manual
+inspection steps.

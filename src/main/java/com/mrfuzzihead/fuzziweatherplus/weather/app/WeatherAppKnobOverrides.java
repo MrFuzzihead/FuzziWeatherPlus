@@ -1,0 +1,617 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.app;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Registry of every {@code key=value} knob accepted by the headless weather app.
+ *
+ * <p>
+ * The registry is intentionally self-contained and Minecraft-free. It owns the type, default, unit, allowed range and
+ * canonical string form of each knob so the option parser, the preset provenance table and the effective config
+ * builder all validate exactly the same way. Order is deterministic (insertion order).
+ * </p>
+ */
+public final class WeatherAppKnobOverrides {
+
+    public enum Kind {
+        DOUBLE,
+        INT,
+        BOOLEAN,
+        ENUM
+    }
+
+    /** Immutable descriptor for one supported override key. */
+    public static final class Knob {
+
+        private final String key;
+        private final Kind kind;
+        private final String defaultValue;
+        private final double minDouble;
+        private final double maxDouble;
+        private final List<String> enumValues;
+        private final String unit;
+        private final String range;
+        private final String description;
+
+        private Knob(String key, Kind kind, String defaultValue, double minDouble, double maxDouble,
+            List<String> enumValues, String unit, String range, String description) {
+            this.key = key;
+            this.kind = kind;
+            this.defaultValue = defaultValue;
+            this.minDouble = minDouble;
+            this.maxDouble = maxDouble;
+            this.enumValues = enumValues == null ? Collections.<String>emptyList()
+                : Collections.unmodifiableList(new ArrayList<String>(enumValues));
+            this.unit = unit == null ? "" : unit;
+            this.range = range == null ? "" : range;
+            this.description = description == null ? "" : description;
+        }
+
+        public String key() {
+            return key;
+        }
+
+        public Kind kind() {
+            return kind;
+        }
+
+        public String defaultValue() {
+            return defaultValue;
+        }
+
+        public String unit() {
+            return unit;
+        }
+
+        public String range() {
+            return range;
+        }
+
+        public String description() {
+            return description;
+        }
+
+        public List<String> enumValues() {
+            return enumValues;
+        }
+
+        public double minDouble() {
+            return minDouble;
+        }
+
+        public double maxDouble() {
+            return maxDouble;
+        }
+
+        /** Parses, validates and returns the canonical string form of a raw value. */
+        public String canonicalize(String raw) {
+            if (raw == null) {
+                throw new IllegalArgumentException("Missing value for override '" + key + "'");
+            }
+            String text = raw.trim();
+            if (text.isEmpty()) {
+                throw new IllegalArgumentException("Missing value for override '" + key + "'");
+            }
+            switch (kind) {
+                case DOUBLE: {
+                    double value;
+                    try {
+                        value = Double.parseDouble(text);
+                    } catch (NumberFormatException error) {
+                        throw new IllegalArgumentException(
+                            "Invalid numeric value for override '" + key + "': '" + raw + "'");
+                    }
+                    if (Double.isNaN(value) || Double.isInfinite(value)) {
+                        throw new IllegalArgumentException(
+                            "Override '" + key + "' must be a finite number, got '" + raw + "'");
+                    }
+                    if (value < minDouble || value > maxDouble) {
+                        throw new IllegalArgumentException(
+                            "Override '" + key
+                                + "' must be between "
+                                + formatDouble(minDouble)
+                                + " and "
+                                + formatDouble(maxDouble)
+                                + ", got "
+                                + formatDouble(value));
+                    }
+                    // Match JetStreamConfig normalization so effective-config provenance never reports 360 while
+                    // the runtime stores 0.
+                    if ("jet.directionDegrees".equals(key) && value == 360.0D) return "0";
+                    return formatDouble(value);
+                }
+                case INT: {
+                    int value;
+                    try {
+                        value = Integer.parseInt(text);
+                    } catch (NumberFormatException error) {
+                        throw new IllegalArgumentException(
+                            "Invalid whole-number value for override '" + key + "': '" + raw + "'");
+                    }
+                    if (value < minDouble || value > maxDouble) {
+                        throw new IllegalArgumentException(
+                            "Override '" + key
+                                + "' must be a whole number between "
+                                + (int) minDouble
+                                + " and "
+                                + (int) maxDouble
+                                + ", got "
+                                + value);
+                    }
+                    return Integer.toString(value);
+                }
+                case BOOLEAN: {
+                    if ("true".equalsIgnoreCase(text)) return "true";
+                    if ("false".equalsIgnoreCase(text)) return "false";
+                    throw new IllegalArgumentException(
+                        "Override '" + key + "' must be true or false, got '" + raw + "'");
+                }
+                case ENUM: {
+                    for (String allowed : enumValues) {
+                        if (allowed.equalsIgnoreCase(text)) return allowed;
+                    }
+                    throw new IllegalArgumentException(
+                        "Override '" + key + "' must be one of " + join(enumValues, "|") + ", got '" + raw + "'");
+                }
+                default:
+                    throw new IllegalStateException("unsupported knob kind " + kind);
+            }
+        }
+    }
+
+    private static final Map<String, Knob> REGISTRY;
+
+    static {
+        LinkedHashMap<String, Knob> map = new LinkedHashMap<String, Knob>();
+
+        // Jet stream tuning (matches JetStreamConfig clamps).
+        addDouble(map, "jet.axisOffsetMeters", 0.0D, -8192.0D, 8192.0D, "m", "Cross-stream offset of the jet axis");
+        addDouble(map, "jet.directionDegrees", 90.0D, 0.0D, 360.0D, "degrees", "Flow direction of the jet");
+        addDouble(map, "jet.peakSpeedMps", 24.0D, 0.0D, 120.0D, "m/s", "Peak jet speed before modulation");
+        addDouble(map, "jet.widthMeters", 1800.0D, 100.0D, 20000.0D, "m", "Gaussian jet band width");
+        addDouble(map, "jet.wavelengthMeters", 8000.0D, 500.0D, 100000.0D, "m", "Along-flow speed wave length");
+        addDouble(map, "jet.waveAmplitude", 0.15D, 0.0D, 0.8D, "fraction", "Along-flow speed wave amplitude");
+        addDouble(map, "jet.phaseSpeedMps", 12.0D, -100.0D, 100.0D, "m/s", "Propagation speed of jet waves");
+        addDouble(
+            map,
+            "jet.meanderAmplitudeMeters",
+            0.0D,
+            0.0D,
+            8192.0D,
+            "m",
+            "Cross-stream meander amplitude of the jet axis");
+        addDouble(
+            map,
+            "jet.meanderWavelengthMeters",
+            12000.0D,
+            500.0D,
+            100000.0D,
+            "m",
+            "Along-flow meander wavelength");
+        addDouble(
+            map,
+            "jet.phaseOffsetRadians",
+            0.0D,
+            -6.283185D,
+            6.283185D,
+            "rad",
+            "Initial wave and meander phase offset");
+        addDouble(
+            map,
+            "jet.lowPressureCoupling",
+            0.0D,
+            0.0D,
+            2.0D,
+            "factor",
+            "Jet peak boost from nearby low pressure");
+        addDouble(
+            map,
+            "jet.lowPressureScaleHpa",
+            20.0D,
+            1.0D,
+            100.0D,
+            "hPa",
+            "Pressure drop that saturates low-pressure coupling");
+        addDouble(
+            map,
+            "jet.seasonalAmplitude",
+            0.0D,
+            0.0D,
+            0.5D,
+            "fraction",
+            "Winter/summer jet peak modulation amplitude");
+        addDouble(map, "jet.intensityScale", 1.0D, 0.0D, 2.0D, "factor", "Overall jet intensity multiplier");
+        addBoolean(map, "jet.southernHemisphere", false, "Flip the seasonal cycle for the southern hemisphere");
+        addDouble(
+            map,
+            "jet.verticalCoupling",
+            0.0D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Blend of vertical jet-core profile versus legacy linear blend");
+        addDouble(map, "jet.coreHeightMeters", 6000.0D, 3000.0D, 12000.0D, "m", "Gaussian jet-core height AGL");
+        addDouble(map, "jet.halfWidthMeters", 3000.0D, 500.0D, 6000.0D, "m", "Gaussian jet-core half width");
+        addDouble(map, "jet.frontLiftCoupling", 0.0D, 0.0D, 1.0D, "fraction", "Jet-streak scaling of frontal lift");
+        addDouble(map, "jet.maxSpeedMps", 120.0D, 0.0D, 200.0D, "m/s", "Hard upper bound on jet wind speed");
+        addDouble(map, "jet.crossFlowFraction", 0.08D, 0.0D, 0.25D, "fraction", "Cross-flow component fraction");
+
+        // Storm simulation tuning.
+        addInt(map, "storm.maxStorms", 12, 1, 64, "storms", "Maximum simultaneous storms");
+        addBoolean(map, "storm.autoSpawn", true, "Automatic storm spawning (disabled by presets)");
+        addDouble(map, "storm.spawnIntervalSeconds", 300.0D, 1.0D, 86400.0D, "s", "Seconds between automatic spawns");
+        addDouble(
+            map,
+            "storm.initialSpawnDelaySeconds",
+            0.0D,
+            0.0D,
+            86400.0D,
+            "s",
+            "Initial delay before automatic spawning");
+        addDouble(map, "storm.spawnRadiusBlocks", 512.0D, 1.0D, 100000.0D, "blocks", "Automatic spawn search radius");
+        addDouble(
+            map,
+            "storm.spawnSeparationFactor",
+            0.8D,
+            0.0D,
+            4.0D,
+            "factor",
+            "Minimum separation factor between automatic spawns");
+        addDouble(map, "storm.maxStepSeconds", 0.05D, 0.05D, 5.0D, "s", "Maximum simulation step size");
+        addDouble(
+            map,
+            "storm.motionScale",
+            0.15D,
+            0.01D,
+            10.0D,
+            "factor",
+            "Scaling of environmental wind to storm motion");
+        addDouble(
+            map,
+            "storm.maxMotionBlocksPerSecond",
+            3.0D,
+            0.1D,
+            100.0D,
+            "blocks/s",
+            "Maximum storm translation speed");
+        addDouble(
+            map,
+            "storm.moistureRelaxationSeconds",
+            600.0D,
+            1.0D,
+            86400.0D,
+            "s",
+            "Moisture relaxation time scale");
+        addDouble(
+            map,
+            "storm.moistureConsumptionFactor",
+            0.8D,
+            0.0D,
+            10.0D,
+            "factor",
+            "Storm moisture consumption factor");
+        addDouble(map, "storm.coreFraction", 0.55D, 0.05D, 0.95D, "fraction", "Full-intensity storm core fraction");
+        addDouble(
+            map,
+            "storm.mergeContactFraction",
+            0.5D,
+            0.05D,
+            1.0D,
+            "fraction",
+            "Radius contact fraction at which storms merge");
+        addDouble(map, "storm.simulationRadiusBlocks", 4096.0D, 1.0D, 1000000.0D, "blocks", "Active simulation radius");
+        addDouble(map, "storm.despawnRadiusBlocks", 8192.0D, 1.0D, 1000000.0D, "blocks", "Offscreen despawn radius");
+        addDouble(
+            map,
+            "storm.offscreenDespawnSeconds",
+            7200.0D,
+            0.0D,
+            86400.0D,
+            "s",
+            "Offscreen time before a storm despawns");
+        addBoolean(
+            map,
+            "storm.supercellDynamicsEnabled",
+            true,
+            "Enable supercell mesocyclone and kinematics diagnostics");
+        addDouble(
+            map,
+            "storm.kinematicsRefreshSeconds",
+            5.0D,
+            0.05D,
+            60.0D,
+            "s",
+            "Interval between storm kinematics refreshes");
+        addDouble(
+            map,
+            "storm.bunkersDeviationMps",
+            7.5D,
+            0.0D,
+            15.0D,
+            "m/s",
+            "Bunkers storm-motion deviation magnitude");
+        addDouble(map, "storm.maxMesocycloneRadiusMeters", 600.0D, 80.0D, 1500.0D, "m", "Maximum mesocyclone radius");
+        addInt(map, "storm.maxSplitGeneration", 1, 0, 4, "generations", "Maximum storm split generation");
+        addDouble(map, "storm.splitCooldownSeconds", 120.0D, 0.0D, 3600.0D, "s", "Cooldown between storm splits");
+        addInt(map, "storm.maxSplitsPerStorm", 1, 0, 4, "splits", "Maximum splits per storm");
+        addDouble(
+            map,
+            "storm.splitSeparationMarginBlocks",
+            32.0D,
+            8.0D,
+            256.0D,
+            "blocks",
+            "Separation margin added to split children");
+
+        // Tornado tuning.
+        addBoolean(map, "tornado.tornadoesEnabled", true, "Enable tornado genesis and maintenance");
+        addDouble(
+            map,
+            "tornado.tornadoGenesisForcingThreshold",
+            0.58D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Forcing needed to begin tornado genesis dwell");
+        addDouble(
+            map,
+            "tornado.tornadoMaintainForcingThreshold",
+            0.42D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Forcing needed to commit tornado genesis");
+        addDouble(
+            map,
+            "tornado.tornadoDecayForcingThreshold",
+            0.24D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Forcing below which an existing tornado decays");
+        addDouble(
+            map,
+            "tornado.tornadoGenesisDwellSeconds",
+            60.0D,
+            0.0D,
+            600.0D,
+            "s",
+            "How long forcing must persist before genesis");
+        addDouble(
+            map,
+            "tornado.tornadoGenesisCooldownSeconds",
+            180.0D,
+            0.0D,
+            3600.0D,
+            "s",
+            "Cooldown after a tornado ends");
+        addDouble(
+            map,
+            "tornado.tornadoMinSrh0to1",
+            75.0D,
+            0.0D,
+            500.0D,
+            "m2/s2",
+            "Minimum 0-1 km storm-relative helicity");
+        addDouble(map, "tornado.tornadoMinBulkShearMps", 15.0D, 0.0D, 60.0D, "m/s", "Minimum 0-6 km bulk shear");
+        addDouble(map, "tornado.tornadoMinRotation", 0.55D, 0.0D, 1.0D, "fraction", "Minimum mesocyclone rotation");
+        addDouble(map, "tornado.tornadoMinRfd", 0.2D, 0.0D, 1.0D, "fraction", "Minimum rear-flank downdraft notch");
+        addDouble(map, "tornado.tornadoMinMoisture", 0.35D, 0.0D, 1.0D, "fraction", "Minimum storm moisture");
+        addInt(
+            map,
+            "tornado.tornadoMaxActivePerSupercell",
+            1,
+            0,
+            4,
+            "tornadoes",
+            "Maximum active tornadoes per supercell");
+        addInt(map, "tornado.tornadoMaxPerStorm", 3, 0, 8, "tornadoes", "Maximum tornadoes spawned per storm");
+        addDouble(map, "tornado.tornadoMaxLifetimeSeconds", 1200.0D, 60.0D, 3600.0D, "s", "Maximum tornado lifetime");
+        addDouble(map, "tornado.tornadoMaxRadiusMeters", 120.0D, 20.0D, 600.0D, "m", "Maximum tornado radius");
+        addDouble(
+            map,
+            "tornado.tornadoMaxSpeedBlocksPerSecond",
+            6.0D,
+            0.5D,
+            32.0D,
+            "blocks/s",
+            "Maximum tornado translation speed");
+
+        // Weather / climate / source tuning.
+        addEnum(
+            map,
+            "weather.mode",
+            "SIMULATION",
+            "SIMULATION",
+            new String[] { "SIMPLE", "SIMULATION" },
+            "mode",
+            "Climate sampling mode (SIMPLE or SIMULATION)");
+        addDouble(map, "weather.minTemperatureCelsius", -20.0D, -100.0D, 100.0D, "C", "Minimum climate temperature");
+        addDouble(map, "weather.maxTemperatureCelsius", 40.0D, -100.0D, 100.0D, "C", "Maximum climate temperature");
+        addDouble(
+            map,
+            "weather.referenceElevationMeters",
+            64.0D,
+            -1000.0D,
+            10000.0D,
+            "m",
+            "Reference elevation for lapse adjustment");
+        addDouble(map, "weather.lapseRate", 0.0065D, 0.0D, 1.0D, "C/m", "Elevation lapse rate");
+        addDouble(map, "weather.diurnalAmplitudeCelsius", 4.0D, 0.0D, 50.0D, "C", "Diurnal temperature amplitude");
+        addDouble(map, "weather.seasonAmplitudeCelsius", 0.0D, 0.0D, 100.0D, "C", "Seasonal temperature amplitude");
+        addDouble(map, "weather.daysPerSeason", 7.0D, 1.0D, 3650.0D, "days", "Minecraft days per season");
+        addDouble(
+            map,
+            "weather.seasonHumidityAmplitude",
+            0.0D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Seasonal relative humidity amplitude");
+        addBoolean(map, "weather.southernHemisphere", false, "Southern-hemisphere season orientation");
+        addDouble(map, "weather.seaLevelPressureHpa", 1013.25D, 500.0D, 1200.0D, "hPa", "Sea-level pressure baseline");
+        addEnum(
+            map,
+            "weather.temperatureUnit",
+            "FAHRENHEIT",
+            "FAHRENHEIT",
+            new String[] { "CELSIUS", "FAHRENHEIT" },
+            "unit",
+            "Display temperature unit");
+        addDouble(map, "weather.initialMoisture", 0.5D, 0.0D, 1.0D, "fraction", "Initial moisture grid humidity");
+        addDouble(
+            map,
+            "weather.moistureFrontGain",
+            0.25D,
+            0.0D,
+            5.0D,
+            "fraction",
+            "Moisture target gain from frontal lift");
+        addDouble(
+            map,
+            "weather.sourceNormalizedTemperature",
+            0.5D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Constant climate source normalized temperature");
+        addDouble(
+            map,
+            "weather.sourceRelativeHumidity",
+            0.5D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Constant climate source relative humidity");
+        addDouble(
+            map,
+            "weather.sourceElevationMeters",
+            64.0D,
+            -1000.0D,
+            10000.0D,
+            "m",
+            "Constant climate source elevation");
+        addBoolean(map, "weather.seedSynoptic", true, "Seed preset air masses, pressure systems and fronts");
+
+        REGISTRY = Collections.unmodifiableMap(map);
+    }
+
+    private WeatherAppKnobOverrides() {}
+
+    private static void addDouble(Map<String, Knob> map, String key, double defaultValue, double min, double max,
+        String unit, String description) {
+        map.put(
+            key,
+            new Knob(
+                key,
+                Kind.DOUBLE,
+                formatDouble(defaultValue),
+                min,
+                max,
+                null,
+                unit,
+                "[" + formatDouble(min) + ", " + formatDouble(max) + "]",
+                description));
+    }
+
+    private static void addInt(Map<String, Knob> map, String key, int defaultValue, int min, int max, String unit,
+        String description) {
+        map.put(
+            key,
+            new Knob(
+                key,
+                Kind.INT,
+                Integer.toString(defaultValue),
+                min,
+                max,
+                null,
+                unit,
+                "[" + min + ", " + max + "]",
+                description));
+    }
+
+    private static void addBoolean(Map<String, Knob> map, String key, boolean defaultValue, String description) {
+        map.put(
+            key,
+            new Knob(
+                key,
+                Kind.BOOLEAN,
+                Boolean.toString(defaultValue),
+                0.0D,
+                0.0D,
+                null,
+                "bool",
+                "true|false",
+                description));
+    }
+
+    private static void addEnum(Map<String, Knob> map, String key, String defaultValue, String canonicalDefault,
+        String[] values, String unit, String description) {
+        List<String> list = new ArrayList<String>();
+        for (String value : values) list.add(value);
+        map.put(
+            key,
+            new Knob(
+                key,
+                Kind.ENUM,
+                canonicalDefault == null ? defaultValue : canonicalDefault,
+                0.0D,
+                0.0D,
+                list,
+                unit,
+                join(list, "|"),
+                description));
+    }
+
+    /** All supported knobs in deterministic insertion order. */
+    public static Map<String, Knob> knobs() {
+        return REGISTRY;
+    }
+
+    public static boolean isKnownKey(String key) {
+        return key != null && REGISTRY.containsKey(key);
+    }
+
+    public static Knob knob(String key) {
+        if (key == null) throw new IllegalArgumentException("Override key must not be null");
+        Knob knob = REGISTRY.get(key);
+        if (knob == null) {
+            throw new IllegalArgumentException("Unknown override key '" + key + "'");
+        }
+        return knob;
+    }
+
+    /** Validates and canonicalizes one raw key/value pair. */
+    public static String validateAndCanonicalize(String key, String rawValue) {
+        return knob(key).canonicalize(rawValue);
+    }
+
+    /** Stable plain decimal formatting used for effective config rows and override canonicalization. */
+    public static String formatDouble(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) return "n/a";
+        double normalized = value == 0.0D ? 0.0D : value;
+        BigDecimal decimal = BigDecimal.valueOf(normalized)
+            .stripTrailingZeros();
+        if (decimal.signum() == 0) return "0";
+        return decimal.toPlainString();
+    }
+
+    static String join(List<String> values, String separator) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < values.size(); i++) {
+            if (i > 0) out.append(separator);
+            out.append(values.get(i));
+        }
+        return out.toString();
+    }
+
+    static String lower(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT);
+    }
+}

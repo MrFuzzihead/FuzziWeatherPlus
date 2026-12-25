@@ -37,6 +37,11 @@ public final class FrontField implements FrontSource {
         removeDead();
     }
 
+    public void advance(double seconds, WindSource wind, double windScale, double timeSeconds) {
+        for (Front front : fronts) front.advance(seconds, wind, windScale, timeSeconds);
+        removeDead();
+    }
+
     /**
      * Collapses intersecting cold/warm fronts into one occluded front. This is a geometric first approximation,
      * not a full occlusion solver.
