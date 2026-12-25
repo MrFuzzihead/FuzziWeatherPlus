@@ -9,13 +9,15 @@ public final class CondensateBudget {
 
     private static final double MAX_CONDENSATE = 4.0D;
 
-    private double condensate;
-    private double precipitationFlux;
-    private double evaporationRate;
-    private double loading01;
-    private double downdraft01;
-    private double cumulativeIn;
-    private double cumulativeOut;
+    // Volatile so lock-free readers (precipitationRate, reports) do not see stale or torn state while a
+    // synchronized Storm tick mutates these fields. The final constant stays final.
+    private volatile double condensate;
+    private volatile double precipitationFlux;
+    private volatile double evaporationRate;
+    private volatile double loading01;
+    private volatile double downdraft01;
+    private volatile double cumulativeIn;
+    private volatile double cumulativeOut;
 
     /** Advances the budget in simulated seconds. Inputs are normalized 0..1 indices. */
     public void update(double dtSeconds, double updraft01, double moisture01, double dryAir01) {

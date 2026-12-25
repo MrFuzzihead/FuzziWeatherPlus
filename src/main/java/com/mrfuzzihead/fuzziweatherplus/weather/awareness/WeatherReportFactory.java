@@ -18,57 +18,62 @@ public final class WeatherReportFactory {
 
     public static WeatherReport fromRuntime(ServerWeatherRuntime runtime) {
         if (runtime == null) throw new IllegalArgumentException("runtime");
-        List<WeatherReport.StormRow> storms = new ArrayList<WeatherReport.StormRow>();
-        for (Storm storm : runtime.simulation()
-            .field()
-            .storms()) {
-            storms.add(stormRow(storm));
-        }
-        List<WeatherReport.EventRow> events = new ArrayList<WeatherReport.EventRow>();
-        for (SimulationEvent event : runtime.events()) {
-            events.add(
-                new WeatherReport.EventRow(
-                    event.type.name(),
-                    event.timeSeconds,
-                    event.stormId,
-                    event.otherStormId,
-                    event.x,
-                    event.z,
-                    event.detail));
-        }
-        int active = 0;
-        double maxIntensity = 0.0D;
-        for (Storm storm : runtime.simulation()
-            .field()
-            .storms()) {
-            if (!storm.active()) continue;
-            active++;
-            maxIntensity = Math.max(maxIntensity, storm.intensity());
-        }
-        List<WeatherReport.EnvironmentRow> environments = new ArrayList<WeatherReport.EnvironmentRow>();
-        environments.add(
-            new WeatherReport.EnvironmentRow(
-                "runtime",
+        // Hold the runtime monitor for the whole multi-field read so Storm/rotation/report reads are
+        // coherent with ServerWeatherRuntime.tick, which is synchronized on the same monitor. Runtime
+        // and simulation accessors are reentrant synchronized, so this cannot deadlock on itself.
+        synchronized (runtime) {
+            List<WeatherReport.StormRow> storms = new ArrayList<WeatherReport.StormRow>();
+            for (Storm storm : runtime.simulation()
+                .field()
+                .storms()) {
+                storms.add(stormRow(storm));
+            }
+            List<WeatherReport.EventRow> events = new ArrayList<WeatherReport.EventRow>();
+            for (SimulationEvent event : runtime.events()) {
+                events.add(
+                    new WeatherReport.EventRow(
+                        event.type.name(),
+                        event.timeSeconds,
+                        event.stormId,
+                        event.otherStormId,
+                        event.x,
+                        event.z,
+                        event.detail));
+            }
+            int active = 0;
+            double maxIntensity = 0.0D;
+            for (Storm storm : runtime.simulation()
+                .field()
+                .storms()) {
+                if (!storm.active()) continue;
+                active++;
+                maxIntensity = Math.max(maxIntensity, storm.intensity());
+            }
+            List<WeatherReport.EnvironmentRow> environments = new ArrayList<WeatherReport.EnvironmentRow>();
+            environments.add(
+                new WeatherReport.EnvironmentRow(
+                    "runtime",
+                    runtime.simulation()
+                        .timeSeconds(),
+                    runtime.simulation()
+                        .field()
+                        .size(),
+                    active,
+                    maxIntensity,
+                    runtime.simulation()
+                        .lightningCount(),
+                    runtime.events()
+                        .size()));
+            return new WeatherReport(
+                runtime.simulation()
+                    .seed(),
                 runtime.simulation()
                     .timeSeconds(),
-                runtime.simulation()
-                    .field()
-                    .size(),
-                active,
-                maxIntensity,
-                runtime.simulation()
-                    .lightningCount(),
-                runtime.events()
-                    .size()));
-        return new WeatherReport(
-            runtime.simulation()
-                .seed(),
-            runtime.simulation()
-                .timeSeconds(),
-            storms,
-            events,
-            environments,
-            java.util.Collections.singletonList("live server runtime"));
+                storms,
+                events,
+                environments,
+                java.util.Collections.singletonList("live server runtime"));
+        }
     }
 
     private static WeatherReport.StormRow stormRow(Storm storm) {

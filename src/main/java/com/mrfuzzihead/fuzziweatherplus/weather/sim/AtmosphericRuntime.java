@@ -74,8 +74,11 @@ public final class AtmosphericRuntime {
     private final ClimateConvectiveEnvironment environment;
     private final WeatherSimulation simulation;
     private final double maxStepSeconds;
-    private long worldTimeTicks;
-    private double timeSeconds;
+    // Volatile so lock-free readers see the latest clock even between synchronized advances; all
+    // writes happen while holding this runtime's monitor, in the same lock order (runtime -> simulation)
+    // used by the synchronized mutating/reading methods below.
+    private volatile long worldTimeTicks;
+    private volatile double timeSeconds;
 
     private AtmosphericRuntime(Builder builder) {
         this.seed = builder.seed;
@@ -158,7 +161,7 @@ public final class AtmosphericRuntime {
     }
 
     /** Advances the atmosphere and the storm field with no interest management. */
-    public void advance(double seconds) {
+    public synchronized void advance(double seconds) {
         advance(seconds, null);
     }
 
@@ -166,7 +169,7 @@ public final class AtmosphericRuntime {
      * Advances the atmosphere and the storm field. A null observer list means "simulate the whole field"; an empty
      * list means no players are present, so the storm simulation pauses offscreen cells.
      */
-    public void advance(double seconds, List<WeatherObserver> observers) {
+    public synchronized void advance(double seconds, List<WeatherObserver> observers) {
         if (Double.isNaN(seconds) || Double.isInfinite(seconds)) {
             throw new IllegalArgumentException("seconds must be finite");
         }
@@ -195,7 +198,7 @@ public final class AtmosphericRuntime {
         simulation.tickSeconds(dtSeconds, observers);
     }
 
-    public AtmosphericSnapshot snapshot() {
+    public synchronized AtmosphericSnapshot snapshot() {
         java.util.List<AirMass.Snapshot> airMassSnapshots = new java.util.ArrayList<AirMass.Snapshot>();
         for (AirMass mass : airMasses.masses()) airMassSnapshots.add(mass.snapshot());
         java.util.List<Front.Snapshot> frontSnapshots = new java.util.ArrayList<Front.Snapshot>();
@@ -213,7 +216,7 @@ public final class AtmosphericRuntime {
             simulation.snapshot());
     }
 
-    public void restore(AtmosphericSnapshot snapshot) {
+    public synchronized void restore(AtmosphericSnapshot snapshot) {
         if (snapshot == null) throw new IllegalArgumentException("snapshot");
         timeSeconds = snapshot.timeSeconds;
         worldTimeTicks = snapshot.worldTimeTicks;
@@ -231,39 +234,39 @@ public final class AtmosphericRuntime {
     }
 
     /** Restores only the storm field, used by the Minecraft persistence adapter while synoptic fields restart. */
-    public void restoreSimulation(WeatherSnapshot snapshot) {
+    public synchronized void restoreSimulation(WeatherSnapshot snapshot) {
         if (snapshot == null) throw new IllegalArgumentException("snapshot");
         simulation.restore(snapshot);
         timeSeconds = snapshot.timeSeconds;
         worldTimeTicks = Math.round(timeSeconds * 20.0D);
     }
 
-    public ClimateSample sample(double x, double z) {
+    public synchronized ClimateSample sample(double x, double z) {
         return climate.sample(x, z, worldTimeTicks);
     }
 
-    public ConvectiveDiagnostics diagnosticsAt(double x, double z) {
+    public synchronized ConvectiveDiagnostics diagnosticsAt(double x, double z) {
         return environment.diagnosticsAt(x, z, timeSeconds);
     }
 
-    public void addAirMass(AirMass mass) {
+    public synchronized void addAirMass(AirMass mass) {
         airMasses.add(mass);
         derivedFronts.rebuild();
     }
 
-    public void addFront(Front front) {
+    public synchronized void addFront(Front front) {
         explicitFronts.add(front);
     }
 
-    public void addPressureSystem(PressureSystem system) {
+    public synchronized void addPressureSystem(PressureSystem system) {
         pressureSystems.add(system);
     }
 
-    public Storm spawnStorm(StormMode mode, double x, double z) {
+    public synchronized Storm spawnStorm(StormMode mode, double x, double z) {
         return simulation.spawnStorm(mode, x, z);
     }
 
-    public Storm spawnMatureStorm(StormMode mode, double x, double z) {
+    public synchronized Storm spawnMatureStorm(StormMode mode, double x, double z) {
         return simulation.spawnMatureStorm(mode, x, z);
     }
 

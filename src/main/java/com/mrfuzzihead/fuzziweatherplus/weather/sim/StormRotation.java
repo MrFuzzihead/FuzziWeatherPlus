@@ -45,22 +45,24 @@ public final class StormRotation {
     private static final double OCCLUDING_MAX_INFLOW = 0.30D;
     private static final double CYCLIC_REORG_MAX_OCCLUSION = 0.20D;
 
-    private double updraftRotation01;
-    private double mesocycloneRadiusMeters;
-    private double tiltX;
-    private double tiltZ;
-    private double occlusion01;
-    private double rfdNotch01;
-    private double hookEcho01;
-    private double wallCloud01;
-    private double inflow01;
-    private double outflow01;
-    private double overshootingTop01;
-    private Stage stage;
-    private double forcing01;
-    private double stageSeconds;
-    private double favorableSeconds;
-    private int transitionCount;
+    // Volatile so lock-free readers (reports, geometry, precipitation sampling) do not see stale or torn
+    // state while a synchronized Storm tick mutates these fields. Final constants stay final.
+    private volatile double updraftRotation01;
+    private volatile double mesocycloneRadiusMeters;
+    private volatile double tiltX;
+    private volatile double tiltZ;
+    private volatile double occlusion01;
+    private volatile double rfdNotch01;
+    private volatile double hookEcho01;
+    private volatile double wallCloud01;
+    private volatile double inflow01;
+    private volatile double outflow01;
+    private volatile double overshootingTop01;
+    private volatile Stage stage;
+    private volatile double forcing01;
+    private volatile double stageSeconds;
+    private volatile double favorableSeconds;
+    private volatile int transitionCount;
 
     /** Creates a freshly spawned, dormant supercell rotation model: NASCENT with zero strength. */
     public StormRotation() {

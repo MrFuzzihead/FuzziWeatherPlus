@@ -125,12 +125,12 @@ public final class ServerWeatherRuntime {
             new PressureSystem(2L, PressureKind.LOW, centerX + 700.0D, centerZ - 500.0D, 1500.0D, -9.0D, -0.4D, 0.0D));
     }
 
-    public void tick() {
+    public synchronized void tick() {
         tick(observersFromPlayers());
     }
 
     /** Test/manual entry point: run one server tick with explicit observer positions. */
-    public void tick(List<WeatherObserver> observers) {
+    public synchronized void tick(List<WeatherObserver> observers) {
         if (observers != observerBuffer) {
             observerBuffer.clear();
             if (observers != null) observerBuffer.addAll(observers);
@@ -371,7 +371,7 @@ public final class ServerWeatherRuntime {
         }
     }
 
-    public String saveSnapshot(String name) {
+    public synchronized String saveSnapshot(String name) {
         if (name == null || name.trim()
             .isEmpty()) throw new IllegalArgumentException("name");
         WeatherSnapshot snapshot = simulation.snapshot();
@@ -384,14 +384,14 @@ public final class ServerWeatherRuntime {
             + " storm(s).";
     }
 
-    public String loadSnapshot(String name) {
+    public synchronized String loadSnapshot(String name) {
         WeatherSnapshot snapshot = snapshotCache.get(name);
         if (snapshot == null) return "No snapshot named '" + name + "'.";
         atmosphere.restoreSimulation(snapshot);
         return "Loaded snapshot '" + name + "' at t=" + Math.round(snapshot.timeSeconds) + "s.";
     }
 
-    public String snapshotDiff(String name) {
+    public synchronized String snapshotDiff(String name) {
         WeatherSnapshot snapshot = snapshotCache.get(name);
         if (snapshot == null) return "No snapshot named '" + name + "'.";
         WeatherSnapshot current = simulation.snapshot();
@@ -407,24 +407,24 @@ public final class ServerWeatherRuntime {
             + ".";
     }
 
-    public WeatherField field() {
+    public synchronized WeatherField field() {
         return simulation.field();
     }
 
-    public WeatherSimulation simulation() {
+    public synchronized WeatherSimulation simulation() {
         return simulation;
     }
 
-    public AtmosphericRuntime atmosphere() {
+    public synchronized AtmosphericRuntime atmosphere() {
         return atmosphere;
     }
 
-    public boolean hasActiveWeather() {
+    public synchronized boolean hasActiveWeather() {
         return !simulation.field()
             .isEmpty();
     }
 
-    public String status() {
+    public synchronized String status() {
         StringBuilder builder = new StringBuilder("simulation t=");
         builder.append(Math.round(simulation.timeSeconds()))
             .append("s storms=")
@@ -482,21 +482,21 @@ public final class ServerWeatherRuntime {
         return builder.toString();
     }
 
-    public String localStatus(double x, double z) {
+    public synchronized String localStatus(double x, double z) {
         return "local field at " + Math
             .round(x) + "," + Math.round(z) + " = " + intensityAt(x, z) + " (" + precipitationTypeAt(x, z) + ")";
     }
 
-    public float intensityAt(double x, double z) {
+    public synchronized float intensityAt(double x, double z) {
         return (float) simulation.field()
             .intensityAt(x, z);
     }
 
-    public ClimateSample climateAt(double x, double z) {
+    public synchronized ClimateSample climateAt(double x, double z) {
         return environment.climateAt(x, z);
     }
 
-    public Storm nearestStorm(double x, double z, double maxDistance) {
+    public synchronized Storm nearestStorm(double x, double z, double maxDistance) {
         Storm nearest = null;
         double best = maxDistance * maxDistance;
         for (Storm storm : simulation.field()
@@ -513,7 +513,7 @@ public final class ServerWeatherRuntime {
         return nearest;
     }
 
-    public WeatherForecast forecastAt(double x, double z) {
+    public synchronized WeatherForecast forecastAt(double x, double z) {
         Storm nearest = nearestStorm(x, z, Config.awarenessRangeBlocks);
         return ForecastEngine.forecast(
             StormTrackFactory.fromStorm(nearest),
@@ -523,7 +523,7 @@ public final class ServerWeatherRuntime {
             Config.forecastHorizonSeconds);
     }
 
-    public Storm stormById(long id) {
+    public synchronized Storm stormById(long id) {
         for (Storm storm : simulation.field()
             .storms()) {
             if (storm.id() == id) return storm;
@@ -531,19 +531,19 @@ public final class ServerWeatherRuntime {
         return null;
     }
 
-    public ConvectiveDiagnostics diagnosticsAt(double x, double z) {
+    public synchronized ConvectiveDiagnostics diagnosticsAt(double x, double z) {
         return atmosphere.diagnosticsAt(x, z);
     }
 
-    public java.util.List<SimulationEvent> events() {
+    public synchronized java.util.List<SimulationEvent> events() {
         return simulation.events();
     }
 
-    public PrecipitationType precipitationTypeAt(double x, double z) {
+    public synchronized PrecipitationType precipitationTypeAt(double x, double z) {
         return PrecipitationType.fromTemperature(environment.temperatureAt(x, z, simulation.timeSeconds()));
     }
 
-    public float thunderStrengthAt(double x, double z) {
+    public synchronized float thunderStrengthAt(double x, double z) {
         if (!Config.enableLightning) return 0.0F;
         float max = 0.0F;
         for (LightningStrike strike : simulation.lightningStrikes()) {
@@ -556,25 +556,25 @@ public final class ServerWeatherRuntime {
     }
 
     /** Debug/test helper: create an immediately visible storm at a position. */
-    public Storm spawnTestStorm(StormMode mode, double x, double z) {
+    public synchronized Storm spawnTestStorm(StormMode mode, double x, double z) {
         return atmosphere.spawnMatureStorm(mode, x, z);
     }
 
-    public void clearWeather() {
+    public synchronized void clearWeather() {
         atmosphere.simulation()
             .clear();
         clearClients();
         apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
     }
 
-    public void save() {
+    public synchronized void save() {
         if (savedData != null) {
             savedData.setSnapshot(simulation.snapshot());
         }
     }
 
     /** Saves and stops the prototype runtime, leaving the world dry. */
-    public void shutdown() {
+    public synchronized void shutdown() {
         save();
         clearClients();
         simulation.clear();

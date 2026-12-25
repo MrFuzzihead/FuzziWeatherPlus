@@ -17,28 +17,34 @@ public final class WeatherField {
 
     public static final double PRECIPITATION_THRESHOLD = 0.05D;
 
-    private final List<Storm> storms = new ArrayList<Storm>();
-    private final List<Storm> stormView = Collections.unmodifiableList(storms);
+    // Immutable snapshot published on every mutation. Readers capture this local reference and iterate it
+    // lock-free; mutations build a fresh copy under the lock so a previously returned snapshot never changes.
+    private volatile List<Storm> storms = Collections.emptyList();
     private final double coreFraction;
 
     WeatherField(double coreFraction) {
         this.coreFraction = coreFraction;
     }
 
-    void add(Storm storm) {
-        storms.add(storm);
+    synchronized void add(Storm storm) {
+        ArrayList<Storm> copy = new ArrayList<Storm>(storms);
+        copy.add(storm);
+        storms = Collections.unmodifiableList(copy);
     }
 
-    void remove(Storm storm) {
-        storms.remove(storm);
+    synchronized void remove(Storm storm) {
+        if (!storms.contains(storm)) return;
+        ArrayList<Storm> copy = new ArrayList<Storm>(storms);
+        copy.remove(storm);
+        storms = Collections.unmodifiableList(copy);
     }
 
-    void clear() {
-        storms.clear();
+    synchronized void clear() {
+        storms = Collections.emptyList();
     }
 
     public List<Storm> storms() {
-        return stormView;
+        return storms;
     }
 
     public int size() {
@@ -58,8 +64,9 @@ public final class WeatherField {
         double weightedWindX = 0.0D;
         double weightedWindZ = 0.0D;
         double windWeight = 0.0D;
+        List<Storm> snapshot = storms;
 
-        for (Storm storm : storms) {
+        for (Storm storm : snapshot) {
             if (!storm.active()) continue;
             double influence = influenceOf(storm, x, z);
             if (influence <= 0.0D) continue;
@@ -89,7 +96,8 @@ public final class WeatherField {
     /** Allocation-free scalar sampling for the per-player/server projection hot path. */
     public double intensityAt(double x, double z) {
         double maxIntensity = 0.0D;
-        for (Storm storm : storms) {
+        List<Storm> snapshot = storms;
+        for (Storm storm : snapshot) {
             double influence = influenceOf(storm, x, z);
             if (influence > maxIntensity) maxIntensity = influence;
         }

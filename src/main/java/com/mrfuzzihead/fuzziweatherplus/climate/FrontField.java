@@ -7,18 +7,24 @@ import java.util.List;
 /** Small pure list of fronts; anomalies combine additively. */
 public final class FrontField implements FrontSource {
 
-    private final List<Front> fronts = new ArrayList<Front>();
+    // Immutable snapshot published on every structural mutation. Readers capture this local reference and
+    // iterate it lock-free; mutations build a fresh copy under the lock so a previously returned snapshot
+    // never changes and iteration cannot throw ConcurrentModificationException.
+    private volatile List<Front> fronts = Collections.emptyList();
 
-    public void add(Front front) {
-        if (front != null) fronts.add(front);
+    public synchronized void add(Front front) {
+        if (front == null) return;
+        ArrayList<Front> copy = new ArrayList<Front>(fronts);
+        copy.add(front);
+        fronts = Collections.unmodifiableList(copy);
     }
 
-    public void clear() {
-        fronts.clear();
+    public synchronized void clear() {
+        fronts = Collections.emptyList();
     }
 
     public List<Front> fronts() {
-        return Collections.unmodifiableList(fronts);
+        return fronts;
     }
 
     public void advance(double seconds) {
@@ -35,15 +41,17 @@ public final class FrontField implements FrontSource {
      * Collapses intersecting cold/warm fronts into one occluded front. This is a geometric first approximation,
      * not a full occlusion solver.
      */
-    public void mergeCollidingFronts(double maxDistanceMeters) {
+    public synchronized void mergeCollidingFronts(double maxDistanceMeters) {
         if (maxDistanceMeters <= 0.0D) return;
+        ArrayList<Front> work = new ArrayList<Front>(fronts);
         boolean merged;
+        boolean changed = false;
         do {
             merged = false;
-            outer: for (int i = 0; i < fronts.size(); i++) {
-                Front first = fronts.get(i);
-                for (int j = i + 1; j < fronts.size(); j++) {
-                    Front second = fronts.get(j);
+            outer: for (int i = 0; i < work.size(); i++) {
+                Front first = work.get(i);
+                for (int j = i + 1; j < work.size(); j++) {
+                    Front second = work.get(j);
                     if (first.kind() == second.kind()) continue;
                     if (!isColdWarmPair(first.kind(), second.kind())) continue;
                     double dx = first.x() - second.x();
@@ -73,14 +81,16 @@ public final class FrontField implements FrontSource {
                         Math.min(first.lifetimeSeconds(), second.lifetimeSeconds()),
                         FrontKind.OCCLUDED,
                         Math.min(first.halfLengthMeters(), second.halfLengthMeters()));
-                    fronts.remove(second);
-                    fronts.remove(first);
-                    fronts.add(occluded);
+                    work.remove(second);
+                    work.remove(first);
+                    work.add(occluded);
                     merged = true;
+                    changed = true;
                     break outer;
                 }
             }
         } while (merged);
+        if (changed) fronts = Collections.unmodifiableList(work);
     }
 
     private static boolean isColdWarmPair(FrontKind first, FrontKind second) {
@@ -88,23 +98,25 @@ public final class FrontField implements FrontSource {
             || (first == FrontKind.WARM && second == FrontKind.COLD);
     }
 
-    private void removeDead() {
-        for (int i = fronts.size() - 1; i >= 0; i--) {
-            if (!fronts.get(i)
-                .isAlive()) fronts.remove(i);
+    private synchronized void removeDead() {
+        ArrayList<Front> alive = new ArrayList<Front>();
+        for (Front front : fronts) {
+            if (front.isAlive()) alive.add(front);
         }
+        if (alive.size() != fronts.size()) fronts = Collections.unmodifiableList(alive);
     }
 
     @Override
     public FrontSample sample(double x, double z, double timeSeconds) {
-        if (fronts.isEmpty()) return FrontSample.NONE;
+        List<Front> snapshot = fronts;
+        if (snapshot.isEmpty()) return FrontSample.NONE;
         double temperature = 0.0D;
         double humidity = 0.0D;
         double pressure = 0.0D;
         double lift = 0.0D;
         double windX = 0.0D;
         double windZ = 0.0D;
-        for (Front front : fronts) {
+        for (Front front : snapshot) {
             FrontSample sample = front.sample(x, z);
             temperature += sample.temperatureOffsetCelsius;
             humidity += sample.humidityOffset;

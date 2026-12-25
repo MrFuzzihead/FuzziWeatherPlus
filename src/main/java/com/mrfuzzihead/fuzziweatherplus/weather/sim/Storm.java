@@ -12,48 +12,50 @@ package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 public final class Storm {
 
     private final long id;
-    private StormProfile profile;
-    private StormEvolution evolution;
+    // Volatile: lock-free readers (WeatherField sampling, WeatherTruth and samplers) observe these while the
+    // synchronized simulation tick mutates them. Volatile prevents stale reads and torn double writes.
+    private volatile StormProfile profile;
+    private volatile StormEvolution evolution;
     private final CondensateBudget condensate = new CondensateBudget();
     private final double phaseOffset;
     private final double coreFraction;
-    private PrecipitationType precipitationType;
+    private volatile PrecipitationType precipitationType;
 
-    private double x;
-    private double z;
-    private double vxBlocksPerSecond;
-    private double vzBlocksPerSecond;
-    private double windXMps;
-    private double windZMps;
-    private double ageSeconds;
-    private double lifetimeSeconds;
-    private double targetRadiusMeters;
-    private double peakIntensity;
-    private double radiusMeters;
-    private double intensity;
-    private double moisture;
-    private LifecycleStage stage;
-    private int mergeCount;
-    private boolean active = true;
-    private long mergedIntoId = -1L;
-    private double lowMoistureSeconds;
-    private boolean dryDissipationStarted;
-    private double offscreenSeconds;
-    private double instability = 0.5D;
-    private double instabilityWeight = 0.5D;
-    private double elongation;
-    private double orientationRadians;
-    private double hailIntensity;
-    private double lightningCooldownSeconds;
-    private boolean lightningPending;
-    private StormKinematics kinematics = StormKinematics.legacy(WindVector.ZERO);
-    private double kinematicsAgeSeconds;
-    private StormRotation rotation = new StormRotation();
-    private MoverHand moverHand = MoverHand.NONE;
-    private int splitGeneration;
-    private int splitsUsed;
-    private double splitCooldownSeconds;
-    private SupercellSplitPolicy.Decision pendingSplitDecision;
+    private volatile double x;
+    private volatile double z;
+    private volatile double vxBlocksPerSecond;
+    private volatile double vzBlocksPerSecond;
+    private volatile double windXMps;
+    private volatile double windZMps;
+    private volatile double ageSeconds;
+    private volatile double lifetimeSeconds;
+    private volatile double targetRadiusMeters;
+    private volatile double peakIntensity;
+    private volatile double radiusMeters;
+    private volatile double intensity;
+    private volatile double moisture;
+    private volatile LifecycleStage stage;
+    private volatile int mergeCount;
+    private volatile boolean active = true;
+    private volatile long mergedIntoId = -1L;
+    private volatile double lowMoistureSeconds;
+    private volatile boolean dryDissipationStarted;
+    private volatile double offscreenSeconds;
+    private volatile double instability = 0.5D;
+    private volatile double instabilityWeight = 0.5D;
+    private volatile double elongation;
+    private volatile double orientationRadians;
+    private volatile double hailIntensity;
+    private volatile double lightningCooldownSeconds;
+    private volatile boolean lightningPending;
+    private volatile StormKinematics kinematics = StormKinematics.legacy(WindVector.ZERO);
+    private volatile double kinematicsAgeSeconds;
+    private volatile StormRotation rotation = new StormRotation();
+    private volatile MoverHand moverHand = MoverHand.NONE;
+    private volatile int splitGeneration;
+    private volatile int splitsUsed;
+    private volatile double splitCooldownSeconds;
+    private volatile SupercellSplitPolicy.Decision pendingSplitDecision;
 
     Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
         double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction) {
