@@ -69,10 +69,10 @@ public class WeatherAppGridTest {
                 .contains("Atmosphere grid enabled"));
         assertTrue(
             FORMATTER.toText(first)
-                .contains("schemaVersion: " + "m6.2c-weather-app-1"));
+                .contains("schemaVersion: " + "m6.2d-weather-app-1"));
         assertTrue(
             FORMATTER.toJson(first)
-                .contains("\"schemaVersion\": \"" + "m6.2c-weather-app-1\""));
+                .contains("\"schemaVersion\": \"" + "m6.2d-weather-app-1\""));
 
         assertEquals(FORMATTER.toText(first), FORMATTER.toText(second));
         assertEquals(FORMATTER.toJson(first), FORMATTER.toJson(second));

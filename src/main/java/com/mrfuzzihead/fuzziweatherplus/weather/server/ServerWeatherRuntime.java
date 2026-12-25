@@ -92,6 +92,9 @@ public final class ServerWeatherRuntime {
             .jetStream(Config.jetStreamConfig())
             .gridConfig(gridConfig)
             .boundaryConfig(Config.boundaryConfig())
+            .surfaceConfig(Config.surfaceConfig())
+            .terrainConfig(Config.terrainConfig())
+            .surfaceProvider(new WorldSurfaceProvider(world))
             .gridOrigin(
                 world.getWorldInfo()
                     .getSpawnX() - gridConfig.extentMetersX() * 0.5D,

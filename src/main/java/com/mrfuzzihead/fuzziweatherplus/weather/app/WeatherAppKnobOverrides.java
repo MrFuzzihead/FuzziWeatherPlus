@@ -624,6 +624,150 @@ public final class WeatherAppKnobOverrides {
             "fraction",
             "Minimum initiation factor for automatic storm initiation");
 
+        // Surface radiation, heat-capacity, hydrology and snow/albedo tuning (matches SurfaceConfig clamps).
+        addBoolean(map, "surface.enabled", false, "Enable the bounded surface energy-balance and snow proxy");
+        addDouble(map, "surface.latitudeDegrees", 35.0D, -90.0D, 90.0D, "degrees", "Surface latitude");
+        addDouble(map, "surface.axialTiltDegrees", 23.44D, 0.0D, 45.0D, "degrees", "Axial tilt for solar declination");
+        addDouble(map, "surface.solarConstantWm2", 1361.0D, 0.0D, 2000.0D, "W/m2", "Solar constant");
+        addDouble(
+            map,
+            "surface.clearSkyTransmissivity",
+            0.75D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Clear-sky atmospheric transmissivity");
+        addDouble(
+            map,
+            "surface.cloudShadingFraction",
+            0.45D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Cloud shading fraction of solar radiation");
+        addDouble(
+            map,
+            "surface.cloudLongwaveReduction",
+            0.35D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Cloud reduction of longwave cooling");
+        addDouble(map, "surface.longwaveCoolingWm2", 60.0D, 0.0D, 300.0D, "W/m2", "Clear-sky longwave cooling");
+        addDouble(
+            map,
+            "surface.thermalResponseCPerHourPerWm2",
+            0.01D,
+            0.0D,
+            0.1D,
+            "C/h per W/m2",
+            "Surface temperature response per unit net radiation");
+        addDouble(map, "surface.landHeatCapacityFactor", 1.0D, 0.2D, 10.0D, "factor", "Land heat capacity factor");
+        addDouble(map, "surface.waterHeatCapacityFactor", 4.0D, 0.2D, 10.0D, "factor", "Water heat capacity factor");
+        addDouble(map, "surface.iceHeatCapacityFactor", 2.0D, 0.2D, 10.0D, "factor", "Ice heat capacity factor");
+        addDouble(map, "surface.sensibleFraction", 0.35D, 0.0D, 1.0D, "fraction", "Sensible heat flux fraction");
+        addDouble(map, "surface.latentFraction", 0.45D, 0.0D, 1.0D, "fraction", "Latent heat flux fraction");
+        addDouble(map, "surface.snowAlbedoMax", 0.80D, 0.0D, 1.0D, "fraction", "Maximum snow albedo");
+        addDouble(map, "surface.snowFullDepthMeters", 0.20D, 0.01D, 2.0D, "m", "Snow depth for full albedo coverage");
+        addDouble(
+            map,
+            "surface.snowGainMetersPerSecond",
+            0.0002D,
+            0.0D,
+            0.01D,
+            "m/s",
+            "Snow accumulation per second of cold precipitation");
+        addDouble(
+            map,
+            "surface.snowMeltMetersPerSecond",
+            0.0001D,
+            0.0D,
+            0.01D,
+            "m/s",
+            "Snow melt rate per second above freezing");
+        addDouble(map, "surface.snowMeltTempScaleC", 8.0D, 1.0D, 30.0D, "C", "Snow melt temperature scale");
+        addDouble(
+            map,
+            "surface.moistureGainPerSecond",
+            0.0005D,
+            0.0D,
+            0.01D,
+            "1/s",
+            "Surface moisture gain per second");
+        addDouble(
+            map,
+            "surface.evapotranspirationRatePerHour",
+            0.05D,
+            0.0D,
+            1.0D,
+            "fraction/h",
+            "Evapotranspiration moisture loss rate");
+        addDouble(map, "surface.runoffRatePerHour", 0.1D, 0.0D, 2.0D, "fraction/h", "Surface runoff rate");
+        addDouble(
+            map,
+            "surface.rootZoneExchangePerHour",
+            0.05D,
+            0.0D,
+            1.0D,
+            "fraction/h",
+            "Surface/root-zone moisture exchange rate");
+        addDouble(
+            map,
+            "surface.windBreezeGainMpsPerK",
+            0.5D,
+            0.0D,
+            3.0D,
+            "m/s per K",
+            "Thermal-breeze wind gain from horizontal temperature gradient");
+        addDouble(map, "surface.fieldCapacity01", 0.85D, 0.1D, 1.0D, "fraction", "Surface field capacity");
+        addDouble(
+            map,
+            "surface.freezeMoisturePerHour",
+            0.05D,
+            0.0D,
+            1.0D,
+            "fraction/h",
+            "Sub-freezing surface moisture freeze rate");
+
+        // Terrain/orography tuning (matches TerrainConfig clamps).
+        addBoolean(map, "terrain.enabled", false, "Enable bounded terrain/orography effects");
+        addDouble(map, "terrain.orographicLiftGain", 1.0D, 0.0D, 3.0D, "factor", "Orographic lift gain");
+        addDouble(map, "terrain.orographicCloudGain", 1.0D, 0.0D, 3.0D, "factor", "Orographic cloud gain");
+        addDouble(map, "terrain.rainShadowDryingGain", 0.5D, 0.0D, 2.0D, "factor", "Rain-shadow drying gain");
+        addDouble(
+            map,
+            "terrain.blockingStrength",
+            0.35D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Low-level terrain blocking strength");
+        addDouble(
+            map,
+            "terrain.terrainSteeringWeight",
+            0.25D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Terrain contour steering weight");
+        addDouble(
+            map,
+            "terrain.elevationLapseKPerMeter",
+            0.0065D,
+            0.0D,
+            0.02D,
+            "K/m",
+            "Terrain elevation temperature lapse rate");
+        addDouble(map, "terrain.maxElevationMeters", 4096.0D, 100.0D, 8192.0D, "m", "Maximum terrain elevation");
+        addDouble(
+            map,
+            "terrain.orographicWindScaleMps",
+            8.0D,
+            1.0D,
+            30.0D,
+            "m/s",
+            "Upslope wind scale for orographic lift");
+
         REGISTRY = Collections.unmodifiableMap(map);
     }
 

@@ -217,6 +217,23 @@ warnings/sirens/hazards/damage/gameplay, barometer/siren redesign, crop/soil, hu
 GUI/web frontend, full 3D CFD and final art. See `docs/subsystems/atmosphere-grid.md` and
 `docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md`. Manual in-game validation is not done.
 
+## M6.2d land surface, terrain and radiation
+
+M6.2d extends the opt-in M6.2c grid with a bounded surface/terrain layer (`weather.surface`, `weather.terrain`,
+disabled by default). `SurfaceConfig` covers solar/cloud radiation, longwave cooling, land/water/ice heat-capacity
+factors, sensible/latent flux, evapotranspiration, snow/albedo and low-level breeze response; `TerrainConfig` covers
+elevation lapse/pressure, slope, orographic lift/cloud, rain shadow/drying and near-surface blocking/steering from
+terrain gradients. `GridSurfaceProvider` is the pure terrain/land-cover seam (`WorldSurfaceProvider` supplies
+read-only Minecraft height/water/ice/biome proxy data). Grid columns store surface type, slope, vegetation, bounded
+surface/root moisture, snow depth/albedo and radiation/flux/orographic diagnostics; snapshots round-trip and validate
+the new state; old M6.2c snapshots restore with safe surface defaults. Storm precipitation feeds snow/moisture when
+surface physics is enabled. WeatherApp adds `terrain`, `landsea`, `snow`, `radiation` presets, `surface.*`/`terrain.*`
+overrides, extended report/JSON/profile/timeline fields and conditional `surface.csv` (11 files for new presets;
+M6.2c grid presets remain 10; legacy 7) with schema `m6.2d-weather-app-1` and unchanged honesty rules. Out of scope:
+M6.3 gameplay/hazards/damage, crop/soil gameplay, full radiation/hydrology/terrain CFD, grid NBT/client sync and
+future tornado prediction. See `docs/subsystems/surface-terrain.md` and
+`docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md`. Manual in-game validation is not done.
+
 ## Open questions
 
 1. Is 1:1 real time (0.05 simulated seconds per game tick) the right lifecycle default, or should we ship a

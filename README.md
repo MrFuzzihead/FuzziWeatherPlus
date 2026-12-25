@@ -75,6 +75,8 @@ developed against a regression net.
 ./gradlew weatherApp            # Minecraft-free weather app/dashboard smoke scenario
 ./gradlew weatherApp --args="--preset=seasonal --duration=7200 --format=all"
 ./gradlew weatherApp --args="--preset=grid --format=all"  # M6.2c multi-level grid / feedback preset
+./gradlew weatherApp --args="--preset=terrain --format=all"  # M6.2d terrain/rain shadow/orographic preset
+./gradlew weatherApp --args="--preset=landsea --format=all"  # M6.2d land-vs-water heat capacity/breeze preset
 
 ./gradlew gameTestServer        # non-shipped in-game server assertions, exits with result
 ./gradlew gameTestClient        # non-shipped in-game client startup assertions, exits with result
@@ -155,6 +157,8 @@ The simulation tuning categories are also live in Forge config:
 - `weather.jet` — bounded meandering/coupled synoptic jet (axis, direction, peak, width, wave, meander, pressure/season/intensity and vertical/front-lift coupling).
 - `weather.grid` — opt-in bounded multi-level atmosphere grid (default off) with advection/substeps, frontogenesis, jet lift, thermal wind, pressure steering and storm-feedback tuning.
 - `weather.boundary` — grid boundary-layer depth, diurnal heat/cooling, moisture flux, friction, mixing, CIN/cap suppression and initiation threshold. M6.2c app presets `grid`, `capped`, `front`, `feedback` exercise these; manual in-game validation is not recorded.
+- `weather.surface` — opt-in radiation/solar/cloud shading, longwave cooling, land/water/ice heat-capacity factors, sensible/latent flux, evapotranspiration, snow/albedo and breeze tuning (M6.2d, disabled by default).
+- `weather.terrain` — opt-in terrain elevation lapse, slope/orographic lift/cloud, rain shadow, blocking/steering and elevation cap (M6.2d, disabled by default). M6.2d app presets `terrain`, `landsea`, `snow`, `radiation` demonstrate these.
 
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.
 

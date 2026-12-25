@@ -76,6 +76,9 @@ public final class WeatherApp {
                 effective.moistureFrontGain())
             .gridConfig(gridConfig)
             .boundaryConfig(boundaryConfig)
+            .surfaceConfig(effective.surfaceConfig())
+            .terrainConfig(effective.terrainConfig())
+            .surfaceProvider(preset.surfaceProvider())
             .gridOrigin(observerX - gridConfig.extentMetersX() / 2.0D, observerZ - gridConfig.extentMetersZ() / 2.0D)
             .maxStepSeconds(RUNTIME_STEP_SECONDS)
             .build();
@@ -403,7 +406,32 @@ public final class WeatherApp {
                 gridConfig.jetLiftGain,
                 gridConfig.pressureSteering,
                 gridConfig.stormCoolingCPerSec,
-                gridConfig.stormDowndraftMps);
+                gridConfig.stormDowndraftMps,
+                gd.surfaceEnabled,
+                gd.terrainEnabled,
+                gd.landCellCount,
+                gd.waterCellCount,
+                gd.iceCellCount,
+                gd.vegetationCellCount,
+                gd.meanSlope01,
+                gd.maxSlope01,
+                gd.meanSurfaceMoisture01,
+                gd.meanRootZoneMoisture01,
+                gd.meanSnowDepthMeters,
+                gd.maxSnowDepthMeters,
+                gd.meanSnowAlbedo01,
+                gd.meanSurfaceAlbedo01,
+                gd.meanAbsorbedSolarWm2,
+                gd.meanLongwaveLossWm2,
+                gd.minNetRadiationWm2,
+                gd.meanNetRadiationWm2,
+                gd.maxNetRadiationWm2,
+                gd.meanSensibleHeatFluxWm2,
+                gd.meanLatentHeatFluxWm2,
+                gd.maxOrographicLift01,
+                gd.maxRainShadow01,
+                gd.maxTerrainBlocking01,
+                gd.maxPrecipitationProxy01);
             boundarySummary = new WeatherAppReport.BoundarySummary(
                 gd.minPblDepthMeters,
                 gd.meanPblDepthMeters,
@@ -450,7 +478,25 @@ public final class WeatherApp {
                             obsColumn.frontogenesis01,
                             obsColumn.jetLift01,
                             obsColumn.frontLift01,
-                            obsColumn.coldPoolDepthMeters));
+                            obsColumn.coldPoolDepthMeters,
+                            obsColumn.elevationMeters,
+                            obsColumn.surfaceType == null ? null : obsColumn.surfaceType.name(),
+                            obsColumn.slope01,
+                            obsColumn.vegetation01,
+                            obsColumn.surfaceMoisture01,
+                            obsColumn.rootZoneMoisture01,
+                            obsColumn.snowDepthMeters,
+                            obsColumn.snowAlbedo01,
+                            obsColumn.surfaceAlbedo01,
+                            obsColumn.absorbedSolarWm2,
+                            obsColumn.longwaveLossWm2,
+                            obsColumn.netRadiationWm2,
+                            obsColumn.sensibleHeatFluxWm2,
+                            obsColumn.latentHeatFluxWm2,
+                            obsColumn.orographicLift01,
+                            obsColumn.rainShadow01,
+                            obsColumn.terrainBlocking01,
+                            obsColumn.precipitationProxy01));
                 }
                 for (Storm storm : storms) {
                     if (!storm.active()) continue;
@@ -565,6 +611,22 @@ public final class WeatherApp {
         } else {
             notes.add(
                 "Atmosphere grid disabled: legacy analytic atmosphere path only (no multi-level grid, boundary-layer cap or storm feedback).");
+        }
+        if (gridEnabled && gridActive) {
+            if (gridSummary.surfaceEnabled) {
+                notes.add(
+                    "Surface energy-balance proxy enabled: deterministic solar/longwave radiation with cloud shading and longwave reduction, land/water/ice heat capacity, sensible/latent heat flux, evapotranspiration, root-zone moisture and snow accumulation/melt/albedo feedback; this is a design-level surface proxy with no crop or soil gameplay simulation.");
+            } else {
+                notes.add(
+                    "Surface radiation/snow proxy disabled: no surface energy balance, evapotranspiration or snow/albedo feedback is applied.");
+            }
+            if (gridSummary.terrainEnabled) {
+                notes.add(
+                    "Terrain/orography proxy enabled: elevation lapse adjustment, orographic lift/cloud gain, rain-shadow drying, low-level blocking/steering and precipitation proxy are bounded design-level terrain effects, not a full mesoscale model.");
+            } else {
+                notes.add(
+                    "Terrain/orography proxy disabled: no orographic lift, rain-shadow drying or terrain blocking/steering is applied.");
+            }
         }
 
         WeatherReport sharedReport = buildSharedWeatherReport(seed, finalTime, storms, runtime, eventRows, notes);
@@ -739,6 +801,14 @@ public final class WeatherApp {
         double maxCin = Double.NaN;
         double maxColdPool = Double.NaN;
         double maxCloud = Double.NaN;
+        boolean surfaceActive = false;
+        boolean terrainActive = false;
+        double netRadiation = Double.NaN;
+        double snowDepth = Double.NaN;
+        double orographicLift = Double.NaN;
+        double rainShadow = Double.NaN;
+        double terrainBlocking = Double.NaN;
+        double precipitationProxy = Double.NaN;
         AtmosphereGrid grid = runtime.grid();
         if (grid != null && grid.isInitialized()) {
             GridColumnSample column = grid.sampleColumn(x, z);
@@ -749,6 +819,18 @@ public final class WeatherApp {
             maxCin = column.cinJPerKg;
             maxColdPool = column.coldPoolDepthMeters;
             maxCloud = column.cloud01;
+            surfaceActive = column.surfaceEnabled;
+            terrainActive = column.terrainEnabled;
+            if (surfaceActive) {
+                netRadiation = column.netRadiationWm2;
+                snowDepth = column.snowDepthMeters;
+            }
+            if (terrainActive) {
+                orographicLift = column.orographicLift01;
+                rainShadow = column.rainShadow01;
+                terrainBlocking = column.terrainBlocking01;
+                precipitationProxy = column.precipitationProxy01;
+            }
         }
 
         int activeCount = 0;
@@ -782,7 +864,15 @@ public final class WeatherApp {
             minInitiation,
             maxCin,
             maxColdPool,
-            maxCloud);
+            maxCloud,
+            surfaceActive,
+            terrainActive,
+            netRadiation,
+            snowDepth,
+            orographicLift,
+            rainShadow,
+            terrainBlocking,
+            precipitationProxy);
     }
 
     private static Storm findDominantStorm(List<Storm> storms, double x, double z) {
@@ -866,6 +956,15 @@ public final class WeatherApp {
         private double maxCin = Double.NEGATIVE_INFINITY;
         private double maxColdPoolDepth = Double.NEGATIVE_INFINITY;
         private double maxCloud = Double.NEGATIVE_INFINITY;
+        private boolean surfaceActive;
+        private boolean terrainActive;
+        private double minNetRadiation = Double.POSITIVE_INFINITY;
+        private double maxNetRadiation = Double.NEGATIVE_INFINITY;
+        private double maxSnowDepth = Double.NEGATIVE_INFINITY;
+        private double maxOrographicLift = Double.NEGATIVE_INFINITY;
+        private double maxRainShadow = Double.NEGATIVE_INFINITY;
+        private double maxTerrainBlocking = Double.NEGATIVE_INFINITY;
+        private double maxPrecipitationProxy = Double.NEGATIVE_INFINITY;
         private final TreeSet<Long> stormIds = new TreeSet<Long>();
         private final TreeSet<Long> tornadoIds = new TreeSet<Long>();
 
@@ -878,9 +977,38 @@ public final class WeatherApp {
         private void add(double temperature, double windSpeed, double jetSpeed, int activeStorms, double maxIntensity,
             TreeSet<Long> observedStormIds, TreeSet<Long> observedTornadoIds, boolean observedGridActive,
             double observedMaxFrontogenesis, double observedMaxJetLift, double observedMinInitiation,
-            double observedMaxCin, double observedMaxColdPool, double observedMaxCloud) {
+            double observedMaxCin, double observedMaxColdPool, double observedMaxCloud, boolean observedSurfaceActive,
+            boolean observedTerrainActive, double observedNetRadiation, double observedSnowDepth,
+            double observedOrographicLift, double observedRainShadow, double observedTerrainBlocking,
+            double observedPrecipitationProxy) {
             sampleCount++;
             if (observedGridActive) {
+                if (observedSurfaceActive) {
+                    surfaceActive = true;
+                    if (Double.isFinite(observedNetRadiation)) {
+                        if (observedNetRadiation < minNetRadiation) minNetRadiation = observedNetRadiation;
+                        if (observedNetRadiation > maxNetRadiation) maxNetRadiation = observedNetRadiation;
+                    }
+                    if (Double.isFinite(observedSnowDepth) && observedSnowDepth > maxSnowDepth) {
+                        maxSnowDepth = observedSnowDepth;
+                    }
+                }
+                if (observedTerrainActive) {
+                    terrainActive = true;
+                    if (Double.isFinite(observedOrographicLift) && observedOrographicLift > maxOrographicLift) {
+                        maxOrographicLift = observedOrographicLift;
+                    }
+                    if (Double.isFinite(observedRainShadow) && observedRainShadow > maxRainShadow) {
+                        maxRainShadow = observedRainShadow;
+                    }
+                    if (Double.isFinite(observedTerrainBlocking) && observedTerrainBlocking > maxTerrainBlocking) {
+                        maxTerrainBlocking = observedTerrainBlocking;
+                    }
+                    if (Double.isFinite(observedPrecipitationProxy)
+                        && observedPrecipitationProxy > maxPrecipitationProxy) {
+                        maxPrecipitationProxy = observedPrecipitationProxy;
+                    }
+                }
                 gridActive = true;
                 if (Double.isFinite(observedMaxFrontogenesis) && observedMaxFrontogenesis > maxFrontogenesis) {
                     maxFrontogenesis = observedMaxFrontogenesis;
@@ -933,7 +1061,14 @@ public final class WeatherApp {
                     Double.NaN,
                     Double.NaN,
                     Double.NaN,
-                    false);
+                    false,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN);
             }
             double minTemp = Double.isInfinite(minTemperature) ? Double.NaN : minTemperature;
             double maxTemp = Double.isInfinite(maxTemperature) ? Double.NaN : maxTemperature;
@@ -946,6 +1081,19 @@ public final class WeatherApp {
             double cin = gridActive && Double.isFinite(maxCin) ? maxCin : Double.NaN;
             double cold = gridActive && Double.isFinite(maxColdPoolDepth) ? maxColdPoolDepth : Double.NaN;
             double cloud = gridActive && Double.isFinite(maxCloud) ? maxCloud : Double.NaN;
+            double netMin = gridActive && surfaceActive && Double.isFinite(minNetRadiation) ? minNetRadiation
+                : Double.NaN;
+            double netMax = gridActive && surfaceActive && Double.isFinite(maxNetRadiation) ? maxNetRadiation
+                : Double.NaN;
+            double snow = gridActive && surfaceActive && Double.isFinite(maxSnowDepth) ? maxSnowDepth : Double.NaN;
+            double oro = gridActive && terrainActive && Double.isFinite(maxOrographicLift) ? maxOrographicLift
+                : Double.NaN;
+            double shadow = gridActive && terrainActive && Double.isFinite(maxRainShadow) ? maxRainShadow : Double.NaN;
+            double block = gridActive && terrainActive && Double.isFinite(maxTerrainBlocking) ? maxTerrainBlocking
+                : Double.NaN;
+            double precip = gridActive && terrainActive && Double.isFinite(maxPrecipitationProxy)
+                ? maxPrecipitationProxy
+                : Double.NaN;
             return new WeatherAppReport.TimelineSlot(
                 slotIndex,
                 startSeconds,
@@ -966,7 +1114,14 @@ public final class WeatherApp {
                 cin,
                 cold,
                 cloud,
-                gridActive);
+                gridActive,
+                netMin,
+                netMax,
+                snow,
+                oro,
+                shadow,
+                block,
+                precip);
         }
     }
 

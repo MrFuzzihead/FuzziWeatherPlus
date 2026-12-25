@@ -13,6 +13,8 @@ import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 
 /**
@@ -92,6 +94,8 @@ public final class WeatherAppEffectiveConfig {
     private final ClimateMode climateMode;
     private final AtmosphereGridConfig gridConfig;
     private final BoundaryLayerConfig boundaryConfig;
+    private final SurfaceConfig surfaceConfig;
+    private final TerrainConfig terrainConfig;
     private final double sourceNormalizedTemperature;
     private final double sourceRelativeHumidity;
     private final double sourceElevationMeters;
@@ -142,6 +146,9 @@ public final class WeatherAppEffectiveConfig {
         }
         this.rows = Collections.unmodifiableList(rowList);
         this.effectiveValues = Collections.unmodifiableMap(values);
+        if (d(values, "surface.sensibleFraction") + d(values, "surface.latentFraction") > 1.0D + 1.0E-9D) {
+            throw new IllegalArgumentException("surface.latentFraction + surface.sensibleFraction must be <= 1");
+        }
 
         try {
             this.jetConfig = JetStreamConfig.builder()
@@ -252,6 +259,45 @@ public final class WeatherAppEffectiveConfig {
                 .pblSuppressionWeight(d(values, "boundary.pblSuppressionWeight"))
                 .minInitiationFactor(d(values, "boundary.minInitiationFactor"))
                 .build();
+            this.surfaceConfig = SurfaceConfig.builder()
+                .enabled(b(values, "surface.enabled"))
+                .latitudeDegrees(d(values, "surface.latitudeDegrees"))
+                .axialTiltDegrees(d(values, "surface.axialTiltDegrees"))
+                .solarConstantWm2(d(values, "surface.solarConstantWm2"))
+                .clearSkyTransmissivity(d(values, "surface.clearSkyTransmissivity"))
+                .cloudShadingFraction(d(values, "surface.cloudShadingFraction"))
+                .cloudLongwaveReduction(d(values, "surface.cloudLongwaveReduction"))
+                .longwaveCoolingWm2(d(values, "surface.longwaveCoolingWm2"))
+                .thermalResponseCPerHourPerWm2(d(values, "surface.thermalResponseCPerHourPerWm2"))
+                .landHeatCapacityFactor(d(values, "surface.landHeatCapacityFactor"))
+                .waterHeatCapacityFactor(d(values, "surface.waterHeatCapacityFactor"))
+                .iceHeatCapacityFactor(d(values, "surface.iceHeatCapacityFactor"))
+                .sensibleFraction(d(values, "surface.sensibleFraction"))
+                .latentFraction(d(values, "surface.latentFraction"))
+                .snowAlbedoMax(d(values, "surface.snowAlbedoMax"))
+                .snowFullDepthMeters(d(values, "surface.snowFullDepthMeters"))
+                .snowGainMetersPerSecond(d(values, "surface.snowGainMetersPerSecond"))
+                .snowMeltMetersPerSecond(d(values, "surface.snowMeltMetersPerSecond"))
+                .snowMeltTempScaleC(d(values, "surface.snowMeltTempScaleC"))
+                .moistureGainPerSecond(d(values, "surface.moistureGainPerSecond"))
+                .evapotranspirationRatePerHour(d(values, "surface.evapotranspirationRatePerHour"))
+                .runoffRatePerHour(d(values, "surface.runoffRatePerHour"))
+                .rootZoneExchangePerHour(d(values, "surface.rootZoneExchangePerHour"))
+                .windBreezeGainMpsPerK(d(values, "surface.windBreezeGainMpsPerK"))
+                .fieldCapacity01(d(values, "surface.fieldCapacity01"))
+                .freezeMoisturePerHour(d(values, "surface.freezeMoisturePerHour"))
+                .build();
+            this.terrainConfig = TerrainConfig.builder()
+                .enabled(b(values, "terrain.enabled"))
+                .orographicLiftGain(d(values, "terrain.orographicLiftGain"))
+                .orographicCloudGain(d(values, "terrain.orographicCloudGain"))
+                .rainShadowDryingGain(d(values, "terrain.rainShadowDryingGain"))
+                .blockingStrength(d(values, "terrain.blockingStrength"))
+                .terrainSteeringWeight(d(values, "terrain.terrainSteeringWeight"))
+                .elevationLapseKPerMeter(d(values, "terrain.elevationLapseKPerMeter"))
+                .maxElevationMeters(d(values, "terrain.maxElevationMeters"))
+                .orographicWindScaleMps(d(values, "terrain.orographicWindScaleMps"))
+                .build();
             this.gridConfig = AtmosphereGridConfig.builder()
                 .enabled(b(values, "grid.enabled"))
                 .widthCells(i(values, "grid.widthCells"))
@@ -322,6 +368,14 @@ public final class WeatherAppEffectiveConfig {
 
     public BoundaryLayerConfig boundaryConfig() {
         return boundaryConfig;
+    }
+
+    public SurfaceConfig surfaceConfig() {
+        return surfaceConfig;
+    }
+
+    public TerrainConfig terrainConfig() {
+        return terrainConfig;
     }
 
     public ConstantClimateSource climateSource() {
@@ -495,6 +549,51 @@ public final class WeatherAppEffectiveConfig {
         if ("boundary.cinScaleJPerKg".equals(key)) return num(boundary.cinScaleJPerKg);
         if ("boundary.pblSuppressionWeight".equals(key)) return num(boundary.pblSuppressionWeight);
         if ("boundary.minInitiationFactor".equals(key)) return num(boundary.minInitiationFactor);
+
+        SurfaceConfig surface = preset.surfaceConfig();
+        if (surface == null) surface = SurfaceConfig.defaults();
+        if ("surface.enabled".equals(key)) return Boolean.toString(surface.enabled);
+        if ("surface.latitudeDegrees".equals(key)) return num(surface.latitudeDegrees);
+        if ("surface.axialTiltDegrees".equals(key)) return num(surface.axialTiltDegrees);
+        if ("surface.solarConstantWm2".equals(key)) return num(surface.solarConstantWm2);
+        if ("surface.clearSkyTransmissivity".equals(key)) return num(surface.clearSkyTransmissivity);
+        if ("surface.cloudShadingFraction".equals(key)) return num(surface.cloudShadingFraction);
+        if ("surface.cloudLongwaveReduction".equals(key)) return num(surface.cloudLongwaveReduction);
+        if ("surface.longwaveCoolingWm2".equals(key)) return num(surface.longwaveCoolingWm2);
+        if ("surface.thermalResponseCPerHourPerWm2".equals(key)) {
+            return num(surface.thermalResponseCPerHourPerWm2);
+        }
+        if ("surface.landHeatCapacityFactor".equals(key)) return num(surface.landHeatCapacityFactor);
+        if ("surface.waterHeatCapacityFactor".equals(key)) return num(surface.waterHeatCapacityFactor);
+        if ("surface.iceHeatCapacityFactor".equals(key)) return num(surface.iceHeatCapacityFactor);
+        if ("surface.sensibleFraction".equals(key)) return num(surface.sensibleFraction);
+        if ("surface.latentFraction".equals(key)) return num(surface.latentFraction);
+        if ("surface.snowAlbedoMax".equals(key)) return num(surface.snowAlbedoMax);
+        if ("surface.snowFullDepthMeters".equals(key)) return num(surface.snowFullDepthMeters);
+        if ("surface.snowGainMetersPerSecond".equals(key)) return num(surface.snowGainMetersPerSecond);
+        if ("surface.snowMeltMetersPerSecond".equals(key)) return num(surface.snowMeltMetersPerSecond);
+        if ("surface.snowMeltTempScaleC".equals(key)) return num(surface.snowMeltTempScaleC);
+        if ("surface.moistureGainPerSecond".equals(key)) return num(surface.moistureGainPerSecond);
+        if ("surface.evapotranspirationRatePerHour".equals(key)) {
+            return num(surface.evapotranspirationRatePerHour);
+        }
+        if ("surface.runoffRatePerHour".equals(key)) return num(surface.runoffRatePerHour);
+        if ("surface.rootZoneExchangePerHour".equals(key)) return num(surface.rootZoneExchangePerHour);
+        if ("surface.windBreezeGainMpsPerK".equals(key)) return num(surface.windBreezeGainMpsPerK);
+        if ("surface.fieldCapacity01".equals(key)) return num(surface.fieldCapacity01);
+        if ("surface.freezeMoisturePerHour".equals(key)) return num(surface.freezeMoisturePerHour);
+
+        TerrainConfig terrain = preset.terrainConfig();
+        if (terrain == null) terrain = TerrainConfig.defaults();
+        if ("terrain.enabled".equals(key)) return Boolean.toString(terrain.enabled);
+        if ("terrain.orographicLiftGain".equals(key)) return num(terrain.orographicLiftGain);
+        if ("terrain.orographicCloudGain".equals(key)) return num(terrain.orographicCloudGain);
+        if ("terrain.rainShadowDryingGain".equals(key)) return num(terrain.rainShadowDryingGain);
+        if ("terrain.blockingStrength".equals(key)) return num(terrain.blockingStrength);
+        if ("terrain.terrainSteeringWeight".equals(key)) return num(terrain.terrainSteeringWeight);
+        if ("terrain.elevationLapseKPerMeter".equals(key)) return num(terrain.elevationLapseKPerMeter);
+        if ("terrain.maxElevationMeters".equals(key)) return num(terrain.maxElevationMeters);
+        if ("terrain.orographicWindScaleMps".equals(key)) return num(terrain.orographicWindScaleMps);
 
         throw new IllegalArgumentException("Unhandled override key '" + key + "'");
     }

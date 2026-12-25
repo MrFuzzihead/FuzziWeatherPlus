@@ -20,6 +20,7 @@ This file documents the pure-core assembly and the M3 adapter boundary. Client r
 | Wind | `PressureWindSource` + `LayeredWindSource` + `SynopticJetWindSource` | Geostrophic surface anomaly blended with the bounded M6.2b jet; optional pressure/season/intensity modulation, meander and vertical core weighting. |
 | Jet/profile coupling | `JetStreamConfig`, `JetAwareAtmosphericProfileFactory`, `JetCoupledFrontSource` | Bounded jet tuning, optional coupled vertical sounding and jet-streak frontal lift; legacy defaults preserve M2 behavior. |
 | Multi-level grid (M6.2c) | `AtmosphereGrid`, `AtmosphereGridConfig`, `BoundaryLayerConfig`, `GridStormInput` | Opt-in bounded 32x32x8 grid (max 64x64x8) with temperature/humidity/pressure/wind/cloud/cold-pool state, boundary layer/CIN, frontogenesis/jet lift/thermal wind, pressure steering and storm feedback; disabled by default. |
+| Surface/terrain (M6.2d) | `SurfaceConfig`, `TerrainConfig`, `GridSurfaceProvider`, `GridSurfaceProperties`, `SurfaceType` | Opt-in radiation/energy balance, land/water/ice heat capacity, evapotranspiration, snow/albedo and terrain elevation/slope/orographic lift/rain shadow/blocking; disabled by default. `WorldSurfaceProvider` supplies read-only Minecraft terrain/land-cover data. |
 | Moisture | `MoistureGrid` | Semi-Lagrangian humidity transport with a front-aware source target and storm sink. |
 | Cold pools | `ColdPoolField` | Shared by climate and storm simulation; outflow edges extend beyond the precipitation radius by default (1.25x). |
 | Convection | `ClimateConvectiveEnvironment` | Live sounding, LCL, CAPE/CIN, shear and mode selection. |
@@ -137,6 +138,9 @@ covers the local simulation area while keeping the adapter tick cost bounded.
 - `AtmosphereGridTest`, `AtmosphereGridPhysicsTest`, `AtmosphereGridRuntimeTest`, `AtmosphereGridPerformanceTest`
   and `ConfigGridMappingTest` cover the M6.2c multi-level grid, boundary/CIN, frontogenesis/jet/thermal-wind/pressure
   steering, storm feedback/recovery, snapshots, runtime integration, budgets and config mapping.
+- `SurfaceRadiationTest`, `TerrainEffectsTest`, `SurfaceTerrainRuntimeTest` and `ConfigSurfaceTerrainMappingTest`
+  cover M6.2d radiation/heat capacity/snow/moisture, terrain/orography/blocking, runtime config/provider/snapshots
+  and config mapping.
 - `JetStreamRuntimeCouplingTest` covers enhanced profile shear/kinematics, pressure coupling, front lift/advection,
   storm-response changes and seasonal runtime progression; `JetStreamConfigTest`/`SynopticJetWindSourceTest` cover
   geometry, modulation, clamps and legacy equivalence.
@@ -164,7 +168,8 @@ Run:
 
 M6.2b adds the bounded `weather.jet` synoptic layer described above; it is still a design-level Gaussian band/wave
 model, not primitive-equation fluid dynamics. M6.2c adds the opt-in bounded `weather.grid`/`weather.boundary` layer
-(see `atmosphere-grid.md`); default `enabled=false` and `ClimateMode.SIMPLE` preserve the legacy path. Remaining
+(see `atmosphere-grid.md`); M6.2d adds opt-in `weather.surface`/`weather.terrain` coupling on that grid (see
+`surface-terrain.md`). Default `enabled=false` and `ClimateMode.SIMPLE` preserve the legacy path. Remaining
 grid gaps include non-conservative advection, single-column turbulence/boundary-layer closure, simplified
 frontogenesis/thermal-wind formulas and no Minecraft grid persistence/sync. These are the remaining M2/M6.2c gaps,
 not hidden assumptions.

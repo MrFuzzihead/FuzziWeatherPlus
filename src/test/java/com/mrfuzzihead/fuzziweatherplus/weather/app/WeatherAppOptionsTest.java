@@ -129,6 +129,8 @@ public class WeatherAppOptionsTest {
         expectIllegal(new String[] { "--duration=60", "--pause-at=60", "--resume-at=90" });
         expectIllegal(new String[] { "--duration=60", "--pause-at=120", "--resume-at=180" });
         expectIllegal(new String[] { "--duration=60", "--pause-at=20", "--resume-at=61" });
+        expectIllegal(new String[] { "--set", "surface.latentFraction=1" });
+        expectIllegal(new String[] { "--set", "terrain.maxElevationMeters=100000" });
     }
 
     @Test

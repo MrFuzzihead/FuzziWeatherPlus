@@ -48,7 +48,8 @@ ExposureReading preview = WeatherAPI.sampleExposure(world, x, y, z);
   report `simulated=false` in internal reports/commands. The EF class is a wind-speed proxy, not a damage survey.
   M6.3 tornado warnings/hazards/damage/gameplay are deferred. M6.2b adds a bounded jet-stream/synoptic backend and
   the Minecraft-free headless `weatherApp` console; M6.2c adds an opt-in bounded multi-level atmosphere grid with
-  boundary/CIN initiation and storm-environment feedback. Neither adds a new `WeatherAPI` method or gameplay hazard;
+  boundary/CIN initiation and storm-environment feedback; M6.2d adds opt-in terrain/surface/radiation coupling on
+  that grid. None adds a new `WeatherAPI` method or gameplay hazard;
   app outlooks remain storm-only and never forecast future tornado genesis/path/ETA.
 - `sampleWind` returns wind components, speed and bearing from the server runtime climate or the nearest synced
   sample on the client; unavailable data returns a zero sample with `localized=false`.

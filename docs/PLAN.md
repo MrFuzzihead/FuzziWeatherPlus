@@ -1410,7 +1410,7 @@ Each milestone must be shippable or testable on its own, and each PR must leave 
 | M3.5 — Weather Readability | merged into M3 / experimental | Placeholder cloud bodies, distant shafts, leading-edge bands, visible lightning, wind cues. Manual validation deferred. |
 | M4 — Weather Awareness & Organized Convection | M4.1 complete; M4.2 in progress | M4.1 tracking/forecast/observability; M4.2 environment-driven organized convection. |
 | M5 — Living Weather Interaction | implemented / experimental; manual validation remaining | Deterministic wetness/chill and wind chill/effective temperature, real-world shelter (solid/glass/leaves), per-player server state with reversible mild movement/mining effects, client sync/HUD/wind audio, optional budgeted snow accumulation/melt (default off), WeatherAPI wind/shelter/exposure queries, `/fw exposure` commands, tests and docs. |
-| M6 — Supercells, Rotation and Tornadoes | M6.1 supercell core implemented; M6.2a tornado core implemented; M6.2b jet stream + headless weather app implemented; M6.2c multi-level atmosphere grid + storm feedback implemented; M6.3 deferred | M6.1 adds vertical wind-profile kinematics, Bunkers motion, bounded mesocyclone rotation/morphology proxies, deterministic splitting, placeholder supercell geometry and awareness/report/commands. M6.2a adds a bounded deterministic tornado core, lifecycle/kinematics, placeholder funnel proxy geometry, persistence/sync and tornado awareness/report/commands. M6.2b adds a bounded configurable meandering/coupled jet stream, synoptic/storm profile integration, `weather.jet` config and the Minecraft-free headless `weatherApp` console/report suite. M6.2c adds an opt-in bounded multi-level grid with boundary-layer/CIN initiation, frontogenesis/jet-streak/thermal-wind/pressure steering and storm-environment feedback plus app presets/diagnostics, with legacy fallback. M6.3 warnings/sirens/hazards/damage/gameplay remains deferred. Out of scope: barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD/final art. |
+| M6 — Supercells, Rotation and Tornadoes | M6.1 supercell core implemented; M6.2a tornado core implemented; M6.2b jet stream + headless weather app implemented; M6.2c multi-level atmosphere grid + storm feedback implemented; M6.2d land surface, terrain & radiation implemented; M6.3 deferred | M6.1 adds vertical wind-profile kinematics, Bunkers motion, bounded mesocyclone rotation/morphology proxies, deterministic splitting, placeholder supercell geometry and awareness/report/commands. M6.2a adds a bounded deterministic tornado core, lifecycle/kinematics, placeholder funnel proxy geometry, persistence/sync and tornado awareness/report/commands. M6.2b adds a bounded configurable meandering/coupled jet stream, synoptic/storm profile integration, `weather.jet` config and the Minecraft-free headless `weatherApp` console/report suite. M6.2c adds an opt-in bounded multi-level grid with boundary-layer/CIN initiation, frontogenesis/jet-streak/thermal-wind/pressure steering and storm-environment feedback plus app presets/diagnostics, with legacy fallback. M6.2d adds opt-in terrain/land-cover/surface-state coupling, solar/cloud radiation, heat-capacity/energy balance, evapotranspiration, snow/albedo and orographic lift/rain-shadow/blocking with app presets/diagnostics. M6.3 warnings/sirens/hazards/damage/gameplay remains deferred. Out of scope: barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD/final art. |
 | M7 — Stretch | deferred | Advanced clouds, shaders, aurora, wind power, historical weather, deeper gameplay hooks. |
 
 Current M4 planning detail lives in
@@ -1426,7 +1426,11 @@ formulas, API and simplifications are in
 [`docs/M6.2a_TORNADO_CORE_CHECKLIST.md`](M6.2a_TORNADO_CORE_CHECKLIST.md). M6.2b's jet-stream and headless weather-app
 gate is tracked in [`docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md`](M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md).
 M6.2c's multi-level atmosphere grid and storm-feedback gate is tracked in
-[`docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md`](M6.2c_ATMOSPHERE_GRID_CHECKLIST.md).
+[`docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md`](M6.2c_ATMOSPHERE_GRID_CHECKLIST.md). M6.2d's surface, terrain and radiation
+gate is tracked in [`docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md`](M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md). Remaining candidate M6.2 backend
+milestones (M6.2d land surface/terrain/radiation, M6.2e microphysics/precipitation, M6.2f hazard/warning/verification,
+optional M6.2g climate regimes) and backend completion estimates are tracked in
+[`docs/M6.2_BACKEND_ROADMAP.md`](M6.2_BACKEND_ROADMAP.md).
 
 ### M4.1 — Weather Awareness & Observability
 
@@ -1613,6 +1617,46 @@ tornado/supercell parameter depth. Manual in-game validation is **not done** and
   (23/23) passed on this branch, plus headless app inspection steps. Independent Reviewer APPROVE after fixes. See
   [`docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md`](M6.2c_ATMOSPHERE_GRID_CHECKLIST.md) and
   [`docs/subsystems/atmosphere-grid.md`](subsystems/atmosphere-grid.md).
+
+### M6.2d — Land Surface, Terrain & Radiation Coupling
+
+M6.2d is implemented/experimental as a bounded opt-in surface/terrain layer on the M6.2c multi-level grid, not a full
+land-surface model, radiative-transfer solver or crop/soil gameplay. Scope:
+
+- `SurfaceType`, `GridSurfaceProperties`, `GridSurfaceProvider` pure seam; `SurfaceConfig` and `TerrainConfig` bounded
+  immutable tuning with disabled defaults; `AtmosphereGrid` per-column terrain elevation/slope/land-cover,
+  surface/root moisture, snow depth/albedo, radiation/flux diagnostics, orographic lift, rain shadow, blocking and
+  precipitation proxy state with finite clamps and snapshot/restore validation;
+- surface radiation/energy balance: latitude/season/day solar altitude, cloud shading of shortwave, cloud longwave
+  reduction, longwave cooling, land/water/ice heat-capacity factors, sensible/latent flux, evapotranspiration and
+  low-level breeze response; legacy boundary-layer heat/moisture flux path remains when surface physics is disabled;
+- moisture/snow coupling: warm precipitation wetting, cold snow accumulation, melt/freeze, field-capacity runoff,
+  root-zone exchange/recovery and snow-albedo feedback; storm precipitation feedback feeds snow/moisture;
+- terrain effects: elevation lapse/pressure/profile-height adjustment, slope classification, upslope orographic
+  lift/cloud, downslope rain shadow/drying, low-level blocking/contour steering using the 1 km steering flow for
+  orographic forcing, and cloud/precipitation-proxy response;
+- config/diagnostics/snapshots: `weather.surface`/`weather.terrain` Forge categories mapped through
+  `Config.surfaceConfig()`/`terrainConfig()` into runtime/server; read-only `WorldSurfaceProvider` supplies world
+  height and coarse land-cover classification; `GridDiagnostics`, `GridColumnSample`, grid/atmospheric snapshots
+  extended with old snapshot compatibility and malformed-state rejection;
+- weather app: new `terrain`, `landsea`, `snow`, `radiation` presets, all `surface.*`/`terrain.*` overrides/provenance,
+  extended grid/surface/terrain/radiation/snow report/JSON/profile/timeline fields, conditional `surface.csv`
+  (11 files for new presets; M6.2c 10; legacy 7), schema `m6.2d-weather-app-1`, deterministic outputs and preserved
+  paused/offscreen/no-tornado-forecast honesty.
+
+Assumptions/simplifications: simple sine-altitude solar geometry, single-column thermal response with heat-capacity
+factors, bounded linear moisture/snow/runoff/root exchange and albedo proxy, centered-gradient terrain/orographic/
+blocking/steering formulas; no terrain shadow/gravity-wave solver, full hydrology, crops/soil gameplay or grid NBT/
+client sync. Out of scope/deferred: **M6.3** Minecraft warnings/sirens/hazards/damage/gameplay, barometer/siren
+redesign, crop/soil, hunger/damage/fire/block grief, final GUI/web frontend, full 3D CFD/full microphysics, calibrated
+climatology/forecasting, future tornado genesis/path/ETA/EF prediction and more tornado/supercell parameter depth.
+Manual in-game validation is **not done** and is not claimed complete.
+
+- **Gate:** `./gradlew check` (637 unit tests, 0 failures), `./gradlew weatherReport`, `./gradlew weatherApp`
+  (legacy smoke + `terrain`/`landsea`/`snow`/`radiation` presets), `./gradlew gameTestServer` (168/168), and sequential
+  `./gradlew gameTestClientWorld` (23/23) passed on this branch, plus headless app inspection steps. See
+  [`docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md`](M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md) and
+  [`docs/subsystems/surface-terrain.md`](subsystems/surface-terrain.md).
 
 ---
 
@@ -1924,6 +1968,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D78 | M6.2a adds bounded deterministic tornado genesis lifecycle/motion, EF wind-speed proxy, placeholder funnel geometry, sync/persistence and tornado awareness/report/commands (`/fw weather spawn TORNADO`, status/track/dump); no future prediction/offscreen ETA, no block/entity damage, no barometer/siren redesign, crop/soil, hunger/fire/block grief or full 3D CFD/final art | Implemented (prototype, W5) |
 | D79 | M6.2b adds a bounded configurable meandering/coupled jet stream feeding layered wind, vertical profiles, front lift, storm kinematics/SRH/Bunkers/evolution/tornado forcing and `weather.jet` config; adds the Minecraft-agnostic headless `weatherApp` console/report suite using the same runtime/simulation/forecast/report classes with deterministic presets, knob overrides, timelines, honest outlooks and no future tornado prediction; M6.3 warnings/hazards/damage/gameplay remains deferred | Implemented (prototype, W1-W6) |
 | D80 | M6.2c adds an opt-in bounded multi-level atmosphere grid with boundary-layer/CIN initiation, frontogenesis/jet-streak/thermal-wind/pressure steering and storm-environment feedback (cooling/loading/downdraft/outflow/cold-pool/moisture), configurable `weather.grid`/`weather.boundary` knobs, snapshots, weatherApp presets/diagnostics/CSV/JSON and full legacy fallback; M6.3 warnings/hazards/damage/gameplay and full 3D CFD/microphysics remain deferred | Implemented (prototype, W1-W4) |
+| D81 | M6.2d adds opt-in land-surface/terrain/radiation coupling on the multi-level grid: terrain elevation/slope/land-cover, solar/cloud radiation and longwave cooling, land/water/ice heat capacity, sensible/latent flux/evapotranspiration, bounded moisture/snow/albedo feedback, orographic lift/rain shadow/blocking/steering, `weather.surface`/`weather.terrain` config, read-only world surface seam, snapshots and weatherApp presets/diagnostics/surface.csv; legacy/M6.2c defaults and paused/no-tornado-forecast honesty preserved; M6.3 gameplay and full CFD/microphysics remain deferred | Implemented (prototype, W1-W3) |
 
 ---
 

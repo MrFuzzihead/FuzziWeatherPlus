@@ -12,6 +12,8 @@ import com.mrfuzzihead.fuzziweatherplus.climate.WindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridDiagnostics;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 
 /** Bounded budget guard for the M6.2c 32x32x8 grid plus 12 storms. */
 public class AtmosphereGridPerformanceTest {
@@ -119,6 +121,57 @@ public class AtmosphereGridPerformanceTest {
             runtime.sample(0.0D, 0.0D).temperatureCelsius,
             restored.sample(0.0D, 0.0D).temperatureCelsius,
             1.0E-12D);
+    }
+
+    @Test(timeout = 30000L)
+    public void surfaceAndTerrainGridWithTwelveStormsStaysInsideBoundedBudget() {
+        AtmosphereGridConfig gridConfig = AtmosphereGridConfig.builder()
+            .enabled(true)
+            .widthCells(32)
+            .heightCells(32)
+            .cellSizeMeters(128.0D)
+            .updateIntervalSeconds(5.0D)
+            .build();
+        AtmosphericRuntime runtime = AtmosphericRuntime
+            .builder(
+                99L,
+                new ConstantClimateSource(0.75D, 0.8D, 64.0D),
+                new ClimateConfig(-20.0D, 40.0D, 64.0D, 0.0D, 0.0D, 0.0D, 7.0D),
+                SimulationConfig.builder()
+                    .autoSpawn(false)
+                    .maxStorms(12)
+                    .maxStepSeconds(1.0D)
+                    .build())
+            .mode(ClimateMode.SIMULATION)
+            .baseWind(zeroWind())
+            .gridConfig(gridConfig)
+            .boundaryConfig(BoundaryLayerConfig.defaults())
+            .surfaceConfig(
+                SurfaceConfig.builder()
+                    .enabled(true)
+                    .build())
+            .terrainConfig(
+                TerrainConfig.builder()
+                    .enabled(true)
+                    .build())
+            .gridOrigin(-2048.0D, -2048.0D)
+            .maxStepSeconds(1.0D)
+            .build();
+        for (int i = 0; i < 12; i++) {
+            runtime.spawnMatureStorm(StormMode.SINGLE_CELL, -1400.0D + i * 250.0D, (i % 3 - 1) * 350.0D);
+        }
+        long start = System.nanoTime();
+        runtime.advance(300.0D);
+        runtime.flushGrid();
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+        GridDiagnostics diagnostics = runtime.grid()
+            .diagnostics();
+        assertTrue(diagnostics.surfaceEnabled);
+        assertTrue(diagnostics.terrainEnabled);
+        assertTrue(diagnostics.updateCount >= 60L);
+        assertTrue("surface/terrain grid 300 s took " + elapsedMs + "ms", elapsedMs < 20_000L);
+        assertTrue(Double.isFinite(diagnostics.meanTemperatureC));
+        assertTrue(Double.isFinite(diagnostics.meanNetRadiationWm2));
     }
 
     private static WindSource zeroWind() {

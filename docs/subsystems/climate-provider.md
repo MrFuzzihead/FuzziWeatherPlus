@@ -66,6 +66,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `ClimateStormEnvironment` wind | samples the provider wind, so gust fronts steer nearby storms |
 | `ColdPoolField.influenceAt` / `inflowCutoffAt` | non-owning outflow overlap and wind-relative inflow cutoff |
 | `AtmosphereGridConfig` / `BoundaryLayerConfig` / `AtmosphereGrid` | opt-in bounded multi-level grid, boundary layer/CIN, frontogenesis/jet lift/thermal wind, pressure steering and storm feedback (M6.2c) |
+| `SurfaceConfig` / `TerrainConfig` / `GridSurfaceProvider` / `GridSurfaceProperties` / `SurfaceType` | opt-in surface radiation/energy/moisture/snow/albedo and terrain elevation/orography/blocking coupling (M6.2d) |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
@@ -142,6 +143,8 @@ All values are live in the Forge `weather.climate` category:
 | `Sea Level Pressure HPA` | `1013.25` |
 
 Invalid ranges fall back to `ClimateConfig.defaults()` with a warning.
+
+M6.2d adds `weather.surface` and `weather.terrain` categories (disabled by default).
 
 M6.2c adds `weather.grid` and `weather.boundary` categories (grid disabled by default; `ClimateMode.SIMPLE` bypasses). See
 `docs/subsystems/atmosphere-grid.md` and `docs/CONFIGURATION.md` §5.3/§5.4.
