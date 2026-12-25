@@ -499,6 +499,131 @@ public final class WeatherAppKnobOverrides {
             "Constant climate source elevation");
         addBoolean(map, "weather.seedSynoptic", true, "Seed preset air masses, pressure systems and fronts");
 
+        // Multi-level atmosphere grid tuning (matches AtmosphereGridConfig clamps).
+        addBoolean(map, "grid.enabled", false, "Enable the bounded multi-level atmosphere grid");
+        addInt(map, "grid.widthCells", 32, 8, 64, "cells", "Grid width in horizontal cells");
+        addInt(map, "grid.heightCells", 32, 8, 64, "cells", "Grid height in horizontal cells");
+        addDouble(map, "grid.cellSizeMeters", 128.0D, 32.0D, 512.0D, "m", "Grid cell size");
+        addDouble(map, "grid.updateIntervalSeconds", 5.0D, 1.0D, 60.0D, "s", "Grid update interval");
+        addInt(map, "grid.maxAdvectionSubsteps", 4, 1, 8, "substeps", "Maximum advection substeps per update");
+        addDouble(map, "grid.maxWindMps", 120.0D, 10.0D, 200.0D, "m/s", "Maximum grid horizontal wind speed");
+        addDouble(map, "grid.maxVerticalMps", 12.0D, 0.5D, 40.0D, "m/s", "Maximum grid vertical wind speed");
+        addDouble(map, "grid.maxPressurePerturbHpa", 60.0D, 5.0D, 200.0D, "hPa", "Maximum grid pressure perturbation");
+        addDouble(map, "grid.recoverySeconds", 1800.0D, 30.0D, 86400.0D, "s", "Grid background recovery time scale");
+        addDouble(map, "grid.cloudDecaySeconds", 180.0D, 10.0D, 3600.0D, "s", "Grid cloud proxy decay time scale");
+        addDouble(
+            map,
+            "grid.moistureRelaxSeconds",
+            900.0D,
+            30.0D,
+            86400.0D,
+            "s",
+            "Grid moisture relaxation time scale");
+        addDouble(
+            map,
+            "grid.diffusionM2PerSec",
+            500.0D,
+            0.0D,
+            20000.0D,
+            "m2/s",
+            "Grid horizontal diffusion coefficient");
+        addDouble(map, "grid.frontogenesisGain", 1.0D, 0.0D, 5.0D, "factor", "Grid frontogenesis sharpening gain");
+        addDouble(
+            map,
+            "grid.frontogenesisMaxCPerUpdate",
+            0.5D,
+            0.0D,
+            5.0D,
+            "C",
+            "Maximum grid frontogenesis temperature sharpening per update");
+        addDouble(map, "grid.frontLiftGain", 1.0D, 0.0D, 3.0D, "factor", "Grid frontal lift gain");
+        addDouble(map, "grid.jetLiftGain", 1.0D, 0.0D, 3.0D, "factor", "Grid jet-streak lift gain");
+        addDouble(map, "grid.jetVerticalMps", 4.0D, 0.0D, 20.0D, "m/s", "Grid jet-streak vertical motion scale");
+        addDouble(map, "grid.thermalWindCoupling", 0.15D, 0.0D, 0.5D, "fraction", "Grid thermal-wind coupling");
+        addDouble(map, "grid.pressureSteering", 0.35D, 0.0D, 1.0D, "factor", "Pressure-system grid wind steering");
+        addDouble(map, "grid.pressureSteerMaxMps", 25.0D, 0.0D, 80.0D, "m/s", "Maximum grid pressure steering wind");
+        addDouble(
+            map,
+            "grid.stormCoolingCPerSec",
+            0.02D,
+            0.0D,
+            0.2D,
+            "C/s",
+            "Storm precipitation cooling feedback rate");
+        addDouble(map, "grid.stormDowndraftMps", 20.0D, 0.0D, 50.0D, "m/s", "Storm downdraft wind feedback scale");
+        addDouble(
+            map,
+            "grid.stormEvapFraction",
+            0.15D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Storm evaporation moisture return fraction");
+        addDouble(
+            map,
+            "grid.stormColdPoolRelaxSeconds",
+            600.0D,
+            30.0D,
+            86400.0D,
+            "s",
+            "Grid cold-pool relaxation time scale");
+        addDouble(
+            map,
+            "grid.stormFeedbackRadiusFactor",
+            1.25D,
+            1.0D,
+            2.0D,
+            "factor",
+            "Storm feedback radius multiplier");
+        addInt(map, "grid.stormFeedbackMax", 16, 1, 32, "storms", "Maximum storms processed for grid feedback");
+
+        // Grid boundary-layer / CIN cap tuning (matches BoundaryLayerConfig clamps).
+        addDouble(map, "boundary.pblMinMeters", 150.0D, 50.0D, 1000.0D, "m", "Minimum boundary-layer depth");
+        addDouble(map, "boundary.pblMaxMeters", 1800.0D, 300.0D, 5000.0D, "m", "Maximum boundary-layer depth");
+        addDouble(map, "boundary.heatingCPerHour", 2.0D, 0.0D, 20.0D, "C/h", "Grid daytime surface heating rate");
+        addDouble(map, "boundary.coolingCPerHour", 1.0D, 0.0D, 20.0D, "C/h", "Grid nighttime surface cooling rate");
+        addDouble(
+            map,
+            "boundary.moistureFluxPerHour",
+            0.06D,
+            0.0D,
+            1.0D,
+            "fraction/h",
+            "Grid boundary-layer moisture exchange rate");
+        addDouble(
+            map,
+            "boundary.frictionPerHour",
+            0.15D,
+            0.0D,
+            2.0D,
+            "fraction/h",
+            "Grid boundary-layer friction decay rate");
+        addDouble(
+            map,
+            "boundary.mixingPerHour",
+            1.0D,
+            0.0D,
+            10.0D,
+            "fraction/h",
+            "Grid boundary-layer heat and moisture mixing rate");
+        addDouble(map, "boundary.cinScaleJPerKg", 200.0D, 20.0D, 2000.0D, "J/kg", "CIN scale for boundary-layer cap");
+        addDouble(
+            map,
+            "boundary.pblSuppressionWeight",
+            0.2D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Boundary-layer depth deficit suppression weight");
+        addDouble(
+            map,
+            "boundary.minInitiationFactor",
+            0.25D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Minimum initiation factor for automatic storm initiation");
+
         REGISTRY = Collections.unmodifiableMap(map);
     }
 

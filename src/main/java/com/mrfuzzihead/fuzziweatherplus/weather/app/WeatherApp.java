@@ -12,6 +12,11 @@ import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfile;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
 import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamSample;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridColumnSample;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridDiagnostics;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrack;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
@@ -53,6 +58,8 @@ public final class WeatherApp {
         double observerX = options.x();
         double observerZ = options.z();
 
+        AtmosphereGridConfig gridConfig = effective.gridConfig();
+        BoundaryLayerConfig boundaryConfig = effective.boundaryConfig();
         AtmosphericRuntime runtime = AtmosphericRuntime
             .builder(seed, effective.climateSource(), effective.climateConfig(), effective.simulationConfig())
             .mode(effective.climateMode())
@@ -67,6 +74,9 @@ public final class WeatherApp {
                 128.0D,
                 effective.initialMoisture(),
                 effective.moistureFrontGain())
+            .gridConfig(gridConfig)
+            .boundaryConfig(boundaryConfig)
+            .gridOrigin(observerX - gridConfig.extentMetersX() / 2.0D, observerZ - gridConfig.extentMetersZ() / 2.0D)
             .maxStepSeconds(RUNTIME_STEP_SECONDS)
             .build();
 
@@ -117,6 +127,8 @@ public final class WeatherApp {
             }
         }
 
+        // Flush any pending grid update so final sampling, diagnostics and reports all see the same state.
+        runtime.flushGrid();
         double finalTime = runtime.timeSeconds();
         ClimateSample sample = runtime.sample(observerX, observerZ);
         ConvectiveDiagnostics diagnostics = runtime.diagnosticsAt(observerX, observerZ);
@@ -333,6 +345,137 @@ public final class WeatherApp {
             options.pauseAtSeconds(),
             options.resumeAtSeconds());
 
+        AtmosphereGrid grid = runtime.grid();
+        boolean gridEnabled = grid != null && gridConfig.enabled;
+        boolean gridActive = gridEnabled && grid.isInitialized();
+        WeatherAppReport.GridSummary gridSummary;
+        WeatherAppReport.BoundarySummary boundarySummary;
+        List<WeatherAppReport.GridLevelRow> gridProfileRows = new ArrayList<WeatherAppReport.GridLevelRow>();
+        List<WeatherAppReport.StormFeedbackRow> stormFeedbackRows = new ArrayList<WeatherAppReport.StormFeedbackRow>();
+        if (gridEnabled) {
+            GridDiagnostics gd = grid.diagnostics();
+            gridSummary = new WeatherAppReport.GridSummary(
+                true,
+                gridActive,
+                gridActive,
+                gd.widthCells,
+                gd.heightCells,
+                gd.levelCount,
+                gd.cellSizeMeters,
+                gd.originX,
+                gd.originZ,
+                gd.timeSeconds,
+                gd.updateCount,
+                gd.meanTemperatureC,
+                gd.minTemperatureC,
+                gd.maxTemperatureC,
+                gd.meanHumidity,
+                gd.minHumidity,
+                gd.maxHumidity,
+                gd.meanPressurePerturbHpa,
+                gd.maxWindMps,
+                gd.meanCloud01,
+                gd.maxCloud01,
+                gd.meanColdPoolDepthMeters,
+                gd.maxColdPoolDepthMeters,
+                gd.meanPblDepthMeters,
+                gd.minPblDepthMeters,
+                gd.maxPblDepthMeters,
+                gd.meanCinJPerKg,
+                gd.maxCinJPerKg,
+                gd.minInitiationFactor01,
+                gd.meanInitiationFactor01,
+                gd.maxFrontogenesis01,
+                gd.maxJetLift01,
+                gd.maxVerticalMps,
+                gd.suppressedCellCount,
+                gd.feedbackStormCount,
+                gd.feedbackMoistureSink,
+                gd.feedbackCoolingC,
+                gd.feedbackEvapReturn,
+                gd.feedbackColdPoolAddedMeters,
+                gd.feedbackWindPeakMps,
+                boundaryConfig.minInitiationFactor,
+                boundaryConfig.pblMinMeters,
+                boundaryConfig.pblMaxMeters,
+                boundaryConfig.cinScaleJPerKg,
+                gridConfig.frontogenesisGain,
+                gridConfig.jetLiftGain,
+                gridConfig.pressureSteering,
+                gridConfig.stormCoolingCPerSec,
+                gridConfig.stormDowndraftMps);
+            boundarySummary = new WeatherAppReport.BoundarySummary(
+                gd.minPblDepthMeters,
+                gd.meanPblDepthMeters,
+                gd.maxPblDepthMeters,
+                gd.meanCinJPerKg,
+                gd.maxCinJPerKg,
+                gd.minInitiationFactor01,
+                gd.meanInitiationFactor01,
+                gd.suppressedCellCount,
+                boundaryConfig.minInitiationFactor,
+                boundaryConfig.pblMinMeters,
+                boundaryConfig.pblMaxMeters,
+                boundaryConfig.cinScaleJPerKg,
+                boundaryConfig.moistureFluxPerHour,
+                boundaryConfig.frictionPerHour,
+                boundaryConfig.heatingCPerHour,
+                boundaryConfig.coolingCPerHour,
+                boundaryConfig.pblSuppressionWeight);
+            if (gridActive) {
+                GridColumnSample obsColumn = grid.sampleColumn(observerX, observerZ);
+                AtmosphericProfile gridProfile = grid.profileAt(observerX, observerZ, finalTime);
+                List<AtmosphericLevel> gridLevels = gridProfile.levels();
+                for (int level = 0; level < AtmosphereGridConfig.LEVEL_COUNT; level++) {
+                    AtmosphericLevel gridLevel = level < gridLevels.size() ? gridLevels.get(level) : null;
+                    double height = gridLevel == null ? Double.NaN : gridLevel.heightMeters;
+                    double temperature = gridLevel == null ? Double.NaN : gridLevel.temperatureCelsius;
+                    double dewPoint = gridLevel == null ? Double.NaN : gridLevel.dewPointCelsius;
+                    double pressure = gridLevel == null ? Double.NaN : gridLevel.pressureHpa;
+                    double windX = gridLevel == null ? Double.NaN : gridLevel.windXMps;
+                    double windZ = gridLevel == null ? Double.NaN : gridLevel.windZMps;
+                    double humidity = grid.humidityAtLevel(observerX, observerZ, level);
+                    double cloud = grid.cloudAtLevel(observerX, observerZ, level);
+                    gridProfileRows.add(
+                        new WeatherAppReport.GridLevelRow(
+                            level,
+                            height,
+                            temperature,
+                            dewPoint,
+                            pressure,
+                            humidity,
+                            windX,
+                            windZ,
+                            cloud,
+                            obsColumn.frontogenesis01,
+                            obsColumn.jetLift01,
+                            obsColumn.frontLift01,
+                            obsColumn.coldPoolDepthMeters));
+                }
+                for (Storm storm : storms) {
+                    if (!storm.active()) continue;
+                    com.mrfuzzihead.fuzziweatherplus.climate.ColdPool pool = runtime.coldPools()
+                        .get(storm.id());
+                    double coldPoolStrength = pool == null ? Double.NaN : pool.strength01();
+                    if (!Double.isFinite(coldPoolStrength)) {
+                        coldPoolStrength = grid.sampleColumn(storm.x(), storm.z()).coldPoolStrength01;
+                    }
+                    stormFeedbackRows.add(
+                        new WeatherAppReport.StormFeedbackRow(
+                            storm.id(),
+                            storm.x(),
+                            storm.z(),
+                            storm.radiusMeters(),
+                            finiteOrNaN(storm.precipitationRate01()),
+                            finiteOrNaN(storm.downdraft01()),
+                            finiteOrNaN(coldPoolStrength)));
+                }
+            }
+        } else {
+            gridSummary = WeatherAppReport.GridSummary.disabled(gridConfig, boundaryConfig);
+            boundarySummary = WeatherAppReport.BoundarySummary.disabled(boundaryConfig);
+        }
+
         List<String> notes = new ArrayList<String>();
         notes.add("Preset " + preset.flagName() + ": " + preset.description());
         notes.add(
@@ -343,12 +486,17 @@ public final class WeatherApp {
                 + "future tornado genesis, tornado paths or tornado ETA.");
         notes.add("No ETA is reported for paused, offscreen or otherwise unavailable storm data.");
         notes.add("Tornado rows, when present, are final-state observed tracks only and are not forecasts.");
-        notes
-            .add(
+        if (effective.simulationConfig()
+            .autoSpawn()) {
+            notes.add(
+                "Storm spawning: preset mature storm plan plus automatic spawning; effective storm.autoSpawn=true.");
+        } else {
+            notes.add(
                 "Storm spawning: preset mature storm plan only; effective storm.autoSpawn="
                     + effective.simulationConfig()
                         .autoSpawn()
                     + ".");
+        }
         if (!effective.seedSynoptic()) {
             notes.add("Preset synoptic fields were not seeded (weather.seedSynoptic=false).");
         } else {
@@ -360,6 +508,63 @@ public final class WeatherApp {
                     + ", "
                     + options.resumeAtSeconds()
                     + ") s; paused timeline samples are recorded as unavailable.");
+        }
+        if (gridEnabled && gridActive) {
+            double originX = grid.originX();
+            double originZ = grid.originZ();
+            notes.add(
+                "Atmosphere grid enabled: " + gridSummary.widthCells
+                    + "x"
+                    + gridSummary.heightCells
+                    + " cells at "
+                    + fmt(gridSummary.cellSizeMeters)
+                    + " m ("
+                    + gridSummary.levelCount
+                    + " levels, "
+                    + fmt(gridConfig.updateIntervalSeconds)
+                    + " s updates) covering x=["
+                    + fmt(originX)
+                    + ", "
+                    + fmt(originX + gridConfig.extentMetersX())
+                    + "] z=["
+                    + fmt(originZ)
+                    + ", "
+                    + fmt(originZ + gridConfig.extentMetersZ())
+                    + "] m around the observer; grid state is authoritative inside its domain and the legacy analytic path is used outside.");
+            notes.add(
+                "Grid boundary/CIN cap: pblMin=" + fmt(boundaryConfig.pblMinMeters)
+                    + " m pblMax="
+                    + fmt(boundaryConfig.pblMaxMeters)
+                    + " m cinScale="
+                    + fmt(boundaryConfig.cinScaleJPerKg)
+                    + " J/kg minInitiationFactor="
+                    + fmt(boundaryConfig.minInitiationFactor)
+                    + " suppressedCells="
+                    + gridSummary.suppressedCellCount
+                    + "; frontogenesisGain="
+                    + fmt(gridConfig.frontogenesisGain)
+                    + " jetLiftGain="
+                    + fmt(gridConfig.jetLiftGain)
+                    + " thermalWindCoupling="
+                    + fmt(gridConfig.thermalWindCoupling)
+                    + " pressureSteering="
+                    + fmt(gridConfig.pressureSteering)
+                    + "; storm feedback cooling="
+                    + fmt(gridConfig.stormCoolingCPerSec)
+                    + " C/s downdraft="
+                    + fmt(gridConfig.stormDowndraftMps)
+                    + " m/s evapFraction="
+                    + fmt(gridConfig.stormEvapFraction)
+                    + " coldPoolRelax="
+                    + fmt(gridConfig.stormColdPoolRelaxSeconds)
+                    + " s feedbackStorms="
+                    + gridSummary.feedbackStormCount
+                    + ".");
+        } else if (gridEnabled) {
+            notes.add("Atmosphere grid configured but not initialized; legacy analytic atmosphere path was sampled.");
+        } else {
+            notes.add(
+                "Atmosphere grid disabled: legacy analytic atmosphere path only (no multi-level grid, boundary-layer cap or storm feedback).");
         }
 
         WeatherReport sharedReport = buildSharedWeatherReport(seed, finalTime, storms, runtime, eventRows, notes);
@@ -379,7 +584,11 @@ public final class WeatherApp {
             timelineRows,
             outlookRows,
             notes,
-            sharedReport);
+            sharedReport,
+            gridSummary,
+            boundarySummary,
+            gridProfileRows,
+            stormFeedbackRows);
     }
 
     /**
@@ -508,6 +717,14 @@ public final class WeatherApp {
             storm.simulated());
     }
 
+    private static double finiteOrNaN(double value) {
+        return Double.isFinite(value) ? value : Double.NaN;
+    }
+
+    private static String fmt(double value) {
+        return WeatherAppKnobOverrides.formatDouble(value);
+    }
+
     private static void collectSample(AtmosphericRuntime runtime, TimelineAccumulator acc, double x, double z) {
         ClimateSample sample = runtime.sample(x, z);
         double windSpeed = Math.hypot(sample.windXMps, sample.windZMps);
@@ -515,6 +732,24 @@ public final class WeatherApp {
         double jetSpeed = runtime.synopticJet()
             .sample(x, z, runtime.timeSeconds()).windSpeedMps;
         if (!Double.isFinite(jetSpeed)) jetSpeed = 0.0D;
+        boolean gridActive = false;
+        double maxFrontogenesis = Double.NaN;
+        double maxJetLift = Double.NaN;
+        double minInitiation = Double.NaN;
+        double maxCin = Double.NaN;
+        double maxColdPool = Double.NaN;
+        double maxCloud = Double.NaN;
+        AtmosphereGrid grid = runtime.grid();
+        if (grid != null && grid.isInitialized()) {
+            GridColumnSample column = grid.sampleColumn(x, z);
+            gridActive = true;
+            maxFrontogenesis = column.frontogenesis01;
+            maxJetLift = column.jetLift01;
+            minInitiation = column.initiationFactor01;
+            maxCin = column.cinJPerKg;
+            maxColdPool = column.coldPoolDepthMeters;
+            maxCloud = column.cloud01;
+        }
 
         int activeCount = 0;
         double maxIntensity = 0.0D;
@@ -533,7 +768,21 @@ public final class WeatherApp {
             .tornados()) {
             tornadoIds.add(Long.valueOf(tornado.id()));
         }
-        acc.add(sample.temperatureCelsius, windSpeed, jetSpeed, activeCount, maxIntensity, stormIds, tornadoIds);
+        acc.add(
+            sample.temperatureCelsius,
+            windSpeed,
+            jetSpeed,
+            activeCount,
+            maxIntensity,
+            stormIds,
+            tornadoIds,
+            gridActive,
+            maxFrontogenesis,
+            maxJetLift,
+            minInitiation,
+            maxCin,
+            maxColdPool,
+            maxCloud);
     }
 
     private static Storm findDominantStorm(List<Storm> storms, double x, double z) {
@@ -610,6 +859,13 @@ public final class WeatherApp {
         private double maxJetSpeed = Double.NEGATIVE_INFINITY;
         private int maxActiveStorms = -1;
         private double maxStormIntensity = Double.NEGATIVE_INFINITY;
+        private boolean gridActive;
+        private double maxFrontogenesis = Double.NEGATIVE_INFINITY;
+        private double maxJetLift = Double.NEGATIVE_INFINITY;
+        private double minInitiationFactor = Double.POSITIVE_INFINITY;
+        private double maxCin = Double.NEGATIVE_INFINITY;
+        private double maxColdPoolDepth = Double.NEGATIVE_INFINITY;
+        private double maxCloud = Double.NEGATIVE_INFINITY;
         private final TreeSet<Long> stormIds = new TreeSet<Long>();
         private final TreeSet<Long> tornadoIds = new TreeSet<Long>();
 
@@ -620,8 +876,27 @@ public final class WeatherApp {
         }
 
         private void add(double temperature, double windSpeed, double jetSpeed, int activeStorms, double maxIntensity,
-            TreeSet<Long> observedStormIds, TreeSet<Long> observedTornadoIds) {
+            TreeSet<Long> observedStormIds, TreeSet<Long> observedTornadoIds, boolean observedGridActive,
+            double observedMaxFrontogenesis, double observedMaxJetLift, double observedMinInitiation,
+            double observedMaxCin, double observedMaxColdPool, double observedMaxCloud) {
             sampleCount++;
+            if (observedGridActive) {
+                gridActive = true;
+                if (Double.isFinite(observedMaxFrontogenesis) && observedMaxFrontogenesis > maxFrontogenesis) {
+                    maxFrontogenesis = observedMaxFrontogenesis;
+                }
+                if (Double.isFinite(observedMaxJetLift) && observedMaxJetLift > maxJetLift) {
+                    maxJetLift = observedMaxJetLift;
+                }
+                if (Double.isFinite(observedMinInitiation) && observedMinInitiation < minInitiationFactor) {
+                    minInitiationFactor = observedMinInitiation;
+                }
+                if (Double.isFinite(observedMaxCin) && observedMaxCin > maxCin) maxCin = observedMaxCin;
+                if (Double.isFinite(observedMaxColdPool) && observedMaxColdPool > maxColdPoolDepth) {
+                    maxColdPoolDepth = observedMaxColdPool;
+                }
+                if (Double.isFinite(observedMaxCloud) && observedMaxCloud > maxCloud) maxCloud = observedMaxCloud;
+            }
             if (Double.isFinite(temperature)) {
                 if (temperature < minTemperature) minTemperature = temperature;
                 if (temperature > maxTemperature) maxTemperature = temperature;
@@ -651,13 +926,26 @@ public final class WeatherApp {
                     -1,
                     Double.NaN,
                     Collections.<Long>emptyList(),
-                    Collections.<Long>emptyList());
+                    Collections.<Long>emptyList(),
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    false);
             }
             double minTemp = Double.isInfinite(minTemperature) ? Double.NaN : minTemperature;
             double maxTemp = Double.isInfinite(maxTemperature) ? Double.NaN : maxTemperature;
             double maxWind = Double.isInfinite(maxWindSpeed) ? Double.NaN : maxWindSpeed;
             double maxJet = Double.isInfinite(maxJetSpeed) ? Double.NaN : maxJetSpeed;
             double maxIntensity = Double.isInfinite(maxStormIntensity) ? 0.0D : maxStormIntensity;
+            double fg = gridActive && Double.isFinite(maxFrontogenesis) ? maxFrontogenesis : Double.NaN;
+            double jetLift = gridActive && Double.isFinite(maxJetLift) ? maxJetLift : Double.NaN;
+            double init = gridActive && Double.isFinite(minInitiationFactor) ? minInitiationFactor : Double.NaN;
+            double cin = gridActive && Double.isFinite(maxCin) ? maxCin : Double.NaN;
+            double cold = gridActive && Double.isFinite(maxColdPoolDepth) ? maxColdPoolDepth : Double.NaN;
+            double cloud = gridActive && Double.isFinite(maxCloud) ? maxCloud : Double.NaN;
             return new WeatherAppReport.TimelineSlot(
                 slotIndex,
                 startSeconds,
@@ -671,7 +959,14 @@ public final class WeatherApp {
                 maxActiveStorms < 0 ? 0 : maxActiveStorms,
                 maxIntensity,
                 new ArrayList<Long>(stormIds),
-                new ArrayList<Long>(tornadoIds));
+                new ArrayList<Long>(tornadoIds),
+                fg,
+                jetLift,
+                init,
+                cin,
+                cold,
+                cloud,
+                gridActive);
         }
     }
 

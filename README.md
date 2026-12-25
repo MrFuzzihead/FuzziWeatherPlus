@@ -74,6 +74,7 @@ developed against a regression net.
 ./gradlew weatherReport         # deterministic M4/M6 headless weather reports
 ./gradlew weatherApp            # Minecraft-free weather app/dashboard smoke scenario
 ./gradlew weatherApp --args="--preset=seasonal --duration=7200 --format=all"
+./gradlew weatherApp --args="--preset=grid --format=all"  # M6.2c multi-level grid / feedback preset
 
 ./gradlew gameTestServer        # non-shipped in-game server assertions, exits with result
 ./gradlew gameTestClient        # non-shipped in-game client startup assertions, exits with result
@@ -152,6 +153,8 @@ The simulation tuning categories are also live in Forge config:
 - `weather.supercell` — vertical kinematics refresh, Bunkers deviation, mesocyclone cap and split limits.
 - `weather.tornado` — bounded tornado enable, forcing/gates, dwell/cooldown and caps.
 - `weather.jet` — bounded meandering/coupled synoptic jet (axis, direction, peak, width, wave, meander, pressure/season/intensity and vertical/front-lift coupling).
+- `weather.grid` — opt-in bounded multi-level atmosphere grid (default off) with advection/substeps, frontogenesis, jet lift, thermal wind, pressure steering and storm-feedback tuning.
+- `weather.boundary` — grid boundary-layer depth, diurnal heat/cooling, moisture flux, friction, mixing, CIN/cap suppression and initiation threshold. M6.2c app presets `grid`, `capped`, `front`, `feedback` exercise these; manual in-game validation is not recorded.
 
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.
 

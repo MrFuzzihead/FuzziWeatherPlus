@@ -1,5 +1,6 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
@@ -34,7 +35,13 @@ import com.mrfuzzihead.fuzziweatherplus.climate.SeasonClock;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.StandardAtmosphericProfileFactory;
 import com.mrfuzzihead.fuzziweatherplus.climate.SynopticJetWindSource;
+import com.mrfuzzihead.fuzziweatherplus.climate.Temperature;
 import com.mrfuzzihead.fuzziweatherplus.climate.WindSource;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridBackground;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridStormInput;
 
 /**
  * Pure-core assembly for the M2 coherent atmosphere.
@@ -69,6 +76,11 @@ public final class AtmosphericRuntime {
     private final JetStreamConfig jetConfig;
     private final SynopticJetWindSource synopticJet;
     private final boolean jetCoupled;
+    private final AtmosphereGridConfig gridConfig;
+    private final BoundaryLayerConfig boundaryConfig;
+    private final AtmosphereGrid grid;
+    private final GridBackground gridBackground;
+    private final WindSource gridSteeringWind;
     private final AirMassField airMasses = new AirMassField();
     private final FrontField explicitFronts = new FrontField();
     private final AirMassFrontField derivedFronts;
@@ -97,6 +109,8 @@ public final class AtmosphericRuntime {
             : builder.seasonClock;
         this.baseWind = builder.baseWind;
         this.jetConfig = builder.jetConfig;
+        this.gridConfig = builder.gridConfig;
+        this.boundaryConfig = builder.boundaryConfig;
         this.maxStepSeconds = builder.maxStepSeconds;
         this.synopticJet = new SynopticJetWindSource(this.jetConfig, pressureSystems, this.seasonClock);
         boolean legacyDefaultJet = !builder.jetStreamConfigured && !builder.upperWindExplicit
@@ -177,7 +191,64 @@ public final class AtmosphericRuntime {
         } else {
             profileFactory = new StandardAtmosphericProfileFactory(upperWind);
         }
-        this.environment = new ClimateConvectiveEnvironment(stormClimate, profileFactory, mode, tuning.storm);
+        final AtmosphericProfileFactory backgroundProfileFactory = profileFactory;
+        this.gridBackground = new GridBackground() {
+
+            @Override
+            public ClimateSample surfaceSample(double x, double z, double timeSeconds) {
+                return climate.sample(x, z, Math.round(timeSeconds * 20.0D));
+            }
+
+            @Override
+            public com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfile profileAt(double x, double z,
+                double timeSeconds) {
+                ClimateSample sample = surfaceSample(x, z, timeSeconds);
+                return backgroundProfileFactory.profileAt(sample, x, z, timeSeconds);
+            }
+
+            @Override
+            public double pressurePerturbTargetHpa(double x, double z, double timeSeconds) {
+                ClimateSample sample = surfaceSample(x, z, timeSeconds);
+                double standard = Temperature
+                    .pressureHpaAtElevation(sample.elevationMeters, climateConfig.seaLevelPressureHpa());
+                return sample.pressureHpa - standard;
+            }
+
+            @Override
+            public double jetStreak01(double x, double z, double timeSeconds) {
+                return synopticJet.sample(x, z, timeSeconds).streak01;
+            }
+        };
+        boolean gridEnabled = this.gridConfig.enabled && this.mode != ClimateMode.SIMPLE;
+        double gridOriginX = builder.gridOriginExplicit ? builder.gridOriginX : -this.gridConfig.extentMetersX() * 0.5D;
+        double gridOriginZ = builder.gridOriginExplicit ? builder.gridOriginZ : -this.gridConfig.extentMetersZ() * 0.5D;
+        this.grid = gridEnabled ? new AtmosphereGrid(this.gridConfig, this.boundaryConfig, gridOriginX, gridOriginZ)
+            : null;
+        final WindSource legacyWind = this.wind;
+        this.gridSteeringWind = this.grid == null ? legacyWind : new WindSource() {
+
+            @Override
+            public double windXMps(double x, double z, double timeSeconds) {
+                if (grid != null && grid.isInitialized() && grid.contains(x, z)) {
+                    return grid.surfaceWindXMps(x, z);
+                }
+                return legacyWind.windXMps(x, z, timeSeconds);
+            }
+
+            @Override
+            public double windZMps(double x, double z, double timeSeconds) {
+                if (grid != null && grid.isInitialized() && grid.contains(x, z)) {
+                    return grid.surfaceWindZMps(x, z);
+                }
+                return legacyWind.windZMps(x, z, timeSeconds);
+            }
+        };
+        this.environment = new ClimateConvectiveEnvironment(
+            stormClimate,
+            profileFactory,
+            mode,
+            tuning.storm,
+            this.grid);
         this.simulation = new WeatherSimulation(seed, simulationConfig, environment, tuning.storm, coldPools);
     }
 
@@ -212,6 +283,7 @@ public final class AtmosphericRuntime {
     private void step(double dtSeconds, List<WeatherObserver> observers) {
         timeSeconds += dtSeconds;
         worldTimeTicks = Math.round(timeSeconds * 20.0D);
+        ensureGridInitialized();
 
         // Move the synoptic fields before sampling the new step. The wind field itself is derived from pressure, so
         // the order is deliberate: advect the masses/fronts, rebuild boundaries, then move the pressure systems.
@@ -224,9 +296,71 @@ public final class AtmosphericRuntime {
         }
         explicitFronts.mergeCollidingFronts(tuning.front.occlusionDistanceMeters);
         derivedFronts.rebuild(dtSeconds);
-        pressureSystems.advance(dtSeconds);
+        if (grid != null) {
+            pressureSystems.advance(
+                dtSeconds,
+                gridSteeringWind,
+                gridConfig.pressureSteering,
+                gridConfig.pressureSteerMaxMps,
+                timeSeconds);
+        } else {
+            pressureSystems.advance(dtSeconds);
+        }
         moisture.advance(dtSeconds, wind);
         simulation.tickSeconds(dtSeconds, observers);
+        if (grid != null) {
+            grid.accumulate(dtSeconds);
+            double interval = gridConfig.updateIntervalSeconds;
+            if (grid.pendingSeconds() >= interval - 1.0E-9D) {
+                double updateSeconds = grid.takePending();
+                grid.advance(
+                    updateSeconds,
+                    timeSeconds,
+                    ClimateProvider.dayFraction(worldTimeTicks),
+                    gridBackground,
+                    stormInputs());
+            }
+        }
+    }
+
+    private void ensureGridInitialized() {
+        if (grid != null && !grid.isInitialized()) {
+            grid.initialize(gridBackground, timeSeconds);
+        }
+    }
+
+    private List<GridStormInput> stormInputs() {
+        List<GridStormInput> inputs = new ArrayList<GridStormInput>();
+        for (Storm storm : simulation.field()
+            .storms()) {
+            if (!storm.active()) continue;
+            com.mrfuzzihead.fuzziweatherplus.climate.ColdPool pool = coldPools.get(storm.id());
+            inputs.add(
+                new GridStormInput(
+                    storm.id(),
+                    storm.x(),
+                    storm.z(),
+                    storm.radiusMeters(),
+                    storm.precipitationRate01(),
+                    storm.downdraft01(),
+                    pool == null ? 0.0D : pool.strength01()));
+        }
+        return inputs;
+    }
+
+    /** Applies any pending grid update before a caller samples or reports final state. */
+    public synchronized void flushGrid() {
+        if (grid == null) return;
+        ensureGridInitialized();
+        double pending = grid.takePending();
+        if (pending > 1.0E-9D) {
+            grid.advance(
+                pending,
+                timeSeconds,
+                ClimateProvider.dayFraction(worldTimeTicks),
+                gridBackground,
+                stormInputs());
+        }
     }
 
     public synchronized AtmosphericSnapshot snapshot() {
@@ -244,7 +378,8 @@ public final class AtmosphericRuntime {
             derivedFronts.snapshot(),
             pressureSnapshots,
             moisture.snapshot(),
-            simulation.snapshot());
+            simulation.snapshot(),
+            grid == null ? null : grid.snapshot());
     }
 
     public synchronized void restore(AtmosphericSnapshot snapshot) {
@@ -262,6 +397,14 @@ public final class AtmosphericRuntime {
         moisture.restore(snapshot.moisture);
         derivedFronts.restore(snapshot.derivedFronts);
         simulation.restore(snapshot.simulation);
+        if (grid != null) {
+            if (snapshot.grid != null) {
+                grid.restore(snapshot.grid);
+            } else {
+                grid.reset();
+            }
+        }
+        environment.invalidateCache();
     }
 
     /** Restores only the storm field, used by the Minecraft persistence adapter while synoptic fields restart. */
@@ -270,14 +413,25 @@ public final class AtmosphericRuntime {
         simulation.restore(snapshot);
         timeSeconds = snapshot.timeSeconds;
         worldTimeTicks = Math.round(timeSeconds * 20.0D);
+        if (grid != null) grid.reset();
+        environment.invalidateCache();
     }
 
     public synchronized ClimateSample sample(double x, double z) {
+        ensureGridInitialized();
+        if (grid != null && grid.contains(x, z)) {
+            return grid.sampleClimate(x, z, timeSeconds);
+        }
         return climate.sample(x, z, worldTimeTicks);
     }
 
     public synchronized ConvectiveDiagnostics diagnosticsAt(double x, double z) {
+        ensureGridInitialized();
         return environment.diagnosticsAt(x, z, timeSeconds);
+    }
+
+    public synchronized GridStormInput[] gridStormInputs() {
+        return stormInputs().toArray(new GridStormInput[0]);
     }
 
     public synchronized void addAirMass(AirMass mass) {
@@ -352,6 +506,18 @@ public final class AtmosphericRuntime {
         return jetCoupled;
     }
 
+    public AtmosphereGrid grid() {
+        return grid;
+    }
+
+    public AtmosphereGridConfig gridConfig() {
+        return gridConfig;
+    }
+
+    public BoundaryLayerConfig boundaryConfig() {
+        return boundaryConfig;
+    }
+
     public ClimateProvider climate() {
         return climate;
     }
@@ -399,6 +565,11 @@ public final class AtmosphericRuntime {
         private boolean upperWindExplicit;
         private JetStreamConfig jetConfig = JetStreamConfig.defaults();
         private boolean jetStreamConfigured;
+        private AtmosphereGridConfig gridConfig = AtmosphereGridConfig.defaults();
+        private BoundaryLayerConfig boundaryConfig = BoundaryLayerConfig.defaults();
+        private boolean gridOriginExplicit;
+        private double gridOriginX;
+        private double gridOriginZ;
         private MoistureGrid moistureGrid;
         private AtmosphericProfileFactory profileFactory;
         private double maxStepSeconds = DEFAULT_MAX_STEP_SECONDS;
@@ -467,6 +638,29 @@ public final class AtmosphericRuntime {
 
         public Builder moistureGrid(MoistureGrid moistureGrid) {
             this.moistureGrid = moistureGrid;
+            return this;
+        }
+
+        /** Enables/configures the optional bounded multi-level atmosphere grid (disabled by default). */
+        public Builder gridConfig(AtmosphereGridConfig gridConfig) {
+            if (gridConfig == null) throw new IllegalArgumentException("gridConfig");
+            this.gridConfig = gridConfig;
+            return this;
+        }
+
+        public Builder boundaryConfig(BoundaryLayerConfig boundaryConfig) {
+            if (boundaryConfig == null) throw new IllegalArgumentException("boundaryConfig");
+            this.boundaryConfig = boundaryConfig;
+            return this;
+        }
+
+        public Builder gridOrigin(double originX, double originZ) {
+            if (!Double.isFinite(originX) || !Double.isFinite(originZ)) {
+                throw new IllegalArgumentException("grid origin must be finite");
+            }
+            this.gridOriginX = originX;
+            this.gridOriginZ = originZ;
+            this.gridOriginExplicit = true;
             return this;
         }
 

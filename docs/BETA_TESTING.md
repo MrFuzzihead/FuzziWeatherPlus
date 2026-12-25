@@ -157,7 +157,30 @@ Manual M6.2a validation is **not done**; do not claim it complete until observat
    `Vertical Coupling`, `Low Pressure Coupling` or `Front Lift Coupling` after restart and observe changed synoptic
    wind/sounding/storm diagnostics. M6.2b adds no new in-game warnings, damage or block/entity behavior.
 
-Manual M6.2b validation is **not done**; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
+Manual M6.2b validation is **not done**.
+
+### 10. M6.2c multi-level atmosphere grid smoke checks (headless, manual in-game not done)
+
+1. Run `./gradlew weatherApp --args="--preset=grid --duration=300 --format=all --output=build/reports/weather-app/grid"`.
+   Confirm grid enabled/active, updateCount>0, 8-level grid profile, finite diagnostics, and 10 artifacts including
+   `atmosphere.csv`, `grid-profile.csv` and `storm-feedback.csv`. Existing legacy preset smoke (`./gradlew weatherApp`)
+   must still write 7 files and report grid `disabled (legacy path)`.
+2. Run the `front` preset and confirm non-zero frontogenesis/jet lift and a layered wind profile; re-run with
+   `--set grid.frontogenesisGain=0 --set grid.jetLiftGain=0` and confirm those metrics drop.
+3. Run `capped` with defaults: confirm suppressed cells > 0 and no automatic storm. Re-run with
+   `--set boundary.minInitiationFactor=0 --set weather.sourceNormalizedTemperature=0.85 --set weather.sourceRelativeHumidity=0.85`
+   and confirm grid initiation allows a storm.
+4. Run `feedback`: confirm feedback storm count/cooling/cold-pool/cloud diagnostics are non-zero. Re-run with
+   `--set grid.stormCoolingCPerSec=0 --set grid.stormDowndraftMps=0 --set grid.stormEvapFraction=0` and confirm
+the thermal/downdraft-cold-pool/evaporation differences disappear.
+5. Pause a grid scenario (`--pause-at=0 --resume-at=60`): confirm storm/tornado `simulated=false`, unavailable grid
+   timeline values, `OUTLOOK` with no ETA, no `NOWCAST`, and no tornado forecast/genesis/path fields.
+6. Invalid grid/boundary overrides (out of range, pblMax < pblMin) must exit 2; inspect finite JSON/CSV only.
+7. Optional in-game: set `weather.grid.Enable Atmosphere Grid=true` in a disposable world and restart; observe
+   diagnostics only via `/fw status`/`/fw climate`/`/fw dump` as available. M6.2c adds no warnings, sirens, hazards,
+   damage, block/entity or crop/soil gameplay; grid NBT persistence/client sync are not wired yet.
+
+Manual M6.2c validation is **not done**; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
 Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
 
 ## Known beta limitations
@@ -170,10 +193,12 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 - M6.1 adds a bounded supercell core (Bunkers motion, mesocyclone rotation/morphology proxies, deterministic splits
   and placeholder supercell boxes), but it is not a full 3D fluid/cloud solver or final art. M6.2a adds a bounded
   deterministic tornado core (lifecycle/kinematics, EF wind-speed proxy, placeholder funnel boxes, persistence/sync
-  and awareness/report/commands), but not calibrated physics, a damage survey, or block/entity damage. M6.2b adds a bounded jet-stream/synoptic backend and a Minecraft-free headless weather app; M6.3 warnings/sirens/
-  hazards/damage/gameplay are deferred; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full
-  3D CFD and final art remain out of scope.
+  and awareness/report/commands), but not calibrated physics, a damage survey, or block/entity damage. M6.2b adds a bounded jet-stream/synoptic backend and a Minecraft-free headless weather app; M6.2c adds an opt-in
+  bounded multi-level atmosphere grid with boundary-layer/CIN initiation, frontogenesis/jet lift/thermal wind/pressure
+  steering and storm-environment feedback plus app presets/diagnostics. M6.3 warnings/sirens/hazards/damage/gameplay
+  are deferred; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art remain
+  out of scope. Grid NBT persistence/client sync are not wired yet.
 - Supercell forecast/report output is diagnostic only: `ForecastEngine` does not forecast splitting or occlusion and
   paused/offscreen storms never produce an ETA.
-- Manual M6.1/M6.2a/M6.2b in-game validation is not yet recorded; do not claim it complete until observations are
+- Manual M6.1/M6.2a/M6.2b/M6.2c in-game validation is not yet recorded; do not claim it complete until observations are
   recorded in the milestone checklists.

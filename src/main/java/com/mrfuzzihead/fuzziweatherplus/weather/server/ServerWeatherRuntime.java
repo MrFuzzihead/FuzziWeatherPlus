@@ -23,6 +23,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureKind;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageTornadoSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
@@ -83,11 +84,19 @@ public final class ServerWeatherRuntime {
         this.savedData = savedData;
         SimulationConfig config = Config.simulationConfig();
         ClimateConfig climateConfig = Config.climateConfig();
+        AtmosphereGridConfig gridConfig = Config.gridConfig();
         long seed = world.getSeed() ^ (0x9E3779B97F4A7C15L * (world.provider.dimensionId + 1L));
         this.atmosphere = AtmosphericRuntime.builder(seed, new WorldClimateSource(world), climateConfig, config)
             .mode(Config.climateMode())
             .baseWind(new SinusoidalWindSource())
             .jetStream(Config.jetStreamConfig())
+            .gridConfig(gridConfig)
+            .boundaryConfig(Config.boundaryConfig())
+            .gridOrigin(
+                world.getWorldInfo()
+                    .getSpawnX() - gridConfig.extentMetersX() * 0.5D,
+                world.getWorldInfo()
+                    .getSpawnZ() - gridConfig.extentMetersZ() * 0.5D)
             // The adapter uses a coarser moisture lattice than the pure-core lab; it still covers the local
             // simulation area but keeps the server tick budget bounded.
             .moistureGrid(-2048.0D, -2048.0D, 64, 64, 64.0D, 0.5D, 0.25D)

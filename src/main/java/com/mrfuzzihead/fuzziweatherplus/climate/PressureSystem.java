@@ -31,6 +31,42 @@ public final class PressureSystem {
         z += velocityZMps * seconds;
     }
 
+    /**
+     * Advances with optional wind steering. The system keeps {@code 1 - steering} of its own velocity and adds
+     * {@code steering} of the supplied wind, capped to {@code maxSpeedMps}. Steering 0 is identical to the legacy
+     * {@link #advance(double)} path.
+     */
+    public void advance(double seconds, WindSource wind, double steering, double maxSpeedMps, double timeSeconds) {
+        double blend = clamp01(steering);
+        double effectiveX = velocityXMps;
+        double effectiveZ = velocityZMps;
+        if (wind != null && blend > 0.0D) {
+            double windX = wind.windXMps(x, z, timeSeconds);
+            double windZ = wind.windZMps(x, z, timeSeconds);
+            effectiveX = velocityXMps * (1.0D - blend) + windX * blend;
+            effectiveZ = velocityZMps * (1.0D - blend) + windZ * blend;
+            if (Double.isNaN(effectiveX) || Double.isInfinite(effectiveX)) effectiveX = velocityXMps;
+            if (Double.isNaN(effectiveZ) || Double.isInfinite(effectiveZ)) effectiveZ = velocityZMps;
+            double cap = Math.max(0.0D, maxSpeedMps);
+            if (cap > 0.0D) {
+                double speed = Math.hypot(effectiveX, effectiveZ);
+                if (speed > cap && speed > 1.0E-12D) {
+                    double scale = cap / speed;
+                    effectiveX *= scale;
+                    effectiveZ *= scale;
+                }
+            }
+        }
+        x += effectiveX * seconds;
+        z += effectiveZ * seconds;
+    }
+
+    private static double clamp01(double value) {
+        if (!(value > 0.0D)) return 0.0D;
+        if (value > 1.0D) return 1.0D;
+        return value;
+    }
+
     public double pressureOffsetHpa(double sampleX, double sampleZ) {
         double dx = sampleX - x;
         double dz = sampleZ - z;

@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReport;
 
 /**
@@ -32,6 +34,10 @@ public final class WeatherAppReport {
     private final List<OutlookRow> outlook;
     private final List<String> notes;
     private final WeatherReport weatherReport;
+    private final GridSummary grid;
+    private final BoundarySummary boundary;
+    private final List<GridLevelRow> gridProfile;
+    private final List<StormFeedbackRow> stormFeedback;
 
     public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
         CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
@@ -52,15 +58,48 @@ public final class WeatherAppReport {
             timeline,
             outlook,
             notes,
-            null);
+            null,
+            GridSummary.disabled(AtmosphereGridConfig.defaults(), BoundaryLayerConfig.defaults()),
+            BoundarySummary.disabled(BoundaryLayerConfig.defaults()),
+            Collections.<GridLevelRow>emptyList(),
+            Collections.<StormFeedbackRow>emptyList());
     }
 
-    /** Full constructor carrying the shared {@link WeatherReport} view built from the same final state. */
+    /** Constructor carrying the shared {@link WeatherReport} view and default disabled grid sections. */
     public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
         CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
         List<PressureRow> pressureSystems, List<FrontRow> fronts, List<StormRow> storms, List<TornadoRow> tornadoes,
         List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
         WeatherReport weatherReport) {
+        this(
+            scenario,
+            effectiveConfig,
+            current,
+            jet,
+            windProfile,
+            shear,
+            pressureSystems,
+            fronts,
+            storms,
+            tornadoes,
+            events,
+            timeline,
+            outlook,
+            notes,
+            weatherReport,
+            GridSummary.disabled(AtmosphereGridConfig.defaults(), BoundaryLayerConfig.defaults()),
+            BoundarySummary.disabled(BoundaryLayerConfig.defaults()),
+            Collections.<GridLevelRow>emptyList(),
+            Collections.<StormFeedbackRow>emptyList());
+    }
+
+    /** Full constructor carrying the shared {@link WeatherReport} view and atmosphere-grid sections. */
+    public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
+        CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
+        List<PressureRow> pressureSystems, List<FrontRow> fronts, List<StormRow> storms, List<TornadoRow> tornadoes,
+        List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
+        WeatherReport weatherReport, GridSummary grid, BoundarySummary boundary, List<GridLevelRow> gridProfile,
+        List<StormFeedbackRow> stormFeedback) {
         if (scenario == null) throw new IllegalArgumentException("scenario");
         if (current == null) throw new IllegalArgumentException("current");
         if (jet == null) throw new IllegalArgumentException("jet");
@@ -80,6 +119,12 @@ public final class WeatherAppReport {
         this.outlook = copy(outlook, "outlook");
         this.notes = copy(notes, "notes");
         this.weatherReport = weatherReport;
+        if (grid == null) throw new IllegalArgumentException("grid");
+        if (boundary == null) throw new IllegalArgumentException("boundary");
+        this.grid = grid;
+        this.boundary = boundary;
+        this.gridProfile = copy(gridProfile, "gridProfile");
+        this.stormFeedback = copy(stormFeedback, "stormFeedback");
     }
 
     private static <T> List<T> copy(List<T> source, String name) {
@@ -151,6 +196,326 @@ public final class WeatherAppReport {
     /** Shared awareness report view built from the same final runtime state; may be null for value-object tests. */
     public WeatherReport weatherReport() {
         return weatherReport;
+    }
+
+    public GridSummary grid() {
+        return grid;
+    }
+
+    public BoundarySummary boundary() {
+        return boundary;
+    }
+
+    public List<GridLevelRow> gridProfile() {
+        return gridProfile;
+    }
+
+    public List<StormFeedbackRow> stormFeedback() {
+        return stormFeedback;
+    }
+
+    /** Aggregate multi-level atmosphere-grid diagnostics plus effective grid and boundary settings. */
+    public static final class GridSummary {
+
+        public final boolean enabled;
+        public final boolean initialized;
+        public final boolean active;
+        public final int widthCells;
+        public final int heightCells;
+        public final int levelCount;
+        public final double cellSizeMeters;
+        public final double originX;
+        public final double originZ;
+        public final double timeSeconds;
+        public final long updateCount;
+        public final double meanTemperatureC;
+        public final double minTemperatureC;
+        public final double maxTemperatureC;
+        public final double meanHumidity;
+        public final double minHumidity;
+        public final double maxHumidity;
+        public final double meanPressurePerturbHpa;
+        public final double maxWindMps;
+        public final double meanCloud01;
+        public final double maxCloud01;
+        public final double meanColdPoolDepthMeters;
+        public final double maxColdPoolDepthMeters;
+        public final double meanPblDepthMeters;
+        public final double minPblDepthMeters;
+        public final double maxPblDepthMeters;
+        public final double meanCinJPerKg;
+        public final double maxCinJPerKg;
+        public final double minInitiationFactor01;
+        public final double meanInitiationFactor01;
+        public final double maxFrontogenesis01;
+        public final double maxJetLift01;
+        public final double maxVerticalMps;
+        public final int suppressedCellCount;
+        public final int feedbackStormCount;
+        public final double feedbackMoistureSink;
+        public final double feedbackCoolingC;
+        public final double feedbackEvapReturn;
+        public final double feedbackColdPoolAddedMeters;
+        public final double feedbackWindPeakMps;
+        public final double minInitiationFactor;
+        public final double pblMinMeters;
+        public final double pblMaxMeters;
+        public final double cinScaleJPerKg;
+        public final double frontogenesisGain;
+        public final double jetLiftGain;
+        public final double pressureSteering;
+        public final double stormCoolingCPerSec;
+        public final double stormDowndraftMps;
+
+        public GridSummary(boolean enabled, boolean initialized, boolean active, int widthCells, int heightCells,
+            int levelCount, double cellSizeMeters, double originX, double originZ, double timeSeconds, long updateCount,
+            double meanTemperatureC, double minTemperatureC, double maxTemperatureC, double meanHumidity,
+            double minHumidity, double maxHumidity, double meanPressurePerturbHpa, double maxWindMps,
+            double meanCloud01, double maxCloud01, double meanColdPoolDepthMeters, double maxColdPoolDepthMeters,
+            double meanPblDepthMeters, double minPblDepthMeters, double maxPblDepthMeters, double meanCinJPerKg,
+            double maxCinJPerKg, double minInitiationFactor01, double meanInitiationFactor01, double maxFrontogenesis01,
+            double maxJetLift01, double maxVerticalMps, int suppressedCellCount, int feedbackStormCount,
+            double feedbackMoistureSink, double feedbackCoolingC, double feedbackEvapReturn,
+            double feedbackColdPoolAddedMeters, double feedbackWindPeakMps, double minInitiationFactor,
+            double pblMinMeters, double pblMaxMeters, double cinScaleJPerKg, double frontogenesisGain,
+            double jetLiftGain, double pressureSteering, double stormCoolingCPerSec, double stormDowndraftMps) {
+            this.enabled = enabled;
+            this.initialized = initialized;
+            this.active = active;
+            this.widthCells = widthCells;
+            this.heightCells = heightCells;
+            this.levelCount = levelCount;
+            this.cellSizeMeters = cellSizeMeters;
+            this.originX = originX;
+            this.originZ = originZ;
+            this.timeSeconds = timeSeconds;
+            this.updateCount = updateCount;
+            this.meanTemperatureC = meanTemperatureC;
+            this.minTemperatureC = minTemperatureC;
+            this.maxTemperatureC = maxTemperatureC;
+            this.meanHumidity = meanHumidity;
+            this.minHumidity = minHumidity;
+            this.maxHumidity = maxHumidity;
+            this.meanPressurePerturbHpa = meanPressurePerturbHpa;
+            this.maxWindMps = maxWindMps;
+            this.meanCloud01 = meanCloud01;
+            this.maxCloud01 = maxCloud01;
+            this.meanColdPoolDepthMeters = meanColdPoolDepthMeters;
+            this.maxColdPoolDepthMeters = maxColdPoolDepthMeters;
+            this.meanPblDepthMeters = meanPblDepthMeters;
+            this.minPblDepthMeters = minPblDepthMeters;
+            this.maxPblDepthMeters = maxPblDepthMeters;
+            this.meanCinJPerKg = meanCinJPerKg;
+            this.maxCinJPerKg = maxCinJPerKg;
+            this.minInitiationFactor01 = minInitiationFactor01;
+            this.meanInitiationFactor01 = meanInitiationFactor01;
+            this.maxFrontogenesis01 = maxFrontogenesis01;
+            this.maxJetLift01 = maxJetLift01;
+            this.maxVerticalMps = maxVerticalMps;
+            this.suppressedCellCount = suppressedCellCount;
+            this.feedbackStormCount = feedbackStormCount;
+            this.feedbackMoistureSink = feedbackMoistureSink;
+            this.feedbackCoolingC = feedbackCoolingC;
+            this.feedbackEvapReturn = feedbackEvapReturn;
+            this.feedbackColdPoolAddedMeters = feedbackColdPoolAddedMeters;
+            this.feedbackWindPeakMps = feedbackWindPeakMps;
+            this.minInitiationFactor = minInitiationFactor;
+            this.pblMinMeters = pblMinMeters;
+            this.pblMaxMeters = pblMaxMeters;
+            this.cinScaleJPerKg = cinScaleJPerKg;
+            this.frontogenesisGain = frontogenesisGain;
+            this.jetLiftGain = jetLiftGain;
+            this.pressureSteering = pressureSteering;
+            this.stormCoolingCPerSec = stormCoolingCPerSec;
+            this.stormDowndraftMps = stormDowndraftMps;
+        }
+
+        public static GridSummary disabled(AtmosphereGridConfig gridConfig, BoundaryLayerConfig boundaryConfig) {
+            AtmosphereGridConfig grid = gridConfig == null ? AtmosphereGridConfig.defaults() : gridConfig;
+            BoundaryLayerConfig boundary = boundaryConfig == null ? BoundaryLayerConfig.defaults() : boundaryConfig;
+            double nan = Double.NaN;
+            return new GridSummary(
+                false,
+                false,
+                false,
+                grid.widthCells,
+                grid.heightCells,
+                AtmosphereGridConfig.LEVEL_COUNT,
+                grid.cellSizeMeters,
+                nan,
+                nan,
+                nan,
+                0L,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                0,
+                0,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                boundary.minInitiationFactor,
+                boundary.pblMinMeters,
+                boundary.pblMaxMeters,
+                boundary.cinScaleJPerKg,
+                grid.frontogenesisGain,
+                grid.jetLiftGain,
+                grid.pressureSteering,
+                grid.stormCoolingCPerSec,
+                grid.stormDowndraftMps);
+        }
+    }
+
+    /** Aggregate boundary-layer, CIN-cap and initiation diagnostics plus effective boundary settings. */
+    public static final class BoundarySummary {
+
+        public final double pblMinMeters;
+        public final double pblMeanMeters;
+        public final double pblMaxMeters;
+        public final double meanCinJPerKg;
+        public final double maxCinJPerKg;
+        public final double minInitiationFactor01;
+        public final double meanInitiationFactor01;
+        public final int suppressedCellCount;
+        public final double boundaryMinInitiationFactor;
+        public final double configPblMinMeters;
+        public final double configPblMaxMeters;
+        public final double cinScaleJPerKg;
+        public final double moistureFluxPerHour;
+        public final double frictionPerHour;
+        public final double heatingCPerHour;
+        public final double coolingCPerHour;
+        public final double pblSuppressionWeight;
+
+        public BoundarySummary(double pblMinMeters, double pblMeanMeters, double pblMaxMeters, double meanCinJPerKg,
+            double maxCinJPerKg, double minInitiationFactor01, double meanInitiationFactor01, int suppressedCellCount,
+            double boundaryMinInitiationFactor, double configPblMinMeters, double configPblMaxMeters,
+            double cinScaleJPerKg, double moistureFluxPerHour, double frictionPerHour, double heatingCPerHour,
+            double coolingCPerHour, double pblSuppressionWeight) {
+            this.pblMinMeters = pblMinMeters;
+            this.pblMeanMeters = pblMeanMeters;
+            this.pblMaxMeters = pblMaxMeters;
+            this.meanCinJPerKg = meanCinJPerKg;
+            this.maxCinJPerKg = maxCinJPerKg;
+            this.minInitiationFactor01 = minInitiationFactor01;
+            this.meanInitiationFactor01 = meanInitiationFactor01;
+            this.suppressedCellCount = suppressedCellCount;
+            this.boundaryMinInitiationFactor = boundaryMinInitiationFactor;
+            this.configPblMinMeters = configPblMinMeters;
+            this.configPblMaxMeters = configPblMaxMeters;
+            this.cinScaleJPerKg = cinScaleJPerKg;
+            this.moistureFluxPerHour = moistureFluxPerHour;
+            this.frictionPerHour = frictionPerHour;
+            this.heatingCPerHour = heatingCPerHour;
+            this.coolingCPerHour = coolingCPerHour;
+            this.pblSuppressionWeight = pblSuppressionWeight;
+        }
+
+        public static BoundarySummary disabled(BoundaryLayerConfig boundaryConfig) {
+            BoundaryLayerConfig boundary = boundaryConfig == null ? BoundaryLayerConfig.defaults() : boundaryConfig;
+            double nan = Double.NaN;
+            return new BoundarySummary(
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                0,
+                boundary.minInitiationFactor,
+                boundary.pblMinMeters,
+                boundary.pblMaxMeters,
+                boundary.cinScaleJPerKg,
+                boundary.moistureFluxPerHour,
+                boundary.frictionPerHour,
+                boundary.heatingCPerHour,
+                boundary.coolingCPerHour,
+                boundary.pblSuppressionWeight);
+        }
+    }
+
+    /** One multi-level grid profile level at the observer column and final time. */
+    public static final class GridLevelRow {
+
+        public final int levelIndex;
+        public final int index;
+        public final double heightMeters;
+        public final double temperatureC;
+        public final double dewPointC;
+        public final double pressureHpa;
+        public final double humidity;
+        public final double windXMps;
+        public final double windZMps;
+        public final double cloud01;
+        public final double columnFrontogenesis01;
+        public final double columnJetLift01;
+        public final double columnFrontLift01;
+        public final double coldPoolDepthMeters;
+
+        public GridLevelRow(int levelIndex, double heightMeters, double temperatureC, double dewPointC,
+            double pressureHpa, double humidity, double windXMps, double windZMps, double cloud01,
+            double columnFrontogenesis01, double columnJetLift01, double columnFrontLift01,
+            double coldPoolDepthMeters) {
+            this.levelIndex = levelIndex;
+            this.index = levelIndex;
+            this.heightMeters = heightMeters;
+            this.temperatureC = temperatureC;
+            this.dewPointC = dewPointC;
+            this.pressureHpa = pressureHpa;
+            this.humidity = humidity;
+            this.windXMps = windXMps;
+            this.windZMps = windZMps;
+            this.cloud01 = cloud01;
+            this.columnFrontogenesis01 = columnFrontogenesis01;
+            this.columnJetLift01 = columnJetLift01;
+            this.columnFrontLift01 = columnFrontLift01;
+            this.coldPoolDepthMeters = coldPoolDepthMeters;
+        }
+    }
+
+    /** Storm feedback input for one final active storm when the grid is active. */
+    public static final class StormFeedbackRow {
+
+        public final long stormId;
+        public final double x;
+        public final double z;
+        public final double radiusMeters;
+        public final double precipitation01;
+        public final double downdraft01;
+        public final double coldPoolStrength01;
+
+        public StormFeedbackRow(long stormId, double x, double z, double radiusMeters, double precipitation01,
+            double downdraft01, double coldPoolStrength01) {
+            this.stormId = stormId;
+            this.x = x;
+            this.z = z;
+            this.radiusMeters = radiusMeters;
+            this.precipitation01 = precipitation01;
+            this.downdraft01 = downdraft01;
+            this.coldPoolStrength01 = coldPoolStrength01;
+        }
     }
 
     /** Run metadata. */
@@ -470,11 +835,46 @@ public final class WeatherAppReport {
         public final double maxStormIntensity;
         public final List<Long> stormIds;
         public final List<Long> tornadoIds;
+        public final double maxFrontogenesis01;
+        public final double maxJetLift01;
+        public final double minInitiationFactor01;
+        public final double maxCinJPerKg;
+        public final double maxColdPoolDepthMeters;
+        public final double maxCloud01;
+        public final boolean gridActive;
 
         public TimelineSlot(int slotIndex, double startSeconds, double endSeconds, boolean observerPresent,
             int sampleCount, double minTemperatureCelsius, double maxTemperatureCelsius, double maxWindSpeedMps,
             double maxJetSpeedMps, int activeStormCount, double maxStormIntensity, List<Long> stormIds,
             List<Long> tornadoIds) {
+            this(
+                slotIndex,
+                startSeconds,
+                endSeconds,
+                observerPresent,
+                sampleCount,
+                minTemperatureCelsius,
+                maxTemperatureCelsius,
+                maxWindSpeedMps,
+                maxJetSpeedMps,
+                activeStormCount,
+                maxStormIntensity,
+                stormIds,
+                tornadoIds,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                false);
+        }
+
+        public TimelineSlot(int slotIndex, double startSeconds, double endSeconds, boolean observerPresent,
+            int sampleCount, double minTemperatureCelsius, double maxTemperatureCelsius, double maxWindSpeedMps,
+            double maxJetSpeedMps, int activeStormCount, double maxStormIntensity, List<Long> stormIds,
+            List<Long> tornadoIds, double maxFrontogenesis01, double maxJetLift01, double minInitiationFactor01,
+            double maxCinJPerKg, double maxColdPoolDepthMeters, double maxCloud01, boolean gridActive) {
             this.slotIndex = slotIndex;
             this.startSeconds = startSeconds;
             this.endSeconds = endSeconds;
@@ -490,6 +890,13 @@ public final class WeatherAppReport {
                 : Collections.unmodifiableList(new ArrayList<Long>(stormIds));
             this.tornadoIds = tornadoIds == null ? Collections.<Long>emptyList()
                 : Collections.unmodifiableList(new ArrayList<Long>(tornadoIds));
+            this.maxFrontogenesis01 = maxFrontogenesis01;
+            this.maxJetLift01 = maxJetLift01;
+            this.minInitiationFactor01 = minInitiationFactor01;
+            this.maxCinJPerKg = maxCinJPerKg;
+            this.maxColdPoolDepthMeters = maxColdPoolDepthMeters;
+            this.maxCloud01 = maxCloud01;
+            this.gridActive = gridActive;
         }
     }
 

@@ -9,6 +9,8 @@ import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
@@ -49,6 +51,8 @@ public class Config {
     public static final String CATEGORY_WEATHER_SNOW = "weather.snow";
     public static final String CATEGORY_CLIMATE = "weather.climate";
     public static final String CATEGORY_WEATHER_JET = "weather.jet";
+    public static final String CATEGORY_WEATHER_GRID = "weather.grid";
+    public static final String CATEGORY_WEATHER_BOUNDARY = "weather.boundary";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -209,6 +213,45 @@ public class Config {
     public static double jetFrontLiftCoupling = JetStreamConfig.DEFAULT_FRONT_LIFT_COUPLING;
     public static double jetMaxSpeedMps = JetStreamConfig.DEFAULT_MAX_SPEED_MPS;
     public static double jetCrossFlowFraction = JetStreamConfig.DEFAULT_CROSS_FLOW_FRACTION;
+
+    // M6.2c bounded multi-level atmosphere grid and boundary-layer tuning. Grid disabled by default.
+    public static boolean gridEnabled = false;
+    public static int gridWidthCells = AtmosphereGridConfig.DEFAULT_WIDTH_CELLS;
+    public static int gridHeightCells = AtmosphereGridConfig.DEFAULT_HEIGHT_CELLS;
+    public static double gridCellSizeMeters = 128.0D;
+    public static double gridUpdateIntervalSeconds = 5.0D;
+    public static int gridMaxAdvectionSubsteps = 4;
+    public static double gridMaxWindMps = 120.0D;
+    public static double gridMaxVerticalMps = 12.0D;
+    public static double gridMaxPressurePerturbHpa = 60.0D;
+    public static double gridRecoverySeconds = 1800.0D;
+    public static double gridCloudDecaySeconds = 180.0D;
+    public static double gridMoistureRelaxSeconds = 900.0D;
+    public static double gridDiffusionM2PerSec = 500.0D;
+    public static double gridFrontogenesisGain = 1.0D;
+    public static double gridFrontogenesisMaxCPerUpdate = 0.5D;
+    public static double gridFrontLiftGain = 1.0D;
+    public static double gridJetLiftGain = 1.0D;
+    public static double gridJetVerticalMps = 4.0D;
+    public static double gridThermalWindCoupling = 0.15D;
+    public static double gridPressureSteering = 0.35D;
+    public static double gridPressureSteerMaxMps = 25.0D;
+    public static double gridStormCoolingCPerSec = 0.02D;
+    public static double gridStormDowndraftMps = 20.0D;
+    public static double gridStormEvapFraction = 0.15D;
+    public static double gridStormColdPoolRelaxSeconds = 600.0D;
+    public static double gridStormFeedbackRadiusFactor = 1.25D;
+    public static int gridStormFeedbackMax = 16;
+    public static double boundaryPblMinMeters = 150.0D;
+    public static double boundaryPblMaxMeters = 1800.0D;
+    public static double boundaryHeatingCPerHour = 2.0D;
+    public static double boundaryCoolingCPerHour = 1.0D;
+    public static double boundaryMoistureFluxPerHour = 0.06D;
+    public static double boundaryFrictionPerHour = 0.15D;
+    public static double boundaryMixingPerHour = 1.0D;
+    public static double boundaryCinScaleJPerKg = 200.0D;
+    public static double boundaryPblSuppressionWeight = 0.2D;
+    public static double boundaryMinInitiationFactor = 0.25D;
 
     public static void synchronizeConfiguration(File configFile) {
         Configuration configuration = new Configuration(configFile);
@@ -560,6 +603,8 @@ public class Config {
         loadTornadoConfig(configuration);
         loadClimateConfig(configuration);
         loadJetConfig(configuration);
+        loadGridConfig(configuration);
+        loadBoundaryConfig(configuration);
     }
 
     private static void loadSupercellConfig(Configuration configuration) {
@@ -1197,6 +1242,269 @@ public class Config {
             "Cross-stream wind component as a fraction of the local jet peak speed.");
     }
 
+    private static void loadGridConfig(Configuration configuration) {
+        gridEnabled = configuration.getBoolean(
+            "Enable Atmosphere Grid",
+            CATEGORY_WEATHER_GRID,
+            gridEnabled,
+            "Enables the opt-in bounded multi-level atmosphere grid; false keeps the M2-M6.2b legacy analytic path. Restart required.");
+        gridWidthCells = configuration.getInt(
+            "Width Cells",
+            CATEGORY_WEATHER_GRID,
+            gridWidthCells,
+            8,
+            64,
+            "Horizontal grid width in columns (8..64); capped at 64 for bounded memory/step budgets.");
+        gridHeightCells = configuration.getInt(
+            "Height Cells",
+            CATEGORY_WEATHER_GRID,
+            gridHeightCells,
+            8,
+            64,
+            "Horizontal grid height in columns (8..64); capped at 64 for bounded memory/step budgets.");
+        gridCellSizeMeters = configuration.getFloat(
+            "Cell Size Meters",
+            CATEGORY_WEATHER_GRID,
+            (float) gridCellSizeMeters,
+            32.0F,
+            512.0F,
+            "Grid cell size in blocks/meters (32..512).");
+        gridUpdateIntervalSeconds = configuration.getFloat(
+            "Update Interval Seconds",
+            CATEGORY_WEATHER_GRID,
+            (float) gridUpdateIntervalSeconds,
+            1.0F,
+            60.0F,
+            "Simulated seconds between bounded grid updates (1..60).");
+        gridMaxAdvectionSubsteps = configuration.getInt(
+            "Max Advection Substeps",
+            CATEGORY_WEATHER_GRID,
+            gridMaxAdvectionSubsteps,
+            1,
+            8,
+            "Maximum semi-Lagrangian substeps per grid update (1..8).");
+        gridMaxWindMps = configuration.getFloat(
+            "Max Wind Mps",
+            CATEGORY_WEATHER_GRID,
+            (float) gridMaxWindMps,
+            10.0F,
+            200.0F,
+            "Hard cap on horizontal wind magnitude in the grid (10..200).");
+        gridMaxVerticalMps = configuration.getFloat(
+            "Max Vertical Mps",
+            CATEGORY_WEATHER_GRID,
+            (float) gridMaxVerticalMps,
+            0.5F,
+            40.0F,
+            "Hard cap on vertical motion magnitude in the grid (0.5..40).");
+        gridMaxPressurePerturbHpa = configuration.getFloat(
+            "Max Pressure Perturb Hpa",
+            CATEGORY_WEATHER_GRID,
+            (float) gridMaxPressurePerturbHpa,
+            5.0F,
+            200.0F,
+            "Hard cap on pressure perturbation hPa (5..200).");
+        gridRecoverySeconds = configuration.getFloat(
+            "Recovery Seconds",
+            CATEGORY_WEATHER_GRID,
+            (float) gridRecoverySeconds,
+            30.0F,
+            86400.0F,
+            "Relaxation/recovery timescale for grid anomalies (30..86400).");
+        gridCloudDecaySeconds = configuration.getFloat(
+            "Cloud Decay Seconds",
+            CATEGORY_WEATHER_GRID,
+            (float) gridCloudDecaySeconds,
+            10.0F,
+            3600.0F,
+            "Cloud/condensate proxy formation/decay timescale (10..3600).");
+        gridMoistureRelaxSeconds = configuration.getFloat(
+            "Moisture Relax Seconds",
+            CATEGORY_WEATHER_GRID,
+            (float) gridMoistureRelaxSeconds,
+            30.0F,
+            86400.0F,
+            "Moisture recovery timescale toward the background source (30..86400).");
+        gridDiffusionM2PerSec = configuration.getFloat(
+            "Diffusion M2 Per Sec",
+            CATEGORY_WEATHER_GRID,
+            (float) gridDiffusionM2PerSec,
+            0.0F,
+            20000.0F,
+            "Horizontal scalar diffusion coefficient (0..20000).");
+        gridFrontogenesisGain = configuration.getFloat(
+            "Frontogenesis Gain",
+            CATEGORY_WEATHER_GRID,
+            (float) gridFrontogenesisGain,
+            0.0F,
+            5.0F,
+            "Strength of thermal-gradient frontogenesis sharpening (0..5).");
+        gridFrontogenesisMaxCPerUpdate = configuration.getFloat(
+            "Frontogenesis Max C Per Update",
+            CATEGORY_WEATHER_GRID,
+            (float) gridFrontogenesisMaxCPerUpdate,
+            0.0F,
+            5.0F,
+            "Maximum temperature sharpening per grid update in Celsius (0..5).");
+        gridFrontLiftGain = configuration.getFloat(
+            "Front Lift Gain",
+            CATEGORY_WEATHER_GRID,
+            (float) gridFrontLiftGain,
+            0.0F,
+            3.0F,
+            "Gain on grid convergence/frontogenesis lift (0..3).");
+        gridJetLiftGain = configuration.getFloat(
+            "Jet Lift Gain",
+            CATEGORY_WEATHER_GRID,
+            (float) gridJetLiftGain,
+            0.0F,
+            3.0F,
+            "Gain on jet-streak ascent/frontal lift coupling (0..3).");
+        gridJetVerticalMps = configuration.getFloat(
+            "Jet Vertical Mps",
+            CATEGORY_WEATHER_GRID,
+            (float) gridJetVerticalMps,
+            0.0F,
+            20.0F,
+            "Vertical motion proxy from an active upper jet streak in m/s (0..20).");
+        gridThermalWindCoupling = configuration.getFloat(
+            "Thermal Wind Coupling",
+            CATEGORY_WEATHER_GRID,
+            (float) gridThermalWindCoupling,
+            0.0F,
+            0.5F,
+            "Blend of thermal-wind shear adjustment into upper-level wind (0..0.5).");
+        gridPressureSteering = configuration.getFloat(
+            "Pressure Steering",
+            CATEGORY_WEATHER_GRID,
+            (float) gridPressureSteering,
+            0.0F,
+            1.0F,
+            "Fraction of pressure-system motion replaced by steering wind (0..1).");
+        gridPressureSteerMaxMps = configuration.getFloat(
+            "Pressure Steer Max Mps",
+            CATEGORY_WEATHER_GRID,
+            (float) gridPressureSteerMaxMps,
+            0.0F,
+            80.0F,
+            "Cap on steered pressure-system speed in m/s (0..80).");
+        gridStormCoolingCPerSec = configuration.getFloat(
+            "Storm Cooling C Per Sec",
+            CATEGORY_WEATHER_GRID,
+            (float) gridStormCoolingCPerSec,
+            0.0F,
+            0.2F,
+            "Precipitation/evaporation cooling rate from storm feedback (0..0.2).");
+        gridStormDowndraftMps = configuration.getFloat(
+            "Storm Downdraft Mps",
+            CATEGORY_WEATHER_GRID,
+            (float) gridStormDowndraftMps,
+            0.0F,
+            50.0F,
+            "Downdraft/downburst wind proxy strength in m/s (0..50).");
+        gridStormEvapFraction = configuration.getFloat(
+            "Storm Evap Fraction",
+            CATEGORY_WEATHER_GRID,
+            (float) gridStormEvapFraction,
+            0.0F,
+            1.0F,
+            "Fraction of storm precipitation returned as moisture evaporation (0..1).");
+        gridStormColdPoolRelaxSeconds = configuration.getFloat(
+            "Storm Cold Pool Relax Seconds",
+            CATEGORY_WEATHER_GRID,
+            (float) gridStormColdPoolRelaxSeconds,
+            30.0F,
+            86400.0F,
+            "Cold-pool depth recovery timescale in seconds (30..86400).");
+        gridStormFeedbackRadiusFactor = configuration.getFloat(
+            "Storm Feedback Radius Factor",
+            CATEGORY_WEATHER_GRID,
+            (float) gridStormFeedbackRadiusFactor,
+            1.0F,
+            2.0F,
+            "Feedback influence radius as a factor of storm radius (1..2).");
+        gridStormFeedbackMax = configuration.getInt(
+            "Storm Feedback Max",
+            CATEGORY_WEATHER_GRID,
+            gridStormFeedbackMax,
+            1,
+            32,
+            "Maximum storms contributing to one grid update (1..32).");
+    }
+
+    private static void loadBoundaryConfig(Configuration configuration) {
+        boundaryPblMinMeters = configuration.getFloat(
+            "Pbl Min Meters",
+            CATEGORY_WEATHER_BOUNDARY,
+            (float) boundaryPblMinMeters,
+            50.0F,
+            1000.0F,
+            "Minimum planetary boundary-layer depth in meters (50..1000).");
+        boundaryPblMaxMeters = configuration.getFloat(
+            "Pbl Max Meters",
+            CATEGORY_WEATHER_BOUNDARY,
+            (float) boundaryPblMaxMeters,
+            300.0F,
+            5000.0F,
+            "Maximum planetary boundary-layer depth in meters (300..5000).");
+        boundaryHeatingCPerHour = configuration.getFloat(
+            "Heating C Per Hour",
+            CATEGORY_WEATHER_BOUNDARY,
+            (float) boundaryHeatingCPerHour,
+            0.0F,
+            20.0F,
+            "Daytime surface heating rate in Celsius per hour (0..20).");
+        boundaryCoolingCPerHour = configuration.getFloat(
+            "Cooling C Per Hour",
+            CATEGORY_WEATHER_BOUNDARY,
+            (float) boundaryCoolingCPerHour,
+            0.0F,
+            20.0F,
+            "Nighttime surface cooling rate in Celsius per hour (0..20).");
+        boundaryMoistureFluxPerHour = configuration.getFloat(
+            "Moisture Flux Per Hour",
+            CATEGORY_WEATHER_BOUNDARY,
+            (float) boundaryMoistureFluxPerHour,
+            0.0F,
+            1.0F,
+            "Surface moisture exchange rate toward the background source per hour (0..1).");
+        boundaryFrictionPerHour = configuration.getFloat(
+            "Friction Per Hour",
+            CATEGORY_WEATHER_BOUNDARY,
+            (float) boundaryFrictionPerHour,
+            0.0F,
+            2.0F,
+            "Boundary-layer surface friction rate per hour (0..2).");
+        boundaryMixingPerHour = configuration.getFloat(
+            "Mixing Per Hour",
+            CATEGORY_WEATHER_BOUNDARY,
+            (float) boundaryMixingPerHour,
+            0.0F,
+            10.0F,
+            "Boundary-layer heat/moisture mixing rate per hour (0..10).");
+        boundaryCinScaleJPerKg = configuration.getFloat(
+            "Cin Scale J Per Kg",
+            CATEGORY_WEATHER_BOUNDARY,
+            (float) boundaryCinScaleJPerKg,
+            20.0F,
+            2000.0F,
+            "CIN magnitude mapped to full cap suppression in J/kg (20..2000).");
+        boundaryPblSuppressionWeight = configuration.getFloat(
+            "Pbl Suppression Weight",
+            CATEGORY_WEATHER_BOUNDARY,
+            (float) boundaryPblSuppressionWeight,
+            0.0F,
+            1.0F,
+            "Weight of shallow boundary-layer depth in cap suppression (0..1).");
+        boundaryMinInitiationFactor = configuration.getFloat(
+            "Min Initiation Factor",
+            CATEGORY_WEATHER_BOUNDARY,
+            (float) boundaryMinInitiationFactor,
+            0.0F,
+            1.0F,
+            "Minimum initiation factor required for automatic/boundary-collision spawning (0..1).");
+    }
+
     private static void loadSingleCellProfile(Configuration configuration) {
         singleMinLifetimeSeconds = configuration.getFloat(
             "Min Lifetime Seconds",
@@ -1313,6 +1621,65 @@ public class Config {
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid jet config; using defaults", e);
             return JetStreamConfig.defaults();
+        }
+    }
+
+    /** Builds the bounded atmosphere grid config; builder clamps invalid values and defaults to disabled. */
+    public static AtmosphereGridConfig gridConfig() {
+        try {
+            return AtmosphereGridConfig.builder()
+                .enabled(gridEnabled)
+                .widthCells(gridWidthCells)
+                .heightCells(gridHeightCells)
+                .cellSizeMeters(gridCellSizeMeters)
+                .updateIntervalSeconds(gridUpdateIntervalSeconds)
+                .maxAdvectionSubsteps(gridMaxAdvectionSubsteps)
+                .maxWindMps(gridMaxWindMps)
+                .maxVerticalMps(gridMaxVerticalMps)
+                .maxPressurePerturbHpa(gridMaxPressurePerturbHpa)
+                .recoverySeconds(gridRecoverySeconds)
+                .cloudDecaySeconds(gridCloudDecaySeconds)
+                .moistureRelaxSeconds(gridMoistureRelaxSeconds)
+                .diffusionM2PerSec(gridDiffusionM2PerSec)
+                .frontogenesisGain(gridFrontogenesisGain)
+                .frontogenesisMaxCPerUpdate(gridFrontogenesisMaxCPerUpdate)
+                .frontLiftGain(gridFrontLiftGain)
+                .jetLiftGain(gridJetLiftGain)
+                .jetVerticalMps(gridJetVerticalMps)
+                .thermalWindCoupling(gridThermalWindCoupling)
+                .pressureSteering(gridPressureSteering)
+                .pressureSteerMaxMps(gridPressureSteerMaxMps)
+                .stormCoolingCPerSec(gridStormCoolingCPerSec)
+                .stormDowndraftMps(gridStormDowndraftMps)
+                .stormEvapFraction(gridStormEvapFraction)
+                .stormColdPoolRelaxSeconds(gridStormColdPoolRelaxSeconds)
+                .stormFeedbackRadiusFactor(gridStormFeedbackRadiusFactor)
+                .stormFeedbackMax(gridStormFeedbackMax)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid grid config; using defaults", e);
+            return AtmosphereGridConfig.defaults();
+        }
+    }
+
+    /** Builds the boundary-layer/CIN config; builder clamps invalid values to safe finite ranges. */
+    public static BoundaryLayerConfig boundaryConfig() {
+        try {
+            return BoundaryLayerConfig.builder()
+                .pblMinMeters(boundaryPblMinMeters)
+                .pblMaxMeters(boundaryPblMaxMeters)
+                .heatingCPerHour(boundaryHeatingCPerHour)
+                .coolingCPerHour(boundaryCoolingCPerHour)
+                .moistureFluxPerHour(boundaryMoistureFluxPerHour)
+                .frictionPerHour(boundaryFrictionPerHour)
+                .mixingPerHour(boundaryMixingPerHour)
+                .cinScaleJPerKg(boundaryCinScaleJPerKg)
+                .pblSuppressionWeight(boundaryPblSuppressionWeight)
+                .minInitiationFactor(boundaryMinInitiationFactor)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid boundary-layer config; using defaults", e);
+            return BoundaryLayerConfig.defaults();
         }
     }
 

@@ -11,6 +11,8 @@ import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConstantClimateSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 
 /**
@@ -88,6 +90,8 @@ public final class WeatherAppEffectiveConfig {
     private final SimulationConfig simulationConfig;
     private final ClimateConfig climateConfig;
     private final ClimateMode climateMode;
+    private final AtmosphereGridConfig gridConfig;
+    private final BoundaryLayerConfig boundaryConfig;
     private final double sourceNormalizedTemperature;
     private final double sourceRelativeHumidity;
     private final double sourceElevationMeters;
@@ -226,6 +230,57 @@ public final class WeatherAppEffectiveConfig {
             this.initialMoisture = d(values, "weather.initialMoisture");
             this.moistureFrontGain = d(values, "weather.moistureFrontGain");
             this.seedSynoptic = b(values, "weather.seedSynoptic");
+
+            double pblMin = d(values, "boundary.pblMinMeters");
+            double pblMax = d(values, "boundary.pblMaxMeters");
+            if (pblMax < pblMin) {
+                throw new IllegalArgumentException(
+                    "boundary.pblMaxMeters (" + WeatherAppKnobOverrides.formatDouble(pblMax)
+                        + ") must be at least boundary.pblMinMeters ("
+                        + WeatherAppKnobOverrides.formatDouble(pblMin)
+                        + ")");
+            }
+            this.boundaryConfig = BoundaryLayerConfig.builder()
+                .pblMinMeters(pblMin)
+                .pblMaxMeters(pblMax)
+                .heatingCPerHour(d(values, "boundary.heatingCPerHour"))
+                .coolingCPerHour(d(values, "boundary.coolingCPerHour"))
+                .moistureFluxPerHour(d(values, "boundary.moistureFluxPerHour"))
+                .frictionPerHour(d(values, "boundary.frictionPerHour"))
+                .mixingPerHour(d(values, "boundary.mixingPerHour"))
+                .cinScaleJPerKg(d(values, "boundary.cinScaleJPerKg"))
+                .pblSuppressionWeight(d(values, "boundary.pblSuppressionWeight"))
+                .minInitiationFactor(d(values, "boundary.minInitiationFactor"))
+                .build();
+            this.gridConfig = AtmosphereGridConfig.builder()
+                .enabled(b(values, "grid.enabled"))
+                .widthCells(i(values, "grid.widthCells"))
+                .heightCells(i(values, "grid.heightCells"))
+                .cellSizeMeters(d(values, "grid.cellSizeMeters"))
+                .updateIntervalSeconds(d(values, "grid.updateIntervalSeconds"))
+                .maxAdvectionSubsteps(i(values, "grid.maxAdvectionSubsteps"))
+                .maxWindMps(d(values, "grid.maxWindMps"))
+                .maxVerticalMps(d(values, "grid.maxVerticalMps"))
+                .maxPressurePerturbHpa(d(values, "grid.maxPressurePerturbHpa"))
+                .recoverySeconds(d(values, "grid.recoverySeconds"))
+                .cloudDecaySeconds(d(values, "grid.cloudDecaySeconds"))
+                .moistureRelaxSeconds(d(values, "grid.moistureRelaxSeconds"))
+                .diffusionM2PerSec(d(values, "grid.diffusionM2PerSec"))
+                .frontogenesisGain(d(values, "grid.frontogenesisGain"))
+                .frontogenesisMaxCPerUpdate(d(values, "grid.frontogenesisMaxCPerUpdate"))
+                .frontLiftGain(d(values, "grid.frontLiftGain"))
+                .jetLiftGain(d(values, "grid.jetLiftGain"))
+                .jetVerticalMps(d(values, "grid.jetVerticalMps"))
+                .thermalWindCoupling(d(values, "grid.thermalWindCoupling"))
+                .pressureSteering(d(values, "grid.pressureSteering"))
+                .pressureSteerMaxMps(d(values, "grid.pressureSteerMaxMps"))
+                .stormCoolingCPerSec(d(values, "grid.stormCoolingCPerSec"))
+                .stormDowndraftMps(d(values, "grid.stormDowndraftMps"))
+                .stormEvapFraction(d(values, "grid.stormEvapFraction"))
+                .stormColdPoolRelaxSeconds(d(values, "grid.stormColdPoolRelaxSeconds"))
+                .stormFeedbackRadiusFactor(d(values, "grid.stormFeedbackRadiusFactor"))
+                .stormFeedbackMax(i(values, "grid.stormFeedbackMax"))
+                .build();
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
                 "Invalid effective configuration for preset '" + preset.flagName() + "': " + error.getMessage(),
@@ -259,6 +314,14 @@ public final class WeatherAppEffectiveConfig {
 
     public ClimateMode climateMode() {
         return climateMode;
+    }
+
+    public AtmosphereGridConfig gridConfig() {
+        return gridConfig;
+    }
+
+    public BoundaryLayerConfig boundaryConfig() {
+        return boundaryConfig;
     }
 
     public ConstantClimateSource climateSource() {
@@ -387,6 +450,51 @@ public final class WeatherAppEffectiveConfig {
         if ("weather.sourceRelativeHumidity".equals(key)) return num(preset.sourceRelativeHumidity());
         if ("weather.sourceElevationMeters".equals(key)) return num(preset.sourceElevationMeters());
         if ("weather.seedSynoptic".equals(key)) return Boolean.toString(preset.seedSynoptic());
+
+        AtmosphereGridConfig grid = preset.gridConfig();
+        if (grid == null) grid = AtmosphereGridConfig.defaults();
+        if ("grid.enabled".equals(key)) return Boolean.toString(grid.enabled);
+        if ("grid.widthCells".equals(key)) return Integer.toString(grid.widthCells);
+        if ("grid.heightCells".equals(key)) return Integer.toString(grid.heightCells);
+        if ("grid.cellSizeMeters".equals(key)) return num(grid.cellSizeMeters);
+        if ("grid.updateIntervalSeconds".equals(key)) return num(grid.updateIntervalSeconds);
+        if ("grid.maxAdvectionSubsteps".equals(key)) return Integer.toString(grid.maxAdvectionSubsteps);
+        if ("grid.maxWindMps".equals(key)) return num(grid.maxWindMps);
+        if ("grid.maxVerticalMps".equals(key)) return num(grid.maxVerticalMps);
+        if ("grid.maxPressurePerturbHpa".equals(key)) return num(grid.maxPressurePerturbHpa);
+        if ("grid.recoverySeconds".equals(key)) return num(grid.recoverySeconds);
+        if ("grid.cloudDecaySeconds".equals(key)) return num(grid.cloudDecaySeconds);
+        if ("grid.moistureRelaxSeconds".equals(key)) return num(grid.moistureRelaxSeconds);
+        if ("grid.diffusionM2PerSec".equals(key)) return num(grid.diffusionM2PerSec);
+        if ("grid.frontogenesisGain".equals(key)) return num(grid.frontogenesisGain);
+        if ("grid.frontogenesisMaxCPerUpdate".equals(key)) {
+            return num(grid.frontogenesisMaxCPerUpdate);
+        }
+        if ("grid.frontLiftGain".equals(key)) return num(grid.frontLiftGain);
+        if ("grid.jetLiftGain".equals(key)) return num(grid.jetLiftGain);
+        if ("grid.jetVerticalMps".equals(key)) return num(grid.jetVerticalMps);
+        if ("grid.thermalWindCoupling".equals(key)) return num(grid.thermalWindCoupling);
+        if ("grid.pressureSteering".equals(key)) return num(grid.pressureSteering);
+        if ("grid.pressureSteerMaxMps".equals(key)) return num(grid.pressureSteerMaxMps);
+        if ("grid.stormCoolingCPerSec".equals(key)) return num(grid.stormCoolingCPerSec);
+        if ("grid.stormDowndraftMps".equals(key)) return num(grid.stormDowndraftMps);
+        if ("grid.stormEvapFraction".equals(key)) return num(grid.stormEvapFraction);
+        if ("grid.stormColdPoolRelaxSeconds".equals(key)) return num(grid.stormColdPoolRelaxSeconds);
+        if ("grid.stormFeedbackRadiusFactor".equals(key)) return num(grid.stormFeedbackRadiusFactor);
+        if ("grid.stormFeedbackMax".equals(key)) return Integer.toString(grid.stormFeedbackMax);
+
+        BoundaryLayerConfig boundary = preset.boundaryConfig();
+        if (boundary == null) boundary = BoundaryLayerConfig.defaults();
+        if ("boundary.pblMinMeters".equals(key)) return num(boundary.pblMinMeters);
+        if ("boundary.pblMaxMeters".equals(key)) return num(boundary.pblMaxMeters);
+        if ("boundary.heatingCPerHour".equals(key)) return num(boundary.heatingCPerHour);
+        if ("boundary.coolingCPerHour".equals(key)) return num(boundary.coolingCPerHour);
+        if ("boundary.moistureFluxPerHour".equals(key)) return num(boundary.moistureFluxPerHour);
+        if ("boundary.frictionPerHour".equals(key)) return num(boundary.frictionPerHour);
+        if ("boundary.mixingPerHour".equals(key)) return num(boundary.mixingPerHour);
+        if ("boundary.cinScaleJPerKg".equals(key)) return num(boundary.cinScaleJPerKg);
+        if ("boundary.pblSuppressionWeight".equals(key)) return num(boundary.pblSuppressionWeight);
+        if ("boundary.minInitiationFactor".equals(key)) return num(boundary.minInitiationFactor);
 
         throw new IllegalArgumentException("Unhandled override key '" + key + "'");
     }

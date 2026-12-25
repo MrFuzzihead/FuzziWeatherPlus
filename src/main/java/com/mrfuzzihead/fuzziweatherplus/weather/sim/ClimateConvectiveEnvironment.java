@@ -6,6 +6,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateTuning;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
 
 /**
  * Derives convective diagnostics from the same composed climate sample used by the rest of the storm environment.
@@ -23,6 +24,7 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     private final AtmosphericProfileFactory profileFactory;
     private final ClimateMode mode;
     private final ClimateTuning.Storm tuning;
+    private final AtmosphereGrid grid;
 
     private boolean hasCache;
     private double cacheX;
@@ -31,6 +33,8 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     private AtmosphericProfile cacheProfile;
     private VerticalWindProfile cacheWindProfile;
     private ConvectiveDiagnostics cacheDiagnostics;
+    private boolean cacheUsesGrid;
+    private long cacheGridVersion = Long.MIN_VALUE;
 
     public ClimateConvectiveEnvironment(ClimateStormEnvironment delegate, AtmosphericProfileFactory profileFactory) {
         this(delegate, profileFactory, ClimateMode.SIMULATION, ClimateTuning.Storm.defaults());
@@ -38,6 +42,11 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
 
     public ClimateConvectiveEnvironment(ClimateStormEnvironment delegate, AtmosphericProfileFactory profileFactory,
         ClimateMode mode, ClimateTuning.Storm tuning) {
+        this(delegate, profileFactory, mode, tuning, null);
+    }
+
+    public ClimateConvectiveEnvironment(ClimateStormEnvironment delegate, AtmosphericProfileFactory profileFactory,
+        ClimateMode mode, ClimateTuning.Storm tuning, AtmosphereGrid grid) {
         if (delegate == null) throw new IllegalArgumentException("delegate");
         if (profileFactory == null) throw new IllegalArgumentException("profileFactory");
         if (tuning == null) throw new IllegalArgumentException("tuning");
@@ -45,30 +54,43 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
         this.profileFactory = profileFactory;
         this.mode = mode == null ? ClimateMode.SIMULATION : mode;
         this.tuning = tuning;
+        this.grid = grid;
+    }
+
+    private boolean gridActive(double x, double z) {
+        return grid != null && mode != ClimateMode.SIMPLE && grid.isInitialized() && grid.contains(x, z);
     }
 
     @Override
     public double windXMps(double x, double z, double timeSeconds) {
+        if (gridActive(x, z)) return grid.surfaceWindXMps(x, z);
         return delegate.windXMps(x, z, timeSeconds);
     }
 
     @Override
     public double windZMps(double x, double z, double timeSeconds) {
+        if (gridActive(x, z)) return grid.surfaceWindZMps(x, z);
         return delegate.windZMps(x, z, timeSeconds);
     }
 
     @Override
     public double moistureSupplyAt(double x, double z, double timeSeconds) {
+        if (gridActive(x, z)) return 0.15D + grid.moistureAt(x, z) * 0.8D;
         return delegate.moistureSupplyAt(x, z, timeSeconds);
     }
 
     @Override
     public double temperatureAt(double x, double z, double timeSeconds) {
+        if (gridActive(x, z)) return grid.temperatureNormalizedAt(x, z);
         return delegate.temperatureAt(x, z, timeSeconds);
     }
 
     @Override
     public double instabilityAt(double x, double z, double timeSeconds) {
+        if (gridActive(x, z)) {
+            double profile = Math.min(1.0D, diagnosticsAt(x, z, timeSeconds).capeJPerKg / 3000.0D);
+            return clamp01(profile);
+        }
         double sampled = delegate.instabilityAt(x, z, timeSeconds);
         double profile = Math.min(1.0D, diagnosticsAt(x, z, timeSeconds).capeJPerKg / 3000.0D);
         return Math.max(sampled, profile);
@@ -76,12 +98,29 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
 
     @Override
     public double frontLiftAt(double x, double z, double timeSeconds) {
+        if (gridActive(x, z)) return grid.frontLiftAt(x, z);
         return delegate.frontLiftAt(x, z, timeSeconds);
     }
 
     @Override
     public void consumeMoistureAt(double x, double z, double timeSeconds, double amount) {
+        if (gridActive(x, z)) {
+            grid.consumeMoistureAt(x, z, amount);
+            return;
+        }
         delegate.consumeMoistureAt(x, z, timeSeconds, amount);
+    }
+
+    @Override
+    public double initiationFactorAt(double x, double z, double timeSeconds) {
+        if (gridActive(x, z)) return grid.initiationFactorAt(x, z);
+        return 1.0D;
+    }
+
+    @Override
+    public boolean allowsInitiationAt(double x, double z, double timeSeconds) {
+        if (gridActive(x, z)) return grid.allowsInitiationAt(x, z);
+        return true;
     }
 
     @Override
@@ -117,12 +156,19 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     public StormMode preferredStormMode(double x, double z, double timeSeconds) {
         if (mode == ClimateMode.SIMPLE) return StormMode.SINGLE_CELL;
         ConvectiveDiagnostics diagnostics = diagnosticsAt(x, z, timeSeconds);
-        return StormModeSelector
-            .select(diagnostics.capeJPerKg, diagnostics.bulkShearMps, delegate.frontLiftAt(x, z, timeSeconds), tuning);
+        double lift = gridActive(x, z) ? grid.frontLiftAt(x, z) : delegate.frontLiftAt(x, z, timeSeconds);
+        return StormModeSelector.select(diagnostics.capeJPerKg, diagnostics.bulkShearMps, lift, tuning);
     }
 
     public ClimateSample climateAt(double x, double z) {
+        if (grid != null && mode != ClimateMode.SIMPLE && grid.isInitialized() && grid.contains(x, z)) {
+            return grid.sampleClimate(x, z, grid.timeSeconds());
+        }
         return delegate.climateAt(x, z);
+    }
+
+    public AtmosphereGrid grid() {
+        return grid;
     }
 
     public ConvectiveDiagnostics diagnosticsAt(double x, double z, double timeSeconds) {
@@ -131,17 +177,43 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     }
 
     private void ensureCache(double x, double z, double timeSeconds) {
-        if (hasCache && cacheX == x && cacheZ == z && cacheTimeSeconds == timeSeconds) {
+        boolean usesGrid = gridActive(x, z);
+        long gridVersion = usesGrid ? grid.stateVersion() : Long.MIN_VALUE;
+        if (hasCache && cacheX == x
+            && cacheZ == z
+            && cacheTimeSeconds == timeSeconds
+            && cacheUsesGrid == usesGrid
+            && (!usesGrid || cacheGridVersion == gridVersion)) {
             return;
         }
-        ClimateSample sample = delegate.climateAt(x, z);
-        AtmosphericProfile profile = profileFactory.profileAt(sample, x, z, timeSeconds);
+        AtmosphericProfile profile;
+        if (usesGrid) {
+            profile = grid.profileAt(x, z, timeSeconds);
+        } else {
+            ClimateSample sample = delegate.climateAt(x, z);
+            profile = profileFactory.profileAt(sample, x, z, timeSeconds);
+        }
         cacheProfile = profile;
         cacheDiagnostics = ConvectiveDiagnostics.analyze(profile, tuning.entrainmentFractionPerKm);
         cacheWindProfile = VerticalWindProfile.fromAtmosphericProfile(profile);
         cacheX = x;
         cacheZ = z;
         cacheTimeSeconds = timeSeconds;
+        cacheUsesGrid = usesGrid;
+        cacheGridVersion = gridVersion;
         hasCache = true;
+    }
+
+    /** Drops the one-entry profile cache after runtime restore or grid reset. */
+    public void invalidateCache() {
+        hasCache = false;
+        cacheUsesGrid = false;
+        cacheGridVersion = Long.MIN_VALUE;
+    }
+
+    private static double clamp01(double value) {
+        if (!(value > 0.0D)) return 0.0D;
+        if (value > 1.0D) return 1.0D;
+        return value;
     }
 }

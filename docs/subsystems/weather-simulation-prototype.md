@@ -186,6 +186,37 @@ damage/fire/block grief, final GUI/web frontend, full 3D CFD and final art. See
 Configuration lives under `weather.tornado`; see `docs/CONFIGURATION.md` and `docs/M6.2a_TORNADO_CORE_CHECKLIST.md`.
 W6 game tests are pending until integrated; main updates counts later. Manual in-game validation is not done.
 
+## M6.2c multi-level atmosphere and storm feedback
+
+M6.2c adds the opt-in bounded multi-level atmosphere grid (`climate.grid`) and closes the storm-environment feedback
+loop without adding Minecraft gameplay:
+
+- `AtmosphereGrid` stores temperature, relative humidity, pressure perturbation, horizontal/vertical wind and a
+  cloud/condensate proxy on a bounded horizontal lattice with 8 fixed AGL levels (0..9000 m), plus per-column
+  cold-pool, PBL and background base state; deterministic advection/substeps, diffusion, clamps, diagnostics and full
+  snapshot/restore are bounded by hard 64x64x8 limits.
+- `BoundaryLayerConfig`/grid boundary physics add diurnal surface heat/cooling, background moisture exchange,
+  PBL-depth mixing, friction and a capping-inversion + CIN + shallow-PBL suppression proxy. Automatic and
+  boundary-collision storm initiation requires `initiationFactor >= minInitiationFactor`; explicit spawns bypass.
+- Grid frontogenesis (thermal gradient + low-level deformation), jet-streak/upper-divergence vertical motion and
+  lift, clamped thermal-wind shear coupling and pressure-system wind steering refine synoptic/frontal evolution.
+- Active storms feed precipitation cooling, cloud loading, downdraft/vertical motion, radial outflow/downburst wind
+  proxy, cold-pool depth/strength, evaporation return, moisture sink and pressure tendency back into grid columns;
+  cold pools/cloud/moisture/temperature recover gradually. `ClimateConvectiveEnvironment` reads grid surface and
+  8-level profile CAPE/CIN/shear/wind/lift inside domain while legacy climate remains active outside; default
+  `weather.grid.enabled=false` and `ClimateMode.SIMPLE` preserve prior behavior.
+- Config lives under `weather.grid`/`weather.boundary`; snapshots append a nullable grid snapshot; weatherApp adds
+  `grid`, `capped`, `front`, `feedback` presets, grid/boundary overrides/provenance, report/JSON/timeline sections
+  and `atmosphere.csv`/`grid-profile.csv`/`storm-feedback.csv` while keeping legacy presets grid-disabled and all
+  paused/offscreen/no-tornado-forecast honesty notes.
+
+Assumptions/simplifications: coarse non-conservative semi-Lagrangian transport; single-column boundary-layer flux/
+mixing proxy; Petterssen-style frontogenesis, fixed-Coriolis thermal-wind proxy, bounded jet vertical motion and
+smooth radial storm feedback are design-level models, not full CFD/microphysics. Out of scope/deferred: **M6.3**
+warnings/sirens/hazards/damage/gameplay, barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, final
+GUI/web frontend, full 3D CFD and final art. See `docs/subsystems/atmosphere-grid.md` and
+`docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md`. Manual in-game validation is not done.
+
 ## Open questions
 
 1. Is 1:1 real time (0.05 simulated seconds per game tick) the right lifecycle default, or should we ship a
