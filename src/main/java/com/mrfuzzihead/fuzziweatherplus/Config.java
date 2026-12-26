@@ -11,6 +11,8 @@ import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
@@ -53,6 +55,8 @@ public class Config {
     public static final String CATEGORY_WEATHER_JET = "weather.jet";
     public static final String CATEGORY_WEATHER_GRID = "weather.grid";
     public static final String CATEGORY_WEATHER_BOUNDARY = "weather.boundary";
+    public static final String CATEGORY_WEATHER_SURFACE = "weather.surface";
+    public static final String CATEGORY_WEATHER_TERRAIN = "weather.terrain";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -252,6 +256,43 @@ public class Config {
     public static double boundaryCinScaleJPerKg = 200.0D;
     public static double boundaryPblSuppressionWeight = 0.2D;
     public static double boundaryMinInitiationFactor = 0.25D;
+
+    // M6.2d land surface, radiation, snow and terrain tuning. Disabled by default.
+    public static boolean surfaceEnabled = false;
+    public static double surfaceLatitudeDegrees = 35.0D;
+    public static double surfaceAxialTiltDegrees = 23.44D;
+    public static double surfaceSolarConstantWm2 = 1361.0D;
+    public static double surfaceClearSkyTransmissivity = 0.75D;
+    public static double surfaceCloudShadingFraction = 0.45D;
+    public static double surfaceCloudLongwaveReduction = 0.35D;
+    public static double surfaceLongwaveCoolingWm2 = 60.0D;
+    public static double surfaceThermalResponseCPerHourPerWm2 = 0.01D;
+    public static double surfaceLandHeatCapacityFactor = 1.0D;
+    public static double surfaceWaterHeatCapacityFactor = 4.0D;
+    public static double surfaceIceHeatCapacityFactor = 2.0D;
+    public static double surfaceSensibleFraction = 0.35D;
+    public static double surfaceLatentFraction = 0.45D;
+    public static double surfaceSnowAlbedoMax = 0.8D;
+    public static double surfaceSnowFullDepthMeters = 0.2D;
+    public static double surfaceSnowGainMetersPerSecond = 0.0002D;
+    public static double surfaceSnowMeltMetersPerSecond = 0.0001D;
+    public static double surfaceSnowMeltTempScaleC = 8.0D;
+    public static double surfaceMoistureGainPerSecond = 0.0005D;
+    public static double surfaceEvapotranspirationRatePerHour = 0.05D;
+    public static double surfaceRunoffRatePerHour = 0.1D;
+    public static double surfaceRootZoneExchangePerHour = 0.05D;
+    public static double surfaceWindBreezeGainMpsPerK = 0.5D;
+    public static double surfaceFieldCapacity01 = 0.85D;
+    public static double surfaceFreezeMoisturePerHour = 0.05D;
+    public static boolean terrainEnabled = false;
+    public static double terrainOrographicLiftGain = 1.0D;
+    public static double terrainOrographicCloudGain = 1.0D;
+    public static double terrainRainShadowDryingGain = 0.5D;
+    public static double terrainBlockingStrength = 0.35D;
+    public static double terrainSteeringWeight = 0.25D;
+    public static double terrainElevationLapseKPerMeter = 0.0065D;
+    public static double terrainMaxElevationMeters = 4096.0D;
+    public static double terrainOrographicWindScaleMps = 8.0D;
 
     public static void synchronizeConfiguration(File configFile) {
         Configuration configuration = new Configuration(configFile);
@@ -605,6 +646,8 @@ public class Config {
         loadJetConfig(configuration);
         loadGridConfig(configuration);
         loadBoundaryConfig(configuration);
+        loadSurfaceConfig(configuration);
+        loadTerrainConfig(configuration);
     }
 
     private static void loadSupercellConfig(Configuration configuration) {
@@ -1505,6 +1548,253 @@ public class Config {
             "Minimum initiation factor required for automatic/boundary-collision spawning (0..1).");
     }
 
+    private static void loadSurfaceConfig(Configuration configuration) {
+        surfaceEnabled = configuration.getBoolean(
+            "Enable Surface Physics",
+            CATEGORY_WEATHER_SURFACE,
+            surfaceEnabled,
+            "Enables M6.2d radiation/energy balance, land/water/ice heat capacity, evapotranspiration and snow/albedo physics; false keeps M6.2c boundary behavior. Restart required.");
+        surfaceLatitudeDegrees = configuration.getFloat(
+            "Latitude Degrees",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceLatitudeDegrees,
+            -90.0F,
+            90.0F,
+            "Latitude for solar declination/insolation in degrees (-90..90).");
+        surfaceAxialTiltDegrees = configuration.getFloat(
+            "Axial Tilt Degrees",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceAxialTiltDegrees,
+            0.0F,
+            45.0F,
+            "Axial tilt used for seasonal solar declination in degrees (0..45).");
+        surfaceSolarConstantWm2 = configuration.getFloat(
+            "Solar Constant Wm2",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceSolarConstantWm2,
+            0.0F,
+            2000.0F,
+            "Top-of-atmosphere solar constant in W/m2 (0..2000).");
+        surfaceClearSkyTransmissivity = configuration.getFloat(
+            "Clear Sky Transmissivity",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceClearSkyTransmissivity,
+            0.0F,
+            1.0F,
+            "Fraction of solar constant reaching the surface under clear skies (0..1).");
+        surfaceCloudShadingFraction = configuration.getFloat(
+            "Cloud Shading Fraction",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceCloudShadingFraction,
+            0.0F,
+            1.0F,
+            "Fraction of solar radiation shaded at full cloud cover (0..1).");
+        surfaceCloudLongwaveReduction = configuration.getFloat(
+            "Cloud Longwave Reduction",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceCloudLongwaveReduction,
+            0.0F,
+            1.0F,
+            "Fraction of longwave cooling reduced at full cloud cover (0..1).");
+        surfaceLongwaveCoolingWm2 = configuration.getFloat(
+            "Longwave Cooling Wm2",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceLongwaveCoolingWm2,
+            0.0F,
+            300.0F,
+            "Clear-sky longwave cooling flux in W/m2 (0..300).");
+        surfaceThermalResponseCPerHourPerWm2 = configuration.getFloat(
+            "Thermal Response C Per Hour Per Wm2",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceThermalResponseCPerHourPerWm2,
+            0.0F,
+            0.1F,
+            "Surface temperature response Celsius per hour per W/m2 before heat-capacity division (0..0.1).");
+        surfaceLandHeatCapacityFactor = configuration.getFloat(
+            "Land Heat Capacity Factor",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceLandHeatCapacityFactor,
+            0.2F,
+            10.0F,
+            "Relative thermal inertia factor for land surfaces (0.2..10).");
+        surfaceWaterHeatCapacityFactor = configuration.getFloat(
+            "Water Heat Capacity Factor",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceWaterHeatCapacityFactor,
+            0.2F,
+            10.0F,
+            "Relative thermal inertia factor for water surfaces (0.2..10; higher slows temperature change).");
+        surfaceIceHeatCapacityFactor = configuration.getFloat(
+            "Ice Heat Capacity Factor",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceIceHeatCapacityFactor,
+            0.2F,
+            10.0F,
+            "Relative thermal inertia factor for ice surfaces (0.2..10).");
+        surfaceSensibleFraction = configuration.getFloat(
+            "Sensible Fraction",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceSensibleFraction,
+            0.0F,
+            1.0F,
+            "Fraction of net surface radiation reported/applied as sensible heat flux (0..1).");
+        surfaceLatentFraction = configuration.getFloat(
+            "Latent Fraction",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceLatentFraction,
+            0.0F,
+            1.0F,
+            "Fraction of positive net radiation as latent heat/evapotranspiration (0..1; clamped with sensible).");
+        surfaceSnowAlbedoMax = configuration.getFloat(
+            "Snow Albedo Max",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceSnowAlbedoMax,
+            0.0F,
+            1.0F,
+            "Maximum surface albedo at full snow cover (0..1).");
+        surfaceSnowFullDepthMeters = configuration.getFloat(
+            "Snow Full Depth Meters",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceSnowFullDepthMeters,
+            0.01F,
+            2.0F,
+            "Snow depth in meters mapped to full snow cover/albedo (0.01..2).");
+        surfaceSnowGainMetersPerSecond = configuration.getFloat(
+            "Snow Gain Meters Per Second",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceSnowGainMetersPerSecond,
+            0.0F,
+            0.01F,
+            "Snow accumulation meters per second of normalized precipitation influence (0..0.01).");
+        surfaceSnowMeltMetersPerSecond = configuration.getFloat(
+            "Snow Melt Meters Per Second",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceSnowMeltMetersPerSecond,
+            0.0F,
+            0.01F,
+            "Snow melt meters per second at the melt temperature scale (0..0.01).");
+        surfaceSnowMeltTempScaleC = configuration.getFloat(
+            "Snow Melt Temp Scale C",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceSnowMeltTempScaleC,
+            1.0F,
+            30.0F,
+            "Temperature above freezing scaling snow melt rate in Celsius (1..30).");
+        surfaceMoistureGainPerSecond = configuration.getFloat(
+            "Moisture Gain Per Second",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceMoistureGainPerSecond,
+            0.0F,
+            0.01F,
+            "Liquid precipitation surface moisture gain per second of influence (0..0.01).");
+        surfaceEvapotranspirationRatePerHour = configuration.getFloat(
+            "Evapotranspiration Rate Per Hour",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceEvapotranspirationRatePerHour,
+            0.0F,
+            1.0F,
+            "Surface/root moisture removal rate per hour scaled by latent flux (0..1).");
+        surfaceRunoffRatePerHour = configuration.getFloat(
+            "Runoff Rate Per Hour",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceRunoffRatePerHour,
+            0.0F,
+            2.0F,
+            "Runoff rate for surface moisture above field capacity per hour (0..2).");
+        surfaceRootZoneExchangePerHour = configuration.getFloat(
+            "Root Zone Exchange Per Hour",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceRootZoneExchangePerHour,
+            0.0F,
+            1.0F,
+            "Surface/root-zone moisture exchange rate per hour (0..1).");
+        surfaceWindBreezeGainMpsPerK = configuration.getFloat(
+            "Wind Breeze Gain Mps Per K",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceWindBreezeGainMpsPerK,
+            0.0F,
+            3.0F,
+            "Low-level wind response to horizontal surface temperature contrasts in m/s per K (0..3).");
+        surfaceFieldCapacity01 = configuration.getFloat(
+            "Field Capacity",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceFieldCapacity01,
+            0.1F,
+            1.0F,
+            "Surface moisture capacity above which runoff starts (0.1..1).");
+        surfaceFreezeMoisturePerHour = configuration.getFloat(
+            "Freeze Moisture Per Hour",
+            CATEGORY_WEATHER_SURFACE,
+            (float) surfaceFreezeMoisturePerHour,
+            0.0F,
+            1.0F,
+            "Fraction of surface moisture frozen toward snow per hour below freezing (0..1).");
+    }
+
+    private static void loadTerrainConfig(Configuration configuration) {
+        terrainEnabled = configuration.getBoolean(
+            "Enable Terrain Physics",
+            CATEGORY_WEATHER_TERRAIN,
+            terrainEnabled,
+            "Enables M6.2d terrain elevation lapse, orographic lift/rain shadow and low-level blocking/steering; false keeps M6.2c behavior. Restart required.");
+        terrainOrographicLiftGain = configuration.getFloat(
+            "Orographic Lift Gain",
+            CATEGORY_WEATHER_TERRAIN,
+            (float) terrainOrographicLiftGain,
+            0.0F,
+            3.0F,
+            "Gain on upslope orographic lift/cloud/feedback proxy (0..3).");
+        terrainOrographicCloudGain = configuration.getFloat(
+            "Orographic Cloud Gain",
+            CATEGORY_WEATHER_TERRAIN,
+            (float) terrainOrographicCloudGain,
+            0.0F,
+            3.0F,
+            "Gain on orographic cloud coverage contribution (0..3).");
+        terrainRainShadowDryingGain = configuration.getFloat(
+            "Rain Shadow Drying Gain",
+            CATEGORY_WEATHER_TERRAIN,
+            (float) terrainRainShadowDryingGain,
+            0.0F,
+            2.0F,
+            "Gain on downslope lee-side drying/rain shadow (0..2).");
+        terrainBlockingStrength = configuration.getFloat(
+            "Blocking Strength",
+            CATEGORY_WEATHER_TERRAIN,
+            (float) terrainBlockingStrength,
+            0.0F,
+            1.0F,
+            "Fraction of cross-ridge low-level wind removed by terrain blocking (0..1).");
+        terrainSteeringWeight = configuration.getFloat(
+            "Terrain Steering Weight",
+            CATEGORY_WEATHER_TERRAIN,
+            (float) terrainSteeringWeight,
+            0.0F,
+            1.0F,
+            "Along-contour low-level wind steering weight on steep terrain (0..1).");
+        terrainElevationLapseKPerMeter = configuration.getFloat(
+            "Elevation Lapse K Per Meter",
+            CATEGORY_WEATHER_TERRAIN,
+            (float) terrainElevationLapseKPerMeter,
+            0.0F,
+            0.02F,
+            "Temperature adjustment per meter of terrain elevation difference from background in C/m (0..0.02).");
+        terrainMaxElevationMeters = configuration.getFloat(
+            "Max Elevation Meters",
+            CATEGORY_WEATHER_TERRAIN,
+            (float) terrainMaxElevationMeters,
+            100.0F,
+            8192.0F,
+            "Hard clamp on terrain elevation in meters (100..8192).");
+        terrainOrographicWindScaleMps = configuration.getFloat(
+            "Orographic Wind Scale Mps",
+            CATEGORY_WEATHER_TERRAIN,
+            (float) terrainOrographicWindScaleMps,
+            1.0F,
+            30.0F,
+            "Upslope wind speed in m/s mapped to full orographic lift (1..30).");
+    }
+
     private static void loadSingleCellProfile(Configuration configuration) {
         singleMinLifetimeSeconds = configuration.getFloat(
             "Min Lifetime Seconds",
@@ -1680,6 +1970,63 @@ public class Config {
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid boundary-layer config; using defaults", e);
             return BoundaryLayerConfig.defaults();
+        }
+    }
+
+    /** Builds the bounded surface radiation/energy/snow config; defaults are disabled/legacy-compatible. */
+    public static SurfaceConfig surfaceConfig() {
+        try {
+            return SurfaceConfig.builder()
+                .enabled(surfaceEnabled)
+                .latitudeDegrees(surfaceLatitudeDegrees)
+                .axialTiltDegrees(surfaceAxialTiltDegrees)
+                .solarConstantWm2(surfaceSolarConstantWm2)
+                .clearSkyTransmissivity(surfaceClearSkyTransmissivity)
+                .cloudShadingFraction(surfaceCloudShadingFraction)
+                .cloudLongwaveReduction(surfaceCloudLongwaveReduction)
+                .longwaveCoolingWm2(surfaceLongwaveCoolingWm2)
+                .thermalResponseCPerHourPerWm2(surfaceThermalResponseCPerHourPerWm2)
+                .landHeatCapacityFactor(surfaceLandHeatCapacityFactor)
+                .waterHeatCapacityFactor(surfaceWaterHeatCapacityFactor)
+                .iceHeatCapacityFactor(surfaceIceHeatCapacityFactor)
+                .sensibleFraction(surfaceSensibleFraction)
+                .latentFraction(surfaceLatentFraction)
+                .snowAlbedoMax(surfaceSnowAlbedoMax)
+                .snowFullDepthMeters(surfaceSnowFullDepthMeters)
+                .snowGainMetersPerSecond(surfaceSnowGainMetersPerSecond)
+                .snowMeltMetersPerSecond(surfaceSnowMeltMetersPerSecond)
+                .snowMeltTempScaleC(surfaceSnowMeltTempScaleC)
+                .moistureGainPerSecond(surfaceMoistureGainPerSecond)
+                .evapotranspirationRatePerHour(surfaceEvapotranspirationRatePerHour)
+                .runoffRatePerHour(surfaceRunoffRatePerHour)
+                .rootZoneExchangePerHour(surfaceRootZoneExchangePerHour)
+                .windBreezeGainMpsPerK(surfaceWindBreezeGainMpsPerK)
+                .fieldCapacity01(surfaceFieldCapacity01)
+                .freezeMoisturePerHour(surfaceFreezeMoisturePerHour)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid surface config; using defaults", e);
+            return SurfaceConfig.defaults();
+        }
+    }
+
+    /** Builds the bounded terrain/orography config; defaults are disabled/legacy-compatible. */
+    public static TerrainConfig terrainConfig() {
+        try {
+            return TerrainConfig.builder()
+                .enabled(terrainEnabled)
+                .orographicLiftGain(terrainOrographicLiftGain)
+                .orographicCloudGain(terrainOrographicCloudGain)
+                .rainShadowDryingGain(terrainRainShadowDryingGain)
+                .blockingStrength(terrainBlockingStrength)
+                .terrainSteeringWeight(terrainSteeringWeight)
+                .elevationLapseKPerMeter(terrainElevationLapseKPerMeter)
+                .maxElevationMeters(terrainMaxElevationMeters)
+                .orographicWindScaleMps(terrainOrographicWindScaleMps)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid terrain config; using defaults", e);
+            return TerrainConfig.defaults();
         }
     }
 

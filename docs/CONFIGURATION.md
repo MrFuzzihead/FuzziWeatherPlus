@@ -567,6 +567,60 @@ rejected below `Min Initiation Factor`; explicit `/fw weather spawn`/preset spaw
 stable columns with a low-level inversion and shallow PBL suppress initiation, while daytime heating/mixing and a
 warm humid column raise the factor.
 
+### 5.5 Surface radiation, heat-capacity and snow knobs (`weather.surface`)
+
+M6.2d adds opt-in surface radiation/energy-balance physics on top of the M6.2c grid. Pure defaults/clamps live in
+`SurfaceConfig`; `Enable Surface Physics=false` by default preserves M6.2c boundary-layer behavior. Requires
+`weather.grid.Enable Atmosphere Grid=true` (the grid must be active). `ClimateMode.SIMPLE` bypasses both.
+See `docs/subsystems/surface-terrain.md` for formulas and simplifications.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Surface Physics` | `false` | boolean | Enables radiation/energy balance, land/water/ice heat capacity, evapotranspiration, snow/albedo and breeze coupling. |
+| `Latitude Degrees` | `35` | -90..90 | Latitude used for solar declination/altitude. |
+| `Axial Tilt Degrees` | `23.44` | 0..45 | Axial tilt for seasonal declination. |
+| `Solar Constant Wm2` | `1361` | 0..2000 | Top-of-atmosphere solar constant. |
+| `Clear Sky Transmissivity` | `0.75` | 0..1 | Clear-sky shortwave transmission. |
+| `Cloud Shading Fraction` | `0.45` | 0..1 | Shortwave shading at full cloud cover. |
+| `Cloud Longwave Reduction` | `0.35` | 0..1 | Longwave cooling reduction at full cloud cover. |
+| `Longwave Cooling Wm2` | `60` | 0..300 | Clear-sky longwave cooling flux. |
+| `Thermal Response C Per Hour Per Wm2` | `0.01` | 0..0.1 | Surface temperature response per W/m2 per hour before heat-capacity division. |
+| `Land Heat Capacity Factor` | `1` | 0.2..10 | Relative thermal inertia factor for land. |
+| `Water Heat Capacity Factor` | `4` | 0.2..10 | Relative thermal inertia factor for water (higher slows response). |
+| `Ice Heat Capacity Factor` | `2` | 0.2..10 | Relative thermal inertia factor for ice. |
+| `Sensible Fraction` | `0.35` | 0..1 | Net radiation fraction reported as sensible heat flux. |
+| `Latent Fraction` | `0.45` | 0..1 | Positive net radiation fraction for latent/evapotranspiration (clamped with sensible). |
+| `Snow Albedo Max` | `0.80` | 0..1 | Surface albedo at full snow cover. |
+| `Snow Full Depth Meters` | `0.20` | 0.01..2 | Snow depth mapped to full cover/albedo. |
+| `Snow Gain Meters Per Second` | `0.0002` | 0..0.01 | Snow accumulation per second of cold precipitation influence. |
+| `Snow Melt Meters Per Second` | `0.0001` | 0..0.01 | Snow melt rate at the melt temperature scale. |
+| `Snow Melt Temp Scale C` | `8` | 1..30 | Temperature scaling snow melt above freezing. |
+| `Moisture Gain Per Second` | `0.0005` | 0..0.01 | Liquid precipitation surface moisture gain. |
+| `Evapotranspiration Rate Per Hour` | `0.05` | 0..1 | Surface/root moisture removal rate scaled by latent flux. |
+| `Runoff Rate Per Hour` | `0.1` | 0..2 | Runoff rate above field capacity. |
+| `Root Zone Exchange Per Hour` | `0.05` | 0..1 | Surface/root-zone moisture exchange rate. |
+| `Wind Breeze Gain Mps Per K` | `0.5` | 0..3 | Low-level wind response to horizontal surface temperature contrasts. |
+| `Field Capacity` | `0.85` | 0.1..1 | Surface moisture threshold where runoff starts. |
+| `Freeze Moisture Per Hour` | `0.05` | 0..1 | Fraction of surface moisture frozen toward snow per hour below freezing. |
+
+### 5.6 Terrain and orography knobs (`weather.terrain`)
+
+Pure defaults/clamps live in `TerrainConfig`; `Enable Terrain Physics=false` by default preserves M6.2c behavior.
+Terrain properties come from the pure `GridSurfaceProvider` seam; `WorldSurfaceProvider` supplies read-only world
+height and coarse land-cover classification without block/gameplay changes.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Terrain Physics` | `false` | boolean | Enables elevation lapse/pressure, orographic lift/cloud/rain shadow and low-level blocking/steering. |
+| `Orographic Lift Gain` | `1` | 0..3 | Gain on upslope orographic lift proxy. |
+| `Orographic Cloud Gain` | `1` | 0..3 | Gain on orographic cloud contribution. |
+| `Rain Shadow Drying Gain` | `0.5` | 0..2 | Gain on downslope lee-side drying/rain shadow. |
+| `Blocking Strength` | `0.35` | 0..1 | Cross-ridge low-level wind fraction removed. |
+| `Terrain Steering Weight` | `0.25` | 0..1 | Along-contour low-level wind steering weight. |
+| `Elevation Lapse K Per Meter` | `0.0065` | 0..0.02 | Temperature adjustment per meter of terrain elevation difference from background. |
+| `Max Elevation Meters` | `4096` | 100..8192 | Hard terrain elevation clamp. |
+| `Orographic Wind Scale Mps` | `8` | 1..30 | Upslope wind speed mapped to full orographic lift. |
+
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.
@@ -624,6 +678,8 @@ weather
   jet                       axis offset/direction/peak/width/wavelength/wave/phase/meander, pressure/seasonal/intensity coupling, vertical profile and front-lift coupling, cap
   grid                      opt-in bounded multi-level grid dimensions/cadence/advection/diffusion, frontogenesis/jet/thermal-wind/pressure steering and storm-feedback tuning
   boundary                  PBL depth, diurnal heating/cooling, moisture flux, friction, mixing, CIN/cap suppression and initiation threshold
+  surface                   opt-in radiation/solar/cloud shading/longwave, heat-capacity factors, sensible/latent flux, evapotranspiration, snow/albedo and breeze coupling
+  terrain                   opt-in elevation lapse, orographic lift/cloud/rain shadow, blocking/steering and elevation cap
 
 debug
   logging, diagnostics, weather lab, seed controls
@@ -705,11 +761,15 @@ M6.2b adds a Minecraft-agnostic console that drives the same `AtmosphericRuntime
 ./gradlew weatherApp --args="--preset=capped --duration=240 --format=all"
 ./gradlew weatherApp --args="--preset=front --duration=300 --format=all"
 ./gradlew weatherApp --args="--preset=feedback --duration=240 --format=all"
+./gradlew weatherApp --args="--preset=terrain --format=all --output=build/reports/weather-app/terrain"
+./gradlew weatherApp --args="--preset=landsea --position=-300,0 --format=all"
+./gradlew weatherApp --args="--preset=snow --format=all"
+./gradlew weatherApp --args="--preset=radiation --format=all"
 ./gradlew weatherApp --args="--help"
 ./gradlew weatherApp --args="--list-presets"
 ```
 
-Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke|grid|capped|front|feedback`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
+Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke|grid|capped|front|feedback|terrain|landsea|snow|radiation`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
 `--duration`, `--step`, `--horizon`, `--timeline=hourly|daily|none`, `--slot-seconds`, `--pause-at`, `--resume-at`,
 `--format=text|json|csv|all`, `--output`, repeatable `--set key=value` (bare `key=value` also accepted), `--help` and
 `--list-presets`. Pause timestamps are whole seconds: `0 <= pauseAt < resumeAt <= duration` (resume equal to duration
@@ -727,6 +787,13 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
 - `boundary.*` — every `BoundaryLayerConfig` field listed in §5.4, e.g. `boundary.pblMinMeters`,
   `boundary.pblMaxMeters`, `boundary.minInitiationFactor`, `boundary.cinScaleJPerKg`, `boundary.heatingCPerHour`,
   `boundary.coolingCPerHour`, `boundary.moistureFluxPerHour`, `boundary.frictionPerHour`, `boundary.mixingPerHour`.
+- `surface.*` — every `SurfaceConfig` field listed in §5.5, e.g. `surface.enabled`, `surface.latitudeDegrees`,
+  `surface.cloudShadingFraction`, `surface.cloudLongwaveReduction`, `surface.waterHeatCapacityFactor`,
+  `surface.snowGainMetersPerSecond`, `surface.snowMeltMetersPerSecond`, `surface.snowAlbedoMax`,
+  `surface.evapotranspirationRatePerHour`, `surface.windBreezeGainMpsPerK`.
+- `terrain.*` — every `TerrainConfig` field listed in §5.6, e.g. `terrain.enabled`, `terrain.orographicLiftGain`,
+  `terrain.rainShadowDryingGain`, `terrain.blockingStrength`, `terrain.terrainSteeringWeight`,
+  `terrain.elevationLapseKPerMeter`, `terrain.maxElevationMeters`.
 - `storm.*` — main `SimulationConfig` controls including `storm.maxStorms`, `storm.autoSpawn`,
   `storm.spawnIntervalSeconds`, `storm.maxStepSeconds`, `storm.motionScale`, `storm.supercellDynamicsEnabled`,
   `storm.kinematicsRefreshSeconds`, `storm.bunkersDeviationMps`, `storm.maxSplitGeneration`, `storm.maxSplitsPerStorm`.
@@ -741,13 +808,15 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
 Precedence is default → preset → CLI override. Unknown keys, malformed values or out-of-range overrides fail with
 exit code `2`; successful runs print `FUZZIWEATHERPLUS_WEATHER_APP_OK <output>` and write `report.txt`,
 `weather-report.txt` (shared `WeatherReportFormatter` view), `report.json`, `effective-config.csv`, `timeline.csv`,
-`wind-profile.csv` and `tracks.csv` according to `--format`. M6.2c bumps the JSON schema version to
-`m6.2c-weather-app-1` and adds `grid`, `boundary`, `gridProfile` and `stormFeedback` sections plus grid/front/boundary
-metrics on timeline rows. When the grid is enabled, csv/all also write `atmosphere.csv` (one final-state summary
-row; per-slot grid history is in timeline.csv/JSON), `grid-profile.csv` (observer column levels) and
-`storm-feedback.csv` (ten files with text/JSON/CSV); legacy/grid-disabled presets keep the seven-file set and report
-`disabled (legacy path)`. `report.json` uses finite numbers only and `null` for unavailable data; paused/offscreen
+`wind-profile.csv` and `tracks.csv` according to `--format`. M6.2d bumps the JSON schema version to
+`m6.2d-weather-app-1`: grid/surface/terrain/radiation/snow fields are added to `grid`, `surface`, `terrain` summaries,
+`gridProfile` rows and timeline rows. New presets `terrain`, `landsea`, `snow` and `radiation` demonstrate terrain
+orographic lift/rain shadow/blocking, land-vs-water heat capacity/breeze, snow/albedo evolution and solar/cloud
+radiation. When surface/terrain physics is enabled, csv/all also write `surface.csv` (one final-state summary row;
+11 files total including text/JSON/CSV); M6.2c grid presets with surface/terrain disabled keep their ten files and
+legacy/grid-disabled presets keep the seven-file set and report `disabled (legacy path)`. `report.json` uses finite numbers only and `null` for unavailable data; paused/offscreen
 storms and tornados carry `simulated=false` and never receive invented ETAs. The app outlook is final-state
 straight-line storm forecast only and never predicts future tornado genesis, path or ETA. See
+`docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md` for M6.2d surface/terrain/radiation presets and manual steps,
 `docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md` for the M6.2c knob provenance/presets/manual steps and
 `docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` for the base app CLI/outputs.

@@ -20,14 +20,15 @@ import java.util.Locale;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.2c-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.2d-weather-app-1";
 
     private static final String NA = "n/a";
 
     public static final String EFFECTIVE_CONFIG_HEADER = "key,effective_value,default_value,preset_value,source,unit,range,description";
     public static final String TIMELINE_HEADER = "slot_index,start_seconds,end_seconds,observer_present,sample_count,min_temperature_c,max_temperature_c,"
         + "max_wind_speed_mps,max_jet_speed_mps,active_storm_count,max_storm_intensity,storm_ids,tornado_ids,"
-        + "grid_active,max_frontogenesis,max_jet_lift,min_initiation_factor,max_cin_j_per_kg,max_cold_pool_depth_m,max_cloud";
+        + "grid_active,max_frontogenesis,max_jet_lift,min_initiation_factor,max_cin_j_per_kg,max_cold_pool_depth_m,max_cloud,"
+        + "min_net_radiation_wm2,max_net_radiation_wm2,max_snow_depth_m,max_orographic_lift,max_rain_shadow,max_terrain_blocking,max_precipitation_proxy";
     public static final String WIND_PROFILE_HEADER = "height_m,temperature_c,dew_point_c,pressure_hpa,wind_x_mps,wind_z_mps,wind_speed_mps";
     public static final String TRACKS_HEADER = "record_type,id,parent_storm_id,mode,stage,x,z,velocity,radius,intensity,active,simulated,mover_hand,"
         + "rotation,srh_0to1,wind,peak_wind,ef_proxy,age_seconds";
@@ -36,10 +37,18 @@ public final class WeatherAppFormatter {
         + "mean_pbl_depth_m,max_cin_j_per_kg,min_initiation_factor,max_frontogenesis,max_jet_lift,feedback_storm_count,"
         + "feedback_cooling_c,feedback_moisture_sink";
     public static final String GRID_PROFILE_HEADER = "level,height_m,temperature_c,dew_point_c,pressure_hpa,humidity,wind_x_mps,wind_z_mps,"
-        + "cloud,column_frontogenesis,column_jet_lift,column_front_lift,cold_pool_depth_m";
+        + "cloud,column_frontogenesis,column_jet_lift,column_front_lift,cold_pool_depth_m,elevation_m,surface_type,slope,"
+        + "vegetation,surface_moisture,root_moisture,snow_depth_m,snow_albedo,surface_albedo,absorbed_solar_wm2,"
+        + "longwave_loss_wm2,net_radiation_wm2,sensible_heat_flux_wm2,latent_heat_flux_wm2,orographic_lift,"
+        + "rain_shadow,terrain_blocking,precipitation_proxy";
     public static final String STORM_FEEDBACK_HEADER = "time,storm_id,x,z,radius_m,precipitation01,downdraft01,cold_pool_strength01,"
         + "grid_feedback_storm_count,grid_feedback_cooling_c,grid_feedback_moisture_sink,grid_feedback_evap_return,"
         + "grid_feedback_cold_pool_added_m,grid_feedback_wind_peak_mps";
+    public static final String SURFACE_HEADER = "surface_enabled,terrain_enabled,land_cells,water_cells,ice_cells,"
+        + "vegetation_cells,mean_slope,max_slope,mean_surface_moisture,mean_root_moisture,mean_snow_depth,max_snow_depth,"
+        + "mean_snow_albedo,mean_surface_albedo,mean_absorbed_solar_wm2,mean_longwave_loss_wm2,min_net_radiation_wm2,"
+        + "mean_net_radiation_wm2,max_net_radiation_wm2,mean_sensible_heat_flux_wm2,mean_latent_heat_flux_wm2,"
+        + "max_orographic_lift,max_rain_shadow,max_terrain_blocking,max_precipitation_proxy";
 
     /** Renders a human-readable dashboard report. */
     public String toText(WeatherAppReport report) {
@@ -322,6 +331,59 @@ public final class WeatherAppFormatter {
             .append("C/s stormDowndraft=")
             .append(number(gs.stormDowndraftMps))
             .append("m/s\n");
+        out.append("  surface enabled=")
+            .append(gs.surfaceEnabled)
+            .append(" cells land=")
+            .append(gs.landCellCount)
+            .append(" water=")
+            .append(gs.waterCellCount)
+            .append(" ice=")
+            .append(gs.iceCellCount)
+            .append(" vegetation=")
+            .append(gs.vegetationCellCount)
+            .append(" slope mean=")
+            .append(number(gs.meanSlope01))
+            .append(" max=")
+            .append(number(gs.maxSlope01))
+            .append(" moisture mean=")
+            .append(number(gs.meanSurfaceMoisture01))
+            .append(" rootMean=")
+            .append(number(gs.meanRootZoneMoisture01))
+            .append(" snowDepth mean=")
+            .append(number(gs.meanSnowDepthMeters))
+            .append("m max=")
+            .append(number(gs.maxSnowDepthMeters))
+            .append("m snowAlbedo mean=")
+            .append(number(gs.meanSnowAlbedo01))
+            .append(" surfaceAlbedo mean=")
+            .append(number(gs.meanSurfaceAlbedo01))
+            .append('\n');
+        out.append("  radiation absorbedSolar mean=")
+            .append(number(gs.meanAbsorbedSolarWm2))
+            .append("W/m2 longwaveLoss mean=")
+            .append(number(gs.meanLongwaveLossWm2))
+            .append("W/m2 net min=")
+            .append(number(gs.minNetRadiationWm2))
+            .append(" mean=")
+            .append(number(gs.meanNetRadiationWm2))
+            .append(" max=")
+            .append(number(gs.maxNetRadiationWm2))
+            .append("W/m2 sensible mean=")
+            .append(number(gs.meanSensibleHeatFluxWm2))
+            .append("W/m2 latent mean=")
+            .append(number(gs.meanLatentHeatFluxWm2))
+            .append("W/m2\n");
+        out.append("  terrain enabled=")
+            .append(gs.terrainEnabled)
+            .append(" maxOrographicLift=")
+            .append(number(gs.maxOrographicLift01))
+            .append(" maxRainShadow=")
+            .append(number(gs.maxRainShadow01))
+            .append(" maxTerrainBlocking=")
+            .append(number(gs.maxTerrainBlocking01))
+            .append(" maxPrecipitationProxy=")
+            .append(number(gs.maxPrecipitationProxy01))
+            .append('\n');
 
         WeatherAppReport.BoundarySummary bs = report.boundary();
         out.append("boundary (")
@@ -364,6 +426,130 @@ public final class WeatherAppFormatter {
             .append(number(bs.pblSuppressionWeight))
             .append('\n');
 
+        out.append("surface (")
+            .append(gs.surfaceEnabled ? "enabled" : "disabled")
+            .append("):\n");
+        if (!gs.surfaceEnabled) {
+            out.append("  status=disabled (legacy path) enabled=false\n");
+        } else {
+            out.append("  status=enabled latitude=")
+                .append(cfg(report, "surface.latitudeDegrees"))
+                .append(" axialTilt=")
+                .append(cfg(report, "surface.axialTiltDegrees"))
+                .append(" solarConstant=")
+                .append(cfg(report, "surface.solarConstantWm2"))
+                .append("W/m2 transmissivity=")
+                .append(cfg(report, "surface.clearSkyTransmissivity"))
+                .append(" cloudShading=")
+                .append(cfg(report, "surface.cloudShadingFraction"))
+                .append(" cloudLongwaveReduction=")
+                .append(cfg(report, "surface.cloudLongwaveReduction"))
+                .append(" longwaveCooling=")
+                .append(cfg(report, "surface.longwaveCoolingWm2"))
+                .append("W/m2 thermalResponse=")
+                .append(cfg(report, "surface.thermalResponseCPerHourPerWm2"))
+                .append("C/h per W/m2\n");
+            out.append("  heatCapacity land=")
+                .append(cfg(report, "surface.landHeatCapacityFactor"))
+                .append(" water=")
+                .append(cfg(report, "surface.waterHeatCapacityFactor"))
+                .append(" ice=")
+                .append(cfg(report, "surface.iceHeatCapacityFactor"))
+                .append(" sensibleFraction=")
+                .append(cfg(report, "surface.sensibleFraction"))
+                .append(" latentFraction=")
+                .append(cfg(report, "surface.latentFraction"))
+                .append(" snowAlbedoMax=")
+                .append(cfg(report, "surface.snowAlbedoMax"))
+                .append(" snowFullDepth=")
+                .append(cfg(report, "surface.snowFullDepthMeters"))
+                .append("m snowGain=")
+                .append(cfg(report, "surface.snowGainMetersPerSecond"))
+                .append("m/s snowMelt=")
+                .append(cfg(report, "surface.snowMeltMetersPerSecond"))
+                .append("m/s windBreezeGain=")
+                .append(cfg(report, "surface.windBreezeGainMpsPerK"))
+                .append("m/s per K\n");
+            out.append("  metrics landCells=")
+                .append(gs.landCellCount)
+                .append(" waterCells=")
+                .append(gs.waterCellCount)
+                .append(" iceCells=")
+                .append(gs.iceCellCount)
+                .append(" vegetationCells=")
+                .append(gs.vegetationCellCount)
+                .append(" meanSlope=")
+                .append(number(gs.meanSlope01))
+                .append(" maxSlope=")
+                .append(number(gs.maxSlope01))
+                .append(" meanSurfaceMoisture=")
+                .append(number(gs.meanSurfaceMoisture01))
+                .append(" meanRootMoisture=")
+                .append(number(gs.meanRootZoneMoisture01))
+                .append(" meanSnowDepth=")
+                .append(number(gs.meanSnowDepthMeters))
+                .append("m maxSnowDepth=")
+                .append(number(gs.maxSnowDepthMeters))
+                .append("m meanSnowAlbedo=")
+                .append(number(gs.meanSnowAlbedo01))
+                .append(" meanSurfaceAlbedo=")
+                .append(number(gs.meanSurfaceAlbedo01))
+                .append('\n');
+            out.append("  radiation meanAbsorbedSolar=")
+                .append(number(gs.meanAbsorbedSolarWm2))
+                .append("W/m2 meanLongwaveLoss=")
+                .append(number(gs.meanLongwaveLossWm2))
+                .append("W/m2 netMin=")
+                .append(number(gs.minNetRadiationWm2))
+                .append(" netMean=")
+                .append(number(gs.meanNetRadiationWm2))
+                .append(" netMax=")
+                .append(number(gs.maxNetRadiationWm2))
+                .append("W/m2 meanSensible=")
+                .append(number(gs.meanSensibleHeatFluxWm2))
+                .append("W/m2 meanLatent=")
+                .append(number(gs.meanLatentHeatFluxWm2))
+                .append("W/m2\n");
+        }
+
+        out.append("terrain (")
+            .append(gs.terrainEnabled ? "enabled" : "disabled")
+            .append("):\n");
+        if (!gs.terrainEnabled) {
+            out.append("  status=disabled (legacy path) enabled=false\n");
+        } else {
+            out.append("  status=enabled orographicLiftGain=")
+                .append(cfg(report, "terrain.orographicLiftGain"))
+                .append(" orographicCloudGain=")
+                .append(cfg(report, "terrain.orographicCloudGain"))
+                .append(" rainShadowDryingGain=")
+                .append(cfg(report, "terrain.rainShadowDryingGain"))
+                .append(" blockingStrength=")
+                .append(cfg(report, "terrain.blockingStrength"))
+                .append(" terrainSteeringWeight=")
+                .append(cfg(report, "terrain.terrainSteeringWeight"))
+                .append(" elevationLapseKPerMeter=")
+                .append(cfg(report, "terrain.elevationLapseKPerMeter"))
+                .append(" maxElevationMeters=")
+                .append(cfg(report, "terrain.maxElevationMeters"))
+                .append("m orographicWindScaleMps=")
+                .append(cfg(report, "terrain.orographicWindScaleMps"))
+                .append("m/s\n");
+            out.append("  metrics maxOrographicLift=")
+                .append(number(gs.maxOrographicLift01))
+                .append(" maxRainShadow=")
+                .append(number(gs.maxRainShadow01))
+                .append(" maxTerrainBlocking=")
+                .append(number(gs.maxTerrainBlocking01))
+                .append(" maxPrecipitationProxy=")
+                .append(number(gs.maxPrecipitationProxy01))
+                .append(" meanSlope=")
+                .append(number(gs.meanSlope01))
+                .append(" maxSlope=")
+                .append(number(gs.maxSlope01))
+                .append('\n');
+        }
+
         out.append("gridProfile (")
             .append(
                 report.gridProfile()
@@ -396,7 +582,43 @@ public final class WeatherAppFormatter {
                 .append(number(row.columnFrontLift01))
                 .append(" coldPoolDepth=")
                 .append(number(row.coldPoolDepthMeters))
-                .append("m\n");
+                .append("m elevation=")
+                .append(number(row.elevationMeters))
+                .append("m surfaceType=")
+                .append(csvOrNa(row.surfaceType))
+                .append(" slope=")
+                .append(number(row.slope01))
+                .append(" vegetation=")
+                .append(number(row.vegetation01))
+                .append(" surfaceMoisture=")
+                .append(number(row.surfaceMoisture01))
+                .append(" rootMoisture=")
+                .append(number(row.rootZoneMoisture01))
+                .append(" snowDepth=")
+                .append(number(row.snowDepthMeters))
+                .append("m snowAlbedo=")
+                .append(number(row.snowAlbedo01))
+                .append(" surfaceAlbedo=")
+                .append(number(row.surfaceAlbedo01))
+                .append(" absorbedSolar=")
+                .append(number(row.absorbedSolarWm2))
+                .append("W/m2 longwaveLoss=")
+                .append(number(row.longwaveLossWm2))
+                .append("W/m2 netRadiation=")
+                .append(number(row.netRadiationWm2))
+                .append("W/m2 sensible=")
+                .append(number(row.sensibleHeatFluxWm2))
+                .append("W/m2 latent=")
+                .append(number(row.latentHeatFluxWm2))
+                .append("W/m2 orographicLift=")
+                .append(number(row.orographicLift01))
+                .append(" rainShadow=")
+                .append(number(row.rainShadow01))
+                .append(" terrainBlocking=")
+                .append(number(row.terrainBlocking01))
+                .append(" precipProxy=")
+                .append(number(row.precipitationProxy01))
+                .append('\n');
         }
 
         out.append("stormFeedback (")
@@ -574,6 +796,20 @@ public final class WeatherAppFormatter {
                 .append(number(slot.maxColdPoolDepthMeters))
                 .append(" maxCloud=")
                 .append(number(slot.maxCloud01))
+                .append(" minNetRadiation=")
+                .append(number(slot.minNetRadiationWm2))
+                .append(" maxNetRadiation=")
+                .append(number(slot.maxNetRadiationWm2))
+                .append(" maxSnowDepth=")
+                .append(number(slot.maxSnowDepthMeters))
+                .append(" maxOrographicLift=")
+                .append(number(slot.maxOrographicLift01))
+                .append(" maxRainShadow=")
+                .append(number(slot.maxRainShadow01))
+                .append(" maxTerrainBlocking=")
+                .append(number(slot.maxTerrainBlocking01))
+                .append(" maxPrecipitationProxy=")
+                .append(number(slot.maxPrecipitationProxy01))
                 .append('\n');
         }
 
@@ -931,6 +1167,56 @@ public final class WeatherAppFormatter {
             .value(gs.stormCoolingCPerSec);
         json.name("stormDowndraftMps")
             .value(gs.stormDowndraftMps);
+        json.name("surfaceEnabled")
+            .value(gs.surfaceEnabled);
+        json.name("terrainEnabled")
+            .value(gs.terrainEnabled);
+        json.name("landCellCount")
+            .value(gs.landCellCount);
+        json.name("waterCellCount")
+            .value(gs.waterCellCount);
+        json.name("iceCellCount")
+            .value(gs.iceCellCount);
+        json.name("vegetationCellCount")
+            .value(gs.vegetationCellCount);
+        json.name("meanSlope01")
+            .value(gs.meanSlope01);
+        json.name("maxSlope01")
+            .value(gs.maxSlope01);
+        json.name("meanSurfaceMoisture01")
+            .value(gs.meanSurfaceMoisture01);
+        json.name("meanRootZoneMoisture01")
+            .value(gs.meanRootZoneMoisture01);
+        json.name("meanSnowDepthMeters")
+            .value(gs.meanSnowDepthMeters);
+        json.name("maxSnowDepthMeters")
+            .value(gs.maxSnowDepthMeters);
+        json.name("meanSnowAlbedo01")
+            .value(gs.meanSnowAlbedo01);
+        json.name("meanSurfaceAlbedo01")
+            .value(gs.meanSurfaceAlbedo01);
+        json.name("meanAbsorbedSolarWm2")
+            .value(gs.meanAbsorbedSolarWm2);
+        json.name("meanLongwaveLossWm2")
+            .value(gs.meanLongwaveLossWm2);
+        json.name("minNetRadiationWm2")
+            .value(gs.minNetRadiationWm2);
+        json.name("meanNetRadiationWm2")
+            .value(gs.meanNetRadiationWm2);
+        json.name("maxNetRadiationWm2")
+            .value(gs.maxNetRadiationWm2);
+        json.name("meanSensibleHeatFluxWm2")
+            .value(gs.meanSensibleHeatFluxWm2);
+        json.name("meanLatentHeatFluxWm2")
+            .value(gs.meanLatentHeatFluxWm2);
+        json.name("maxOrographicLift01")
+            .value(gs.maxOrographicLift01);
+        json.name("maxRainShadow01")
+            .value(gs.maxRainShadow01);
+        json.name("maxTerrainBlocking01")
+            .value(gs.maxTerrainBlocking01);
+        json.name("maxPrecipitationProxy01")
+            .value(gs.maxPrecipitationProxy01);
         json.endObject();
 
         WeatherAppReport.BoundarySummary bs = report.boundary();
@@ -972,6 +1258,130 @@ public final class WeatherAppFormatter {
             .value(bs.pblSuppressionWeight);
         json.endObject();
 
+        json.name("surface")
+            .beginObject();
+        json.name("enabled")
+            .value(gs.surfaceEnabled);
+        json.name("latitudeDegrees")
+            .value(cfgDouble(report, "surface.latitudeDegrees"));
+        json.name("axialTiltDegrees")
+            .value(cfgDouble(report, "surface.axialTiltDegrees"));
+        json.name("solarConstantWm2")
+            .value(cfgDouble(report, "surface.solarConstantWm2"));
+        json.name("clearSkyTransmissivity")
+            .value(cfgDouble(report, "surface.clearSkyTransmissivity"));
+        json.name("cloudShadingFraction")
+            .value(cfgDouble(report, "surface.cloudShadingFraction"));
+        json.name("cloudLongwaveReduction")
+            .value(cfgDouble(report, "surface.cloudLongwaveReduction"));
+        json.name("longwaveCoolingWm2")
+            .value(cfgDouble(report, "surface.longwaveCoolingWm2"));
+        json.name("thermalResponseCPerHourPerWm2")
+            .value(cfgDouble(report, "surface.thermalResponseCPerHourPerWm2"));
+        json.name("landHeatCapacityFactor")
+            .value(cfgDouble(report, "surface.landHeatCapacityFactor"));
+        json.name("waterHeatCapacityFactor")
+            .value(cfgDouble(report, "surface.waterHeatCapacityFactor"));
+        json.name("iceHeatCapacityFactor")
+            .value(cfgDouble(report, "surface.iceHeatCapacityFactor"));
+        json.name("sensibleFraction")
+            .value(cfgDouble(report, "surface.sensibleFraction"));
+        json.name("latentFraction")
+            .value(cfgDouble(report, "surface.latentFraction"));
+        json.name("snowAlbedoMax")
+            .value(cfgDouble(report, "surface.snowAlbedoMax"));
+        json.name("snowFullDepthMeters")
+            .value(cfgDouble(report, "surface.snowFullDepthMeters"));
+        json.name("snowGainMetersPerSecond")
+            .value(cfgDouble(report, "surface.snowGainMetersPerSecond"));
+        json.name("snowMeltMetersPerSecond")
+            .value(cfgDouble(report, "surface.snowMeltMetersPerSecond"));
+        json.name("snowMeltTempScaleC")
+            .value(cfgDouble(report, "surface.snowMeltTempScaleC"));
+        json.name("moistureGainPerSecond")
+            .value(cfgDouble(report, "surface.moistureGainPerSecond"));
+        json.name("evapotranspirationRatePerHour")
+            .value(cfgDouble(report, "surface.evapotranspirationRatePerHour"));
+        json.name("runoffRatePerHour")
+            .value(cfgDouble(report, "surface.runoffRatePerHour"));
+        json.name("rootZoneExchangePerHour")
+            .value(cfgDouble(report, "surface.rootZoneExchangePerHour"));
+        json.name("windBreezeGainMpsPerK")
+            .value(cfgDouble(report, "surface.windBreezeGainMpsPerK"));
+        json.name("fieldCapacity01")
+            .value(cfgDouble(report, "surface.fieldCapacity01"));
+        json.name("freezeMoisturePerHour")
+            .value(cfgDouble(report, "surface.freezeMoisturePerHour"));
+        json.name("landCellCount")
+            .value(gs.landCellCount);
+        json.name("waterCellCount")
+            .value(gs.waterCellCount);
+        json.name("iceCellCount")
+            .value(gs.iceCellCount);
+        json.name("vegetationCellCount")
+            .value(gs.vegetationCellCount);
+        json.name("meanSlope01")
+            .value(gs.meanSlope01);
+        json.name("maxSlope01")
+            .value(gs.maxSlope01);
+        json.name("meanSurfaceMoisture01")
+            .value(gs.meanSurfaceMoisture01);
+        json.name("meanRootZoneMoisture01")
+            .value(gs.meanRootZoneMoisture01);
+        json.name("meanSnowDepthMeters")
+            .value(gs.meanSnowDepthMeters);
+        json.name("maxSnowDepthMeters")
+            .value(gs.maxSnowDepthMeters);
+        json.name("meanSnowAlbedo01")
+            .value(gs.meanSnowAlbedo01);
+        json.name("meanSurfaceAlbedo01")
+            .value(gs.meanSurfaceAlbedo01);
+        json.name("meanAbsorbedSolarWm2")
+            .value(gs.meanAbsorbedSolarWm2);
+        json.name("meanLongwaveLossWm2")
+            .value(gs.meanLongwaveLossWm2);
+        json.name("minNetRadiationWm2")
+            .value(gs.minNetRadiationWm2);
+        json.name("meanNetRadiationWm2")
+            .value(gs.meanNetRadiationWm2);
+        json.name("maxNetRadiationWm2")
+            .value(gs.maxNetRadiationWm2);
+        json.name("meanSensibleHeatFluxWm2")
+            .value(gs.meanSensibleHeatFluxWm2);
+        json.name("meanLatentHeatFluxWm2")
+            .value(gs.meanLatentHeatFluxWm2);
+        json.endObject();
+
+        json.name("terrain")
+            .beginObject();
+        json.name("enabled")
+            .value(gs.terrainEnabled);
+        json.name("orographicLiftGain")
+            .value(cfgDouble(report, "terrain.orographicLiftGain"));
+        json.name("orographicCloudGain")
+            .value(cfgDouble(report, "terrain.orographicCloudGain"));
+        json.name("rainShadowDryingGain")
+            .value(cfgDouble(report, "terrain.rainShadowDryingGain"));
+        json.name("blockingStrength")
+            .value(cfgDouble(report, "terrain.blockingStrength"));
+        json.name("terrainSteeringWeight")
+            .value(cfgDouble(report, "terrain.terrainSteeringWeight"));
+        json.name("elevationLapseKPerMeter")
+            .value(cfgDouble(report, "terrain.elevationLapseKPerMeter"));
+        json.name("maxElevationMeters")
+            .value(cfgDouble(report, "terrain.maxElevationMeters"));
+        json.name("orographicWindScaleMps")
+            .value(cfgDouble(report, "terrain.orographicWindScaleMps"));
+        json.name("maxOrographicLift01")
+            .value(gs.maxOrographicLift01);
+        json.name("maxRainShadow01")
+            .value(gs.maxRainShadow01);
+        json.name("maxTerrainBlocking01")
+            .value(gs.maxTerrainBlocking01);
+        json.name("maxPrecipitationProxy01")
+            .value(gs.maxPrecipitationProxy01);
+        json.endObject();
+
         json.name("gridProfile")
             .beginArray();
         for (WeatherAppReport.GridLevelRow row : report.gridProfile()) {
@@ -1002,6 +1412,44 @@ public final class WeatherAppFormatter {
                 .value(row.columnFrontLift01);
             json.name("coldPoolDepthMeters")
                 .value(row.coldPoolDepthMeters);
+            json.name("elevationMeters")
+                .value(row.elevationMeters);
+            if (row.surfaceType == null) json.name("surfaceType")
+                .nullValue();
+            else json.name("surfaceType")
+                .value(row.surfaceType);
+            json.name("slope01")
+                .value(row.slope01);
+            json.name("vegetation01")
+                .value(row.vegetation01);
+            json.name("surfaceMoisture01")
+                .value(row.surfaceMoisture01);
+            json.name("rootZoneMoisture01")
+                .value(row.rootZoneMoisture01);
+            json.name("snowDepthMeters")
+                .value(row.snowDepthMeters);
+            json.name("snowAlbedo01")
+                .value(row.snowAlbedo01);
+            json.name("surfaceAlbedo01")
+                .value(row.surfaceAlbedo01);
+            json.name("absorbedSolarWm2")
+                .value(row.absorbedSolarWm2);
+            json.name("longwaveLossWm2")
+                .value(row.longwaveLossWm2);
+            json.name("netRadiationWm2")
+                .value(row.netRadiationWm2);
+            json.name("sensibleHeatFluxWm2")
+                .value(row.sensibleHeatFluxWm2);
+            json.name("latentHeatFluxWm2")
+                .value(row.latentHeatFluxWm2);
+            json.name("orographicLift01")
+                .value(row.orographicLift01);
+            json.name("rainShadow01")
+                .value(row.rainShadow01);
+            json.name("terrainBlocking01")
+                .value(row.terrainBlocking01);
+            json.name("precipitationProxy01")
+                .value(row.precipitationProxy01);
             json.endObject();
         }
         json.endArray();
@@ -1202,6 +1650,20 @@ public final class WeatherAppFormatter {
                 .value(slot.maxColdPoolDepthMeters);
             json.name("maxCloud01")
                 .value(slot.maxCloud01);
+            json.name("minNetRadiationWm2")
+                .value(slot.minNetRadiationWm2);
+            json.name("maxNetRadiationWm2")
+                .value(slot.maxNetRadiationWm2);
+            json.name("maxSnowDepthMeters")
+                .value(slot.maxSnowDepthMeters);
+            json.name("maxOrographicLift01")
+                .value(slot.maxOrographicLift01);
+            json.name("maxRainShadow01")
+                .value(slot.maxRainShadow01);
+            json.name("maxTerrainBlocking01")
+                .value(slot.maxTerrainBlocking01);
+            json.name("maxPrecipitationProxy01")
+                .value(slot.maxPrecipitationProxy01);
             json.endObject();
         }
         json.endArray();
@@ -1311,6 +1773,20 @@ public final class WeatherAppFormatter {
                 .append(number(slot.maxColdPoolDepthMeters))
                 .append(',')
                 .append(number(slot.maxCloud01))
+                .append(',')
+                .append(number(slot.minNetRadiationWm2))
+                .append(',')
+                .append(number(slot.maxNetRadiationWm2))
+                .append(',')
+                .append(number(slot.maxSnowDepthMeters))
+                .append(',')
+                .append(number(slot.maxOrographicLift01))
+                .append(',')
+                .append(number(slot.maxRainShadow01))
+                .append(',')
+                .append(number(slot.maxTerrainBlocking01))
+                .append(',')
+                .append(number(slot.maxPrecipitationProxy01))
                 .append('\n');
         }
         return out.toString();
@@ -1529,8 +2005,107 @@ public final class WeatherAppFormatter {
                 .append(number(row.columnFrontLift01))
                 .append(',')
                 .append(number(row.coldPoolDepthMeters))
+                .append(',')
+                .append(number(row.elevationMeters))
+                .append(',')
+                .append(csvOrNa(row.surfaceType))
+                .append(',')
+                .append(number(row.slope01))
+                .append(',')
+                .append(number(row.vegetation01))
+                .append(',')
+                .append(number(row.surfaceMoisture01))
+                .append(',')
+                .append(number(row.rootZoneMoisture01))
+                .append(',')
+                .append(number(row.snowDepthMeters))
+                .append(',')
+                .append(number(row.snowAlbedo01))
+                .append(',')
+                .append(number(row.surfaceAlbedo01))
+                .append(',')
+                .append(number(row.absorbedSolarWm2))
+                .append(',')
+                .append(number(row.longwaveLossWm2))
+                .append(',')
+                .append(number(row.netRadiationWm2))
+                .append(',')
+                .append(number(row.sensibleHeatFluxWm2))
+                .append(',')
+                .append(number(row.latentHeatFluxWm2))
+                .append(',')
+                .append(number(row.orographicLift01))
+                .append(',')
+                .append(number(row.rainShadow01))
+                .append(',')
+                .append(number(row.terrainBlocking01))
+                .append(',')
+                .append(number(row.precipitationProxy01))
                 .append('\n');
         }
+        return out.toString();
+    }
+
+    /**
+     * Renders one final-state surface/terrain summary row (surface/terrain enabled flags, land-cover counts, soil/snow
+     * state, radiation/turbulent fluxes and orography maxima) as CSV.
+     */
+    public String toSurfaceCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.GridSummary gs = report.grid();
+        StringBuilder out = new StringBuilder();
+        out.append(SURFACE_HEADER)
+            .append('\n');
+        out.append(gs.surfaceEnabled)
+            .append(',')
+            .append(gs.terrainEnabled)
+            .append(',')
+            .append(gs.landCellCount)
+            .append(',')
+            .append(gs.waterCellCount)
+            .append(',')
+            .append(gs.iceCellCount)
+            .append(',')
+            .append(gs.vegetationCellCount)
+            .append(',')
+            .append(number(gs.meanSlope01))
+            .append(',')
+            .append(number(gs.maxSlope01))
+            .append(',')
+            .append(number(gs.meanSurfaceMoisture01))
+            .append(',')
+            .append(number(gs.meanRootZoneMoisture01))
+            .append(',')
+            .append(number(gs.meanSnowDepthMeters))
+            .append(',')
+            .append(number(gs.maxSnowDepthMeters))
+            .append(',')
+            .append(number(gs.meanSnowAlbedo01))
+            .append(',')
+            .append(number(gs.meanSurfaceAlbedo01))
+            .append(',')
+            .append(number(gs.meanAbsorbedSolarWm2))
+            .append(',')
+            .append(number(gs.meanLongwaveLossWm2))
+            .append(',')
+            .append(number(gs.minNetRadiationWm2))
+            .append(',')
+            .append(number(gs.meanNetRadiationWm2))
+            .append(',')
+            .append(number(gs.maxNetRadiationWm2))
+            .append(',')
+            .append(number(gs.meanSensibleHeatFluxWm2))
+            .append(',')
+            .append(number(gs.meanLatentHeatFluxWm2))
+            .append(',')
+            .append(number(gs.maxOrographicLift01))
+            .append(',')
+            .append(number(gs.maxRainShadow01))
+            .append(',')
+            .append(number(gs.maxTerrainBlocking01))
+            .append(',')
+            .append(number(gs.maxPrecipitationProxy01))
+            .append('\n');
         return out.toString();
     }
 
@@ -1590,7 +2165,7 @@ public final class WeatherAppFormatter {
      * Writes the selected output files into {@code outputDir}, creating directories as needed. File order is fixed:
      * report.txt, weather-report.txt (shared WeatherReport text), report.json, effective-config.csv, timeline.csv,
      * wind-profile.csv, tracks.csv, and when the grid is enabled additionally atmosphere.csv, grid-profile.csv and
-     * storm-feedback.csv.
+     * storm-feedback.csv, plus surface.csv when the surface or terrain physics proxy is enabled.
      */
     public List<Path> writeFiles(WeatherAppReport report, WeatherAppOptions.OutputFormat format, String outputDir)
         throws IOException {
@@ -1638,6 +2213,11 @@ public final class WeatherAppFormatter {
                 path = directory.resolve("storm-feedback.csv");
                 writeUtf8(path, toStormFeedbackCsv(report));
                 written.add(path);
+                if (report.grid().surfaceEnabled || report.grid().terrainEnabled) {
+                    path = directory.resolve("surface.csv");
+                    writeUtf8(path, toSurfaceCsv(report));
+                    written.add(path);
+                }
             }
         }
         return written;
@@ -1650,6 +2230,24 @@ public final class WeatherAppFormatter {
     private static String number(double value) {
         if (Double.isNaN(value) || Double.isInfinite(value)) return NA;
         return String.format(Locale.ROOT, "%.3f", value);
+    }
+
+    private static String cfg(WeatherAppReport report, String key) {
+        if (report == null) return NA;
+        for (WeatherAppEffectiveConfig.Row row : report.effectiveConfig()) {
+            if (key.equals(row.key())) return row.effectiveValue();
+        }
+        return NA;
+    }
+
+    private static double cfgDouble(WeatherAppReport report, String key) {
+        String value = cfg(report, key);
+        try {
+            double parsed = Double.parseDouble(value);
+            return Double.isFinite(parsed) ? parsed : Double.NaN;
+        } catch (RuntimeException error) {
+            return Double.NaN;
+        }
     }
 
     private static String jsonNumber(double value) {

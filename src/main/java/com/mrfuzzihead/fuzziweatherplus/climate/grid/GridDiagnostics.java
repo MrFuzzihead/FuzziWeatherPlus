@@ -1,10 +1,12 @@
 package com.mrfuzzihead.fuzziweatherplus.climate.grid;
 
-/** Immutable aggregate diagnostics for the bounded multi-level atmosphere grid. */
+/** Immutable aggregate diagnostics for the bounded multi-level atmosphere, surface and terrain grid. */
 public final class GridDiagnostics {
 
     public final boolean enabled;
     public final boolean initialized;
+    public final boolean surfaceEnabled;
+    public final boolean terrainEnabled;
     public final int widthCells;
     public final int heightCells;
     public final int levelCount;
@@ -36,6 +38,29 @@ public final class GridDiagnostics {
     public final double maxJetLift01;
     public final double maxVerticalMps;
     public final int suppressedCellCount;
+    public final int landCellCount;
+    public final int waterCellCount;
+    public final int iceCellCount;
+    public final int vegetationCellCount;
+    public final double meanSlope01;
+    public final double maxSlope01;
+    public final double meanSurfaceMoisture01;
+    public final double meanRootZoneMoisture01;
+    public final double meanSnowDepthMeters;
+    public final double maxSnowDepthMeters;
+    public final double meanSnowAlbedo01;
+    public final double meanSurfaceAlbedo01;
+    public final double meanAbsorbedSolarWm2;
+    public final double meanLongwaveLossWm2;
+    public final double minNetRadiationWm2;
+    public final double meanNetRadiationWm2;
+    public final double maxNetRadiationWm2;
+    public final double meanSensibleHeatFluxWm2;
+    public final double meanLatentHeatFluxWm2;
+    public final double maxOrographicLift01;
+    public final double maxRainShadow01;
+    public final double maxTerrainBlocking01;
+    public final double maxPrecipitationProxy01;
     public final int feedbackStormCount;
     public final double feedbackMoistureSink;
     public final double feedbackCoolingC;
@@ -47,6 +72,8 @@ public final class GridDiagnostics {
         AtmosphereGridConfig config = grid.config();
         this.enabled = config.enabled;
         this.initialized = initialized;
+        this.surfaceEnabled = grid.surfaceConfig().enabled;
+        this.terrainEnabled = grid.terrainConfig().enabled;
         this.widthCells = config.widthCells;
         this.heightCells = config.heightCells;
         this.levelCount = AtmosphereGridConfig.LEVEL_COUNT;
@@ -79,6 +106,29 @@ public final class GridDiagnostics {
             this.maxJetLift01 = Double.NaN;
             this.maxVerticalMps = Double.NaN;
             this.suppressedCellCount = 0;
+            this.landCellCount = 0;
+            this.waterCellCount = 0;
+            this.iceCellCount = 0;
+            this.vegetationCellCount = 0;
+            this.meanSlope01 = Double.NaN;
+            this.maxSlope01 = Double.NaN;
+            this.meanSurfaceMoisture01 = Double.NaN;
+            this.meanRootZoneMoisture01 = Double.NaN;
+            this.meanSnowDepthMeters = Double.NaN;
+            this.maxSnowDepthMeters = Double.NaN;
+            this.meanSnowAlbedo01 = Double.NaN;
+            this.meanSurfaceAlbedo01 = Double.NaN;
+            this.meanAbsorbedSolarWm2 = Double.NaN;
+            this.meanLongwaveLossWm2 = Double.NaN;
+            this.minNetRadiationWm2 = Double.NaN;
+            this.meanNetRadiationWm2 = Double.NaN;
+            this.maxNetRadiationWm2 = Double.NaN;
+            this.meanSensibleHeatFluxWm2 = Double.NaN;
+            this.meanLatentHeatFluxWm2 = Double.NaN;
+            this.maxOrographicLift01 = Double.NaN;
+            this.maxRainShadow01 = Double.NaN;
+            this.maxTerrainBlocking01 = Double.NaN;
+            this.maxPrecipitationProxy01 = Double.NaN;
         } else {
             GridDiagnosticsSnapshot d = grid.computeDiagnostics();
             this.meanTemperatureC = d.meanTemperatureC;
@@ -104,6 +154,29 @@ public final class GridDiagnostics {
             this.maxJetLift01 = d.maxJetLift01;
             this.maxVerticalMps = d.maxVerticalMps;
             this.suppressedCellCount = d.suppressedCellCount;
+            this.landCellCount = d.landCellCount;
+            this.waterCellCount = d.waterCellCount;
+            this.iceCellCount = d.iceCellCount;
+            this.vegetationCellCount = d.vegetationCellCount;
+            this.meanSlope01 = d.meanSlope01;
+            this.maxSlope01 = d.maxSlope01;
+            this.meanSurfaceMoisture01 = d.meanSurfaceMoisture01;
+            this.meanRootZoneMoisture01 = d.meanRootZoneMoisture01;
+            this.meanSnowDepthMeters = d.meanSnowDepthMeters;
+            this.maxSnowDepthMeters = d.maxSnowDepthMeters;
+            this.meanSnowAlbedo01 = d.meanSnowAlbedo01;
+            this.meanSurfaceAlbedo01 = d.meanSurfaceAlbedo01;
+            this.meanAbsorbedSolarWm2 = d.meanAbsorbedSolarWm2;
+            this.meanLongwaveLossWm2 = d.meanLongwaveLossWm2;
+            this.minNetRadiationWm2 = d.minNetRadiationWm2;
+            this.meanNetRadiationWm2 = d.meanNetRadiationWm2;
+            this.maxNetRadiationWm2 = d.maxNetRadiationWm2;
+            this.meanSensibleHeatFluxWm2 = d.meanSensibleHeatFluxWm2;
+            this.meanLatentHeatFluxWm2 = d.meanLatentHeatFluxWm2;
+            this.maxOrographicLift01 = d.maxOrographicLift01;
+            this.maxRainShadow01 = d.maxRainShadow01;
+            this.maxTerrainBlocking01 = d.maxTerrainBlocking01;
+            this.maxPrecipitationProxy01 = d.maxPrecipitationProxy01;
         }
         this.feedbackStormCount = grid.feedbackStormCount();
         this.feedbackMoistureSink = grid.feedbackMoistureSink();

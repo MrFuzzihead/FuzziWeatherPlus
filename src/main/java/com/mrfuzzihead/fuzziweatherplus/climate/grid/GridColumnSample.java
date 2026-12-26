@@ -1,6 +1,6 @@
 package com.mrfuzzihead.fuzziweatherplus.climate.grid;
 
-/** Immutable surface and column diagnostic sampled from the multi-level atmosphere grid. */
+/** Immutable surface, terrain and column diagnostic sampled from the multi-level atmosphere grid. */
 public final class GridColumnSample {
 
     public final double temperatureCelsius;
@@ -24,12 +24,36 @@ public final class GridColumnSample {
     public final double jetLift01;
     public final double frontLift01;
     public final double initiationFactor01;
+    public final SurfaceType surfaceType;
+    public final double slope01;
+    public final double vegetation01;
+    public final double surfaceMoisture01;
+    public final double rootZoneMoisture01;
+    public final double snowDepthMeters;
+    public final double snowAlbedo01;
+    public final double surfaceAlbedo01;
+    public final double absorbedSolarWm2;
+    public final double longwaveLossWm2;
+    public final double netRadiationWm2;
+    public final double sensibleHeatFluxWm2;
+    public final double latentHeatFluxWm2;
+    public final double orographicLift01;
+    public final double rainShadow01;
+    public final double terrainBlocking01;
+    public final double precipitationProxy01;
+    public final boolean surfaceEnabled;
+    public final boolean terrainEnabled;
 
     GridColumnSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
         double dewPointCelsius, double pressureHpa, double pressurePerturbHpa, double elevationMeters, double windXMps,
         double windZMps, double cloud01, double coldPoolDepthMeters, double coldPoolStrength01, double pblDepthMeters,
         double cap01, double cinJPerKg, double capeJPerKg, double bulkShearMps, double frontogenesis01,
-        double jetLift01, double frontLift01, double initiationFactor01) {
+        double jetLift01, double frontLift01, double initiationFactor01, SurfaceType surfaceType, double slope01,
+        double vegetation01, double surfaceMoisture01, double rootZoneMoisture01, double snowDepthMeters,
+        double snowAlbedo01, double surfaceAlbedo01, double absorbedSolarWm2, double longwaveLossWm2,
+        double netRadiationWm2, double sensibleHeatFluxWm2, double latentHeatFluxWm2, double orographicLift01,
+        double rainShadow01, double terrainBlocking01, double precipitationProxy01, boolean surfaceEnabled,
+        boolean terrainEnabled) {
         this.temperatureCelsius = temperatureCelsius;
         this.normalizedTemperature = normalizedTemperature;
         this.relativeHumidity = relativeHumidity;
@@ -51,5 +75,24 @@ public final class GridColumnSample {
         this.jetLift01 = jetLift01;
         this.frontLift01 = frontLift01;
         this.initiationFactor01 = initiationFactor01;
+        this.surfaceType = surfaceType == null ? SurfaceType.LAND : surfaceType;
+        this.slope01 = slope01;
+        this.vegetation01 = vegetation01;
+        this.surfaceMoisture01 = surfaceMoisture01;
+        this.rootZoneMoisture01 = rootZoneMoisture01;
+        this.snowDepthMeters = snowDepthMeters;
+        this.snowAlbedo01 = snowAlbedo01;
+        this.surfaceAlbedo01 = surfaceAlbedo01;
+        this.absorbedSolarWm2 = absorbedSolarWm2;
+        this.longwaveLossWm2 = longwaveLossWm2;
+        this.netRadiationWm2 = netRadiationWm2;
+        this.sensibleHeatFluxWm2 = sensibleHeatFluxWm2;
+        this.latentHeatFluxWm2 = latentHeatFluxWm2;
+        this.orographicLift01 = orographicLift01;
+        this.rainShadow01 = rainShadow01;
+        this.terrainBlocking01 = terrainBlocking01;
+        this.precipitationProxy01 = precipitationProxy01;
+        this.surfaceEnabled = surfaceEnabled;
+        this.terrainEnabled = terrainEnabled;
     }
 }

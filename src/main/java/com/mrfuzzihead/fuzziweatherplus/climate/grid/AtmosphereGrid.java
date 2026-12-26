@@ -42,9 +42,13 @@ public final class AtmosphereGrid {
     private static final double FRONTOGENESIS_REFERENCE = 1.0E-5D;
     private static final double DIVERGENCE_SCALE = 0.04D;
     private static final double THERMAL_WIND_SHEAR_CAP = 0.015D;
+    private static final double MAX_SNOW_DEPTH_M = 2.0D;
+    private static final double MAX_RADIATION_WM2 = 2500.0D;
 
     private final AtmosphereGridConfig config;
     private final BoundaryLayerConfig boundary;
+    private final SurfaceConfig surface;
+    private final TerrainConfig terrain;
     private final double originX;
     private final double originZ;
 
@@ -68,6 +72,25 @@ public final class AtmosphereGrid {
     private final double[] jetLift01;
     private final double[] frontLift01;
 
+    // M6.2d per-column surface/terrain state.
+    private final int[] surfaceTypeOrdinal;
+    private final double[] vegetation01;
+    private final double[] terrainSlope01;
+    private final double[] surfaceMoisture01;
+    private final double[] rootZoneMoisture01;
+    private final double[] snowDepthMeters;
+    private final double[] snowAlbedo01;
+    private final double[] surfaceAlbedo01;
+    private final double[] absorbedSolarWm2;
+    private final double[] longwaveLossWm2;
+    private final double[] netRadiationWm2;
+    private final double[] sensibleHeatFluxWm2;
+    private final double[] latentHeatFluxWm2;
+    private final double[] orographicLift01;
+    private final double[] rainShadow01;
+    private final double[] terrainBlocking01;
+    private final double[] precipitationProxy01;
+
     // Advection scratch arrays.
     private final double[] tempNext;
     private final double[] humidityNext;
@@ -90,13 +113,22 @@ public final class AtmosphereGrid {
     private double feedbackWindPeakMps;
 
     public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, double originX, double originZ) {
+        this(config, boundary, SurfaceConfig.defaults(), TerrainConfig.defaults(), originX, originZ);
+    }
+
+    public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, SurfaceConfig surface,
+        TerrainConfig terrain, double originX, double originZ) {
         if (config == null) throw new IllegalArgumentException("config");
         if (boundary == null) throw new IllegalArgumentException("boundary");
+        if (surface == null) throw new IllegalArgumentException("surface");
+        if (terrain == null) throw new IllegalArgumentException("terrain");
         if (!Double.isFinite(originX) || !Double.isFinite(originZ)) {
             throw new IllegalArgumentException("grid origin must be finite");
         }
         this.config = config;
         this.boundary = boundary;
+        this.surface = surface;
+        this.terrain = terrain;
         this.originX = originX;
         this.originZ = originZ;
         int points = config.pointCount();
@@ -117,6 +149,23 @@ public final class AtmosphereGrid {
         this.frontogenesis01 = new double[columns];
         this.jetLift01 = new double[columns];
         this.frontLift01 = new double[columns];
+        this.surfaceTypeOrdinal = new int[columns];
+        this.vegetation01 = new double[columns];
+        this.terrainSlope01 = new double[columns];
+        this.surfaceMoisture01 = new double[columns];
+        this.rootZoneMoisture01 = new double[columns];
+        this.snowDepthMeters = new double[columns];
+        this.snowAlbedo01 = new double[columns];
+        this.surfaceAlbedo01 = new double[columns];
+        this.absorbedSolarWm2 = new double[columns];
+        this.longwaveLossWm2 = new double[columns];
+        this.netRadiationWm2 = new double[columns];
+        this.sensibleHeatFluxWm2 = new double[columns];
+        this.latentHeatFluxWm2 = new double[columns];
+        this.orographicLift01 = new double[columns];
+        this.rainShadow01 = new double[columns];
+        this.terrainBlocking01 = new double[columns];
+        this.precipitationProxy01 = new double[columns];
         this.tempNext = new double[points];
         this.humidityNext = new double[points];
         this.pressureNext = new double[points];
@@ -132,6 +181,14 @@ public final class AtmosphereGrid {
 
     public BoundaryLayerConfig boundary() {
         return boundary;
+    }
+
+    public SurfaceConfig surfaceConfig() {
+        return surface;
+    }
+
+    public TerrainConfig terrainConfig() {
+        return terrain;
     }
 
     public double originX() {
@@ -235,31 +292,67 @@ public final class AtmosphereGrid {
                 int col = j * nx + i;
                 double x = cellCenterX(i);
                 double z = cellCenterZ(j);
-                ClimateSample surface = background.surfaceSample(x, z, safeTime);
-                if (surface == null) surface = new ClimateSample(15.0D, 0.5D, 0.5D, 64.0D);
+                ClimateSample bgSample = background.surfaceSample(x, z, safeTime);
+                if (bgSample == null) bgSample = new ClimateSample(15.0D, 0.5D, 0.5D, 64.0D);
                 AtmosphericProfile profile = background.profileAt(x, z, safeTime);
                 if (profile == null) profile = GridBackground.NONE.profileAt(x, z, safeTime);
-                double elevation = finiteOrZero(surface.elevationMeters);
-                elevationMeters[col] = elevation;
-                basePressureHpa[col] = Temperature.pressureHpaAtElevation(elevation, 1013.25D);
-                normalizedTemperature[col] = clamp01(surface.normalizedTemperature);
+                GridSurfaceProperties properties = background.surfacePropertiesAt(x, z, safeTime);
+                if (properties == null) properties = GridSurfaceProperties.simple(bgSample.elevationMeters);
+                boolean surfaceOn = this.surface.enabled;
+                double rawTerrainElevation = terrain.enabled
+                    ? finiteOrDefault(properties.elevationMeters, bgSample.elevationMeters)
+                    : finiteOrZero(bgSample.elevationMeters);
+                double terrainElevation = terrain.enabled
+                    ? clamp(rawTerrainElevation, -500.0D, terrain.maxElevationMeters)
+                    : clamp(rawTerrainElevation, -500.0D, TerrainConfig.MAX_HARD_ELEVATION_METERS);
+                elevationMeters[col] = terrainElevation;
+                double backgroundBase = Temperature.pressureHpaAtElevation(bgSample.elevationMeters, 1013.25D);
+                basePressureHpa[col] = Temperature.pressureHpaAtElevation(terrainElevation, 1013.25D);
+                double lapseAdjust = terrain.enabled
+                    ? -terrain.elevationLapseKPerMeter * (terrainElevation - bgSample.elevationMeters)
+                    : 0.0D;
+                normalizedTemperature[col] = clamp01(bgSample.normalizedTemperature + lapseAdjust / 60.0D);
                 pblDepthMeters[col] = boundary.pblMinMeters;
                 coldPoolDepthMeters[col] = 0.0D;
                 coldPoolStrength01[col] = 0.0D;
                 frontogenesis01[col] = 0.0D;
                 jetLift01[col] = 0.0D;
                 frontLift01[col] = 0.0D;
+                SurfaceType initialType = surfaceOn ? properties.surfaceType : SurfaceType.LAND;
+                surfaceTypeOrdinal[col] = initialType.ordinal();
+                vegetation01[col] = surfaceOn ? clamp01(properties.vegetation01) : 0.0D;
+                terrainSlope01[col] = 0.0D;
+                surfaceMoisture01[col] = surfaceOn ? initialType.baseMoisture01 : 0.5D;
+                rootZoneMoisture01[col] = surfaceOn ? initialType.baseMoisture01 : 0.5D;
+                snowDepthMeters[col] = surfaceOn ? initialType.baseSnowMeters : 0.0D;
+                snowAlbedo01[col] = surfaceOn
+                    ? clamp01(0.55D + 0.3D * clamp01(snowDepthMeters[col] / surface.snowFullDepthMeters))
+                    : 0.55D;
+                surfaceAlbedo01[col] = surfaceOn
+                    ? clamp01(
+                        initialType.baseAlbedo + (surface.snowAlbedoMax - initialType.baseAlbedo)
+                            * clamp01(snowDepthMeters[col] / surface.snowFullDepthMeters))
+                    : SurfaceType.LAND.baseAlbedo;
+                absorbedSolarWm2[col] = 0.0D;
+                longwaveLossWm2[col] = 0.0D;
+                netRadiationWm2[col] = 0.0D;
+                sensibleHeatFluxWm2[col] = 0.0D;
+                latentHeatFluxWm2[col] = 0.0D;
+                orographicLift01[col] = 0.0D;
+                rainShadow01[col] = 0.0D;
+                terrainBlocking01[col] = 0.0D;
+                precipitationProxy01[col] = 0.0D;
                 double targetP = background.pressurePerturbTargetHpa(x, z, safeTime);
                 double surfacePerturb = clamp(
-                    finiteOrZero(surface.pressureHpa - basePressureHpa[col]),
+                    finiteOrZero(bgSample.pressureHpa - backgroundBase),
                     -config.maxPressurePerturbHpa,
                     config.maxPressurePerturbHpa);
                 for (int k = 0; k < LEVELS; k++) {
                     int p = point(i, j, k);
-                    AtmosphericLevel level = profile.atHeight(elevation + HEIGHTS[k]);
-                    temperatureC[p] = clamp(level.temperatureCelsius, MIN_TEMP_C, MAX_TEMP_C);
+                    AtmosphericLevel level = profile.atHeight(bgSample.elevationMeters + HEIGHTS[k]);
+                    temperatureC[p] = clamp(level.temperatureCelsius + lapseAdjust, MIN_TEMP_C, MAX_TEMP_C);
                     humidity01[p] = humidityFromDewPoint(level.dewPointCelsius, level.temperatureCelsius);
-                    if (k == 0) humidity01[p] = clamp01(surface.relativeHumidity);
+                    if (k == 0) humidity01[p] = clamp01(bgSample.relativeHumidity);
                     pressurePerturbHpa[p] = clamp(
                         k == 0 ? surfacePerturb * 0.75D + targetP * 0.25D : targetP,
                         -config.maxPressurePerturbHpa,
@@ -272,6 +365,7 @@ public final class AtmosphereGrid {
                 }
             }
         }
+        updateTerrainSlope(nx, nz);
         this.timeSeconds = safeTime;
         this.pendingSeconds = 0.0D;
         this.updateCount = 0L;
@@ -283,6 +377,22 @@ public final class AtmosphereGrid {
         this.feedbackWindPeakMps = 0.0D;
         this.initialized = true;
         stateVersion++;
+    }
+
+    private void updateTerrainSlope(int nx, int nz) {
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                double west = elevationMeters[column(Math.max(0, i - 1), j)];
+                double east = elevationMeters[column(Math.min(nx - 1, i + 1), j)];
+                double south = elevationMeters[column(i, Math.max(0, j - 1))];
+                double north = elevationMeters[column(i, Math.min(nz - 1, j + 1))];
+                double dElevDx = (east - west) / (2.0D * config.cellSizeMeters);
+                double dElevDz = (north - south) / (2.0D * config.cellSizeMeters);
+                double gradient = Math.hypot(dElevDx, dElevDz);
+                terrainSlope01[col] = clamp01(Math.atan(gradient) / (Math.PI * 0.25D));
+            }
+        }
     }
 
     public void reset() {
@@ -312,13 +422,23 @@ public final class AtmosphereGrid {
 
         advect(dt);
         diffuse(dt, nx, nz);
+        if (this.surface.enabled) {
+            applySurfaceRadiationAndEnergy(dt, dayFraction, forcingTimeSeconds, background, nx, nz);
+        }
         applyBoundaryLayer(dt, dayFraction, background, nx, nz);
         applyFrontogenesisAndJetLift(dt, forcingTimeSeconds, background, nx, nz);
+        if (terrain.enabled) {
+            applyTerrainEffects(dt, nx, nz);
+        }
         applyThermalWind(nx, nz);
         applyClouds(dt, nx, nz);
         applyPressureRelaxation(dt, forcingTimeSeconds, background, nx, nz);
         applyStormFeedback(dt, storms, nx, nz);
+        if (this.surface.enabled) {
+            applySurfaceHydrology(dt, forcingTimeSeconds, nx, nz);
+        }
         recoverColumns(dt, forcingTimeSeconds, background, nx, nz);
+        updatePrecipitationProxy(nx, nz);
         clampAll(nx, nz);
         updateCount++;
         stateVersion++;
@@ -438,6 +558,240 @@ public final class AtmosphereGrid {
         }
     }
 
+    private SurfaceType surfaceTypeOf(int ordinal) {
+        SurfaceType[] types = SurfaceType.values();
+        if (ordinal < 0 || ordinal >= types.length) return SurfaceType.LAND;
+        return types[ordinal];
+    }
+
+    private double cloudAverageAtColumn(int i, int j) {
+        return clamp01((cloud01[point(i, j, 0)] + cloud01[point(i, j, 1)] + cloud01[point(i, j, 2)]) / 3.0D);
+    }
+
+    private void applySurfaceRadiationAndEnergy(double dt, double dayFraction, double forcingTime,
+        GridBackground background, int nx, int nz) {
+        double latitudeRad = Math.toRadians(this.surface.latitudeDegrees);
+        double yearFraction = clamp01(finiteOrZero(background.yearFraction(forcingTime)));
+        double declination = Math.toRadians(this.surface.axialTiltDegrees) * Math.sin(yearFraction * Math.PI * 2.0D);
+        double hourAngle = (clamp01(dayFraction) - 0.25D) * Math.PI * 2.0D;
+        double sinAltitude = Math.sin(latitudeRad) * Math.sin(declination)
+            + Math.cos(latitudeRad) * Math.cos(declination) * Math.cos(hourAngle);
+        double solarFactor = clamp(sinAltitude, 0.0D, 1.0D);
+        double dtHours = dt / 3600.0D;
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                int surfacePoint = point(i, j, 0);
+                SurfaceType type = surfaceTypeOf(surfaceTypeOrdinal[col]);
+                double cloud = cloudAverageAtColumn(i, j);
+                double albedo = clamp01(surfaceAlbedo01[col]);
+                double absorbed = clamp(
+                    this.surface.solarConstantWm2 * this.surface.clearSkyTransmissivity
+                        * solarFactor
+                        * (1.0D - this.surface.cloudShadingFraction * cloud)
+                        * (1.0D - albedo),
+                    0.0D,
+                    MAX_RADIATION_WM2);
+                double longwave = clamp(
+                    this.surface.longwaveCoolingWm2 * (1.0D - this.surface.cloudLongwaveReduction * cloud),
+                    0.0D,
+                    MAX_RADIATION_WM2);
+                double net = clamp(absorbed - longwave, -MAX_RADIATION_WM2, MAX_RADIATION_WM2);
+                double moistureAvailability = type.moistureAvailability;
+                if (type != SurfaceType.WATER && type != SurfaceType.ICE) {
+                    moistureAvailability *= clamp01(0.25D + 0.75D * rootZoneMoisture01[col]);
+                }
+                double latent = net > 0.0D
+                    ? clamp(net * this.surface.latentFraction * moistureAvailability, 0.0D, MAX_RADIATION_WM2)
+                    : 0.0D;
+                double sensible = clamp(net * this.surface.sensibleFraction, -MAX_RADIATION_WM2, MAX_RADIATION_WM2);
+                double heatCapacity = this.surface.heatCapacityFactor(type);
+                double deltaT = net * this.surface.thermalResponseCPerHourPerWm2 * dtHours / heatCapacity;
+                temperatureC[surfacePoint] = clamp(temperatureC[surfacePoint] + deltaT, MIN_TEMP_C, MAX_TEMP_C);
+                absorbedSolarWm2[col] = absorbed;
+                longwaveLossWm2[col] = longwave;
+                netRadiationWm2[col] = net;
+                sensibleHeatFluxWm2[col] = sensible;
+                latentHeatFluxWm2[col] = latent;
+                double evap = clamp01(latent / 300.0D) * this.surface.evapotranspirationRatePerHour * dtHours;
+                if (evap > 0.0D) {
+                    if (type != SurfaceType.WATER) {
+                        surfaceMoisture01[col] = clamp01(surfaceMoisture01[col] - evap * 0.5D);
+                        rootZoneMoisture01[col] = clamp01(
+                            rootZoneMoisture01[col] - evap * (type == SurfaceType.VEGETATION ? 0.3D : 0.1D));
+                    }
+                    humidity01[surfacePoint] = clamp01(humidity01[surfacePoint] + evap * 0.1D);
+                }
+            }
+        }
+        if (this.surface.windBreezeGainMpsPerK > 0.0D) {
+            double breezeScale = this.surface.windBreezeGainMpsPerK * dt / 300.0D;
+            for (int j = 0; j < nz; j++) {
+                for (int i = 0; i < nx; i++) {
+                    int west = column(Math.max(0, i - 1), j);
+                    int east = column(Math.min(nx - 1, i + 1), j);
+                    int south = column(i, Math.max(0, j - 1));
+                    int north = column(i, Math.min(nz - 1, j + 1));
+                    double dTdx = (temperatureC[point(Math.min(nx - 1, i + 1), j, 0)]
+                        - temperatureC[point(Math.max(0, i - 1), j, 0)]) * 0.5D;
+                    double dTdz = (temperatureC[point(i, Math.min(nz - 1, j + 1), 0)]
+                        - temperatureC[point(i, Math.max(0, j - 1), 0)]) * 0.5D;
+                    double du = clamp(dTdx * breezeScale, -2.0D, 2.0D);
+                    double dv = clamp(dTdz * breezeScale, -2.0D, 2.0D);
+                    for (int k = 0; k < 2; k++) {
+                        int p = point(i, j, k);
+                        windXMps[p] = clamp(windXMps[p] + du, -config.maxWindMps, config.maxWindMps);
+                        windZMps[p] = clamp(windZMps[p] + dv, -config.maxWindMps, config.maxWindMps);
+                        clampWind(p);
+                    }
+                }
+            }
+        }
+    }
+
+    private void applyTerrainEffects(double dt, int nx, int nz) {
+        updateTerrainSlope(nx, nz);
+        double dryingBlend = Math.min(1.0D, dt / 600.0D);
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                double west = elevationMeters[column(Math.max(0, i - 1), j)];
+                double east = elevationMeters[column(Math.min(nx - 1, i + 1), j)];
+                double south = elevationMeters[column(i, Math.max(0, j - 1))];
+                double north = elevationMeters[column(i, Math.min(nz - 1, j + 1))];
+                double dElevDx = (east - west) / (2.0D * config.cellSizeMeters);
+                double dElevDz = (north - south) / (2.0D * config.cellSizeMeters);
+                double gradient = Math.hypot(dElevDx, dElevDz);
+                if (gradient <= 1.0E-12D) {
+                    orographicLift01[col] = 0.0D;
+                    rainShadow01[col] = 0.0D;
+                    terrainBlocking01[col] = 0.0D;
+                    continue;
+                }
+                double gx = dElevDx / gradient;
+                double gz = dElevDz / gradient;
+                int p0 = point(i, j, 0);
+                int steeringPoint = point(i, j, 3);
+                // Use the 1 km steering flow for orographic forcing; near-surface blocking below adjusts low levels
+                // separately instead of decaying the same flow that drives the lift diagnostic.
+                double u = windXMps[steeringPoint];
+                double v = windZMps[steeringPoint];
+                double upslope = u * gx + v * gz;
+                double up01 = clamp01(upslope / terrain.orographicWindScaleMps);
+                double down01 = clamp01(-upslope / terrain.orographicWindScaleMps);
+                double orographic = clamp01(up01 * terrain.orographicLiftGain);
+                double rainShadow = clamp01(down01 * terrain.rainShadowDryingGain);
+                orographicLift01[col] = orographic;
+                rainShadow01[col] = rainShadow;
+                double block = clamp01(terrain.blockingStrength * clamp01(gradient * 4.0D));
+                terrainBlocking01[col] = block;
+                double contourX = -gz;
+                double contourZ = gx;
+                double steeringWeight = clamp01(terrain.terrainSteeringWeight);
+                for (int k = 0; k < 3; k++) {
+                    int p = point(i, j, k);
+                    double uk = windXMps[p];
+                    double vk = windZMps[p];
+                    double oldUphill = uk * gx + vk * gz;
+                    double contour = uk * contourX + vk * contourZ;
+                    double newUphill = oldUphill > 0.0D ? oldUphill * (1.0D - block) : oldUphill;
+                    double removed = Math.max(0.0D, oldUphill - newUphill);
+                    double direction = contour >= 0.0D ? 1.0D : -1.0D;
+                    double newContour = contour + removed * steeringWeight * direction;
+                    uk = newUphill * gx + newContour * contourX;
+                    vk = newUphill * gz + newContour * contourZ;
+                    // Deflecting removed momentum into the contour component must never increase total wind speed.
+                    double originalSpeed = Math.hypot(windXMps[p], windZMps[p]);
+                    double steeredSpeed = Math.hypot(uk, vk);
+                    if (steeredSpeed > originalSpeed && steeredSpeed > 1.0E-12D) {
+                        double scale = originalSpeed / steeredSpeed;
+                        uk *= scale;
+                        vk *= scale;
+                    }
+                    windXMps[p] = clamp(uk, -config.maxWindMps, config.maxWindMps);
+                    windZMps[p] = clamp(vk, -config.maxWindMps, config.maxWindMps);
+                    clampWind(p);
+                }
+                frontLift01[col] = clamp01(frontLift01[col] + orographic - 0.5D * rainShadow);
+                if (rainShadow > 0.0D) {
+                    humidity01[p0] = clamp01(humidity01[p0] - rainShadow * dryingBlend * 0.08D);
+                }
+            }
+        }
+    }
+
+    private void applySurfaceHydrology(double dt, double forcingTime, int nx, int nz) {
+        double dtHours = dt / 3600.0D;
+        double relax = Math.min(1.0D, dt / config.moistureRelaxSeconds);
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                int surfacePoint = point(i, j, 0);
+                SurfaceType type = surfaceTypeOf(surfaceTypeOrdinal[col]);
+                double temp = temperatureC[surfacePoint];
+                double snow = clamp(snowDepthMeters[col], 0.0D, MAX_SNOW_DEPTH_M);
+                double surfaceMoisture = clamp01(surfaceMoisture01[col]);
+                double rootMoisture = clamp01(rootZoneMoisture01[col]);
+                if (type == SurfaceType.WATER) {
+                    surfaceMoisture = 1.0D;
+                    rootMoisture = 1.0D;
+                    snow = 0.0D;
+                } else {
+                    if (snow > 0.0D && temp > 0.0D) {
+                        double melt = Math.min(
+                            snow,
+                            this.surface.snowMeltMetersPerSecond
+                                * Math.max(0.1D, temp / this.surface.snowMeltTempScaleC)
+                                * dt);
+                        snow -= melt;
+                        surfaceMoisture = clamp01(surfaceMoisture + melt * 2.0D);
+                    }
+                    if (temp <= 0.0D && surfaceMoisture > 0.01D) {
+                        double freeze = Math
+                            .min(surfaceMoisture, this.surface.freezeMoisturePerHour * dtHours * surfaceMoisture);
+                        surfaceMoisture = clamp01(surfaceMoisture - freeze);
+                        snow = clamp(snow + freeze * this.surface.snowFullDepthMeters * 2.0D, 0.0D, MAX_SNOW_DEPTH_M);
+                    }
+                    double excess = surfaceMoisture - this.surface.fieldCapacity01;
+                    if (excess > 0.0D) {
+                        double runoff = Math.min(
+                            excess,
+                            excess * clamp01(this.surface.runoffRatePerHour * dtHours) + 0.0005D * dtHours);
+                        surfaceMoisture -= runoff;
+                        rootMoisture = clamp01(rootMoisture + runoff * 0.25D);
+                    }
+                    double exchange = this.surface.rootZoneExchangePerHour * dtHours * (surfaceMoisture - rootMoisture);
+                    surfaceMoisture = clamp01(surfaceMoisture - exchange);
+                    rootMoisture = clamp01(rootMoisture + exchange);
+                    double baseMoisture = type.baseMoisture01;
+                    surfaceMoisture = clamp01(surfaceMoisture + (baseMoisture - surfaceMoisture) * relax * 0.05D);
+                    rootMoisture = clamp01(rootMoisture + (baseMoisture - rootMoisture) * relax * 0.03D);
+                }
+                surfaceMoisture01[col] = surfaceMoisture;
+                rootZoneMoisture01[col] = rootMoisture;
+                snowDepthMeters[col] = snow;
+                double snowCover = clamp01(snow / this.surface.snowFullDepthMeters);
+                snowAlbedo01[col] = clamp01(0.55D + 0.3D * snowCover);
+                surfaceAlbedo01[col] = clamp01(
+                    type.baseAlbedo + (this.surface.snowAlbedoMax - type.baseAlbedo) * snowCover);
+            }
+        }
+    }
+
+    private void updatePrecipitationProxy(int nx, int nz) {
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                double cloud = cloudAverageAtColumn(i, j);
+                double lift = frontLift01[col];
+                double rh = clamp01(humidity01[point(i, j, 0)]);
+                double shadow = terrain.enabled ? rainShadow01[col] : 0.0D;
+                precipitationProxy01[col] = clamp01(
+                    cloud * (0.2D + 0.8D * lift) * (0.4D + 0.6D * rh) * (1.0D - 0.5D * shadow));
+            }
+        }
+    }
+
     private void applyBoundaryLayer(double dt, double dayFraction, GridBackground background, int nx, int nz) {
         double solar = Math.max(0.0D, Math.sin(dayFraction * Math.PI * 2.0D));
         double night = Math.max(0.0D, -Math.sin(dayFraction * Math.PI * 2.0D));
@@ -460,17 +814,19 @@ public final class AtmosphereGrid {
                 ClimateSample target = background.surfaceSample(x, z, timeSeconds);
                 double targetHumidity = target == null ? humidity01[surface] : clamp01(target.relativeHumidity);
 
-                double deltaT = (boundary.heatingCPerHour * solar - boundary.coolingCPerHour * night) * dtHours;
-                temperatureC[surface] = clamp(temperatureC[surface] + deltaT, MIN_TEMP_C, MAX_TEMP_C);
-                humidity01[surface] = clamp01(
-                    humidity01[surface]
-                        + boundary.moistureFluxPerHour * dtHours * solar * (targetHumidity - humidity01[surface]));
-                if (night > 0.0D) {
+                if (!this.surface.enabled) {
+                    double deltaT = (boundary.heatingCPerHour * solar - boundary.coolingCPerHour * night) * dtHours;
+                    temperatureC[surface] = clamp(temperatureC[surface] + deltaT, MIN_TEMP_C, MAX_TEMP_C);
                     humidity01[surface] = clamp01(
-                        humidity01[surface] + boundary.moistureFluxPerHour * 0.3D
-                            * dtHours
-                            * night
-                            * (targetHumidity - humidity01[surface]));
+                        humidity01[surface]
+                            + boundary.moistureFluxPerHour * dtHours * solar * (targetHumidity - humidity01[surface]));
+                    if (night > 0.0D) {
+                        humidity01[surface] = clamp01(
+                            humidity01[surface] + boundary.moistureFluxPerHour * 0.3D
+                                * dtHours
+                                * night
+                                * (targetHumidity - humidity01[surface]));
+                    }
                 }
 
                 // Mix heat and moisture through the boundary-layer depth.
@@ -667,10 +1023,17 @@ public final class AtmosphereGrid {
         for (int j = 0; j < nz; j++) {
             for (int i = 0; i < nx; i++) {
                 int col = column(i, j);
-                double lift = frontLift01[col];
+                // Orographic lift is already included in frontLift01; apply only the extra cloud-gain delta.
+                double lift = clamp01(frontLift01[col]);
+                double shadowFactor = terrain.enabled ? 1.0D - Math.min(0.7D, 0.5D * rainShadow01[col]) : 1.0D;
+                double cloudGainDelta = terrain.enabled
+                    ? (terrain.orographicCloudGain - 1.0D) * orographicLift01[col] * 0.5D
+                    : 0.0D;
                 for (int k = 0; k < LEVELS; k++) {
                     int p = point(i, j, k);
-                    double target = clamp01((humidity01[p] - 0.55D) * 2.0D) * clamp01(0.25D + 0.75D * lift);
+                    double target = clamp01((humidity01[p] - 0.55D) * 2.0D) * clamp01(0.25D + 0.75D * lift)
+                        * shadowFactor;
+                    if (cloudGainDelta != 0.0D) target = clamp01(target + cloudGainDelta);
                     cloud01[p] = clamp01(cloud01[p] + (target - cloud01[p]) * blend);
                 }
             }
@@ -763,6 +1126,18 @@ public final class AtmosphereGrid {
                     double evap = config.stormEvapFraction * storm.precipitation01 * influence * dt * 0.01D;
                     int surface = point(i, j, 0);
                     humidity01[surface] = clamp01(humidity01[surface] + evap);
+                    if (this.surface.enabled) {
+                        double precipitationSeconds = storm.precipitation01 * influence * dt;
+                        if (temperatureC[surface] <= 0.0D) {
+                            snowDepthMeters[col] = clamp(
+                                snowDepthMeters[col] + precipitationSeconds * this.surface.snowGainMetersPerSecond,
+                                0.0D,
+                                MAX_SNOW_DEPTH_M);
+                        } else {
+                            surfaceMoisture01[col] = clamp01(
+                                surfaceMoisture01[col] + precipitationSeconds * this.surface.moistureGainPerSecond);
+                        }
+                    }
                     double pressureTendency = cooling * 0.2D;
                     for (int k = 0; k < LEVELS; k++) {
                         int p = point(i, j, k);
@@ -826,6 +1201,32 @@ public final class AtmosphereGrid {
                 frontogenesis01[col] = clamp01(finiteOrDefault(frontogenesis01[col], 0.0D));
                 jetLift01[col] = clamp01(finiteOrDefault(jetLift01[col], 0.0D));
                 frontLift01[col] = clamp01(finiteOrDefault(frontLift01[col], 0.0D));
+                if (surfaceTypeOrdinal[col] < 0 || surfaceTypeOrdinal[col] >= SurfaceType.values().length) {
+                    surfaceTypeOrdinal[col] = SurfaceType.LAND.ordinal();
+                }
+                vegetation01[col] = clamp01(finiteOrDefault(vegetation01[col], 0.0D));
+                terrainSlope01[col] = clamp01(finiteOrDefault(terrainSlope01[col], 0.0D));
+                surfaceMoisture01[col] = clamp01(finiteOrDefault(surfaceMoisture01[col], 0.5D));
+                rootZoneMoisture01[col] = clamp01(finiteOrDefault(rootZoneMoisture01[col], 0.5D));
+                snowDepthMeters[col] = clamp(finiteOrDefault(snowDepthMeters[col], 0.0D), 0.0D, MAX_SNOW_DEPTH_M);
+                snowAlbedo01[col] = clamp01(finiteOrDefault(snowAlbedo01[col], 0.55D));
+                surfaceAlbedo01[col] = clamp01(
+                    finiteOrDefault(surfaceAlbedo01[col], surfaceTypeOf(surfaceTypeOrdinal[col]).baseAlbedo));
+                absorbedSolarWm2[col] = clamp(finiteOrDefault(absorbedSolarWm2[col], 0.0D), 0.0D, MAX_RADIATION_WM2);
+                longwaveLossWm2[col] = clamp(finiteOrDefault(longwaveLossWm2[col], 0.0D), 0.0D, MAX_RADIATION_WM2);
+                netRadiationWm2[col] = clamp(
+                    finiteOrDefault(netRadiationWm2[col], 0.0D),
+                    -MAX_RADIATION_WM2,
+                    MAX_RADIATION_WM2);
+                sensibleHeatFluxWm2[col] = clamp(
+                    finiteOrDefault(sensibleHeatFluxWm2[col], 0.0D),
+                    -MAX_RADIATION_WM2,
+                    MAX_RADIATION_WM2);
+                latentHeatFluxWm2[col] = clamp(finiteOrDefault(latentHeatFluxWm2[col], 0.0D), 0.0D, MAX_RADIATION_WM2);
+                orographicLift01[col] = clamp01(finiteOrDefault(orographicLift01[col], 0.0D));
+                rainShadow01[col] = clamp01(finiteOrDefault(rainShadow01[col], 0.0D));
+                terrainBlocking01[col] = clamp01(finiteOrDefault(terrainBlocking01[col], 0.0D));
+                precipitationProxy01[col] = clamp01(finiteOrDefault(precipitationProxy01[col], 0.0D));
                 for (int k = 0; k < LEVELS; k++) {
                     int p = point(i, j, k);
                     temperatureC[p] = clamp(finiteOrDefault(temperatureC[p], 15.0D), MIN_TEMP_C, MAX_TEMP_C);
@@ -907,6 +1308,7 @@ public final class AtmosphereGrid {
         double pblDeficit = clamp01(1.0D - pblDepth / boundary.pblMaxMeters);
         double suppression = clamp01(cap + boundary.pblSuppressionWeight * pblDeficit);
         double initiation = clamp01(1.0D - suppression);
+        int nearest = z0 * nx + x0;
         return new GridColumnSample(
             temperature,
             normalized,
@@ -928,7 +1330,26 @@ public final class AtmosphereGrid {
             frontogenesis,
             jetLift,
             frontLift,
-            initiation);
+            initiation,
+            surfaceTypeOf(surfaceTypeOrdinal[nearest]),
+            bilinearArray(terrainSlope01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(vegetation01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(surfaceMoisture01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(rootZoneMoisture01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(snowDepthMeters, x0, x1, z0, z1, tx, tz),
+            bilinearArray(snowAlbedo01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(surfaceAlbedo01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(absorbedSolarWm2, x0, x1, z0, z1, tx, tz),
+            bilinearArray(longwaveLossWm2, x0, x1, z0, z1, tx, tz),
+            bilinearArray(netRadiationWm2, x0, x1, z0, z1, tx, tz),
+            bilinearArray(sensibleHeatFluxWm2, x0, x1, z0, z1, tx, tz),
+            bilinearArray(latentHeatFluxWm2, x0, x1, z0, z1, tx, tz),
+            bilinearArray(orographicLift01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(rainShadow01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(terrainBlocking01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(precipitationProxy01, x0, x1, z0, z1, tx, tz),
+            this.surface.enabled,
+            terrain.enabled);
     }
 
     public ClimateSample sampleClimate(double x, double z, double timeSeconds) {
@@ -1026,6 +1447,72 @@ public final class AtmosphereGrid {
 
     public double coldPoolDepthAt(double x, double z) {
         return bilinearColField(coldPoolDepthMeters, x, z);
+    }
+
+    public SurfaceType surfaceTypeAt(double x, double z) {
+        int nx = config.widthCells;
+        int nz = config.heightCells;
+        int i = clampInt(
+            (int) Math.floor((clamp(x, originX, originX + extentMetersX()) - originX) / config.cellSizeMeters),
+            0,
+            nx - 1);
+        int j = clampInt(
+            (int) Math.floor((clamp(z, originZ, originZ + extentMetersZ()) - originZ) / config.cellSizeMeters),
+            0,
+            nz - 1);
+        return surfaceTypeOf(surfaceTypeOrdinal[column(i, j)]);
+    }
+
+    public double slopeAt(double x, double z) {
+        return bilinearColField(terrainSlope01, x, z);
+    }
+
+    public double surfaceMoistureAt(double x, double z) {
+        return bilinearColField(surfaceMoisture01, x, z);
+    }
+
+    public double rootZoneMoistureAt(double x, double z) {
+        return bilinearColField(rootZoneMoisture01, x, z);
+    }
+
+    public double snowDepthAt(double x, double z) {
+        return bilinearColField(snowDepthMeters, x, z);
+    }
+
+    public double snowAlbedoAt(double x, double z) {
+        return bilinearColField(snowAlbedo01, x, z);
+    }
+
+    public double surfaceAlbedoAt(double x, double z) {
+        return bilinearColField(surfaceAlbedo01, x, z);
+    }
+
+    public double netRadiationAt(double x, double z) {
+        return bilinearColField(netRadiationWm2, x, z);
+    }
+
+    public double absorbedSolarAt(double x, double z) {
+        return bilinearColField(absorbedSolarWm2, x, z);
+    }
+
+    public double longwaveLossAt(double x, double z) {
+        return bilinearColField(longwaveLossWm2, x, z);
+    }
+
+    public double orographicLiftAt(double x, double z) {
+        return bilinearColField(orographicLift01, x, z);
+    }
+
+    public double rainShadowAt(double x, double z) {
+        return bilinearColField(rainShadow01, x, z);
+    }
+
+    public double terrainBlockingAt(double x, double z) {
+        return bilinearColField(terrainBlocking01, x, z);
+    }
+
+    public double precipitationProxyAt(double x, double z) {
+        return bilinearColField(precipitationProxy01, x, z);
     }
 
     public double humidityAtLevel(double x, double z, int level) {
@@ -1150,6 +1637,29 @@ public final class AtmosphereGrid {
         int suppressed = 0;
         double fgMax = 0.0D;
         double jetMax = 0.0D;
+        int landCount = 0;
+        int waterCount = 0;
+        int iceCount = 0;
+        int vegetationCount = 0;
+        double slopeSum = 0.0D;
+        double slopeMax = 0.0D;
+        double surfaceMoistureSum = 0.0D;
+        double rootMoistureSum = 0.0D;
+        double snowSum = 0.0D;
+        double snowMax = 0.0D;
+        double snowAlbedoSum = 0.0D;
+        double surfaceAlbedoSum = 0.0D;
+        double absorbedSolarSum = 0.0D;
+        double longwaveLossSum = 0.0D;
+        double netMin = Double.POSITIVE_INFINITY;
+        double netSum = 0.0D;
+        double netMax = Double.NEGATIVE_INFINITY;
+        double sensibleSum = 0.0D;
+        double latentSum = 0.0D;
+        double orographicMax = 0.0D;
+        double rainShadowMax = 0.0D;
+        double blockingMax = 0.0D;
+        double precipitationProxyMax = 0.0D;
         for (int j = 0; j < nz; j++) {
             for (int i = 0; i < nx; i++) {
                 int col = column(i, j);
@@ -1160,6 +1670,33 @@ public final class AtmosphereGrid {
                 if (pblDepthMeters[col] > pblMax) pblMax = pblDepthMeters[col];
                 if (frontogenesis01[col] > fgMax) fgMax = frontogenesis01[col];
                 if (jetLift01[col] > jetMax) jetMax = jetLift01[col];
+                SurfaceType type = surfaceTypeOf(surfaceTypeOrdinal[col]);
+                if (type == SurfaceType.LAND) landCount++;
+                else if (type == SurfaceType.WATER) waterCount++;
+                else if (type == SurfaceType.ICE) iceCount++;
+                else if (type == SurfaceType.VEGETATION) vegetationCount++;
+                slopeSum += terrainSlope01[col];
+                if (terrainSlope01[col] > slopeMax) slopeMax = terrainSlope01[col];
+                surfaceMoistureSum += surfaceMoisture01[col];
+                rootMoistureSum += rootZoneMoisture01[col];
+                snowSum += snowDepthMeters[col];
+                if (snowDepthMeters[col] > snowMax) snowMax = snowDepthMeters[col];
+                snowAlbedoSum += snowAlbedo01[col];
+                surfaceAlbedoSum += surfaceAlbedo01[col];
+                absorbedSolarSum += absorbedSolarWm2[col];
+                longwaveLossSum += longwaveLossWm2[col];
+                double net = netRadiationWm2[col];
+                netSum += net;
+                if (net < netMin) netMin = net;
+                if (net > netMax) netMax = net;
+                sensibleSum += sensibleHeatFluxWm2[col];
+                latentSum += latentHeatFluxWm2[col];
+                if (orographicLift01[col] > orographicMax) orographicMax = orographicLift01[col];
+                if (rainShadow01[col] > rainShadowMax) rainShadowMax = rainShadow01[col];
+                if (terrainBlocking01[col] > blockingMax) blockingMax = terrainBlocking01[col];
+                if (precipitationProxy01[col] > precipitationProxyMax) {
+                    precipitationProxyMax = precipitationProxy01[col];
+                }
                 GridColumnSample sample = sampleColumn(cellCenterX(i), cellCenterZ(j));
                 cinSum += sample.cinJPerKg;
                 if (sample.cinJPerKg > cinMax) cinMax = sample.cinJPerKg;
@@ -1169,6 +1706,29 @@ public final class AtmosphereGrid {
             }
         }
         d.suppressedCellCount = suppressed;
+        d.landCellCount = landCount;
+        d.waterCellCount = waterCount;
+        d.iceCellCount = iceCount;
+        d.vegetationCellCount = vegetationCount;
+        d.meanSlope01 = slopeSum / columns;
+        d.maxSlope01 = slopeMax;
+        d.meanSurfaceMoisture01 = surfaceMoistureSum / columns;
+        d.meanRootZoneMoisture01 = rootMoistureSum / columns;
+        d.meanSnowDepthMeters = snowSum / columns;
+        d.maxSnowDepthMeters = snowMax;
+        d.meanSnowAlbedo01 = snowAlbedoSum / columns;
+        d.meanSurfaceAlbedo01 = surfaceAlbedoSum / columns;
+        d.meanAbsorbedSolarWm2 = absorbedSolarSum / columns;
+        d.meanLongwaveLossWm2 = longwaveLossSum / columns;
+        d.minNetRadiationWm2 = netMin;
+        d.meanNetRadiationWm2 = netSum / columns;
+        d.maxNetRadiationWm2 = netMax;
+        d.meanSensibleHeatFluxWm2 = sensibleSum / columns;
+        d.meanLatentHeatFluxWm2 = latentSum / columns;
+        d.maxOrographicLift01 = orographicMax;
+        d.maxRainShadow01 = rainShadowMax;
+        d.maxTerrainBlocking01 = blockingMax;
+        d.maxPrecipitationProxy01 = precipitationProxyMax;
         d.meanColdPoolDepthMeters = coldSum / columns;
         d.maxColdPoolDepthMeters = coldMax;
         d.meanPblDepthMeters = pblSum / columns;
@@ -1241,7 +1801,24 @@ public final class AtmosphereGrid {
             coldPoolStrength01.clone(),
             frontogenesis01.clone(),
             jetLift01.clone(),
-            frontLift01.clone());
+            frontLift01.clone(),
+            surfaceTypeOrdinal.clone(),
+            vegetation01.clone(),
+            terrainSlope01.clone(),
+            surfaceMoisture01.clone(),
+            rootZoneMoisture01.clone(),
+            snowDepthMeters.clone(),
+            snowAlbedo01.clone(),
+            surfaceAlbedo01.clone(),
+            absorbedSolarWm2.clone(),
+            longwaveLossWm2.clone(),
+            netRadiationWm2.clone(),
+            sensibleHeatFluxWm2.clone(),
+            latentHeatFluxWm2.clone(),
+            orographicLift01.clone(),
+            rainShadow01.clone(),
+            terrainBlocking01.clone(),
+            precipitationProxy01.clone());
     }
 
     public void restore(Snapshot snapshot) {
@@ -1268,6 +1845,26 @@ public final class AtmosphereGrid {
         requireLength(snapshot.frontogenesis01, config.columnCount(), "frontogenesis01");
         requireLength(snapshot.jetLift01, config.columnCount(), "jetLift01");
         requireLength(snapshot.frontLift01, config.columnCount(), "frontLift01");
+        requireLengthInt(snapshot.surfaceTypeOrdinal, config.columnCount(), "surfaceTypeOrdinal");
+        requireLength(snapshot.vegetation01, config.columnCount(), "vegetation01");
+        requireLength(snapshot.terrainSlope01, config.columnCount(), "terrainSlope01");
+        requireLength(snapshot.surfaceMoisture01, config.columnCount(), "surfaceMoisture01");
+        requireLength(snapshot.rootZoneMoisture01, config.columnCount(), "rootZoneMoisture01");
+        requireLength(snapshot.snowDepthMeters, config.columnCount(), "snowDepthMeters");
+        requireLength(snapshot.snowAlbedo01, config.columnCount(), "snowAlbedo01");
+        requireLength(snapshot.surfaceAlbedo01, config.columnCount(), "surfaceAlbedo01");
+        requireLength(snapshot.absorbedSolarWm2, config.columnCount(), "absorbedSolarWm2");
+        requireLength(snapshot.longwaveLossWm2, config.columnCount(), "longwaveLossWm2");
+        requireLength(snapshot.netRadiationWm2, config.columnCount(), "netRadiationWm2");
+        requireLength(snapshot.sensibleHeatFluxWm2, config.columnCount(), "sensibleHeatFluxWm2");
+        requireLength(snapshot.latentHeatFluxWm2, config.columnCount(), "latentHeatFluxWm2");
+        requireLength(snapshot.orographicLift01, config.columnCount(), "orographicLift01");
+        requireLength(snapshot.rainShadow01, config.columnCount(), "rainShadow01");
+        requireLength(snapshot.terrainBlocking01, config.columnCount(), "terrainBlocking01");
+        requireLength(snapshot.precipitationProxy01, config.columnCount(), "precipitationProxy01");
+        if (snapshot.surfaceTypeOrdinal == null || snapshot.surfaceTypeOrdinal.length != config.columnCount()) {
+            throw new IllegalArgumentException("surfaceTypeOrdinal snapshot dimensions do not match");
+        }
         if (!Double.isFinite(snapshot.timeSeconds) || !Double.isFinite(snapshot.pendingSeconds)
             || snapshot.pendingSeconds < 0.0D
             || snapshot.updateCount < 0L
@@ -1300,6 +1897,22 @@ public final class AtmosphereGrid {
         requireFinite(snapshot.frontogenesis01, "frontogenesis01");
         requireFinite(snapshot.jetLift01, "jetLift01");
         requireFinite(snapshot.frontLift01, "frontLift01");
+        requireFinite(snapshot.vegetation01, "vegetation01");
+        requireFinite(snapshot.terrainSlope01, "terrainSlope01");
+        requireFinite(snapshot.surfaceMoisture01, "surfaceMoisture01");
+        requireFinite(snapshot.rootZoneMoisture01, "rootZoneMoisture01");
+        requireFinite(snapshot.snowDepthMeters, "snowDepthMeters");
+        requireFinite(snapshot.snowAlbedo01, "snowAlbedo01");
+        requireFinite(snapshot.surfaceAlbedo01, "surfaceAlbedo01");
+        requireFinite(snapshot.absorbedSolarWm2, "absorbedSolarWm2");
+        requireFinite(snapshot.longwaveLossWm2, "longwaveLossWm2");
+        requireFinite(snapshot.netRadiationWm2, "netRadiationWm2");
+        requireFinite(snapshot.sensibleHeatFluxWm2, "sensibleHeatFluxWm2");
+        requireFinite(snapshot.latentHeatFluxWm2, "latentHeatFluxWm2");
+        requireFinite(snapshot.orographicLift01, "orographicLift01");
+        requireFinite(snapshot.rainShadow01, "rainShadow01");
+        requireFinite(snapshot.terrainBlocking01, "terrainBlocking01");
+        requireFinite(snapshot.precipitationProxy01, "precipitationProxy01");
 
         System.arraycopy(snapshot.temperatureC, 0, temperatureC, 0, temperatureC.length);
         System.arraycopy(snapshot.humidity01, 0, humidity01, 0, humidity01.length);
@@ -1317,6 +1930,23 @@ public final class AtmosphereGrid {
         System.arraycopy(snapshot.frontogenesis01, 0, frontogenesis01, 0, frontogenesis01.length);
         System.arraycopy(snapshot.jetLift01, 0, jetLift01, 0, jetLift01.length);
         System.arraycopy(snapshot.frontLift01, 0, frontLift01, 0, frontLift01.length);
+        System.arraycopy(snapshot.surfaceTypeOrdinal, 0, surfaceTypeOrdinal, 0, surfaceTypeOrdinal.length);
+        System.arraycopy(snapshot.vegetation01, 0, vegetation01, 0, vegetation01.length);
+        System.arraycopy(snapshot.terrainSlope01, 0, terrainSlope01, 0, terrainSlope01.length);
+        System.arraycopy(snapshot.surfaceMoisture01, 0, surfaceMoisture01, 0, surfaceMoisture01.length);
+        System.arraycopy(snapshot.rootZoneMoisture01, 0, rootZoneMoisture01, 0, rootZoneMoisture01.length);
+        System.arraycopy(snapshot.snowDepthMeters, 0, snowDepthMeters, 0, snowDepthMeters.length);
+        System.arraycopy(snapshot.snowAlbedo01, 0, snowAlbedo01, 0, snowAlbedo01.length);
+        System.arraycopy(snapshot.surfaceAlbedo01, 0, surfaceAlbedo01, 0, surfaceAlbedo01.length);
+        System.arraycopy(snapshot.absorbedSolarWm2, 0, absorbedSolarWm2, 0, absorbedSolarWm2.length);
+        System.arraycopy(snapshot.longwaveLossWm2, 0, longwaveLossWm2, 0, longwaveLossWm2.length);
+        System.arraycopy(snapshot.netRadiationWm2, 0, netRadiationWm2, 0, netRadiationWm2.length);
+        System.arraycopy(snapshot.sensibleHeatFluxWm2, 0, sensibleHeatFluxWm2, 0, sensibleHeatFluxWm2.length);
+        System.arraycopy(snapshot.latentHeatFluxWm2, 0, latentHeatFluxWm2, 0, latentHeatFluxWm2.length);
+        System.arraycopy(snapshot.orographicLift01, 0, orographicLift01, 0, orographicLift01.length);
+        System.arraycopy(snapshot.rainShadow01, 0, rainShadow01, 0, rainShadow01.length);
+        System.arraycopy(snapshot.terrainBlocking01, 0, terrainBlocking01, 0, terrainBlocking01.length);
+        System.arraycopy(snapshot.precipitationProxy01, 0, precipitationProxy01, 0, precipitationProxy01.length);
         this.initialized = snapshot.initialized;
         this.timeSeconds = snapshot.timeSeconds;
         this.pendingSeconds = snapshot.pendingSeconds;
@@ -1332,6 +1962,12 @@ public final class AtmosphereGrid {
     }
 
     private static void requireLength(double[] values, int expected, String name) {
+        if (values == null || values.length != expected) {
+            throw new IllegalArgumentException(name + " snapshot dimensions do not match");
+        }
+    }
+
+    private static void requireLengthInt(int[] values, int expected, String name) {
         if (values == null || values.length != expected) {
             throw new IllegalArgumentException(name + " snapshot dimensions do not match");
         }
@@ -1455,7 +2091,25 @@ public final class AtmosphereGrid {
         public final double[] frontogenesis01;
         public final double[] jetLift01;
         public final double[] frontLift01;
+        public final int[] surfaceTypeOrdinal;
+        public final double[] vegetation01;
+        public final double[] terrainSlope01;
+        public final double[] surfaceMoisture01;
+        public final double[] rootZoneMoisture01;
+        public final double[] snowDepthMeters;
+        public final double[] snowAlbedo01;
+        public final double[] surfaceAlbedo01;
+        public final double[] absorbedSolarWm2;
+        public final double[] longwaveLossWm2;
+        public final double[] netRadiationWm2;
+        public final double[] sensibleHeatFluxWm2;
+        public final double[] latentHeatFluxWm2;
+        public final double[] orographicLift01;
+        public final double[] rainShadow01;
+        public final double[] terrainBlocking01;
+        public final double[] precipitationProxy01;
 
+        /** Legacy M6.2c snapshot constructor; new surface/terrain state is initialized to safe defaults. */
         public Snapshot(int widthCells, int heightCells, double cellSizeMeters, double originX, double originZ,
             boolean initialized, double timeSeconds, double pendingSeconds, long updateCount, int feedbackStormCount,
             double feedbackMoistureSink, double feedbackCoolingC, double feedbackEvapReturn,
@@ -1464,6 +2118,70 @@ public final class AtmosphereGrid {
             double[] basePressureHpa, double[] elevationMeters, double[] normalizedTemperature, double[] pblDepthMeters,
             double[] coldPoolDepthMeters, double[] coldPoolStrength01, double[] frontogenesis01, double[] jetLift01,
             double[] frontLift01) {
+            this(
+                widthCells,
+                heightCells,
+                cellSizeMeters,
+                originX,
+                originZ,
+                initialized,
+                timeSeconds,
+                pendingSeconds,
+                updateCount,
+                feedbackStormCount,
+                feedbackMoistureSink,
+                feedbackCoolingC,
+                feedbackEvapReturn,
+                feedbackColdPoolAddedMeters,
+                feedbackWindPeakMps,
+                temperatureC,
+                humidity01,
+                pressurePerturbHpa,
+                windXMps,
+                windZMps,
+                verticalMps,
+                cloud01,
+                basePressureHpa,
+                elevationMeters,
+                normalizedTemperature,
+                pblDepthMeters,
+                coldPoolDepthMeters,
+                coldPoolStrength01,
+                frontogenesis01,
+                jetLift01,
+                frontLift01,
+                defaultSurfaceTypes(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultValue(widthCells * heightCells, 0.5D),
+                defaultValue(widthCells * heightCells, 0.5D),
+                defaultZeros(widthCells * heightCells),
+                defaultValue(widthCells * heightCells, 0.55D),
+                defaultValue(widthCells * heightCells, SurfaceType.LAND.baseAlbedo),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells));
+        }
+
+        /** Full M6.2d snapshot including surface/terrain state. */
+        public Snapshot(int widthCells, int heightCells, double cellSizeMeters, double originX, double originZ,
+            boolean initialized, double timeSeconds, double pendingSeconds, long updateCount, int feedbackStormCount,
+            double feedbackMoistureSink, double feedbackCoolingC, double feedbackEvapReturn,
+            double feedbackColdPoolAddedMeters, double feedbackWindPeakMps, double[] temperatureC, double[] humidity01,
+            double[] pressurePerturbHpa, double[] windXMps, double[] windZMps, double[] verticalMps, double[] cloud01,
+            double[] basePressureHpa, double[] elevationMeters, double[] normalizedTemperature, double[] pblDepthMeters,
+            double[] coldPoolDepthMeters, double[] coldPoolStrength01, double[] frontogenesis01, double[] jetLift01,
+            double[] frontLift01, int[] surfaceTypeOrdinal, double[] vegetation01, double[] terrainSlope01,
+            double[] surfaceMoisture01, double[] rootZoneMoisture01, double[] snowDepthMeters, double[] snowAlbedo01,
+            double[] surfaceAlbedo01, double[] absorbedSolarWm2, double[] longwaveLossWm2, double[] netRadiationWm2,
+            double[] sensibleHeatFluxWm2, double[] latentHeatFluxWm2, double[] orographicLift01, double[] rainShadow01,
+            double[] terrainBlocking01, double[] precipitationProxy01) {
             this.widthCells = widthCells;
             this.heightCells = heightCells;
             this.cellSizeMeters = cellSizeMeters;
@@ -1495,6 +2213,39 @@ public final class AtmosphereGrid {
             this.frontogenesis01 = frontogenesis01 == null ? null : frontogenesis01.clone();
             this.jetLift01 = jetLift01 == null ? null : jetLift01.clone();
             this.frontLift01 = frontLift01 == null ? null : frontLift01.clone();
+            this.surfaceTypeOrdinal = surfaceTypeOrdinal == null ? null : surfaceTypeOrdinal.clone();
+            this.vegetation01 = vegetation01 == null ? null : vegetation01.clone();
+            this.terrainSlope01 = terrainSlope01 == null ? null : terrainSlope01.clone();
+            this.surfaceMoisture01 = surfaceMoisture01 == null ? null : surfaceMoisture01.clone();
+            this.rootZoneMoisture01 = rootZoneMoisture01 == null ? null : rootZoneMoisture01.clone();
+            this.snowDepthMeters = snowDepthMeters == null ? null : snowDepthMeters.clone();
+            this.snowAlbedo01 = snowAlbedo01 == null ? null : snowAlbedo01.clone();
+            this.surfaceAlbedo01 = surfaceAlbedo01 == null ? null : surfaceAlbedo01.clone();
+            this.absorbedSolarWm2 = absorbedSolarWm2 == null ? null : absorbedSolarWm2.clone();
+            this.longwaveLossWm2 = longwaveLossWm2 == null ? null : longwaveLossWm2.clone();
+            this.netRadiationWm2 = netRadiationWm2 == null ? null : netRadiationWm2.clone();
+            this.sensibleHeatFluxWm2 = sensibleHeatFluxWm2 == null ? null : sensibleHeatFluxWm2.clone();
+            this.latentHeatFluxWm2 = latentHeatFluxWm2 == null ? null : latentHeatFluxWm2.clone();
+            this.orographicLift01 = orographicLift01 == null ? null : orographicLift01.clone();
+            this.rainShadow01 = rainShadow01 == null ? null : rainShadow01.clone();
+            this.terrainBlocking01 = terrainBlocking01 == null ? null : terrainBlocking01.clone();
+            this.precipitationProxy01 = precipitationProxy01 == null ? null : precipitationProxy01.clone();
+        }
+
+        private static int[] defaultSurfaceTypes(int columns) {
+            int[] values = new int[columns];
+            java.util.Arrays.fill(values, SurfaceType.LAND.ordinal());
+            return values;
+        }
+
+        private static double[] defaultZeros(int columns) {
+            return new double[columns];
+        }
+
+        private static double[] defaultValue(int columns, double value) {
+            double[] values = new double[columns];
+            java.util.Arrays.fill(values, value);
+            return values;
         }
     }
 }

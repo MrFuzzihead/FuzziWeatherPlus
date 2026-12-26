@@ -257,6 +257,17 @@ sync remain future integration work; no M6.3 warnings/hazards/damage/gameplay is
 `docs/subsystems/atmosphere-grid.md` and `docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md`. Manual in-game validation is
 **not done**.
 
+## M6.2d surface, terrain and radiation runtime
+
+M6.2d extends the M6.2c grid runtime with opt-in `weather.surface`/`weather.terrain` configs and a read-only
+`WorldSurfaceProvider` seam. `AtmosphericRuntime` accepts surface/terrain configs and a `GridSurfaceProvider`,
+initializes terrain elevation/land cover into grid columns, and routes radiation/energy balance, moisture/snow/albedo,
+orographic lift/rain shadow/blocking and precipitation-proxy feedback through the same bounded grid update. Defaults
+keep both disabled, preserving all M2–M6.2c runtime/game-test behavior. Grid snapshots include new surface/terrain
+state; old snapshot constructors remain compatible. WeatherApp adds terrain/landsea/snow/radiation presets and
+surface/terrain diagnostics/outputs. No M6.3 warnings/hazards/damage/gameplay or Minecraft crop/soil behavior is added;
+grid NBT persistence/client sync remain future integration work. Manual in-game validation is **not done**.
+
 ## Next
 
 M3/M3.5 is accepted as an experimental readability milestone with manual visual/audio validation deferred. M4 is the
@@ -270,5 +281,7 @@ adds the bounded deterministic tornado core; see
 headless `weatherApp` console; see [`docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md`](../M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md).
 M6.2c adds the opt-in multi-level atmosphere grid and storm-environment feedback; see
 [`docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md`](../M6.2c_ATMOSPHERE_GRID_CHECKLIST.md) and
-[`docs/subsystems/atmosphere-grid.md`](atmosphere-grid.md). M6.3 warnings/sirens/hazards/damage/gameplay and final
+[`docs/subsystems/atmosphere-grid.md`](atmosphere-grid.md). M6.2d adds opt-in surface/terrain/radiation coupling; see
+[`docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md`](../M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md) and
+[`docs/subsystems/surface-terrain.md`](surface-terrain.md). M6.3 warnings/sirens/hazards/damage/gameplay and final
 art remain deferred.

@@ -26,4 +26,27 @@ final class GridDiagnosticsSnapshot {
     double maxJetLift01;
     double maxVerticalMps;
     int suppressedCellCount;
+    int landCellCount;
+    int waterCellCount;
+    int iceCellCount;
+    int vegetationCellCount;
+    double meanSlope01;
+    double maxSlope01;
+    double meanSurfaceMoisture01;
+    double meanRootZoneMoisture01;
+    double meanSnowDepthMeters;
+    double maxSnowDepthMeters;
+    double meanSnowAlbedo01;
+    double meanSurfaceAlbedo01;
+    double meanAbsorbedSolarWm2;
+    double meanLongwaveLossWm2;
+    double minNetRadiationWm2;
+    double meanNetRadiationWm2;
+    double maxNetRadiationWm2;
+    double meanSensibleHeatFluxWm2;
+    double meanLatentHeatFluxWm2;
+    double maxOrographicLift01;
+    double maxRainShadow01;
+    double maxTerrainBlocking01;
+    double maxPrecipitationProxy01;
 }

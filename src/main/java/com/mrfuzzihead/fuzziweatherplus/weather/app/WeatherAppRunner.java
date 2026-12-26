@@ -88,10 +88,12 @@ public final class WeatherAppRunner {
 
     private static String helpText() {
         StringBuilder out = new StringBuilder(1024);
-        out.append("FuzziWeatherPlus headless weather app (M6.2b)\n");
+        out.append("FuzziWeatherPlus headless weather app (M6.2d)\n");
         out.append("Usage: weather-app [options] [key=value ...]\n");
         out.append("Options:\n");
-        out.append("  --preset=NAME          baseline|synoptic|seasonal|supercell|tornado|smoke (default synoptic)\n");
+        out.append("  --preset=NAME          ")
+            .append(WeatherAppPreset.validFlagNames())
+            .append(" (default synoptic)\n");
         out.append("  --seed=LONG            deterministic simulation seed (default 42)\n");
         out.append("  --position=X,Z         observer position (default 0,0); --x and --z also accepted\n");
         out.append("  --duration=SECONDS     whole seconds; defaults to the preset duration\n");

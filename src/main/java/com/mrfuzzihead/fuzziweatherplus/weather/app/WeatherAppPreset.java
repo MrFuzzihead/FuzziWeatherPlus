@@ -9,6 +9,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMassType;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.FrontKind;
 import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
@@ -17,6 +18,11 @@ import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSurfaceProperties;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSurfaceProvider;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceType;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
@@ -616,7 +622,191 @@ public enum WeatherAppPreset {
             .stormColdPoolRelaxSeconds(600.0D)
             .stormFeedbackRadiusFactor(1.5D)
             .build(),
-        BoundaryLayerConfig.defaults());
+        BoundaryLayerConfig.defaults()),
+
+    TERRAIN("terrain", 300L,
+        "Strong westerly flow over a deterministic ridge exercising terrain orographic lift, rain shadow, blocking and cloud/precipitation response.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(36.0D)
+            .widthMeters(4000.0D)
+            .wavelengthMeters(9000.0D)
+            .waveAmplitude(0.0D)
+            .phaseSpeedMps(0.0D)
+            .meanderAmplitudeMeters(0.0D)
+            .meanderWavelengthMeters(16000.0D)
+            .lowPressureCoupling(0.0D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.0D)
+            .intensityScale(1.0D)
+            .verticalCoupling(0.5D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.0D)
+            .crossFlowFraction(0.0D)
+            .build(),
+        new ClimateConfig(
+            -15.0D,
+            42.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            0.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.0D,
+            false),
+        0.55D, 0.75D, 64.0D, 0.60D, 0.30D, terrainSimulation(), new AirMassSpec[0], new PressureSpec[0],
+        new FrontSpec[0], new StormPlan[0], grid16Config(), BoundaryLayerConfig.defaults(), SurfaceConfig.defaults(),
+        TerrainConfig.builder()
+            .enabled(true)
+            .orographicLiftGain(1.5D)
+            .orographicCloudGain(1.5D)
+            .rainShadowDryingGain(1.2D)
+            .blockingStrength(0.7D)
+            .terrainSteeringWeight(0.5D)
+            .elevationLapseKPerMeter(0.0065D)
+            .maxElevationMeters(4096.0D)
+            .orographicWindScaleMps(8.0D)
+            .build(),
+        new TerrainRidgeProvider()),
+
+    LANDSEA("landsea", 300L,
+        "Deterministic coast with water west of x=0 and vegetation east of x=0, showing land/water heat-capacity and breeze response.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(6.0D)
+            .widthMeters(3000.0D)
+            .wavelengthMeters(9000.0D)
+            .waveAmplitude(0.0D)
+            .phaseSpeedMps(0.0D)
+            .meanderAmplitudeMeters(0.0D)
+            .meanderWavelengthMeters(16000.0D)
+            .lowPressureCoupling(0.0D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.0D)
+            .intensityScale(1.0D)
+            .verticalCoupling(0.0D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.0D)
+            .crossFlowFraction(0.0D)
+            .build(),
+        new ClimateConfig(
+            -20.0D,
+            40.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            0.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.0D,
+            false),
+        0.55D, 0.65D, 64.0D, 0.60D, 0.30D, surfaceSimulation(), new AirMassSpec[0], new PressureSpec[0],
+        new FrontSpec[0], new StormPlan[0], grid16Config(), BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .thermalResponseCPerHourPerWm2(0.05D)
+            .landHeatCapacityFactor(1.0D)
+            .waterHeatCapacityFactor(4.0D)
+            .iceHeatCapacityFactor(2.0D)
+            .windBreezeGainMpsPerK(1.5D)
+            .build(),
+        TerrainConfig.defaults(), new CoastSurfaceProvider()),
+
+    SNOW("snow", 300L,
+        "Cold land/ice coast with an active snow-producing storm showing snow accumulation, albedo and radiation feedback.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(20.0D)
+            .widthMeters(2600.0D)
+            .wavelengthMeters(9000.0D)
+            .waveAmplitude(0.15D)
+            .phaseSpeedMps(10.0D)
+            .meanderAmplitudeMeters(0.0D)
+            .meanderWavelengthMeters(16000.0D)
+            .lowPressureCoupling(0.0D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.0D)
+            .intensityScale(1.0D)
+            .verticalCoupling(0.4D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.0D)
+            .crossFlowFraction(0.0D)
+            .build(),
+        new ClimateConfig(
+            -25.0D,
+            10.0D,
+            64.0D,
+            0.0065D,
+            3.0D,
+            0.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.0D,
+            false),
+        0.15D, 0.75D, 64.0D, 0.65D, 0.30D, snowSimulation(), new AirMassSpec[0], new PressureSpec[0], new FrontSpec[0],
+        new StormPlan[] { new StormPlan(StormMode.SINGLE_CELL, 60.0D, 30.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .snowAlbedoMax(0.80D)
+            .snowFullDepthMeters(0.20D)
+            .snowGainMetersPerSecond(0.01D)
+            .snowMeltMetersPerSecond(0.001D)
+            .snowMeltTempScaleC(8.0D)
+            .freezeMoisturePerHour(0.05D)
+            .build(),
+        TerrainConfig.defaults(), new SnowCoastSurfaceProvider()),
+
+    RADIATION("radiation", 300L,
+        "Warm humid surface beneath a mature cloud-producing storm demonstrating solar/longwave radiation, cloud shading and turbulent heat fluxes.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(40.0D)
+            .widthMeters(2400.0D)
+            .wavelengthMeters(9000.0D)
+            .waveAmplitude(0.25D)
+            .phaseSpeedMps(20.0D)
+            .meanderAmplitudeMeters(0.0D)
+            .meanderWavelengthMeters(16000.0D)
+            .lowPressureCoupling(0.0D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.0D)
+            .intensityScale(1.0D)
+            .verticalCoupling(0.6D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.0D)
+            .crossFlowFraction(0.08D)
+            .build(),
+        new ClimateConfig(
+            -20.0D,
+            40.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            0.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.0D,
+            false),
+        0.55D, 0.82D, 64.0D, 0.65D, 0.30D, radiationSimulation(), new AirMassSpec[0], new PressureSpec[0],
+        new FrontSpec[0], new StormPlan[] { new StormPlan(StormMode.SINGLE_CELL, 60.0D, 30.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .cloudShadingFraction(0.50D)
+            .cloudLongwaveReduction(0.40D)
+            .thermalResponseCPerHourPerWm2(0.02D)
+            .build(),
+        TerrainConfig.defaults(), new FlatLandSurfaceProvider());
 
     private final String flagName;
     private final long defaultDurationSeconds;
@@ -635,6 +825,9 @@ public enum WeatherAppPreset {
     private final StormPlan[] stormPlans;
     private final AtmosphereGridConfig gridConfig;
     private final BoundaryLayerConfig boundaryConfig;
+    private final SurfaceConfig surfaceConfig;
+    private final TerrainConfig terrainConfig;
+    private final GridSurfaceProvider surfaceProvider;
 
     WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
         ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
@@ -658,7 +851,10 @@ public enum WeatherAppPreset {
             fronts,
             stormPlans,
             AtmosphereGridConfig.defaults(),
-            BoundaryLayerConfig.defaults());
+            BoundaryLayerConfig.defaults(),
+            SurfaceConfig.defaults(),
+            TerrainConfig.defaults(),
+            null);
     }
 
     WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
@@ -666,6 +862,35 @@ public enum WeatherAppPreset {
         double sourceElevationMeters, double initialMoisture, double moistureFrontGain,
         SimulationConfig simulationConfig, AirMassSpec[] airMasses, PressureSpec[] pressures, FrontSpec[] fronts,
         StormPlan[] stormPlans, AtmosphereGridConfig gridConfig, BoundaryLayerConfig boundaryConfig) {
+        this(
+            flagName,
+            defaultDurationSeconds,
+            description,
+            jetConfig,
+            climateConfig,
+            sourceNormalizedTemperature,
+            sourceRelativeHumidity,
+            sourceElevationMeters,
+            initialMoisture,
+            moistureFrontGain,
+            simulationConfig,
+            airMasses,
+            pressures,
+            fronts,
+            stormPlans,
+            gridConfig,
+            boundaryConfig,
+            SurfaceConfig.defaults(),
+            TerrainConfig.defaults(),
+            null);
+    }
+
+    WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
+        ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
+        double sourceElevationMeters, double initialMoisture, double moistureFrontGain,
+        SimulationConfig simulationConfig, AirMassSpec[] airMasses, PressureSpec[] pressures, FrontSpec[] fronts,
+        StormPlan[] stormPlans, AtmosphereGridConfig gridConfig, BoundaryLayerConfig boundaryConfig,
+        SurfaceConfig surfaceConfig, TerrainConfig terrainConfig, GridSurfaceProvider surfaceProvider) {
         this.flagName = flagName;
         this.defaultDurationSeconds = defaultDurationSeconds;
         this.description = description;
@@ -683,6 +908,9 @@ public enum WeatherAppPreset {
         this.stormPlans = stormPlans;
         this.gridConfig = gridConfig == null ? AtmosphereGridConfig.defaults() : gridConfig;
         this.boundaryConfig = boundaryConfig == null ? BoundaryLayerConfig.defaults() : boundaryConfig;
+        this.surfaceConfig = surfaceConfig == null ? SurfaceConfig.defaults() : surfaceConfig;
+        this.terrainConfig = terrainConfig == null ? TerrainConfig.defaults() : terrainConfig;
+        this.surfaceProvider = surfaceProvider;
     }
 
     public String flagName() {
@@ -749,6 +977,18 @@ public enum WeatherAppPreset {
 
     public BoundaryLayerConfig boundaryConfig() {
         return boundaryConfig;
+    }
+
+    public SurfaceConfig surfaceConfig() {
+        return surfaceConfig;
+    }
+
+    public TerrainConfig terrainConfig() {
+        return terrainConfig;
+    }
+
+    public GridSurfaceProvider surfaceProvider() {
+        return surfaceProvider;
     }
 
     /** Parses a case-insensitive preset flag name. */
@@ -939,6 +1179,96 @@ public enum WeatherAppPreset {
             .supercellDynamicsEnabled(true)
             .kinematicsRefreshSeconds(5.0D)
             .build();
+    }
+
+    private static AtmosphereGridConfig grid16Config() {
+        return AtmosphereGridConfig.builder()
+            .enabled(true)
+            .widthCells(16)
+            .heightCells(16)
+            .cellSizeMeters(128.0D)
+            .updateIntervalSeconds(5.0D)
+            .build();
+    }
+
+    private static SimulationConfig terrainSimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxStorms(4)
+            .maxStepSeconds(1.0D)
+            .build();
+    }
+
+    private static SimulationConfig surfaceSimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxStorms(4)
+            .maxStepSeconds(1.0D)
+            .build();
+    }
+
+    private static SimulationConfig snowSimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxStorms(4)
+            .motionScale(0.01D)
+            .maxStepSeconds(1.0D)
+            .build();
+    }
+
+    private static SimulationConfig radiationSimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(false)
+            .maxStorms(4)
+            .motionScale(0.01D)
+            .maxStepSeconds(1.0D)
+            .supercellDynamicsEnabled(true)
+            .kinematicsRefreshSeconds(5.0D)
+            .build();
+    }
+
+    /** Deterministic ridge centered at absolute x=0 with peak elevation 1200 m. */
+    private static final class TerrainRidgeProvider implements GridSurfaceProvider {
+
+        @Override
+        public GridSurfaceProperties propertiesAt(double x, double z, double timeSeconds,
+            ClimateSample backgroundSample) {
+            double elevation = 1200.0D * Math.max(0.0D, 1.0D - Math.abs(x) / 1024.0D);
+            SurfaceType type = elevation >= 900.0D ? SurfaceType.LAND : SurfaceType.VEGETATION;
+            return new GridSurfaceProperties(elevation, type, type == SurfaceType.VEGETATION ? 0.6D : 0.3D);
+        }
+    }
+
+    /** Deterministic coast at absolute x=0: water to the west, vegetation to the east, flat at 64 m. */
+    private static final class CoastSurfaceProvider implements GridSurfaceProvider {
+
+        @Override
+        public GridSurfaceProperties propertiesAt(double x, double z, double timeSeconds,
+            ClimateSample backgroundSample) {
+            if (x < 0.0D) return new GridSurfaceProperties(64.0D, SurfaceType.WATER, 0.0D);
+            return new GridSurfaceProperties(64.0D, SurfaceType.VEGETATION, 0.7D);
+        }
+    }
+
+    /** Deterministic cold land/ice coast at absolute x=0, flat at 64 m. */
+    private static final class SnowCoastSurfaceProvider implements GridSurfaceProvider {
+
+        @Override
+        public GridSurfaceProperties propertiesAt(double x, double z, double timeSeconds,
+            ClimateSample backgroundSample) {
+            if (x < 0.0D) return new GridSurfaceProperties(64.0D, SurfaceType.LAND, 0.0D);
+            return new GridSurfaceProperties(64.0D, SurfaceType.ICE, 0.0D);
+        }
+    }
+
+    /** Deterministic flat vegetated land surface at 64 m. */
+    private static final class FlatLandSurfaceProvider implements GridSurfaceProvider {
+
+        @Override
+        public GridSurfaceProperties propertiesAt(double x, double z, double timeSeconds,
+            ClimateSample backgroundSample) {
+            return new GridSurfaceProperties(64.0D, SurfaceType.VEGETATION, 0.5D);
+        }
     }
 
     /** Deterministic synoptic air-mass descriptor relative to the observer. */

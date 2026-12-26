@@ -180,7 +180,30 @@ the thermal/downdraft-cold-pool/evaporation differences disappear.
    diagnostics only via `/fw status`/`/fw climate`/`/fw dump` as available. M6.2c adds no warnings, sirens, hazards,
    damage, block/entity or crop/soil gameplay; grid NBT persistence/client sync are not wired yet.
 
-Manual M6.2c validation is **not done**; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
+Manual M6.2c validation is **not done**.
+
+### 11. M6.2d surface, terrain and radiation smoke checks (headless; manual in-game not done)
+
+1. Run `./gradlew weatherApp --args="--preset=terrain --format=all --output=build/reports/weather-app/terrain"`.
+   Confirm terrain/surface enabled, finite elevation/slope/orographic lift/rain shadow/blocking/precipitation proxy,
+   11 artifacts including `surface.csv`, and deterministic repeated output. Re-run with `terrain.enabled=false` and
+   confirm terrain metrics drop to zero.
+2. Run `landsea` at `--position=-300,0` and `--position=300,0`; confirm water vs land/vegetation surface type, finite
+   radiation/flux diagnostics and different temperature/wind response (land vs water heat capacity/breeze). Override
+   `surface.waterHeatCapacityFactor=1` or `surface.enabled=false` to confirm coupling.
+3. Run `radiation`; confirm positive absorbed solar/longwave and net/sensible/latent flux summaries and cloud shading/
+   cloud longwave effect versus `surface.cloudShadingFraction=0`/`surface.cloudLongwaveReduction=0`.
+4. Run `snow`; confirm `maxSnowDepthMeters>0`, elevated snow/surface albedo and lower absorbed solar vs
+   `surface.enabled=false`/snow-gain zero; confirm values bounded/finite.
+5. Pause a surface/terrain scenario (`--pause-at=0 --resume-at=60`): confirm `simulated=false`, unavailable timeline
+   fields, `OUTLOOK` with no ETA/NOWCAST, no tornado forecast/genesis/path fields and no NaN/Infinity. Legacy
+   `./gradlew weatherApp` still writes 7 files; M6.2c grid presets still write 10.
+6. Invalid `surface.*`/`terrain.*` overrides must exit 2. Optional in-game: set `weather.grid` and `weather.surface`/
+   `weather.terrain` enabled flags in a disposable world and restart; observe diagnostics only; no new warnings,
+   hazards, damage, crop/soil or block/entity gameplay and grid NBT/client sync are not wired yet.
+
+Manual M6.2d validation is **not done**; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
+Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
 Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
 
 ## Known beta limitations
@@ -195,10 +218,11 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
   deterministic tornado core (lifecycle/kinematics, EF wind-speed proxy, placeholder funnel boxes, persistence/sync
   and awareness/report/commands), but not calibrated physics, a damage survey, or block/entity damage. M6.2b adds a bounded jet-stream/synoptic backend and a Minecraft-free headless weather app; M6.2c adds an opt-in
   bounded multi-level atmosphere grid with boundary-layer/CIN initiation, frontogenesis/jet lift/thermal wind/pressure
-  steering and storm-environment feedback plus app presets/diagnostics. M6.3 warnings/sirens/hazards/damage/gameplay
-  are deferred; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art remain
+  steering and storm-environment feedback plus app presets/diagnostics; M6.2d adds opt-in terrain/surface/radiation
+  coupling, moisture/snow/albedo and orographic lift/rain shadow/blocking with app presets/diagnostics. M6.3 warnings/
+  sirens/hazards/damage/gameplay are deferred; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art remain
   out of scope. Grid NBT persistence/client sync are not wired yet.
 - Supercell forecast/report output is diagnostic only: `ForecastEngine` does not forecast splitting or occlusion and
   paused/offscreen storms never produce an ETA.
-- Manual M6.1/M6.2a/M6.2b/M6.2c in-game validation is not yet recorded; do not claim it complete until observations are
+- Manual M6.1/M6.2a/M6.2b/M6.2c/M6.2d in-game validation is not yet recorded; do not claim it complete until observations are
   recorded in the milestone checklists.
