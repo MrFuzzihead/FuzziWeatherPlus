@@ -5,10 +5,19 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Collections;
+import java.util.List;
+
+import net.minecraft.world.World;
 
 import org.junit.Test;
 
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWarningSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardSeverity;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardType;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningState;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
@@ -381,6 +390,450 @@ public class ClientWeatherStateTest {
 
         assertFalse(ClientWeatherState.isActive(0));
         ClientWeatherState.clear();
+    }
+
+    @Test
+    public void warningSnapshotStoresWarningsAndHazardsAndReturnsCopies() {
+        ClientWeatherState.clear();
+        ClientWeatherState.handle(
+            MessageWarningSync.snapshot(
+                0,
+                10.0D,
+                Collections.singletonList(warning(1L, 30.0D)),
+                Collections.singletonList(hazard(2L, 30.0D))));
+
+        assertEquals(0, ClientWeatherState.warningDimension());
+        assertEquals(
+            1,
+            ClientWeatherState.activeWarnings()
+                .size());
+        assertEquals(
+            1,
+            ClientWeatherState.activeWarnings(0)
+                .size());
+        assertEquals(
+            1,
+            ClientWeatherState.activeHazards()
+                .size());
+        assertEquals(
+            1,
+            ClientWeatherState.activeHazards(0)
+                .size());
+        assertTrue(ClientWeatherState.hasWarnings(0));
+        assertFalse(ClientWeatherState.hasWarnings(1));
+
+        List<WarningAlert> warningsCopy = ClientWeatherState.activeWarnings();
+        warningsCopy.clear();
+        assertEquals(
+            1,
+            ClientWeatherState.activeWarnings()
+                .size());
+        List<ObservedHazard> hazardsCopy = ClientWeatherState.activeHazards();
+        hazardsCopy.clear();
+        assertEquals(
+            1,
+            ClientWeatherState.activeHazards()
+                .size());
+
+        assertTrue(
+            ClientWeatherState.activeWarnings(1)
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.activeHazards(1)
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.activeWarnings((World) null)
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.activeHazards((World) null)
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.debugWarningLines((World) null)
+                .isEmpty());
+        assertFalse(ClientWeatherState.hasWarnings((World) null));
+
+        List<String> lines = ClientWeatherState.debugWarningLines(0);
+        assertEquals(1, lines.size());
+        String line = lines.get(0);
+        assertTrue(line.contains("TORNADO"));
+        assertTrue(line.contains("SEVERE"));
+        assertTrue(line.contains("ISSUED"));
+        assertTrue(line.contains("0.85"));
+        assertTrue(line.contains("expires"));
+        assertTrue(line.contains("Observed TORNADO warning"));
+        assertTrue(
+            ClientWeatherState.debugWarningLines(1)
+                .isEmpty());
+        ClientWeatherState.clear();
+    }
+
+    @Test
+    public void warningSnapshotForAnotherDimensionReplacesStoredWarnings() {
+        ClientWeatherState.clear();
+        ClientWeatherState.handle(
+            MessageWarningSync.snapshot(
+                0,
+                10.0D,
+                Collections.singletonList(warning(1L, 30.0D)),
+                Collections.singletonList(hazard(2L, 30.0D))));
+        ClientWeatherState.handle(
+            MessageWarningSync.snapshot(
+                5,
+                4.0D,
+                Collections.singletonList(
+                    warning(9L, HazardType.HAIL, HazardSeverity.MINOR, WarningState.UPDATED, 0.5D, 20.0D, true)),
+                Collections.<ObservedHazard>emptyList()));
+
+        assertEquals(5, ClientWeatherState.warningDimension());
+        assertEquals(4.0D, ClientWeatherState.warningTimeSeconds(), 0.0D);
+        assertFalse(ClientWeatherState.hasWarnings(0));
+        assertTrue(
+            ClientWeatherState.activeWarnings(0)
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.activeHazards(0)
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.debugWarningLines(0)
+                .isEmpty());
+        assertEquals(
+            1,
+            ClientWeatherState.activeWarnings(5)
+                .size());
+        assertEquals(
+            9L,
+            ClientWeatherState.activeWarnings(5)
+                .get(0).id);
+        assertTrue(
+            ClientWeatherState.activeHazards(5)
+                .isEmpty());
+
+        ClientWeatherState.handle(
+            MessageWarningSync
+                .snapshot(5, 6.0D, Collections.<WarningAlert>emptyList(), Collections.<ObservedHazard>emptyList()));
+        assertEquals(5, ClientWeatherState.warningDimension());
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.debugWarningLines(5)
+                .isEmpty());
+        ClientWeatherState.clear();
+    }
+
+    @Test
+    public void warningClearPacketClearsStoredWarningsAndHazards() {
+        ClientWeatherState.clear();
+        ClientWeatherState.handle(
+            MessageWarningSync.snapshot(
+                0,
+                10.0D,
+                Collections.singletonList(warning(1L, 30.0D)),
+                Collections.singletonList(hazard(2L, 30.0D))));
+        ClientWeatherState.handle(MessageWarningSync.clear(0));
+
+        assertEquals(0, ClientWeatherState.warningDimension());
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.activeHazards()
+                .isEmpty());
+        assertFalse(ClientWeatherState.hasWarnings(0));
+        assertTrue(
+            ClientWeatherState.debugWarningLines(0)
+                .isEmpty());
+
+        ClientWeatherState.handle(
+            MessageWarningSync.snapshot(
+                0,
+                10.0D,
+                Collections.singletonList(warning(1L, 30.0D)),
+                Collections.singletonList(hazard(2L, 30.0D))));
+        ClientWeatherState.handle(MessageWarningSync.clear(-1));
+        assertEquals(-1, ClientWeatherState.warningDimension());
+        assertFalse(ClientWeatherState.hasWarnings(0));
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        ClientWeatherState.clear();
+    }
+
+    @Test
+    public void fullClearAndWeatherClearSyncRemoveWarningsWhileSameDimensionSnapshotKeepsThem() {
+        ClientWeatherState.clear();
+        MessageWarningSync snapshot = MessageWarningSync.snapshot(
+            0,
+            10.0D,
+            Collections.singletonList(warning(1L, 30.0D)),
+            Collections.singletonList(hazard(2L, 30.0D)));
+
+        ClientWeatherState.handle(snapshot);
+        ClientWeatherState.clear();
+        assertEquals(Integer.MIN_VALUE, ClientWeatherState.warningDimension());
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.activeHazards()
+                .isEmpty());
+        assertFalse(ClientWeatherState.hasWarnings(0));
+        assertTrue(
+            ClientWeatherState.debugWarningLines(0)
+                .isEmpty());
+
+        // A weather snapshot for the same dimension must not discard the warning snapshot.
+        ClientWeatherState.handle(snapshot);
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                0,
+                0.55F,
+                Collections.singletonList(new SyncedStorm(1L, 0.0D, 0.0D, 400.0D, 0.8F))));
+        assertEquals(
+            1,
+            ClientWeatherState.activeWarnings(0)
+                .size());
+        assertEquals(
+            1,
+            ClientWeatherState.activeHazards(0)
+                .size());
+
+        // A weather clear removes warnings too.
+        ClientWeatherState
+            .handle(new MessageWeatherSync(MessageWeatherSync.CLEAR, 0, 0.0F, Collections.<SyncedStorm>emptyList()));
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.activeHazards()
+                .isEmpty());
+
+        // A storm snapshot for another dimension removes warnings from the previous dimension.
+        ClientWeatherState.clear();
+        ClientWeatherState.handle(snapshot);
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                1,
+                0.55F,
+                Collections.singletonList(new SyncedStorm(1L, 0.0D, 0.0D, 400.0D, 0.8F))));
+        assertFalse(ClientWeatherState.hasWarnings(0));
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        ClientWeatherState.clear();
+    }
+
+    @Test
+    public void expiredWarningsAndHazardsArePrunedWhileUnexpiredRemain() {
+        ClientWeatherState.clear();
+        ClientWeatherState.handle(
+            MessageWarningSync.snapshot(
+                0,
+                10.0D,
+                java.util.Arrays.asList(warning(1L, 12.0D), warning(2L, 30.0D)),
+                java.util.Arrays.asList(hazard(3L, 11.0D), hazard(4L, 25.0D))));
+
+        assertEquals(
+            2,
+            ClientWeatherState.activeWarnings()
+                .size());
+        assertEquals(
+            2,
+            ClientWeatherState.activeHazards()
+                .size());
+
+        // 30 ticks = 1.5s -> clock 11.5: only the first hazard has expired.
+        for (int i = 0; i < 30; i++) ClientWeatherState.tick();
+        assertEquals(
+            2,
+            ClientWeatherState.activeWarnings()
+                .size());
+        assertEquals(
+            1,
+            ClientWeatherState.activeHazards()
+                .size());
+        assertEquals(
+            4L,
+            ClientWeatherState.activeHazards()
+                .get(0).id);
+
+        // 20 more ticks -> clock 12.5: the first warning (expires at 12.0) expires too.
+        for (int i = 0; i < 20; i++) ClientWeatherState.tick();
+        assertEquals(
+            1,
+            ClientWeatherState.activeWarnings()
+                .size());
+        assertEquals(
+            2L,
+            ClientWeatherState.activeWarnings()
+                .get(0).id);
+        assertEquals(
+            1,
+            ClientWeatherState.activeHazards()
+                .size());
+
+        // 400 more ticks (20s) -> clock 32.5: everything has expired.
+        for (int i = 0; i < 400; i++) ClientWeatherState.tick();
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.activeHazards()
+                .isEmpty());
+        assertFalse(ClientWeatherState.hasWarnings(0));
+        assertTrue(
+            ClientWeatherState.debugWarningLines(0)
+                .isEmpty());
+        ClientWeatherState.clear();
+    }
+
+    @Test
+    public void warningAndHazardExpiryBoundaryRemainsActiveUntilAfterExpires() {
+        ClientWeatherState.clear();
+        ClientWeatherState.handle(
+            MessageWarningSync.snapshot(
+                0,
+                10.0D,
+                Collections.singletonList(warning(1L, 11.0D)),
+                Collections.singletonList(hazard(2L, 11.0D))));
+        for (int i = 0; i < 20; i++) ClientWeatherState.tick();
+        assertEquals(11.0D, ClientWeatherState.warningTimeSeconds(), 1.0E-9D);
+        assertEquals(
+            1,
+            ClientWeatherState.activeWarnings()
+                .size());
+        assertEquals(
+            1,
+            ClientWeatherState.activeHazards()
+                .size());
+        ClientWeatherState.tick();
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.activeHazards()
+                .isEmpty());
+        ClientWeatherState.clear();
+    }
+
+    @Test
+    public void emptyOrUnavailableWarningDataProducesNoDebugLines() {
+        ClientWeatherState.clear();
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.activeHazards()
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.debugWarningLines(0)
+                .isEmpty());
+        assertFalse(ClientWeatherState.hasWarnings(0));
+
+        ClientWeatherState.handle(
+            MessageWarningSync
+                .snapshot(0, 5.0D, Collections.<WarningAlert>emptyList(), Collections.<ObservedHazard>emptyList()));
+        assertEquals(0, ClientWeatherState.warningDimension());
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.debugWarningLines(0)
+                .isEmpty());
+        assertFalse(ClientWeatherState.hasWarnings(0));
+
+        // Inactive, already-expired and expired-state warnings are not surfaced.
+        WarningAlert inactive = warning(
+            1L,
+            HazardType.TORNADO,
+            HazardSeverity.SEVERE,
+            WarningState.ISSUED,
+            0.9D,
+            20.0D,
+            false);
+        WarningAlert stale = warning(2L, HazardType.HAIL, HazardSeverity.MINOR, WarningState.ISSUED, 0.9D, 4.0D, true);
+        WarningAlert expiredState = warning(
+            3L,
+            HazardType.TORNADO,
+            HazardSeverity.SEVERE,
+            WarningState.EXPIRED,
+            0.9D,
+            20.0D,
+            true);
+        ClientWeatherState.handle(
+            MessageWarningSync.snapshot(
+                0,
+                5.0D,
+                java.util.Arrays.asList(inactive, stale, expiredState),
+                Collections.<ObservedHazard>emptyList()));
+        assertTrue(
+            ClientWeatherState.activeWarnings()
+                .isEmpty());
+        assertTrue(
+            ClientWeatherState.debugWarningLines(0)
+                .isEmpty());
+        assertFalse(ClientWeatherState.hasWarnings(0));
+        ClientWeatherState.clear();
+    }
+
+    private static WarningAlert warning(long id, double expiresAtSeconds) {
+        return warning(
+            id,
+            HazardType.TORNADO,
+            HazardSeverity.SEVERE,
+            WarningState.ISSUED,
+            0.85D,
+            expiresAtSeconds,
+            true);
+    }
+
+    private static WarningAlert warning(long id, HazardType type, HazardSeverity severity, WarningState state,
+        double confidence01, double expiresAtSeconds, boolean active) {
+        return new WarningAlert(
+            id,
+            type,
+            severity,
+            state,
+            confidence01,
+            0.0D,
+            0.0D,
+            250.0D,
+            new double[] { -250.0D, 250.0D, 250.0D, -250.0D },
+            new double[] { -250.0D, -250.0D, 250.0D, 250.0D },
+            0.0D,
+            0.0D,
+            expiresAtSeconds,
+            active,
+            1L,
+            2L,
+            -1L,
+            0,
+            "Observed " + type.name() + " warning");
+    }
+
+    private static ObservedHazard hazard(long id, double expiresAtSeconds) {
+        return new ObservedHazard(
+            id,
+            HazardType.HAIL,
+            HazardSeverity.MODERATE,
+            0.7D,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            120.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            expiresAtSeconds,
+            true,
+            2L,
+            -1L);
     }
 
     private static SyncedStorm supercell(long id, double x, MoverHand hand, StormRotation.Stage stage,

@@ -144,6 +144,7 @@ covers the local simulation area while keeping the adapter tick cost bounded.
   cover M6.2d radiation/heat capacity/snow/moisture, terrain/orography/blocking, runtime config/provider/snapshots
   and config mapping.
 - `HazardMonitorTest`, `WarningMonitorTest`, `ForecastUncertaintyEngineTest`, `VerificationMonitorTest`,
+  `WeatherMonitorRuntimeTest`, `WeatherRuntimePersistenceTest`, `SirenWarningServiceTest`, `MessageWarningSyncTest`,
   `HazardVerificationPerformanceTest`, `ConfigHazardVerificationMappingTest` and `WeatherAppHazardVerificationTest`
   cover M6.2f observed hazards/swaths/expiry, warning lifecycle/honesty/cooldowns, uncertainty ordering,
   verification metrics/replay/snapshots, config mapping, app presets/formats and bounded performance.
@@ -172,12 +173,23 @@ Run:
 - The moisture source uses local front lift and a storm sink, but no convergence-divergence mass balance.
 - The convective profile is a four-level diagnostic by default (six levels when vertical jet coupling is enabled),
   not a full sounding or microphysics model.
-- `AtmosphericSnapshot` is an in-memory pure-core snapshot. NBT persistence for synoptic fields is not wired yet.
+- `AtmosphericSnapshot` is an in-memory pure-core snapshot; M6.3 wires NBT persistence for full synoptic/grid state
+  through `WeatherSavedData` version 4 (`WeatherNbtCodec`) with v1-v3 compatibility.
 
 M6.2b adds the bounded `weather.jet` synoptic layer described above; it is still a design-level Gaussian band/wave
 model, not primitive-equation fluid dynamics. M6.2c adds the opt-in bounded `weather.grid`/`weather.boundary` layer
 (see `atmosphere-grid.md`); M6.2d adds opt-in `weather.surface`/`weather.terrain` coupling on that grid (see
 `surface-terrain.md`). Default `enabled=false` and `ClimateMode.SIMPLE` preserve the legacy path. Remaining
 grid gaps include non-conservative advection, single-column turbulence/boundary-layer closure, simplified
-frontogenesis/thermal-wind formulas and no Minecraft grid persistence/sync. These are the remaining M2/M6.2c gaps,
+frontogenesis/thermal-wind formulas and no full grid client sync (M6.3 persists the grid snapshot in
+`WeatherSavedData` v4 and syncs storm/atmosphere summaries plus bounded warnings/hazards). These are the remaining
+M2/M6.2c gaps,
 not hidden assumptions.
+
+## M6.3 Minecraft integration
+
+M6.3 adds `WeatherMonitorRuntime` and `ServerWeatherRuntime` wiring for the M6.2f monitors, version-4 full
+`AtmosphericSnapshot`/grid/monitor NBT persistence (`WeatherSavedData`/`WeatherNbtCodec`), observed-warning siren
+branch and `/fw` diagnostics, plus bounded client warning/hazard sync/HUD. See
+[`docs/subsystems/minecraft-integration.md`](minecraft-integration.md) and
+[`docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md`](../M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md).

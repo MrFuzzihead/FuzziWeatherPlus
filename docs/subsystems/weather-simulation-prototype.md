@@ -230,7 +230,7 @@ the new state; old M6.2c snapshots restore with safe surface defaults. Storm pre
 surface physics is enabled. WeatherApp adds `terrain`, `landsea`, `snow`, `radiation` presets, `surface.*`/`terrain.*`
 overrides, extended report/JSON/profile/timeline fields and conditional `surface.csv` (11 files for new presets;
 M6.2c grid presets remain 10; legacy 7) with schema `m6.2d-weather-app-1` and unchanged honesty rules. Out of scope:
-M6.3 gameplay/hazards/damage, crop/soil gameplay, full radiation/hydrology/terrain CFD, grid NBT/client sync and
+M6.3 non-destructive Minecraft integration (server/persistence/siren/commands/client warning sync) is described below; block/entity damage/gameplay, crop/soil gameplay, full radiation/hydrology/terrain CFD, full grid client sync and
 future tornado prediction. See `docs/subsystems/surface-terrain.md` and
 `docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md`. Manual in-game validation is not done.
 
@@ -283,3 +283,14 @@ invented ETA or warnings and no future tornado genesis/path/EF/ETA prediction. N
 gameplay, full 3D CFD, bin microphysics or operational NWP/radar is added. See
 `docs/subsystems/hazards-warnings-verification.md` and `docs/M6.2f_HAZARD_WARNING_VERIFICATION_CHECKLIST.md`. Manual
 in-game validation remains unrecorded and is not claimed.
+
+## M6.3 Minecraft integration of hazards/warnings/verification
+
+M6.3 connects the M6.2f backend to Minecraft without changing pure-core simulation physics: `WeatherMonitorRuntime`
+and `ServerWeatherRuntime` tick observed hazards/warnings/verification from current state, `WeatherSavedData` v4 /
+`WeatherNbtCodec` persist the full bounded atmosphere/grid/simulation plus monitor snapshots (v1-v3 compatible),
+observed warnings drive sirens when `weather.warnings` is enabled (legacy storm behavior otherwise), `/fw
+hazards|warnings|verification` expose diagnostics, and `MessageWarningSync` feeds `ClientWeatherState`/HUD/debug
+presentation with expiry and cleanup. No block/entity damage, block grief, crop/soil/hunger/fire gameplay, barometer/
+siren redesign or future tornado prediction is added. See `docs/subsystems/minecraft-integration.md` and
+`docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md`; manual in-game validation remains unrecorded.

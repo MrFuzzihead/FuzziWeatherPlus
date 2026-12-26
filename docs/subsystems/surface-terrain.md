@@ -124,5 +124,6 @@ Grid NBT persistence/client sync remain pending integration.
 - Snow/moisture are bounded normalized/depth proxies, not full hydrology or microphysics.
 - Orographic lift/rain shadow/blocking use centered gradients and a 1 km steering flow; not a terrain-following
   CFD/gravity-wave solver. Explicit `Front` objects are still geometric.
-- Grid NBT persistence and client sync are not wired; no M6.3 warnings/sirens/hazards/damage/gameplay. Manual in-game
+- M6.3 later adds v4 grid NBT persistence and bounded warning/hazard client sync; full grid cells are not synced and
+  destructive damage/gameplay is not added. Manual in-game
   validation is not done.

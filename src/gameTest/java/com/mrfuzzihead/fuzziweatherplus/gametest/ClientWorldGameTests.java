@@ -1,5 +1,6 @@
 package com.mrfuzzihead.fuzziweatherplus.gametest;
 
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
@@ -15,11 +16,17 @@ import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientExposureState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientTornadoState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWarningSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureReading;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.PlayerExposureManager;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardSeverity;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardType;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningState;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.CloudProxyGeometry;
@@ -390,6 +397,73 @@ public final class ClientWorldGameTests {
             }
         }
         check("production tornado proxy geometry has readable boxes", tornadoBoxesOk, totals);
+        int warningDimension = mc.theWorld.provider.dimensionId;
+        WarningAlert warning = new WarningAlert(
+            91L,
+            HazardType.TORNADO,
+            HazardSeverity.SEVERE,
+            WarningState.ISSUED,
+            0.82D,
+            mc.thePlayer.posX,
+            mc.thePlayer.posZ,
+            200.0D,
+            null,
+            null,
+            1.0D,
+            1.0D,
+            3600.0D,
+            true,
+            9L,
+            7L,
+            -1L,
+            0,
+            "Observed tornado warning.");
+        ObservedHazard hazard = new ObservedHazard(
+            92L,
+            HazardType.DOWNBURST_WIND,
+            HazardSeverity.SEVERE,
+            0.75D,
+            mc.thePlayer.posX,
+            mc.thePlayer.posZ,
+            mc.thePlayer.posX - 20.0D,
+            mc.thePlayer.posZ,
+            mc.thePlayer.posX + 20.0D,
+            mc.thePlayer.posZ,
+            60.0D,
+            40.0D,
+            90.0D,
+            1.0D,
+            2.0D,
+            300.0D,
+            true,
+            7L,
+            -1L);
+        ClientWeatherState
+            .handle(MessageWarningSync.snapshot(warningDimension, 0.0D, Arrays.asList(warning), Arrays.asList(hazard)));
+        check(
+            "client warning sync stores active warnings and hazards",
+            ClientWeatherState.activeWarnings()
+                .size() == 1
+                && ClientWeatherState.activeWarnings(warningDimension)
+                    .size() == 1
+                && ClientWeatherState.activeHazards(warningDimension)
+                    .size() == 1,
+            totals);
+        check(
+            "client debug warning visibility exposes synced observed warnings",
+            ClientWeatherState.debugWarningLines(warningDimension)
+                .size() == 1 && ClientWeatherState.debugWarningLines(warningDimension)
+                    .get(0)
+                    .contains("TORNADO"),
+            totals);
+        ClientWeatherState.handle(MessageWarningSync.clear(warningDimension));
+        check(
+            "client warning clear packet removes stored warnings and hazards",
+            ClientWeatherState.activeWarnings()
+                .isEmpty()
+                && ClientWeatherState.activeHazards()
+                    .isEmpty(),
+            totals);
         ServerDriver.requestClear = true;
         return totals;
     }

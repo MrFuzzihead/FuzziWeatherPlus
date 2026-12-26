@@ -295,3 +295,10 @@ Run:
 - The current `WorldClimateSource` does one biome and one height lookup per sample; no chunk-wide scan.
 - Future work: cache the coarse biome/elevation grid, sample between cells, and split climate sampling from the
   weather tick budget.
+
+## M6.3 integration note
+
+M6.3's server integration consumes existing `HazardConfig`/`WarningConfig`/`VerificationConfig` and synoptic/grid
+state without changing the climate provider; `WeatherSavedData` v4 persists the complete `AtmosphericSnapshot`
+(synoptic air masses/fronts/pressure/moisture/jet-coupled state) through `WeatherNbtCodec`. See
+`docs/subsystems/minecraft-integration.md`.

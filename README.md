@@ -81,6 +81,9 @@ developed against a regression net.
 ./gradlew weatherApp --args="--preset=graupel --format=all"  # M6.2e cold riming/graupel preset
 ./gradlew weatherApp --args="--preset=hazards --format=all"  # M6.2f observed hazards, warnings and verification preset
 ./gradlew weatherApp --args="--preset=verify --format=all"  # M6.2f uncertainty window and verification hindcast preset
+/fw hazards [active]   # M6.3 observed hazard footprints/history
+/fw warnings [active]  # M6.3 observed warning history and active alerts
+/fw verification       # M6.3 verification metrics and recent records
 
 ./gradlew gameTestServer        # non-shipped in-game server assertions, exits with result
 ./gradlew gameTestClient        # non-shipped in-game client startup assertions, exits with result
@@ -164,7 +167,7 @@ The simulation tuning categories are also live in Forge config:
 - `weather.surface` — opt-in radiation/solar/cloud shading, longwave cooling, land/water/ice heat-capacity factors, sensible/latent flux, evapotranspiration, snow/albedo and breeze tuning (M6.2d, disabled by default).
 - `weather.terrain` — opt-in terrain elevation lapse, slope/orographic lift/cloud, rain shadow, blocking/steering and elevation cap (M6.2d, disabled by default). M6.2d app presets `terrain`, `landsea`, `snow`, `radiation` demonstrate these.
 - `weather.microphysics` — opt-in bounded cloud liquid/ice, rain/snow/graupel proxies, autoconversion/accretion/riming/melting/freezing, sub-cloud evaporation, fallout, reflectivity and freezing/snow levels (M6.2e, disabled by default). App presets `warmrain`, `snowice`, `graupel`, `evaporation` demonstrate these.
-- `weather.hazards`, `weather.warnings`, `weather.verification` — opt-in pure-core observed hazard footprints/swaths (tornado track, downburst/straight-line wind, hail, heavy-rain/flash-flood index, lightning risk), observed-hazard-only warning issue/update/expire lifecycle with polygon/radius geometry and cooldowns, storm-only forecast uncertainty windows and deterministic forecast/warning verification/hindcast metrics (M6.2f, disabled by default). App presets `hazards` and `verify` demonstrate these; no Minecraft sirens/damage/hazards/gameplay or future tornado prediction is added.
+- `weather.hazards`, `weather.warnings`, `weather.verification` — opt-in observed hazard footprints/swaths (tornado track, downburst/straight-line wind, hail, heavy-rain/flash-flood index, lightning risk), observed-hazard-only warning issue/update/expire lifecycle with polygon/radius geometry and cooldowns, storm-only forecast uncertainty windows and deterministic forecast/warning verification/hindcast metrics (M6.2f/M6.3, disabled by default). M6.3 wires them into the Forge server runtime, versioned world NBT persistence (full atmosphere/grid/monitor state), observed-warning siren alerts, `/fw hazards|warnings|verification` commands, client warning/hazard sync and HUD/debug warning banners. App presets `hazards` and `verify` demonstrate the pure-core backend. No block/entity damage, block grief, crop/soil/hunger/fire gameplay or future tornado prediction is added.
 
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.
 

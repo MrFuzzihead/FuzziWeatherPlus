@@ -133,3 +133,10 @@ are in `docs/CONFIGURATION.md` §5.3/§5.4 and `docs/M6.2c_ATMOSPHERE_GRID_CHECK
 - Grid NBT persistence/client sync are not implemented; the grid is a headless backend/app feature for now.
 - No Minecraft warnings/sirens/hazards/damage/gameplay — that is deferred to M6.3. Manual in-game validation is not
   done.
+
+## M6.3 persistence note
+
+M6.3 persists the full bounded `AtmosphereGrid.Snapshot` (topology, scalars and every M6.2c/d/e per-point/column
+array) inside `WeatherSavedData` version-4 NBT through compact bounded `WeatherNbtCodec`. The grid itself is not sent
+to clients; the client continues to receive bounded storm/atmosphere summaries plus M6.3 observed warning/hazard
+snapshots. Manual in-game validation remains unrecorded; see `docs/subsystems/minecraft-integration.md`.

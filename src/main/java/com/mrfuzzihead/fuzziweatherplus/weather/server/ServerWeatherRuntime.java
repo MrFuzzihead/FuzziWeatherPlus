@@ -25,12 +25,20 @@ import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageTornadoSync;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWarningSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherWriteBridge;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.ClimateStormEnvironment;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
@@ -71,6 +79,7 @@ public final class ServerWeatherRuntime {
     private final WeatherSavedData savedData;
     private final List<WeatherObserver> observerBuffer = new ArrayList<WeatherObserver>();
     private final Map<String, WeatherSnapshot> snapshotCache = new LinkedHashMap<String, WeatherSnapshot>();
+    private WeatherMonitorRuntime monitors;
     private int ticksSinceSave;
     private int ticksSinceSync;
     private long lastTickNanos;
@@ -108,12 +117,71 @@ public final class ServerWeatherRuntime {
         this.environment = atmosphere.stormClimate();
         this.simulation = atmosphere.simulation();
         seedSynopticFields();
-        if (savedData != null && savedData.snapshot() != null) {
+        resetMonitors();
+        if (savedData != null) {
+            restoreSavedState(savedData);
+        }
+    }
+
+    private void resetMonitors() {
+        this.monitors = new WeatherMonitorRuntime(
+            Config.hazardConfig(),
+            Config.warningConfig(),
+            Config.verificationConfig());
+    }
+
+    private void restoreSavedState(WeatherSavedData data) {
+        AtmosphericSnapshot full = data.atmosphericSnapshot();
+        boolean restored = false;
+        if (full != null) {
             try {
-                atmosphere.restoreSimulation(savedData.snapshot());
+                atmosphere.restore(full);
+                restored = true;
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn(
+                    "Could not restore full atmosphere snapshot for dimension {}; trying legacy snapshot",
+                    world.provider.dimensionId,
+                    e);
+            }
+        }
+        if (!restored && data.snapshot() != null) {
+            try {
+                atmosphere.restoreSimulation(data.snapshot());
+                restored = true;
             } catch (RuntimeException e) {
                 FuzziWeatherPlus.LOG.warn(
                     "Could not restore weather runtime for dimension {}; starting dry",
+                    world.provider.dimensionId,
+                    e);
+            }
+        }
+        if (!restored) seedSynopticFields();
+        if (data.hazardSnapshot() != null) {
+            try {
+                monitors.restoreHazards(data.hazardSnapshot());
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn(
+                    "Could not restore hazard snapshot for dimension {}; starting with empty hazards",
+                    world.provider.dimensionId,
+                    e);
+            }
+        }
+        if (data.warningSnapshot() != null) {
+            try {
+                monitors.restoreWarnings(data.warningSnapshot());
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn(
+                    "Could not restore warning snapshot for dimension {}; starting with empty warnings",
+                    world.provider.dimensionId,
+                    e);
+            }
+        }
+        if (data.verificationSnapshot() != null) {
+            try {
+                monitors.restoreVerification(data.verificationSnapshot());
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn(
+                    "Could not restore verification snapshot for dimension {}; starting with empty verification",
                     world.provider.dimensionId,
                     e);
             }
@@ -159,6 +227,7 @@ public final class ServerWeatherRuntime {
             observers);
         TruthMode mode = Config.isProjectionAnySystem() ? TruthMode.ANY_ACTIVE_SYSTEM
             : TruthMode.ANY_ACTIVE_NEAR_OBSERVER;
+        monitors.tick(atmosphere, observers, Config.forecastHorizonSeconds);
         TruthSnapshot projected = WeatherTruthProjection.project(simulation.field(), observers, mode);
         TruthSnapshot truth = withLightning(projected, observers);
         apply(truth);
@@ -301,7 +370,41 @@ public final class ServerWeatherRuntime {
             MessageTornadoSync tornadoMessage = MessageTornadoSync
                 .snapshot(world.provider.dimensionId, visibleTornados);
             CommonProxy.NETWORK.sendTo(tornadoMessage, (EntityPlayerMP) player);
+            if (monitors.hazardsEnabled() || monitors.warningsEnabled()) {
+                double now = simulation.timeSeconds();
+                List<WarningAlert> visibleWarnings = new ArrayList<WarningAlert>();
+                if (monitors.warningsEnabled()) {
+                    for (WarningAlert warning : monitors.activeWarnings()) {
+                        if (warningVisibleTo(warning, player.posX, player.posZ)) {
+                            visibleWarnings.add(warning);
+                            if (visibleWarnings.size() >= MessageWarningSync.MAX_WARNINGS) break;
+                        }
+                    }
+                }
+                List<ObservedHazard> visibleHazards = new ArrayList<ObservedHazard>();
+                if (monitors.hazardsEnabled()) {
+                    for (ObservedHazard hazard : monitors.activeHazards()) {
+                        if (hazardVisibleTo(hazard, player.posX, player.posZ)) {
+                            visibleHazards.add(hazard);
+                            if (visibleHazards.size() >= MessageWarningSync.MAX_HAZARDS) break;
+                        }
+                    }
+                }
+                CommonProxy.NETWORK.sendTo(
+                    MessageWarningSync.snapshot(world.provider.dimensionId, now, visibleWarnings, visibleHazards),
+                    (EntityPlayerMP) player);
+            }
         }
+    }
+
+    private static boolean warningVisibleTo(WarningAlert warning, double x, double z) {
+        double range = Config.awarenessRangeBlocks + Math.max(0.0D, warning.radiusMeters);
+        return Math.hypot(warning.centerX - x, warning.centerZ - z) <= range;
+    }
+
+    private static boolean hazardVisibleTo(ObservedHazard hazard, double x, double z) {
+        double range = Config.awarenessRangeBlocks + Math.max(0.0D, hazard.radiusMeters + hazard.lengthMeters * 0.5D);
+        return Math.hypot(hazard.centerX - x, hazard.centerZ - z) <= range;
     }
 
     private SyncedAtmosphere buildSyncedAtmosphere() {
@@ -393,10 +496,15 @@ public final class ServerWeatherRuntime {
             SyncedAtmosphere.empty(),
             new ArrayList<SyncedLightning>());
         MessageTornadoSync tornadoMessage = MessageTornadoSync.clear(world.provider.dimensionId);
+        boolean sendWarningClear = monitors.hazardsEnabled() || monitors.warningsEnabled();
         for (EntityPlayer player : world.playerEntities) {
             if (player instanceof EntityPlayerMP) {
                 CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
                 CommonProxy.NETWORK.sendTo(tornadoMessage, (EntityPlayerMP) player);
+                if (sendWarningClear) {
+                    CommonProxy.NETWORK
+                        .sendTo(MessageWarningSync.clear(world.provider.dimensionId), (EntityPlayerMP) player);
+                }
             }
         }
     }
@@ -426,6 +534,46 @@ public final class ServerWeatherRuntime {
         }
     }
 
+    public synchronized List<ObservedHazard> activeHazards() {
+        return monitors.activeHazards();
+    }
+
+    public synchronized List<ObservedHazard> hazards() {
+        return monitors.hazards();
+    }
+
+    public synchronized List<WarningAlert> activeWarnings() {
+        return monitors.activeWarnings();
+    }
+
+    public synchronized List<WarningAlert> warnings() {
+        return monitors.warnings();
+    }
+
+    public synchronized VerificationSummary verificationSummary() {
+        return monitors.verificationSummary();
+    }
+
+    public synchronized List<VerificationMonitor.ForecastRecord> verificationForecasts() {
+        return monitors.verificationForecasts();
+    }
+
+    public synchronized List<VerificationMonitor.WarningRecord> verificationWarnings() {
+        return monitors.verificationWarnings();
+    }
+
+    public synchronized HazardMonitor.Snapshot hazardSnapshot() {
+        return monitors.hazardSnapshot();
+    }
+
+    public synchronized WarningMonitor.Snapshot warningSnapshot() {
+        return monitors.warningSnapshot();
+    }
+
+    public synchronized VerificationMonitor.Snapshot verificationSnapshot() {
+        return monitors.verificationSnapshot();
+    }
+
     public synchronized String saveSnapshot(String name) {
         if (name == null || name.trim()
             .isEmpty()) throw new IllegalArgumentException("name");
@@ -443,6 +591,7 @@ public final class ServerWeatherRuntime {
         WeatherSnapshot snapshot = snapshotCache.get(name);
         if (snapshot == null) return "No snapshot named '" + name + "'.";
         atmosphere.restoreSimulation(snapshot);
+        resetMonitors();
         return "Loaded snapshot '" + name + "' at t=" + Math.round(snapshot.timeSeconds) + "s.";
     }
 
@@ -505,7 +654,21 @@ public final class ServerWeatherRuntime {
             .append(
                 simulation.config()
                     .secondsPerTick())
-            .append("s/tick last=")
+            .append(" hazards=")
+            .append(activeHazards().size())
+            .append("/")
+            .append(hazards().size())
+            .append(" warnings=")
+            .append(activeWarnings().size())
+            .append("/")
+            .append(warnings().size())
+            .append(" verification=")
+            .append(monitors.verificationEnabled() ? "on" : "off")
+            .append(" forecasts=")
+            .append(
+                monitors.verificationForecasts()
+                    .size())
+            .append(" s/tick last=")
             .append(lastTickNanos / 1_000_000.0D)
             .append("ms");
         for (Storm storm : simulation.field()
@@ -618,13 +781,18 @@ public final class ServerWeatherRuntime {
     public synchronized void clearWeather() {
         atmosphere.simulation()
             .clear();
+        resetMonitors();
         clearClients();
         apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
     }
 
     public synchronized void save() {
         if (savedData != null) {
-            savedData.setSnapshot(simulation.snapshot());
+            savedData.setRuntimeState(
+                atmosphere.snapshot(),
+                monitors.hazardSnapshot(),
+                monitors.warningSnapshot(),
+                monitors.verificationSnapshot());
         }
     }
 
@@ -633,6 +801,7 @@ public final class ServerWeatherRuntime {
         save();
         clearClients();
         simulation.clear();
+        resetMonitors();
         apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
     }
 }

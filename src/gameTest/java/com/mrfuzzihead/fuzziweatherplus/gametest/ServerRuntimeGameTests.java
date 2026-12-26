@@ -1,6 +1,7 @@
 package com.mrfuzzihead.fuzziweatherplus.gametest;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.UUID;
 
 import net.minecraft.block.Block;
@@ -19,6 +20,7 @@ import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI;
 import com.mrfuzzihead.fuzziweatherplus.weather.WeatherTruth;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.SirenWarningService;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReport;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReportFactory;
@@ -127,6 +129,131 @@ public final class ServerRuntimeGameTests {
                     .timeSeconds(),
             totals);
         check("restored runtime still has a local field", restored.intensityAt(0.0D, 0.0D) > 0.0F, totals);
+
+        check(
+            "M6.3 monitors default disabled preserve legacy runtime state",
+            runtime.hazards()
+                .isEmpty()
+                && runtime.warnings()
+                    .isEmpty()
+                && runtime.verificationSummary().forecastRecords == 0,
+            totals);
+        boolean oldHazardsEnabled = Config.hazardsEnabled;
+        boolean oldWarningsEnabled = Config.warningsEnabled;
+        boolean oldVerificationEnabled = Config.verificationEnabled;
+        double oldDownburstDowndraft = Config.hazardDownburstMinDowndraft01;
+        double oldDownburstWind = Config.hazardDownburstMinWindMps;
+        double oldHailMin = Config.hazardHailMinIntensity01;
+        double oldFloodMin = Config.hazardFloodMinRainRate01;
+        double oldWarningMinIntensity = Config.warningMinIntensity01;
+        double oldWarningMinConfidence = Config.warningMinConfidence01;
+        boolean oldEnableSiren = Config.enableSirenBlock;
+        try {
+            Config.hazardsEnabled = true;
+            Config.warningsEnabled = true;
+            Config.verificationEnabled = true;
+            Config.hazardDownburstMinDowndraft01 = 0.0D;
+            Config.hazardDownburstMinWindMps = 0.0D;
+            Config.hazardHailMinIntensity01 = 0.0D;
+            Config.hazardFloodMinRainRate01 = 0.0D;
+            Config.warningMinIntensity01 = 0.0D;
+            Config.warningMinConfidence01 = 0.0D;
+            Config.enableSirenBlock = true;
+            WeatherSavedData fullSaved = new WeatherSavedData("m63-runtime-test");
+            ServerWeatherRuntime monitored = new ServerWeatherRuntime(world, fullSaved);
+            monitored.spawnTestStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+            monitored.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+            check(
+                "server runtime wires active observed hazards and warnings",
+                !monitored.activeHazards()
+                    .isEmpty()
+                    && !monitored.activeWarnings()
+                        .isEmpty(),
+                totals);
+            check(
+                "server runtime status reports hazard warning and verification counts",
+                monitored.status()
+                    .contains("hazards=")
+                    && monitored.status()
+                        .contains("warnings=")
+                    && monitored.status()
+                        .contains("verification=on"),
+                totals);
+            check(
+                "server runtime records verification forecasts from current storms",
+                monitored.verificationSummary().forecastRecords > 0,
+                totals);
+            SirenWarningService.trigger(world, 0, 64, 0);
+            check("siren trigger accepts observed-warning mode without throwing", true, totals);
+            monitored.save();
+            NBTTagCompound fullTag = new NBTTagCompound();
+            fullSaved.writeToNBT(fullTag);
+            WeatherSavedData fullRead = new WeatherSavedData("m63-runtime-test");
+            fullRead.readFromNBT(fullTag);
+            ServerWeatherRuntime restoredFull = new ServerWeatherRuntime(world, fullRead);
+            check(
+                "full runtime save round-trip restores atmosphere synoptic state and simulation time",
+                restoredFull.simulation()
+                    .timeSeconds()
+                    == monitored.simulation()
+                        .timeSeconds()
+                    && restoredFull.atmosphere()
+                        .airMasses()
+                        .masses()
+                        .size()
+                        == monitored.atmosphere()
+                            .airMasses()
+                            .masses()
+                            .size()
+                    && restoredFull.atmosphere()
+                        .pressureSystems()
+                        .systems()
+                        .size()
+                        == monitored.atmosphere()
+                            .pressureSystems()
+                            .systems()
+                            .size(),
+                totals);
+            check(
+                "full runtime save round-trip restores hazard warning and verification snapshots",
+                restoredFull.hazards()
+                    .size()
+                    == monitored.hazards()
+                        .size()
+                    && restoredFull.warnings()
+                        .size()
+                        == monitored.warnings()
+                            .size()
+                    && restoredFull.verificationSummary().forecastRecords
+                        == monitored.verificationSummary().forecastRecords,
+                totals);
+            WeatherSavedData pausedSaved = new WeatherSavedData("m63-paused-test");
+            ServerWeatherRuntime pausedRuntime = new ServerWeatherRuntime(world, pausedSaved);
+            pausedRuntime.spawnTestStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+            pausedRuntime.tick(Collections.<WeatherObserver>emptyList());
+            check(
+                "absent observers create no hazards warnings or forecasts",
+                pausedRuntime.activeHazards()
+                    .isEmpty()
+                    && pausedRuntime.activeWarnings()
+                        .isEmpty()
+                    && pausedRuntime.verificationSummary().forecastRecords == 0,
+                totals);
+            pausedRuntime.shutdown();
+            restoredFull.shutdown();
+            monitored.shutdown();
+        } finally {
+            Config.hazardsEnabled = oldHazardsEnabled;
+            Config.warningsEnabled = oldWarningsEnabled;
+            Config.verificationEnabled = oldVerificationEnabled;
+            Config.hazardDownburstMinDowndraft01 = oldDownburstDowndraft;
+            Config.hazardDownburstMinWindMps = oldDownburstWind;
+            Config.hazardHailMinIntensity01 = oldHailMin;
+            Config.hazardFloodMinRainRate01 = oldFloodMin;
+            Config.warningMinIntensity01 = oldWarningMinIntensity;
+            Config.warningMinConfidence01 = oldWarningMinConfidence;
+            Config.enableSirenBlock = oldEnableSiren;
+        }
 
         String oldClimateMode = Config.climateMode;
         Config.climateMode = Config.CLIMATE_MODE_SIMPLE;
@@ -345,6 +472,13 @@ public final class ServerRuntimeGameTests {
                         && supercellReportText.contains("supercell[")
                         && supercellReportText.contains("rotation="),
                     totals);
+                server.getCommandManager()
+                    .executeCommand(server, "fw hazards");
+                server.getCommandManager()
+                    .executeCommand(server, "fw warnings");
+                server.getCommandManager()
+                    .executeCommand(server, "fw verification");
+                check("fw hazards, fw warnings and fw verification execute", true, totals);
                 server.getCommandManager()
                     .executeCommand(server, "fw weather status");
                 server.getCommandManager()

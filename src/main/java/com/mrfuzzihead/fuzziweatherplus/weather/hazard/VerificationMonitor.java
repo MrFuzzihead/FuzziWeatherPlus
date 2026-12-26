@@ -140,6 +140,15 @@ public final class VerificationMonitor {
      * verifications/false alarms and counts storm/warning misses deterministically.
      */
     public void observe(double nowSeconds, List<Storm> storms, List<ObservedHazard> hazards) {
+        observe(nowSeconds, storms, hazards, true);
+    }
+
+    /**
+     * Observes current storms and active hazards, optionally suppressing unconfigured warning-miss accounting while
+     * still using active hazard evidence for warning verification/outcomes.
+     */
+    public void observe(double nowSeconds, List<Storm> storms, List<ObservedHazard> hazards,
+        boolean countWarningMisses) {
         if (!config.enabled) return;
         double now = Math.max(0.0D, ObservedHazard.finiteOrZero(nowSeconds));
         this.timeSeconds = now;
@@ -221,6 +230,7 @@ public final class VerificationMonitor {
         }
 
         // Active hazard without any active/covering warning counts once per hazard as a warning miss.
+        if (!countWarningMisses) return;
         for (ObservedHazard hazard : activeHazards) {
             boolean covered = false;
             for (WarningRecord record : warningRecords) {
@@ -239,6 +249,11 @@ public final class VerificationMonitor {
 
     public void observe(double nowSeconds, double observerX, double observerZ, List<Storm> storms,
         List<ObservedHazard> hazards) {
+        observe(nowSeconds, observerX, observerZ, storms, hazards, true);
+    }
+
+    public void observe(double nowSeconds, double observerX, double observerZ, List<Storm> storms,
+        List<ObservedHazard> hazards, boolean countWarningMisses) {
         if (!config.enabled) return;
         double now = Math.max(0.0D, ObservedHazard.finiteOrZero(nowSeconds));
         List<Storm> safeStorms = storms == null ? Collections.<Storm>emptyList() : storms;
@@ -249,7 +264,7 @@ public final class VerificationMonitor {
                 checkArrivalMiss(storm.id(), now);
             }
         }
-        observe(nowSeconds, storms, hazards);
+        observe(nowSeconds, storms, hazards, countWarningMisses);
     }
 
     private void checkArrivalMiss(long stormId, double now) {

@@ -19,7 +19,20 @@ import org.junit.Test;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.HazardLevel;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrack;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardSeverity;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardType;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningState;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.ConstantStormEnvironment;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
@@ -124,6 +137,116 @@ public class CommandFuzziWeatherTest {
         } catch (CommandException expected) {
             // expected
         }
+    }
+
+    @Test
+    public void hazardWarningAndVerificationCommandsAreDiscoverable() {
+        CommandFuzziWeather command = new CommandFuzziWeather();
+        ICommandSender sender = mock(ICommandSender.class);
+        String usage = command.getCommandUsage(sender);
+        assertTrue(usage.contains("hazards [active]"));
+        assertTrue(usage.contains("warnings [active]"));
+        assertTrue(usage.contains("verification"));
+        List<String> root = command.addTabCompletionOptions(sender, new String[] { "" });
+        assertTrue(
+            root != null && root.contains("hazards") && root.contains("warnings") && root.contains("verification"));
+        List<String> actions = command.addTabCompletionOptions(sender, new String[] { "warnings", "" });
+        assertTrue(actions != null && actions.contains("active") && actions.contains("history"));
+    }
+
+    @Test
+    public void hazardWarningAndVerificationFormattingIsHonestAndFinite() {
+        ObservedHazard hazard = new ObservedHazard(
+            3L,
+            HazardType.HAIL,
+            HazardSeverity.SEVERE,
+            0.8D,
+            100.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            200.0D,
+            0.0D,
+            50.0D,
+            200.0D,
+            90.0D,
+            1.0D,
+            2.0D,
+            62.0D,
+            true,
+            5L,
+            -1L);
+        String hazardLine = CommandFuzziWeather.hazardLine(hazard, 10.0D, 0.0D, 0.0D);
+        assertTrue(hazardLine.contains("hazard[3]=type=HAIL severity=SEVERE active=true"));
+        assertTrue(hazardLine.contains("bearing=90° range=100m radius=50m"));
+        assertFalse(hazardLine.contains("NaN"));
+        assertFalse(hazardLine.contains("Infinity"));
+
+        WarningAlert warning = new WarningAlert(
+            4L,
+            HazardType.HAIL,
+            HazardSeverity.SEVERE,
+            WarningState.UPDATED,
+            0.75D,
+            100.0D,
+            0.0D,
+            80.0D,
+            null,
+            null,
+            1.0D,
+            2.0D,
+            60.0D,
+            true,
+            3L,
+            5L,
+            -1L,
+            2,
+            "Observed hail hazard; confidence 0.75; hazard id 3.");
+        String warningLine = CommandFuzziWeather.warningLine(warning, 10.0D, 0.0D, 0.0D);
+        assertTrue(warningLine.contains("warning[4]=type=HAIL severity=SEVERE state=UPDATED active=true"));
+        assertTrue(warningLine.contains("confidence=0.75"));
+        assertTrue(warningLine.contains("vertices=4"));
+        assertTrue(warningLine.contains("transitions=2"));
+        assertFalse(warningLine.contains("NaN"));
+
+        String emptySummary = CommandFuzziWeather.verificationSummaryLine(VerificationSummary.empty());
+        assertTrue(emptySummary.contains("forecasts=0"));
+        assertTrue(emptySummary.contains("hitRate=n/a"));
+        assertTrue(emptySummary.contains("brier=n/a"));
+
+        VerificationMonitor monitor = new VerificationMonitor(
+            VerificationConfig.builder()
+                .enabled(true)
+                .build());
+        StormTrack track = new StormTrack(
+            1L,
+            -500.0D,
+            0.0D,
+            3.0D,
+            0.0D,
+            100.0D,
+            0.8F,
+            StormMode.SUPERCELL,
+            LifecycleStage.MATURE,
+            PrecipitationType.RAIN,
+            600.0D,
+            0.8F,
+            true);
+        monitor.recordForecast(track, 0.0D, 0.0D, 0.0D, 600.0D);
+        monitor.recordWarning(warning, 1.0D);
+        String summary = CommandFuzziWeather.verificationSummaryLine(monitor.summary());
+        assertTrue(summary.contains("forecasts=1"));
+        assertTrue(summary.contains("warnings=1"));
+        String forecastLine = CommandFuzziWeather.forecastRecordLine(
+            monitor.forecastRecords()
+                .get(0));
+        assertTrue(forecastLine.contains("forecast[1] storm=1 basis=" + ForecastBasis.NOWCAST));
+        assertTrue(forecastLine.contains("hazard=" + HazardLevel.NONE) || forecastLine.contains("hazard="));
+        String warningRecordLine = CommandFuzziWeather.warningRecordLine(
+            monitor.warningRecords()
+                .get(0));
+        assertTrue(warningRecordLine.contains("warningRecord[2] warning=4 type=HAIL severity=SEVERE"));
+        assertFalse(summary.contains("NaN"));
     }
 
     @Test
