@@ -298,3 +298,16 @@ M6.2c adds the opt-in multi-level atmosphere grid and storm-environment feedback
 precipitation coupling; see [`docs/M6.2e_MICROPHYSICS_PRECIPITATION_CHECKLIST.md`](../M6.2e_MICROPHYSICS_PRECIPITATION_CHECKLIST.md)
 and [`docs/subsystems/microphysics-precipitation.md`](microphysics-precipitation.md). M6.3 warnings/sirens/hazards/
 damage/gameplay and final art remain deferred.
+
+## M6.2f hazard, warning, uncertainty and verification configuration
+
+M6.2f adds pure-core `weather.hazard` monitors that consume existing runtime storm/tornado/lightning state and optional
+grid microphysics proxies without modifying simulation physics or adding duplicate hazard physics. Forge categories
+`weather.hazards`, `weather.warnings` and `weather.verification` map through `Config` to `HazardConfig`,
+`WarningConfig` and `VerificationConfig`; all default disabled and preserve M2–M6.2e runtime behavior. Additive
+pure-core snapshots validate finite/bounded state with existing snapshot constructors unchanged. WeatherApp hooks the
+monitors into its 1 s loop for `hazards`/`verify` presets and matching overrides; paused runs pass no strikes/grid
+proxies and offscreen storms remain `simulated=false`, so no hazards/warnings/ETA are invented. No Minecraft
+sirens/damage/block/entity hazards/gameplay are added; M6.3 integration remains deferred. See
+[`docs/subsystems/hazards-warnings-verification.md`](hazards-warnings-verification.md) and
+[`docs/M6.2f_HAZARD_WARNING_VERIFICATION_CHECKLIST.md`](../M6.2f_HAZARD_WARNING_VERIFICATION_CHECKLIST.md).

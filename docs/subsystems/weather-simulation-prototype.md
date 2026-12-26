@@ -266,3 +266,20 @@ interest, truth projection and deterministic snapshots. The remaining server wor
 `WorldServer`, `WorldSavedData` and the existing `WeatherTruth` facade, then prove it with a game test.
 
 Prototype 3 then proves the client snapshot/interpolation/column-render contract.
+
+## M6.2f observed hazards, warnings, uncertainty and verification
+
+M6.2f adds a pure-core M6.3-preparation layer in `weather.hazard`, disabled by default: deterministic observed/current
+hazard footprints/swaths (tornado track, downburst/straight-line wind, hail, heavy-rain/flash-flood index and lightning
+risk) derived from existing storm/tornado/lightning/grid state without duplicate physics; observed-hazard-only
+warning/alert lifecycle with severity/confidence, polygon/radius geometry, issue/update/expire and per-source cooldowns;
+storm-only arrival/range/ETA/bearing uncertainty windows around the unchanged `ForecastEngine`; and deterministic
+forecast/warning verification/hindcast metrics (lead time, ETA/range error, false-alarm/miss, Brier/MAE summaries).
+Forge categories `weather.hazards`, `weather.warnings` and `weather.verification` map to pure configs with safe
+defaults/clamps and additive snapshots. WeatherApp adds `hazards`/`verify` presets, matching overrides, text/JSON
+sections and conditional `hazards.csv`/`warnings.csv`/`verification.csv` (15 files for new presets; legacy 7/M6.2c
+10/M6.2d 11/M6.2e 12 preserved), schema `m6.2f-weather-app-1`. Paused/offscreen data keeps `simulated=false`, no
+invented ETA or warnings and no future tornado genesis/path/EF/ETA prediction. No Minecraft sirens/damage/hazards/
+gameplay, full 3D CFD, bin microphysics or operational NWP/radar is added. See
+`docs/subsystems/hazards-warnings-verification.md` and `docs/M6.2f_HAZARD_WARNING_VERIFICATION_CHECKLIST.md`. Manual
+in-game validation remains unrecorded and is not claimed.

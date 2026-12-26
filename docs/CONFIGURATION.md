@@ -656,6 +656,73 @@ Grid=true`; `ClimateMode.SIMPLE` bypasses both. See `docs/subsystems/microphysic
 | `Storm Seed Fraction Per Second` | `0.05` | 0..0.5 | Hydrometeor seeding fraction per second from storm precipitation feedback. |
 | `Precipitation Efficiency Cloud Scale` | `0.1` | 0.001..10 | Cloud loading scale in precipitation-efficiency denominator. |
 
+### 5.8 Observed hazards, warnings and verification/uncertainty knobs (`weather.hazards`, `weather.warnings`, `weather.verification`)
+
+M6.2f adds opt-in pure-core observed hazard footprints/swaths, an observed-hazard-only warning lifecycle, storm-only
+forecast uncertainty windows and forecast/warning verification. Pure defaults/clamps live in `HazardConfig`,
+`WarningConfig` and `VerificationConfig`; all three categories default to `enabled=false`, preserving M2–M6.2e
+behavior. Config mapping catches invalid values and falls back to defaults with a warning; private builders clamp to
+finite ranges/hard caps. See `docs/subsystems/hazards-warnings-verification.md`.
+
+**`weather.hazards` (`Enable Hazard Observations` default `false`)**
+
+| Forge key | Default | Unit | Range | What it does |
+|---|---:|---|---|---|
+| `Enable Hazard Observations` | `false` | bool | boolean | Opt in to M6.2f observed/current hazard footprints; false preserves legacy behavior. |
+| `Max Hazards` | `64` | count | 8..256 | Hard cap on retained hazard rows (inactive evicted first). |
+| `Tornado Duration Seconds` | `180` | s | 10..3600 | Observed tornado track/swath retention time. |
+| `Downburst Duration Seconds` | `120` | s | 10..3600 | Observed downburst/straight-line wind swath retention. |
+| `Hail Duration Seconds` | `150` | s | 10..3600 | Observed hail swath retention. |
+| `Flood Duration Seconds` | `300` | s | 10..3600 | Heavy-rain/flash-flood area retention. |
+| `Lightning Duration Seconds` | `90` | s | 10..3600 | Observed lightning-risk area retention. |
+| `Downburst Min Downdraft` | `0.35` | fraction | 0..1 | Minimum storm downdraft proxy to observe downburst wind. |
+| `Downburst Min Wind Mps` | `15` | m/s | 0..100 | Minimum downburst wind proxy. |
+| `Downburst Length Factor` | `2.5` | factor | 0.5..8 | Swath length as a multiple of storm radius. |
+| `Downburst Width Factor` | `0.8` | factor | 0.2..4 | Swath half-width as a multiple of storm radius. |
+| `Hail Min Intensity` | `0.15` | fraction | 0..1 | Minimum hail proxy to observe hail. |
+| `Hail Length Factor` | `2` | factor | 0.5..8 | Hail swath length multiple of storm radius. |
+| `Hail Width Factor` | `0.6` | factor | 0.2..4 | Hail swath half-width multiple of storm radius. |
+| `Flood Min Rain Rate` | `0.45` | fraction | 0..1 | Minimum rain proxy to observe heavy-rain/flood area. |
+| `Flood Radius Factor` | `1` | factor | 0.2..4 | Flood radius multiple of storm radius. |
+| `Lightning Radius Meters` | `300` | m | 50..2000 | Lightning-risk radius around observed strikes. |
+| `Tornado Radius Scale` | `1` | factor | 0.1..4 | Scale applied to observed tornado footprint radius. |
+| `Tornado Min Peak Wind Mps` | `18` | m/s | 0..100 | Minimum tornado peak-wind proxy for hazard recording. |
+| `Max Hazard Radius Meters` | `4096` | m | 100..20000 | Hard cap on hazard radius. |
+| `Max Hazard Length Meters` | `16384` | m | 100..50000 | Hard cap on hazard swath length. |
+
+**`weather.warnings` (`Enable Warning Alerts` default `false`)**
+
+| Forge key | Default | Unit | Range | What it does |
+|---|---:|---|---|---|
+| `Enable Warning Alerts` | `false` | bool | boolean | Opt in to observed-hazard warning lifecycle; false preserves legacy behavior. |
+| `Max Warnings` | `64` | count | 8..256 | Hard cap on retained warning rows. |
+| `Issue Cooldown Seconds` | `30` | s | 0..3600 | Minimum time between new warnings for one source/type. |
+| `Update Cooldown Seconds` | `10` | s | 0..3600 | Minimum time between updates for one active warning. |
+| `Warning Duration Seconds` | `180` | s | 10..3600 | Warning validity/expiry window. |
+| `Warning Min Intensity` | `0.30` | fraction | 0..1 | Minimum observed hazard intensity for warning issuance. |
+| `Warning Min Confidence` | `0.45` | fraction | 0..1 | Minimum warning confidence for issuance/update. |
+| `Polygon Padding Meters` | `25` | m | 0..500 | Padding around observed hazard geometry for polygons/radius. |
+| `Base Confidence` | `0.40` | fraction | 0..1 | Base warning confidence term. |
+| `Intensity Confidence Weight` | `0.40` | fraction | 0..1 | Hazard intensity weight in confidence. |
+| `Severity Confidence Weight` | `0.20` | fraction | 0..1 | Hazard severity weight in confidence. |
+
+**`weather.verification` (`Enable Verification` default `false`)**
+
+| Forge key | Default | Unit | Range | What it does |
+|---|---:|---|---|---|
+| `Enable Verification` | `false` | bool | boolean | Opt in to storm-only uncertainty windows and forecast/warning verification; false preserves legacy behavior. |
+| `Forecast Record Interval Seconds` | `15` | s | 1..3600 | Interval between recorded verification forecasts in weatherApp. |
+| `Max Forecast Records` | `256` | count | 16..2048 | Hard cap on retained forecast verification records. |
+| `Max Warning Records` | `128` | count | 16..1024 | Hard cap on retained warning verification records. |
+| `Arrival Tolerance Seconds` | `60` | s | 0..3600 | Tolerance for arrival/expiry resolution. |
+| `Eta Tolerance Seconds` | `120` | s | 0..7200 | ETA verification tolerance. |
+| `Range Tolerance Meters` | `150` | m | 0..8192 | Range verification tolerance. |
+| `Uncertainty Heading Spread Degrees` | `15` | degrees | 0..60 | Heading spread for storm-only uncertainty cone. |
+| `Uncertainty Speed Fraction` | `0.20` | fraction | 0..0.8 | Speed perturbation fraction for uncertainty members. |
+| `Uncertainty Lateral Meters` | `150` | m | 0..4096 | Lateral position perturbation for uncertainty members. |
+| `Uncertainty Radius Fraction` | `0.15` | fraction | 0..0.8 | Radius perturbation fraction for uncertainty members. |
+| `Max Uncertainty Meters` | `4096` | m | 100..20000 | Hard cap on uncertainty lateral spread. |
+
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.
@@ -716,6 +783,9 @@ weather
   surface                   opt-in radiation/solar/cloud shading/longwave, heat-capacity factors, sensible/latent flux, evapotranspiration, snow/albedo and breeze coupling
   terrain                   opt-in elevation lapse, orographic lift/cloud/rain shadow, blocking/steering and elevation cap
   microphysics              opt-in cloud liquid/ice, rain/snow/graupel proxies, autoconversion/accretion/riming/melting/freezing, evaporation, fallout, reflectivity and freezing/snow levels
+  hazards                   opt-in observed/current hazard footprints/swaths: tornado, downburst wind, hail, flood index and lightning risk durations/factors/caps
+  warnings                  opt-in observed-hazard warning lifecycle: issue/update cooldowns, duration, intensity/confidence thresholds, polygon padding and confidence weights
+  verification              opt-in storm-only uncertainty windows and forecast/warning verification intervals/caps/tolerances/perturbations
 
 debug
   logging, diagnostics, weather lab, seed controls
@@ -843,6 +913,11 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
   `storm.kinematicsRefreshSeconds`, `storm.bunkersDeviationMps`, `storm.maxSplitGeneration`, `storm.maxSplitsPerStorm`.
 - `tornado.*` — all `weather.tornado` controls: `tornado.tornadoesEnabled`, forcing/dwell/cooldown thresholds,
   SRH/shear/rotation/RFD/moisture gates and lifetime/radius/speed/cap limits.
+- `hazard.*`, `warning.*`, `verification.*` — all M6.2f knobs matching the Forge defaults/ranges above:
+  `hazard.enabled`, `hazard.maxHazards`, hazard durations/thresholds/factors/caps; `warning.enabled`,
+  `warning.maxWarnings`, `warning.issueCooldownSeconds`, `warning.updateCooldownSeconds`,
+  `warning.warningDurationSeconds`, confidence/intensity/padding/weights; `verification.enabled`,
+  `verification.forecastRecordIntervalSeconds`, max records, tolerances and uncertainty perturbations.
 - `weather.*` — `weather.mode`, climate fields (`minTemperatureCelsius`, `maxTemperatureCelsius`,
   `referenceElevationMeters`, `lapseRate`, `diurnalAmplitudeCelsius`, `seasonAmplitudeCelsius`, `daysPerSeason`,
   `seasonHumidityAmplitude`, `southernHemisphere`, `seaLevelPressureHpa`, `temperatureUnit`), `initialMoisture`,
@@ -852,15 +927,21 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
 Precedence is default → preset → CLI override. Unknown keys, malformed values or out-of-range overrides fail with
 exit code `2`; successful runs print `FUZZIWEATHERPLUS_WEATHER_APP_OK <output>` and write `report.txt`,
 `weather-report.txt` (shared `WeatherReportFormatter` view), `report.json`, `effective-config.csv`, `timeline.csv`,
-`wind-profile.csv` and `tracks.csv` according to `--format`. M6.2e bumps the JSON schema version to
-`m6.2e-weather-app-1`: `microphysics` summary plus hydrometeor, precipitation flux, reflectivity, freezing/snow-level,
-sub-cloud evaporation and precipitation-efficiency fields are added to grid/microphysics/profile/timeline output.
-New presets `warmrain`, `snowice`, `graupel` and `evaporation` demonstrate warm-rain, cold snow/ice, riming/graupel
-and dry sub-cloud evaporation with reflectivity evolution. When microphysics is enabled, csv/all also write
-`microphysics.csv` (one final-state summary row; 12 files total with text/JSON/CSV); M6.2d surface/terrain presets
-keep 11 files, M6.2c grid presets 10, and legacy/grid-disabled presets 7 with `disabled (legacy path)`. `report.json` uses finite numbers only and `null` for unavailable data; paused/offscreen
-storms and tornados carry `simulated=false` and never receive invented ETAs. The app outlook is final-state
-straight-line storm forecast only and never predicts future tornado genesis, path or ETA. See
+`wind-profile.csv` and `tracks.csv` according to `--format`. M6.2f bumps the JSON schema version to
+`m6.2f-weather-app-1`: `hazards`, `warnings`, `uncertainty` and `verification` sections are added, with observed
+footprints/swaths, warning lifecycle polygon/radius geometry, bounded storm-only uncertainty windows and verification
+summaries/records. M6.2e fields (`microphysics` summary, hydrometeor/precipitation/reflectivity/freezing/snow-level/
+evaporation/efficiency) remain in grid/microphysics/profile/timeline output. New M6.2f presets `hazards` and `verify`
+demonstrate observed hazard footprints, warning issue/update/expire, storm-only uncertainty windows and
+verification/hindcast metrics. Each M6.2f CSV is conditional on its matching backend: `hazards.csv` with `hazard.enabled`, `warnings.csv` with
+`warning.enabled` and `verification.csv` with `verification.enabled`. New `hazards`/`verify` presets enable all three
+and write 15 files total with M6.2c grid, M6.2d surface/terrain and M6.2e microphysics; M6.2e-only presets keep 12,
+M6.2d 11, M6.2c 10 and legacy/grid-disabled 7 with `disabled (legacy path)`. `report.json`
+uses finite numbers only and `null` for unavailable data; paused/offscreen storms and tornados carry
+`simulated=false` and never receive invented ETAs or invented warnings. Storm-only uncertainty windows and app
+outlooks never forecast future tornado genesis/path/EF/ETA. See
+`docs/M6.2f_HAZARD_WARNING_VERIFICATION_CHECKLIST.md` for M6.2f presets/manual steps,
+`docs/subsystems/hazards-warnings-verification.md` for backend model details,
 `docs/M6.2e_MICROPHYSICS_PRECIPITATION_CHECKLIST.md` for M6.2e microphysics presets and manual steps,
 `docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md` for M6.2d surface/terrain/radiation presets and manual steps,
 `docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md` for the M6.2c knob provenance/presets/manual steps and

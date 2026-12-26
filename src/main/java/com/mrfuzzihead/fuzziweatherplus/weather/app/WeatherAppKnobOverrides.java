@@ -936,6 +936,262 @@ public final class WeatherAppKnobOverrides {
             "factor",
             "Cloud scale for precipitation efficiency denominator");
 
+        // M6.2f observed hazards, warnings and verification/uncertainty tuning.
+        addBoolean(map, "hazard.enabled", false, "Enable observed/current hazard footprints and swaths");
+        addInt(map, "hazard.maxHazards", 64, 8, 256, "count", "Maximum retained observed hazard rows");
+        addDouble(
+            map,
+            "hazard.tornadoDurationSeconds",
+            180D,
+            10D,
+            3600D,
+            "s",
+            "Observed tornado swath retention seconds");
+        addDouble(
+            map,
+            "hazard.downburstDurationSeconds",
+            120D,
+            10D,
+            3600D,
+            "s",
+            "Observed downburst wind swath retention seconds");
+        addDouble(map, "hazard.hailDurationSeconds", 150D, 10D, 3600D, "s", "Observed hail swath retention seconds");
+        addDouble(
+            map,
+            "hazard.floodDurationSeconds",
+            300D,
+            10D,
+            3600D,
+            "s",
+            "Observed heavy-rain/flood area retention seconds");
+        addDouble(
+            map,
+            "hazard.lightningDurationSeconds",
+            90D,
+            10D,
+            3600D,
+            "s",
+            "Observed lightning-risk area retention seconds");
+        addDouble(
+            map,
+            "hazard.downburstMinDowndraft01",
+            0.35D,
+            0D,
+            1D,
+            "fraction",
+            "Minimum storm downdraft proxy for downburst observation");
+        addDouble(map, "hazard.downburstMinWindMps", 15D, 0D, 100D, "m/s", "Minimum downburst wind proxy");
+        addDouble(
+            map,
+            "hazard.downburstLengthFactor",
+            2.5D,
+            0.5D,
+            8D,
+            "factor",
+            "Downburst swath length multiplier of storm radius");
+        addDouble(
+            map,
+            "hazard.downburstWidthFactor",
+            0.8D,
+            0.2D,
+            4D,
+            "factor",
+            "Downburst swath half-width multiplier of storm radius");
+        addDouble(
+            map,
+            "hazard.hailMinIntensity01",
+            0.15D,
+            0D,
+            1D,
+            "fraction",
+            "Minimum storm hail proxy for hail observation");
+        addDouble(
+            map,
+            "hazard.hailLengthFactor",
+            2D,
+            0.5D,
+            8D,
+            "factor",
+            "Hail swath length multiplier of storm radius");
+        addDouble(
+            map,
+            "hazard.hailWidthFactor",
+            0.6D,
+            0.2D,
+            4D,
+            "factor",
+            "Hail swath half-width multiplier of storm radius");
+        addDouble(
+            map,
+            "hazard.floodMinRainRate01",
+            0.45D,
+            0D,
+            1D,
+            "fraction",
+            "Minimum rain-rate proxy for heavy-rain/flood observation");
+        addDouble(
+            map,
+            "hazard.floodRadiusFactor",
+            1D,
+            0.2D,
+            4D,
+            "factor",
+            "Flood area radius multiplier of storm radius");
+        addDouble(
+            map,
+            "hazard.lightningRadiusMeters",
+            300D,
+            50D,
+            2000D,
+            "m",
+            "Lightning-risk radius around observed strikes");
+        addDouble(map, "hazard.tornadoRadiusScale", 1D, 0.1D, 4D, "factor", "Tornado hazard footprint radius scale");
+        addDouble(
+            map,
+            "hazard.tornadoMinPeakWindMps",
+            18D,
+            0D,
+            100D,
+            "m/s",
+            "Minimum observed tornado peak wind proxy for recording");
+        addDouble(map, "hazard.maxRadiusMeters", 4096D, 100D, 20000D, "m", "Hard cap on hazard radius");
+        addDouble(map, "hazard.maxLengthMeters", 16384D, 100D, 50000D, "m", "Hard cap on hazard swath length");
+        addBoolean(map, "warning.enabled", false, "Enable observed-hazard warning/alert lifecycle");
+        addInt(map, "warning.maxWarnings", 64, 8, 256, "count", "Maximum retained warning rows");
+        addDouble(
+            map,
+            "warning.issueCooldownSeconds",
+            30D,
+            0D,
+            3600D,
+            "s",
+            "Minimum seconds between new warnings for one source/type");
+        addDouble(
+            map,
+            "warning.updateCooldownSeconds",
+            10D,
+            0D,
+            3600D,
+            "s",
+            "Minimum seconds between warning updates for one source/type");
+        addDouble(map, "warning.warningDurationSeconds", 180D, 10D, 3600D, "s", "Warning/alert validity duration");
+        addDouble(
+            map,
+            "warning.minIntensity01",
+            0.3D,
+            0D,
+            1D,
+            "fraction",
+            "Minimum observed hazard intensity for warning issuance");
+        addDouble(
+            map,
+            "warning.minConfidence01",
+            0.45D,
+            0D,
+            1D,
+            "fraction",
+            "Minimum warning confidence for issuance/update");
+        addDouble(
+            map,
+            "warning.polygonPaddingMeters",
+            25D,
+            0D,
+            500D,
+            "m",
+            "Padding added around observed hazard geometry");
+        addDouble(map, "warning.baseConfidence", 0.4D, 0D, 1D, "fraction", "Base warning confidence offset");
+        addDouble(
+            map,
+            "warning.intensityConfidenceWeight",
+            0.4D,
+            0D,
+            1D,
+            "fraction",
+            "Hazard intensity weight in warning confidence");
+        addDouble(
+            map,
+            "warning.severityConfidenceWeight",
+            0.2D,
+            0D,
+            1D,
+            "fraction",
+            "Hazard severity weight in warning confidence");
+        addBoolean(map, "verification.enabled", false, "Enable forecast uncertainty windows and verification");
+        addDouble(
+            map,
+            "verification.forecastRecordIntervalSeconds",
+            15D,
+            1D,
+            3600D,
+            "s",
+            "Seconds between recorded verification forecasts");
+        addInt(
+            map,
+            "verification.maxForecastRecords",
+            256,
+            16,
+            2048,
+            "count",
+            "Maximum retained forecast verification records");
+        addInt(
+            map,
+            "verification.maxWarningRecords",
+            128,
+            16,
+            1024,
+            "count",
+            "Maximum retained warning verification records");
+        addDouble(
+            map,
+            "verification.arrivalToleranceSeconds",
+            60D,
+            0D,
+            3600D,
+            "s",
+            "Arrival/expiry resolution tolerance");
+        addDouble(map, "verification.etaToleranceSeconds", 120D, 0D, 7200D, "s", "ETA verification tolerance");
+        addDouble(map, "verification.rangeToleranceMeters", 150D, 0D, 8192D, "m", "Range verification tolerance");
+        addDouble(
+            map,
+            "verification.uncertaintyHeadingSpreadDegrees",
+            15D,
+            0D,
+            60D,
+            "degrees",
+            "Heading spread for storm-only uncertainty cone");
+        addDouble(
+            map,
+            "verification.uncertaintySpeedFraction",
+            0.2D,
+            0D,
+            0.8D,
+            "fraction",
+            "Velocity perturbation fraction for uncertainty windows");
+        addDouble(
+            map,
+            "verification.uncertaintyLateralMeters",
+            150D,
+            0D,
+            4096D,
+            "m",
+            "Lateral position perturbation for uncertainty windows");
+        addDouble(
+            map,
+            "verification.uncertaintyRadiusFraction",
+            0.15D,
+            0D,
+            0.8D,
+            "fraction",
+            "Radius perturbation fraction for uncertainty windows");
+        addDouble(
+            map,
+            "verification.maxUncertaintyMeters",
+            4096D,
+            100D,
+            20000D,
+            "m",
+            "Hard cap on uncertainty lateral spread");
+
         REGISTRY = Collections.unmodifiableMap(map);
     }
 

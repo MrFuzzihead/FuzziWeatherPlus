@@ -16,6 +16,9 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 
 /**
@@ -98,6 +101,9 @@ public final class WeatherAppEffectiveConfig {
     private final SurfaceConfig surfaceConfig;
     private final TerrainConfig terrainConfig;
     private final MicrophysicsConfig microphysicsConfig;
+    private final HazardConfig hazardConfig;
+    private final WarningConfig warningConfig;
+    private final VerificationConfig verificationConfig;
     private final double sourceNormalizedTemperature;
     private final double sourceRelativeHumidity;
     private final double sourceElevationMeters;
@@ -357,6 +363,56 @@ public final class WeatherAppEffectiveConfig {
                 .stormSeedFractionPerSecond(d(values, "microphysics.stormSeedFractionPerSecond"))
                 .precipitationEfficiencyCloudScale(d(values, "microphysics.precipitationEfficiencyCloudScale"))
                 .build();
+            this.hazardConfig = HazardConfig.builder()
+                .enabled(b(values, "hazard.enabled"))
+                .maxHazards(i(values, "hazard.maxHazards"))
+                .tornadoDurationSeconds(d(values, "hazard.tornadoDurationSeconds"))
+                .downburstDurationSeconds(d(values, "hazard.downburstDurationSeconds"))
+                .hailDurationSeconds(d(values, "hazard.hailDurationSeconds"))
+                .floodDurationSeconds(d(values, "hazard.floodDurationSeconds"))
+                .lightningDurationSeconds(d(values, "hazard.lightningDurationSeconds"))
+                .downburstMinDowndraft01(d(values, "hazard.downburstMinDowndraft01"))
+                .downburstMinWindMps(d(values, "hazard.downburstMinWindMps"))
+                .downburstLengthFactor(d(values, "hazard.downburstLengthFactor"))
+                .downburstWidthFactor(d(values, "hazard.downburstWidthFactor"))
+                .hailMinIntensity01(d(values, "hazard.hailMinIntensity01"))
+                .hailLengthFactor(d(values, "hazard.hailLengthFactor"))
+                .hailWidthFactor(d(values, "hazard.hailWidthFactor"))
+                .floodMinRainRate01(d(values, "hazard.floodMinRainRate01"))
+                .floodRadiusFactor(d(values, "hazard.floodRadiusFactor"))
+                .lightningRadiusMeters(d(values, "hazard.lightningRadiusMeters"))
+                .tornadoRadiusScale(d(values, "hazard.tornadoRadiusScale"))
+                .tornadoMinPeakWindMps(d(values, "hazard.tornadoMinPeakWindMps"))
+                .maxRadiusMeters(d(values, "hazard.maxRadiusMeters"))
+                .maxLengthMeters(d(values, "hazard.maxLengthMeters"))
+                .build();
+            this.warningConfig = WarningConfig.builder()
+                .enabled(b(values, "warning.enabled"))
+                .maxWarnings(i(values, "warning.maxWarnings"))
+                .issueCooldownSeconds(d(values, "warning.issueCooldownSeconds"))
+                .updateCooldownSeconds(d(values, "warning.updateCooldownSeconds"))
+                .warningDurationSeconds(d(values, "warning.warningDurationSeconds"))
+                .minIntensity01(d(values, "warning.minIntensity01"))
+                .minConfidence01(d(values, "warning.minConfidence01"))
+                .polygonPaddingMeters(d(values, "warning.polygonPaddingMeters"))
+                .baseConfidence(d(values, "warning.baseConfidence"))
+                .intensityConfidenceWeight(d(values, "warning.intensityConfidenceWeight"))
+                .severityConfidenceWeight(d(values, "warning.severityConfidenceWeight"))
+                .build();
+            this.verificationConfig = VerificationConfig.builder()
+                .enabled(b(values, "verification.enabled"))
+                .forecastRecordIntervalSeconds(d(values, "verification.forecastRecordIntervalSeconds"))
+                .maxForecastRecords(i(values, "verification.maxForecastRecords"))
+                .maxWarningRecords(i(values, "verification.maxWarningRecords"))
+                .arrivalToleranceSeconds(d(values, "verification.arrivalToleranceSeconds"))
+                .etaToleranceSeconds(d(values, "verification.etaToleranceSeconds"))
+                .rangeToleranceMeters(d(values, "verification.rangeToleranceMeters"))
+                .uncertaintyHeadingSpreadDegrees(d(values, "verification.uncertaintyHeadingSpreadDegrees"))
+                .uncertaintySpeedFraction(d(values, "verification.uncertaintySpeedFraction"))
+                .uncertaintyLateralMeters(d(values, "verification.uncertaintyLateralMeters"))
+                .uncertaintyRadiusFraction(d(values, "verification.uncertaintyRadiusFraction"))
+                .maxUncertaintyMeters(d(values, "verification.maxUncertaintyMeters"))
+                .build();
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
                 "Invalid effective configuration for preset '" + preset.flagName() + "': " + error.getMessage(),
@@ -410,6 +466,18 @@ public final class WeatherAppEffectiveConfig {
 
     public MicrophysicsConfig microphysicsConfig() {
         return microphysicsConfig;
+    }
+
+    public HazardConfig hazardConfig() {
+        return hazardConfig;
+    }
+
+    public WarningConfig warningConfig() {
+        return warningConfig;
+    }
+
+    public VerificationConfig verificationConfig() {
+        return verificationConfig;
     }
 
     public ConstantClimateSource climateSource() {
@@ -665,6 +733,57 @@ public final class WeatherAppEffectiveConfig {
         if ("microphysics.precipitationEfficiencyCloudScale".equals(key)) {
             return num(micro.precipitationEfficiencyCloudScale);
         }
+
+        HazardConfig hz = preset.hazardConfig();
+        if (hz == null) hz = HazardConfig.defaults();
+        if ("hazard.enabled".equals(key)) return Boolean.toString(hz.enabled);
+        if ("hazard.maxHazards".equals(key)) return Integer.toString(hz.maxHazards);
+        if ("hazard.tornadoDurationSeconds".equals(key)) return num(hz.tornadoDurationSeconds);
+        if ("hazard.downburstDurationSeconds".equals(key)) return num(hz.downburstDurationSeconds);
+        if ("hazard.hailDurationSeconds".equals(key)) return num(hz.hailDurationSeconds);
+        if ("hazard.floodDurationSeconds".equals(key)) return num(hz.floodDurationSeconds);
+        if ("hazard.lightningDurationSeconds".equals(key)) return num(hz.lightningDurationSeconds);
+        if ("hazard.downburstMinDowndraft01".equals(key)) return num(hz.downburstMinDowndraft01);
+        if ("hazard.downburstMinWindMps".equals(key)) return num(hz.downburstMinWindMps);
+        if ("hazard.downburstLengthFactor".equals(key)) return num(hz.downburstLengthFactor);
+        if ("hazard.downburstWidthFactor".equals(key)) return num(hz.downburstWidthFactor);
+        if ("hazard.hailMinIntensity01".equals(key)) return num(hz.hailMinIntensity01);
+        if ("hazard.hailLengthFactor".equals(key)) return num(hz.hailLengthFactor);
+        if ("hazard.hailWidthFactor".equals(key)) return num(hz.hailWidthFactor);
+        if ("hazard.floodMinRainRate01".equals(key)) return num(hz.floodMinRainRate01);
+        if ("hazard.floodRadiusFactor".equals(key)) return num(hz.floodRadiusFactor);
+        if ("hazard.lightningRadiusMeters".equals(key)) return num(hz.lightningRadiusMeters);
+        if ("hazard.tornadoRadiusScale".equals(key)) return num(hz.tornadoRadiusScale);
+        if ("hazard.tornadoMinPeakWindMps".equals(key)) return num(hz.tornadoMinPeakWindMps);
+        if ("hazard.maxRadiusMeters".equals(key)) return num(hz.maxRadiusMeters);
+        if ("hazard.maxLengthMeters".equals(key)) return num(hz.maxLengthMeters);
+        WarningConfig wc = preset.warningConfig();
+        if (wc == null) wc = WarningConfig.defaults();
+        if ("warning.enabled".equals(key)) return Boolean.toString(wc.enabled);
+        if ("warning.maxWarnings".equals(key)) return Integer.toString(wc.maxWarnings);
+        if ("warning.issueCooldownSeconds".equals(key)) return num(wc.issueCooldownSeconds);
+        if ("warning.updateCooldownSeconds".equals(key)) return num(wc.updateCooldownSeconds);
+        if ("warning.warningDurationSeconds".equals(key)) return num(wc.warningDurationSeconds);
+        if ("warning.minIntensity01".equals(key)) return num(wc.minIntensity01);
+        if ("warning.minConfidence01".equals(key)) return num(wc.minConfidence01);
+        if ("warning.polygonPaddingMeters".equals(key)) return num(wc.polygonPaddingMeters);
+        if ("warning.baseConfidence".equals(key)) return num(wc.baseConfidence);
+        if ("warning.intensityConfidenceWeight".equals(key)) return num(wc.intensityConfidenceWeight);
+        if ("warning.severityConfidenceWeight".equals(key)) return num(wc.severityConfidenceWeight);
+        VerificationConfig vc = preset.verificationConfig();
+        if (vc == null) vc = VerificationConfig.defaults();
+        if ("verification.enabled".equals(key)) return Boolean.toString(vc.enabled);
+        if ("verification.forecastRecordIntervalSeconds".equals(key)) return num(vc.forecastRecordIntervalSeconds);
+        if ("verification.maxForecastRecords".equals(key)) return Integer.toString(vc.maxForecastRecords);
+        if ("verification.maxWarningRecords".equals(key)) return Integer.toString(vc.maxWarningRecords);
+        if ("verification.arrivalToleranceSeconds".equals(key)) return num(vc.arrivalToleranceSeconds);
+        if ("verification.etaToleranceSeconds".equals(key)) return num(vc.etaToleranceSeconds);
+        if ("verification.rangeToleranceMeters".equals(key)) return num(vc.rangeToleranceMeters);
+        if ("verification.uncertaintyHeadingSpreadDegrees".equals(key)) return num(vc.uncertaintyHeadingSpreadDegrees);
+        if ("verification.uncertaintySpeedFraction".equals(key)) return num(vc.uncertaintySpeedFraction);
+        if ("verification.uncertaintyLateralMeters".equals(key)) return num(vc.uncertaintyLateralMeters);
+        if ("verification.uncertaintyRadiusFraction".equals(key)) return num(vc.uncertaintyRadiusFraction);
+        if ("verification.maxUncertaintyMeters".equals(key)) return num(vc.maxUncertaintyMeters);
 
         throw new IllegalArgumentException("Unhandled override key '" + key + "'");
     }

@@ -9,6 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
+
 /**
  * Deterministic rendering for {@link WeatherAppReport}.
  *
@@ -20,7 +23,7 @@ import java.util.Locale;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.2e-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.2f-weather-app-1";
 
     private static final String NA = "n/a";
 
@@ -57,6 +60,15 @@ public final class WeatherAppFormatter {
         + "max_surface_rain_rate,max_surface_snow_rate,mean_reflectivity_dbz,max_reflectivity_dbz,"
         + "mean_freezing_level_m,min_freezing_level_m,max_freezing_level_m,mean_snow_level_m,"
         + "mean_subcloud_evaporation,max_subcloud_evaporation,mean_precipitation_efficiency,max_precipitation_efficiency";
+
+    public static final String HAZARDS_HEADER = "id,type,severity,active,intensity01,center_x,center_z,start_x,start_z,end_x,end_z,"
+        + "radius_m,length_m,width_m,bearing_deg,first_observed_seconds,last_observed_seconds,expires_at_seconds,"
+        + "source_storm_id,source_tornado_id";
+    public static final String WARNINGS_HEADER = "id,type,severity,state,active,confidence01,center_x,center_z,radius_m,"
+        + "issued_at_seconds,updated_at_seconds,expires_at_seconds,source_hazard_id,source_storm_id,source_tornado_id,"
+        + "transitions,polygon_vertices,summary";
+    public static final String VERIFICATION_HEADER = "record_type,id,source_id,basis_or_type,outcome,issued_at_seconds,"
+        + "resolved_at_seconds,lead_seconds,eta_error_seconds,range_error_meters,brier_component,confidence01,metric,value";
 
     /** Renders a human-readable dashboard report. */
     public String toText(WeatherAppReport report) {
@@ -997,6 +1009,11 @@ public final class WeatherAppFormatter {
                 .append(oneLine(row.summary))
                 .append('\n');
         }
+
+        appendHazardsText(out, report);
+        appendWarningsText(out, report);
+        appendUncertaintyText(out, report);
+        appendVerificationText(out, report);
 
         out.append("events (")
             .append(
@@ -2030,6 +2047,312 @@ public final class WeatherAppFormatter {
         }
         json.endArray();
 
+        json.name("hazards")
+            .beginObject();
+        json.name("enabled")
+            .value(cfgBool(report, "hazard.enabled"));
+        json.name("count")
+            .value(
+                report.hazards()
+                    .size());
+        json.name("rows")
+            .beginArray();
+        for (WeatherAppReport.HazardRow row : report.hazards()) {
+            json.beginObject();
+            json.name("id")
+                .value(row.id);
+            json.name("type")
+                .value(row.type);
+            json.name("severity")
+                .value(row.severity);
+            json.name("active")
+                .value(row.active);
+            json.name("intensity01")
+                .value(row.intensity01);
+            json.name("centerX")
+                .value(row.centerX);
+            json.name("centerZ")
+                .value(row.centerZ);
+            json.name("startX")
+                .value(row.startX);
+            json.name("startZ")
+                .value(row.startZ);
+            json.name("endX")
+                .value(row.endX);
+            json.name("endZ")
+                .value(row.endZ);
+            json.name("radiusMeters")
+                .value(row.radiusMeters);
+            json.name("lengthMeters")
+                .value(row.lengthMeters);
+            json.name("widthMeters")
+                .value(row.widthMeters);
+            json.name("bearingDegrees")
+                .value(row.bearingDegrees);
+            json.name("firstObservedAtSeconds")
+                .value(row.firstObservedAtSeconds);
+            json.name("lastObservedAtSeconds")
+                .value(row.lastObservedAtSeconds);
+            json.name("expiresAtSeconds")
+                .value(row.expiresAtSeconds);
+            json.name("sourceStormId")
+                .value(row.sourceStormId);
+            json.name("sourceTornadoId")
+                .value(row.sourceTornadoId);
+            json.endObject();
+        }
+        json.endArray();
+        json.endObject();
+
+        json.name("warnings")
+            .beginObject();
+        json.name("enabled")
+            .value(cfgBool(report, "warning.enabled"));
+        json.name("count")
+            .value(
+                report.warnings()
+                    .size());
+        json.name("rows")
+            .beginArray();
+        for (WeatherAppReport.WarningRow row : report.warnings()) {
+            json.beginObject();
+            json.name("id")
+                .value(row.id);
+            json.name("type")
+                .value(row.type);
+            json.name("severity")
+                .value(row.severity);
+            json.name("state")
+                .value(row.state);
+            json.name("active")
+                .value(row.active);
+            json.name("confidence01")
+                .value(row.confidence01);
+            json.name("centerX")
+                .value(row.centerX);
+            json.name("centerZ")
+                .value(row.centerZ);
+            json.name("radiusMeters")
+                .value(row.radiusMeters);
+            json.name("issuedAtSeconds")
+                .value(row.issuedAtSeconds);
+            json.name("updatedAtSeconds")
+                .value(row.updatedAtSeconds);
+            json.name("expiresAtSeconds")
+                .value(row.expiresAtSeconds);
+            json.name("sourceHazardId")
+                .value(row.sourceHazardId);
+            json.name("sourceStormId")
+                .value(row.sourceStormId);
+            json.name("sourceTornadoId")
+                .value(row.sourceTornadoId);
+            json.name("transitions")
+                .value(row.transitions);
+            json.name("polygonX")
+                .beginArray();
+            for (Double x : row.polygonX) json.value(x.doubleValue());
+            json.endArray();
+            json.name("polygonZ")
+                .beginArray();
+            for (Double z : row.polygonZ) json.value(z.doubleValue());
+            json.endArray();
+            json.name("summary")
+                .value(row.summary);
+            json.endObject();
+        }
+        json.endArray();
+        json.endObject();
+
+        json.name("uncertainty")
+            .beginObject();
+        json.name("enabled")
+            .value(cfgBool(report, "verification.enabled"));
+        json.name("count")
+            .value(
+                report.uncertainty()
+                    .size());
+        json.name("rows")
+            .beginArray();
+        for (WeatherAppReport.UncertaintyRow row : report.uncertainty()) {
+            json.beginObject();
+            json.name("stormId")
+                .value(row.stormId);
+            json.name("nominalBasis")
+                .value(row.nominalBasis);
+            json.name("nominalHazard")
+                .value(row.nominalHazard);
+            json.name("simulated")
+                .value(row.simulated);
+            json.name("minRangeBlocks")
+                .value(row.minRangeBlocks);
+            json.name("nominalRangeBlocks")
+                .value(row.nominalRangeBlocks);
+            json.name("maxRangeBlocks")
+                .value(row.maxRangeBlocks);
+            json.name("minEtaSeconds")
+                .value(row.minEtaSeconds);
+            json.name("nominalEtaSeconds")
+                .value(row.nominalEtaSeconds);
+            json.name("maxEtaSeconds")
+                .value(row.maxEtaSeconds);
+            json.name("minBearingDegrees")
+                .value(row.minBearingDegrees);
+            json.name("maxBearingDegrees")
+                .value(row.maxBearingDegrees);
+            json.name("confidence01")
+                .value(row.confidence01);
+            json.name("memberCount")
+                .value(row.memberCount);
+            json.name("hasEtaWindow")
+                .value(row.hasEtaWindow);
+            json.name("summary")
+                .value(row.summary);
+            json.endObject();
+        }
+        json.endArray();
+        json.endObject();
+
+        VerificationSummary vs = report.verification();
+        json.name("verification")
+            .beginObject();
+        json.name("enabled")
+            .value(cfgBool(report, "verification.enabled"));
+        json.name("forecastRecords")
+            .value(vs.forecastRecords);
+        json.name("forecastResolved")
+            .value(vs.forecastResolved);
+        json.name("forecastPending")
+            .value(vs.forecastPending);
+        json.name("forecastHits")
+            .value(vs.forecastHits);
+        json.name("forecastFalseAlarms")
+            .value(vs.forecastFalseAlarms);
+        json.name("forecastMisses")
+            .value(vs.forecastMisses);
+        json.name("forecastUnknown")
+            .value(vs.forecastUnknown);
+        json.name("forecastHitRate")
+            .value(vs.forecastHitRate);
+        json.name("forecastFalseAlarmRate")
+            .value(vs.forecastFalseAlarmRate);
+        json.name("forecastMissRate")
+            .value(vs.forecastMissRate);
+        json.name("forecastBrierScore")
+            .value(vs.forecastBrierScore);
+        json.name("meanAbsoluteEtaErrorSeconds")
+            .value(vs.meanAbsoluteEtaErrorSeconds);
+        json.name("meanAbsoluteRangeErrorMeters")
+            .value(vs.meanAbsoluteRangeErrorMeters);
+        json.name("meanLeadTimeSeconds")
+            .value(vs.meanLeadTimeSeconds);
+        json.name("warningRecords")
+            .value(vs.warningRecords);
+        json.name("warningResolved")
+            .value(vs.warningResolved);
+        json.name("warningHits")
+            .value(vs.warningHits);
+        json.name("warningFalseAlarms")
+            .value(vs.warningFalseAlarms);
+        json.name("warningMisses")
+            .value(vs.warningMisses);
+        json.name("warningHitRate")
+            .value(vs.warningHitRate);
+        json.name("warningFalseAlarmRate")
+            .value(vs.warningFalseAlarmRate);
+        json.name("warningBrierScore")
+            .value(vs.warningBrierScore);
+        json.name("meanWarningLeadTimeSeconds")
+            .value(vs.meanWarningLeadTimeSeconds);
+        json.name("forecasts")
+            .beginArray();
+        for (VerificationMonitor.ForecastRecord record : report.verificationForecasts()) {
+            json.beginObject();
+            json.name("id")
+                .value(record.id);
+            json.name("stormId")
+                .value(record.stormId);
+            json.name("issuedAtSeconds")
+                .value(record.issuedAtSeconds);
+            json.name("observerX")
+                .value(record.observerX);
+            json.name("observerZ")
+                .value(record.observerZ);
+            json.name("horizonSeconds")
+                .value(record.horizonSeconds);
+            json.name("basis")
+                .value(record.basis == null ? null : record.basis.name());
+            json.name("hazard")
+                .value(record.hazard == null ? null : record.hazard.name());
+            json.name("bearingDegrees")
+                .value(record.bearingDegrees);
+            json.name("rangeBlocks")
+                .value(record.rangeBlocks);
+            json.name("etaSeconds")
+                .value(record.etaSeconds);
+            json.name("confidence01")
+                .value(record.confidence01);
+            json.name("simulated")
+                .value(record.simulated);
+            json.name("resolved")
+                .value(record.resolved);
+            json.name("outcome")
+                .value(record.outcome);
+            json.name("observedArrivalSeconds")
+                .value(record.observedArrivalSeconds);
+            json.name("resolvedAtSeconds")
+                .value(record.resolvedAtSeconds);
+            json.name("leadTimeSeconds")
+                .value(record.leadTimeSeconds);
+            json.name("etaErrorSeconds")
+                .value(record.etaErrorSeconds);
+            json.name("rangeErrorMeters")
+                .value(record.rangeErrorMeters);
+            json.name("brierComponent")
+                .value(record.brierComponent);
+            json.endObject();
+        }
+        json.endArray();
+        json.name("warnings")
+            .beginArray();
+        for (VerificationMonitor.WarningRecord record : report.verificationWarnings()) {
+            json.beginObject();
+            json.name("id")
+                .value(record.id);
+            json.name("warningId")
+                .value(record.warningId);
+            json.name("type")
+                .value(record.type == null ? null : record.type.name());
+            json.name("severity")
+                .value(record.severity == null ? null : record.severity.name());
+            json.name("centerX")
+                .value(record.centerX);
+            json.name("centerZ")
+                .value(record.centerZ);
+            json.name("radiusMeters")
+                .value(record.radiusMeters);
+            json.name("confidence01")
+                .value(record.confidence01);
+            json.name("issuedAtSeconds")
+                .value(record.issuedAtSeconds);
+            json.name("expiresAtSeconds")
+                .value(record.expiresAtSeconds);
+            json.name("resolved")
+                .value(record.resolved);
+            json.name("outcome")
+                .value(record.outcome);
+            json.name("observedAtSeconds")
+                .value(record.observedAtSeconds);
+            json.name("resolvedAtSeconds")
+                .value(record.resolvedAtSeconds);
+            json.name("leadTimeSeconds")
+                .value(record.leadTimeSeconds);
+            json.name("brierComponent")
+                .value(record.brierComponent);
+            json.endObject();
+        }
+        json.endArray();
+        json.endObject();
+
         json.name("notes")
             .beginArray();
         for (String note : report.notes()) json.value(note);
@@ -2037,6 +2360,434 @@ public final class WeatherAppFormatter {
 
         json.endObject();
         return json.finish();
+    }
+
+    private void appendHazardsText(StringBuilder out, WeatherAppReport report) {
+        boolean enabled = cfgBool(report, "hazard.enabled");
+        out.append("hazards (")
+            .append(enabled ? "enabled" : "disabled")
+            .append(", rows=")
+            .append(
+                report.hazards()
+                    .size())
+            .append("):\n");
+        for (WeatherAppReport.HazardRow row : report.hazards()) {
+            out.append("  id=")
+                .append(row.id)
+                .append(" type=")
+                .append(oneLine(row.type))
+                .append(" severity=")
+                .append(oneLine(row.severity))
+                .append(" active=")
+                .append(row.active)
+                .append(" intensity=")
+                .append(number(row.intensity01))
+                .append(" center=(")
+                .append(number(row.centerX))
+                .append(',')
+                .append(number(row.centerZ))
+                .append(')')
+                .append(" start=(")
+                .append(number(row.startX))
+                .append(',')
+                .append(number(row.startZ))
+                .append(')')
+                .append(" end=(")
+                .append(number(row.endX))
+                .append(',')
+                .append(number(row.endZ))
+                .append(')')
+                .append(" radius=")
+                .append(number(row.radiusMeters))
+                .append("m")
+                .append(" length=")
+                .append(number(row.lengthMeters))
+                .append("m")
+                .append(" width=")
+                .append(number(row.widthMeters))
+                .append("m")
+                .append(" bearing=")
+                .append(number(row.bearingDegrees))
+                .append("deg")
+                .append(" observed=")
+                .append(number(row.firstObservedAtSeconds))
+                .append("s..")
+                .append(number(row.lastObservedAtSeconds))
+                .append("s")
+                .append(" expires=")
+                .append(number(row.expiresAtSeconds))
+                .append("s")
+                .append(" sourceStorm=")
+                .append(row.sourceStormId)
+                .append(" sourceTornado=")
+                .append(row.sourceTornadoId)
+                .append('\n');
+        }
+    }
+
+    private void appendWarningsText(StringBuilder out, WeatherAppReport report) {
+        boolean enabled = cfgBool(report, "warning.enabled");
+        out.append("warnings (")
+            .append(enabled ? "enabled" : "disabled")
+            .append(", rows=")
+            .append(
+                report.warnings()
+                    .size())
+            .append("):\n");
+        for (WeatherAppReport.WarningRow row : report.warnings()) {
+            out.append("  id=")
+                .append(row.id)
+                .append(" type=")
+                .append(oneLine(row.type))
+                .append(" severity=")
+                .append(oneLine(row.severity))
+                .append(" state=")
+                .append(oneLine(row.state))
+                .append(" active=")
+                .append(row.active)
+                .append(" confidence=")
+                .append(number(row.confidence01))
+                .append(" center=(")
+                .append(number(row.centerX))
+                .append(',')
+                .append(number(row.centerZ))
+                .append(')')
+                .append(" radius=")
+                .append(number(row.radiusMeters))
+                .append("m")
+                .append(" issued=")
+                .append(number(row.issuedAtSeconds))
+                .append("s")
+                .append(" updated=")
+                .append(number(row.updatedAtSeconds))
+                .append("s")
+                .append(" expires=")
+                .append(number(row.expiresAtSeconds))
+                .append("s")
+                .append(" sourceHazard=")
+                .append(row.sourceHazardId)
+                .append(" sourceStorm=")
+                .append(row.sourceStormId)
+                .append(" sourceTornado=")
+                .append(row.sourceTornadoId)
+                .append(" transitions=")
+                .append(row.transitions)
+                .append(" polygonVertices=")
+                .append(row.polygonX.size())
+                .append(" summary=")
+                .append(oneLine(row.summary))
+                .append('\n');
+        }
+    }
+
+    private void appendUncertaintyText(StringBuilder out, WeatherAppReport report) {
+        boolean enabled = cfgBool(report, "verification.enabled");
+        out.append("uncertainty (")
+            .append(enabled ? "enabled" : "disabled")
+            .append(", rows=")
+            .append(
+                report.uncertainty()
+                    .size())
+            .append("):\n");
+        for (WeatherAppReport.UncertaintyRow row : report.uncertainty()) {
+            out.append("  stormId=")
+                .append(row.stormId)
+                .append(" basis=")
+                .append(oneLine(row.nominalBasis))
+                .append(" hazard=")
+                .append(oneLine(row.nominalHazard))
+                .append(" simulated=")
+                .append(row.simulated)
+                .append(" range=")
+                .append(number(row.minRangeBlocks))
+                .append("..")
+                .append(number(row.nominalRangeBlocks))
+                .append("..")
+                .append(number(row.maxRangeBlocks))
+                .append("blocks")
+                .append(" eta=")
+                .append(etaText(row.minEtaSeconds))
+                .append("..")
+                .append(etaText(row.nominalEtaSeconds))
+                .append("..")
+                .append(etaText(row.maxEtaSeconds))
+                .append("s")
+                .append(" bearing=")
+                .append(number(row.minBearingDegrees))
+                .append("..")
+                .append(number(row.maxBearingDegrees))
+                .append("deg")
+                .append(" confidence=")
+                .append(number(row.confidence01))
+                .append(" members=")
+                .append(row.memberCount)
+                .append(" hasEtaWindow=")
+                .append(row.hasEtaWindow)
+                .append(" summary=")
+                .append(oneLine(row.summary))
+                .append('\n');
+        }
+    }
+
+    private void appendVerificationText(StringBuilder out, WeatherAppReport report) {
+        boolean enabled = cfgBool(report, "verification.enabled");
+        VerificationSummary vs = report.verification();
+        out.append("verification (")
+            .append(enabled ? "enabled" : "disabled")
+            .append(", forecastRecords=")
+            .append(vs.forecastRecords)
+            .append(", warningRecords=")
+            .append(vs.warningRecords)
+            .append("):\n");
+        out.append("  forecastResolved=")
+            .append(vs.forecastResolved)
+            .append(" pending=")
+            .append(vs.forecastPending)
+            .append(" hits=")
+            .append(vs.forecastHits)
+            .append(" falseAlarms=")
+            .append(vs.forecastFalseAlarms)
+            .append(" misses=")
+            .append(vs.forecastMisses)
+            .append(" unknown=")
+            .append(vs.forecastUnknown)
+            .append(" hitRate=")
+            .append(number(vs.forecastHitRate))
+            .append(" falseAlarmRate=")
+            .append(number(vs.forecastFalseAlarmRate))
+            .append(" missRate=")
+            .append(number(vs.forecastMissRate))
+            .append(" brier=")
+            .append(number(vs.forecastBrierScore))
+            .append(" etaMae=")
+            .append(etaText(vs.meanAbsoluteEtaErrorSeconds))
+            .append("s")
+            .append(" rangeMae=")
+            .append(number(vs.meanAbsoluteRangeErrorMeters))
+            .append("m")
+            .append(" meanLead=")
+            .append(number(vs.meanLeadTimeSeconds))
+            .append("s")
+            .append('\n');
+        out.append("  warningResolved=")
+            .append(vs.warningResolved)
+            .append(" hits=")
+            .append(vs.warningHits)
+            .append(" falseAlarms=")
+            .append(vs.warningFalseAlarms)
+            .append(" misses=")
+            .append(vs.warningMisses)
+            .append(" hitRate=")
+            .append(number(vs.warningHitRate))
+            .append(" falseAlarmRate=")
+            .append(number(vs.warningFalseAlarmRate))
+            .append(" brier=")
+            .append(number(vs.warningBrierScore))
+            .append(" meanLead=")
+            .append(number(vs.meanWarningLeadTimeSeconds))
+            .append("s")
+            .append('\n');
+    }
+
+    public String toHazardsCsv(WeatherAppReport report) {
+        require(report);
+        StringBuilder out = new StringBuilder();
+        out.append(HAZARDS_HEADER)
+            .append('\n');
+        for (WeatherAppReport.HazardRow row : report.hazards()) {
+            out.append(row.id)
+                .append(',')
+                .append(csvOrNa(row.type))
+                .append(',')
+                .append(csvOrNa(row.severity))
+                .append(',')
+                .append(row.active)
+                .append(',')
+                .append(number(row.intensity01))
+                .append(',')
+                .append(number(row.centerX))
+                .append(',')
+                .append(number(row.centerZ))
+                .append(',')
+                .append(number(row.startX))
+                .append(',')
+                .append(number(row.startZ))
+                .append(',')
+                .append(number(row.endX))
+                .append(',')
+                .append(number(row.endZ))
+                .append(',')
+                .append(number(row.radiusMeters))
+                .append(',')
+                .append(number(row.lengthMeters))
+                .append(',')
+                .append(number(row.widthMeters))
+                .append(',')
+                .append(number(row.bearingDegrees))
+                .append(',')
+                .append(number(row.firstObservedAtSeconds))
+                .append(',')
+                .append(number(row.lastObservedAtSeconds))
+                .append(',')
+                .append(number(row.expiresAtSeconds))
+                .append(',')
+                .append(row.sourceStormId)
+                .append(',')
+                .append(row.sourceTornadoId)
+                .append('\n');
+        }
+        return out.toString();
+    }
+
+    public String toWarningsCsv(WeatherAppReport report) {
+        require(report);
+        StringBuilder out = new StringBuilder();
+        out.append(WARNINGS_HEADER)
+            .append('\n');
+        for (WeatherAppReport.WarningRow row : report.warnings()) {
+            out.append(row.id)
+                .append(',')
+                .append(csvOrNa(row.type))
+                .append(',')
+                .append(csvOrNa(row.severity))
+                .append(',')
+                .append(csvOrNa(row.state))
+                .append(',')
+                .append(row.active)
+                .append(',')
+                .append(number(row.confidence01))
+                .append(',')
+                .append(number(row.centerX))
+                .append(',')
+                .append(number(row.centerZ))
+                .append(',')
+                .append(number(row.radiusMeters))
+                .append(',')
+                .append(number(row.issuedAtSeconds))
+                .append(',')
+                .append(number(row.updatedAtSeconds))
+                .append(',')
+                .append(number(row.expiresAtSeconds))
+                .append(',')
+                .append(row.sourceHazardId)
+                .append(',')
+                .append(row.sourceStormId)
+                .append(',')
+                .append(row.sourceTornadoId)
+                .append(',')
+                .append(row.transitions)
+                .append(',')
+                .append(row.polygonX.size())
+                .append(',')
+                .append(csv(row.summary))
+                .append('\n');
+        }
+        return out.toString();
+    }
+
+    public String toVerificationCsv(WeatherAppReport report) {
+        require(report);
+        StringBuilder out = new StringBuilder();
+        out.append(VERIFICATION_HEADER)
+            .append('\n');
+        for (VerificationMonitor.ForecastRecord record : report.verificationForecasts()) {
+            out.append("forecast,")
+                .append(record.id)
+                .append(',')
+                .append(record.stormId)
+                .append(',')
+                .append(csvOrNa(record.basis == null ? null : record.basis.name()))
+                .append(',')
+                .append(csvOrNa(record.outcome))
+                .append(',')
+                .append(number(record.issuedAtSeconds))
+                .append(',')
+                .append(number(record.resolvedAtSeconds))
+                .append(',')
+                .append(number(record.leadTimeSeconds))
+                .append(',')
+                .append(number(record.etaErrorSeconds))
+                .append(',')
+                .append(number(record.rangeErrorMeters))
+                .append(',')
+                .append(number(record.brierComponent))
+                .append(',')
+                .append(number(record.confidence01))
+                .append(',')
+                .append(NA)
+                .append(',')
+                .append(NA)
+                .append('\n');
+        }
+        for (VerificationMonitor.WarningRecord record : report.verificationWarnings()) {
+            out.append("warning,")
+                .append(record.id)
+                .append(',')
+                .append(record.warningId)
+                .append(',')
+                .append(csvOrNa(record.type == null ? null : record.type.name()))
+                .append(',')
+                .append(csvOrNa(record.outcome))
+                .append(',')
+                .append(number(record.issuedAtSeconds))
+                .append(',')
+                .append(number(record.resolvedAtSeconds))
+                .append(',')
+                .append(number(record.leadTimeSeconds))
+                .append(',')
+                .append(NA)
+                .append(',')
+                .append(NA)
+                .append(',')
+                .append(number(record.brierComponent))
+                .append(',')
+                .append(number(record.confidence01))
+                .append(',')
+                .append(NA)
+                .append(',')
+                .append(NA)
+                .append('\n');
+        }
+        VerificationSummary vs = report.verification();
+        String[][] metrics = new String[][] { { "forecast_hit_rate", number(vs.forecastHitRate) },
+            { "forecast_false_alarm_rate", number(vs.forecastFalseAlarmRate) },
+            { "forecast_miss_rate", number(vs.forecastMissRate) },
+            { "forecast_brier_score", number(vs.forecastBrierScore) },
+            { "mean_absolute_eta_error_seconds", etaText(vs.meanAbsoluteEtaErrorSeconds) },
+            { "mean_absolute_range_error_meters", number(vs.meanAbsoluteRangeErrorMeters) },
+            { "mean_lead_time_seconds", number(vs.meanLeadTimeSeconds) },
+            { "forecast_hits", Integer.toString(vs.forecastHits) },
+            { "forecast_false_alarms", Integer.toString(vs.forecastFalseAlarms) },
+            { "forecast_misses", Integer.toString(vs.forecastMisses) },
+            { "forecast_pending", Integer.toString(vs.forecastPending) },
+            { "forecast_unknown", Integer.toString(vs.forecastUnknown) },
+            { "warning_hit_rate", number(vs.warningHitRate) },
+            { "warning_false_alarm_rate", number(vs.warningFalseAlarmRate) },
+            { "warning_misses", Integer.toString(vs.warningMisses) },
+            { "warning_brier_score", number(vs.warningBrierScore) },
+            { "mean_warning_lead_time_seconds", number(vs.meanWarningLeadTimeSeconds) } };
+        for (String[] metric : metrics) {
+            out.append("summary,,,forecast,,")
+                .append(NA)
+                .append(',')
+                .append(NA)
+                .append(',')
+                .append(NA)
+                .append(',')
+                .append(NA)
+                .append(',')
+                .append(NA)
+                .append(',')
+                .append(NA)
+                .append(',')
+                .append(NA)
+                .append(',')
+                .append(metric[0])
+                .append(',')
+                .append(metric[1])
+                .append('\n');
+        }
+        return out.toString();
     }
 
     public String toEffectiveConfigCsv(WeatherAppReport report) {
@@ -2655,6 +3406,21 @@ public final class WeatherAppFormatter {
                     written.add(path);
                 }
             }
+            if (cfgBool(report, "hazard.enabled")) {
+                path = directory.resolve("hazards.csv");
+                writeUtf8(path, toHazardsCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "warning.enabled")) {
+                path = directory.resolve("warnings.csv");
+                writeUtf8(path, toWarningsCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "verification.enabled")) {
+                path = directory.resolve("verification.csv");
+                writeUtf8(path, toVerificationCsv(report));
+                written.add(path);
+            }
         }
         return written;
     }
@@ -2674,6 +3440,11 @@ public final class WeatherAppFormatter {
             if (key.equals(row.key())) return row.effectiveValue();
         }
         return NA;
+    }
+
+    private static boolean cfgBool(WeatherAppReport report, String key) {
+        String value = cfg(report, key);
+        return "true".equalsIgnoreCase(value);
     }
 
     private static double cfgDouble(WeatherAppReport report, String key) {

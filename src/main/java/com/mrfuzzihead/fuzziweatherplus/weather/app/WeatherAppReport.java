@@ -7,6 +7,8 @@ import java.util.List;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReport;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
 
 /**
  * Immutable value object holding every section of a headless weather-app run.
@@ -38,6 +40,12 @@ public final class WeatherAppReport {
     private final BoundarySummary boundary;
     private final List<GridLevelRow> gridProfile;
     private final List<StormFeedbackRow> stormFeedback;
+    private final List<HazardRow> hazards;
+    private final List<WarningRow> warnings;
+    private final List<UncertaintyRow> uncertainty;
+    private final VerificationSummary verification;
+    private final List<VerificationMonitor.ForecastRecord> verificationForecasts;
+    private final List<VerificationMonitor.WarningRecord> verificationWarnings;
 
     public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
         CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
@@ -100,6 +108,44 @@ public final class WeatherAppReport {
         List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
         WeatherReport weatherReport, GridSummary grid, BoundarySummary boundary, List<GridLevelRow> gridProfile,
         List<StormFeedbackRow> stormFeedback) {
+        this(
+            scenario,
+            effectiveConfig,
+            current,
+            jet,
+            windProfile,
+            shear,
+            pressureSystems,
+            fronts,
+            storms,
+            tornadoes,
+            events,
+            timeline,
+            outlook,
+            notes,
+            weatherReport,
+            grid,
+            boundary,
+            gridProfile,
+            stormFeedback,
+            Collections.<HazardRow>emptyList(),
+            Collections.<WarningRow>emptyList(),
+            Collections.<UncertaintyRow>emptyList(),
+            VerificationSummary.empty(),
+            Collections.<VerificationMonitor.ForecastRecord>emptyList(),
+            Collections.<VerificationMonitor.WarningRecord>emptyList());
+    }
+
+    /** Full constructor carrying M6.2f hazard, warning, uncertainty and verification sections. */
+    public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
+        CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
+        List<PressureRow> pressureSystems, List<FrontRow> fronts, List<StormRow> storms, List<TornadoRow> tornadoes,
+        List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
+        WeatherReport weatherReport, GridSummary grid, BoundarySummary boundary, List<GridLevelRow> gridProfile,
+        List<StormFeedbackRow> stormFeedback, List<HazardRow> hazards, List<WarningRow> warnings,
+        List<UncertaintyRow> uncertainty, VerificationSummary verification,
+        List<VerificationMonitor.ForecastRecord> verificationForecasts,
+        List<VerificationMonitor.WarningRecord> verificationWarnings) {
         if (scenario == null) throw new IllegalArgumentException("scenario");
         if (current == null) throw new IllegalArgumentException("current");
         if (jet == null) throw new IllegalArgumentException("jet");
@@ -125,6 +171,13 @@ public final class WeatherAppReport {
         this.boundary = boundary;
         this.gridProfile = copy(gridProfile, "gridProfile");
         this.stormFeedback = copy(stormFeedback, "stormFeedback");
+        this.hazards = copy(hazards, "hazards");
+        this.warnings = copy(warnings, "warnings");
+        this.uncertainty = copy(uncertainty, "uncertainty");
+        if (verification == null) throw new IllegalArgumentException("verification");
+        this.verification = verification;
+        this.verificationForecasts = copy(verificationForecasts, "verificationForecasts");
+        this.verificationWarnings = copy(verificationWarnings, "verificationWarnings");
     }
 
     private static <T> List<T> copy(List<T> source, String name) {
@@ -212,6 +265,30 @@ public final class WeatherAppReport {
 
     public List<StormFeedbackRow> stormFeedback() {
         return stormFeedback;
+    }
+
+    public List<HazardRow> hazards() {
+        return hazards;
+    }
+
+    public List<WarningRow> warnings() {
+        return warnings;
+    }
+
+    public List<UncertaintyRow> uncertainty() {
+        return uncertainty;
+    }
+
+    public VerificationSummary verification() {
+        return verification;
+    }
+
+    public List<VerificationMonitor.ForecastRecord> verificationForecasts() {
+        return verificationForecasts;
+    }
+
+    public List<VerificationMonitor.WarningRecord> verificationWarnings() {
+        return verificationWarnings;
     }
 
     /** Aggregate multi-level atmosphere-grid diagnostics plus effective grid and boundary settings. */
@@ -1489,6 +1566,151 @@ public final class WeatherAppReport {
             this.etaSeconds = etaSeconds;
             this.summary = summary;
             this.simulated = simulated;
+        }
+    }
+
+    /** Observed/current hazard footprint row; never a forecast. */
+    public static final class HazardRow {
+
+        public final long id;
+        public final String type;
+        public final String severity;
+        public final boolean active;
+        public final double intensity01;
+        public final double centerX;
+        public final double centerZ;
+        public final double startX;
+        public final double startZ;
+        public final double endX;
+        public final double endZ;
+        public final double radiusMeters;
+        public final double lengthMeters;
+        public final double widthMeters;
+        public final double bearingDegrees;
+        public final double firstObservedAtSeconds;
+        public final double lastObservedAtSeconds;
+        public final double expiresAtSeconds;
+        public final long sourceStormId;
+        public final long sourceTornadoId;
+
+        public HazardRow(long id, String type, String severity, boolean active, double intensity01, double centerX,
+            double centerZ, double startX, double startZ, double endX, double endZ, double radiusMeters,
+            double lengthMeters, double widthMeters, double bearingDegrees, double firstObservedAtSeconds,
+            double lastObservedAtSeconds, double expiresAtSeconds, long sourceStormId, long sourceTornadoId) {
+            this.id = id;
+            this.type = type;
+            this.severity = severity;
+            this.active = active;
+            this.intensity01 = intensity01;
+            this.centerX = centerX;
+            this.centerZ = centerZ;
+            this.startX = startX;
+            this.startZ = startZ;
+            this.endX = endX;
+            this.endZ = endZ;
+            this.radiusMeters = radiusMeters;
+            this.lengthMeters = lengthMeters;
+            this.widthMeters = widthMeters;
+            this.bearingDegrees = bearingDegrees;
+            this.firstObservedAtSeconds = firstObservedAtSeconds;
+            this.lastObservedAtSeconds = lastObservedAtSeconds;
+            this.expiresAtSeconds = expiresAtSeconds;
+            this.sourceStormId = sourceStormId;
+            this.sourceTornadoId = sourceTornadoId;
+        }
+    }
+
+    /** Observed-hazard warning/alert lifecycle row with polygon/radius geometry. */
+    public static final class WarningRow {
+
+        public final long id;
+        public final String type;
+        public final String severity;
+        public final String state;
+        public final boolean active;
+        public final double confidence01;
+        public final double centerX;
+        public final double centerZ;
+        public final double radiusMeters;
+        public final double issuedAtSeconds;
+        public final double updatedAtSeconds;
+        public final double expiresAtSeconds;
+        public final long sourceHazardId;
+        public final long sourceStormId;
+        public final long sourceTornadoId;
+        public final int transitions;
+        public final List<Double> polygonX;
+        public final List<Double> polygonZ;
+        public final String summary;
+
+        public WarningRow(long id, String type, String severity, String state, boolean active, double confidence01,
+            double centerX, double centerZ, double radiusMeters, double issuedAtSeconds, double updatedAtSeconds,
+            double expiresAtSeconds, long sourceHazardId, long sourceStormId, long sourceTornadoId, int transitions,
+            List<Double> polygonX, List<Double> polygonZ, String summary) {
+            this.id = id;
+            this.type = type;
+            this.severity = severity;
+            this.state = state;
+            this.active = active;
+            this.confidence01 = confidence01;
+            this.centerX = centerX;
+            this.centerZ = centerZ;
+            this.radiusMeters = radiusMeters;
+            this.issuedAtSeconds = issuedAtSeconds;
+            this.updatedAtSeconds = updatedAtSeconds;
+            this.expiresAtSeconds = expiresAtSeconds;
+            this.sourceHazardId = sourceHazardId;
+            this.sourceStormId = sourceStormId;
+            this.sourceTornadoId = sourceTornadoId;
+            this.transitions = transitions;
+            this.polygonX = polygonX == null ? Collections.<Double>emptyList()
+                : Collections.unmodifiableList(new ArrayList<Double>(polygonX));
+            this.polygonZ = polygonZ == null ? Collections.<Double>emptyList()
+                : Collections.unmodifiableList(new ArrayList<Double>(polygonZ));
+            this.summary = summary == null ? "" : summary;
+        }
+    }
+
+    /** Storm-only forecast uncertainty window row; never predicts tornado genesis/path/EF/ETA. */
+    public static final class UncertaintyRow {
+
+        public final long stormId;
+        public final String nominalBasis;
+        public final String nominalHazard;
+        public final boolean simulated;
+        public final double minRangeBlocks;
+        public final double nominalRangeBlocks;
+        public final double maxRangeBlocks;
+        public final double minEtaSeconds;
+        public final double nominalEtaSeconds;
+        public final double maxEtaSeconds;
+        public final double minBearingDegrees;
+        public final double maxBearingDegrees;
+        public final double confidence01;
+        public final int memberCount;
+        public final boolean hasEtaWindow;
+        public final String summary;
+
+        public UncertaintyRow(long stormId, String nominalBasis, String nominalHazard, boolean simulated,
+            double minRangeBlocks, double nominalRangeBlocks, double maxRangeBlocks, double minEtaSeconds,
+            double nominalEtaSeconds, double maxEtaSeconds, double minBearingDegrees, double maxBearingDegrees,
+            double confidence01, int memberCount, boolean hasEtaWindow, String summary) {
+            this.stormId = stormId;
+            this.nominalBasis = nominalBasis;
+            this.nominalHazard = nominalHazard;
+            this.simulated = simulated;
+            this.minRangeBlocks = minRangeBlocks;
+            this.nominalRangeBlocks = nominalRangeBlocks;
+            this.maxRangeBlocks = maxRangeBlocks;
+            this.minEtaSeconds = minEtaSeconds;
+            this.nominalEtaSeconds = nominalEtaSeconds;
+            this.maxEtaSeconds = maxEtaSeconds;
+            this.minBearingDegrees = minBearingDegrees;
+            this.maxBearingDegrees = maxBearingDegrees;
+            this.confidence01 = confidence01;
+            this.memberCount = memberCount;
+            this.hasEtaWindow = hasEtaWindow;
+            this.summary = summary == null ? "" : summary;
         }
     }
 }
