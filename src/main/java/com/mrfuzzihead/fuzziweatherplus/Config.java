@@ -11,6 +11,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureConfig;
@@ -57,6 +58,7 @@ public class Config {
     public static final String CATEGORY_WEATHER_BOUNDARY = "weather.boundary";
     public static final String CATEGORY_WEATHER_SURFACE = "weather.surface";
     public static final String CATEGORY_WEATHER_TERRAIN = "weather.terrain";
+    public static final String CATEGORY_WEATHER_MICROPHYSICS = "weather.microphysics";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -293,6 +295,34 @@ public class Config {
     public static double terrainElevationLapseKPerMeter = 0.0065D;
     public static double terrainMaxElevationMeters = 4096.0D;
     public static double terrainOrographicWindScaleMps = 8.0D;
+
+    // M6.2e bounded cloud/moisture microphysics and precipitation coupling. Disabled by default.
+    public static boolean microphysicsEnabled = false;
+    public static double microphysicsAutoconversionPerSecond = 0.02D;
+    public static double microphysicsAutoconversionThreshold = 0.05D;
+    public static double microphysicsAccretionPerSecond = 0.03D;
+    public static double microphysicsMeltingPerSecond = 0.03D;
+    public static double microphysicsFreezingPerSecond = 0.02D;
+    public static double microphysicsRimingPerSecond = 0.02D;
+    public static double microphysicsGraupelFraction = 0.3D;
+    public static double microphysicsColdPhaseRangeC = 12.0D;
+    public static double microphysicsFallSpeedRainMps = 8.0D;
+    public static double microphysicsFallSpeedSnowMps = 1.5D;
+    public static double microphysicsFallSpeedGraupelMps = 6.0D;
+    public static double microphysicsEvaporationPerSecond = 0.02D;
+    public static double microphysicsEvaporationRhThreshold = 0.85D;
+    public static double microphysicsEvaporationCoolingCPerFraction = 8.0D;
+    public static double microphysicsEvaporationMoisteningGain = 1.0D;
+    public static double microphysicsMeltingTempScaleC = 8.0D;
+    public static double microphysicsFreezingLevelC = 0.0D;
+    public static double microphysicsSnowLevelOffsetMeters = 300.0D;
+    public static double microphysicsReflectivityRainCoeff = 250.0D;
+    public static double microphysicsReflectivitySnowCoeff = 80.0D;
+    public static double microphysicsReflectivityGraupelCoeff = 400.0D;
+    public static double microphysicsMaxReflectivityDbz = 75.0D;
+    public static double microphysicsMaxHydrometeor01 = 1.0D;
+    public static double microphysicsStormSeedFractionPerSecond = 0.05D;
+    public static double microphysicsPrecipitationEfficiencyCloudScale = 0.1D;
 
     public static void synchronizeConfiguration(File configFile) {
         Configuration configuration = new Configuration(configFile);
@@ -648,6 +678,7 @@ public class Config {
         loadBoundaryConfig(configuration);
         loadSurfaceConfig(configuration);
         loadTerrainConfig(configuration);
+        loadMicrophysicsConfig(configuration);
     }
 
     private static void loadSupercellConfig(Configuration configuration) {
@@ -1795,6 +1826,189 @@ public class Config {
             "Upslope wind speed in m/s mapped to full orographic lift (1..30).");
     }
 
+    private static void loadMicrophysicsConfig(Configuration configuration) {
+        microphysicsEnabled = configuration.getBoolean(
+            "Enable Microphysics",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            microphysicsEnabled,
+            "Enables M6.2e bounded cloud/condensate microphysics and precipitation coupling; false preserves M6.2d cloud proxy behavior. Restart required.");
+        microphysicsAutoconversionPerSecond = configuration.getFloat(
+            "Autoconversion Per Second",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsAutoconversionPerSecond,
+            0.0F,
+            0.2F,
+            "Cloud-to-rain/snow autoconversion rate per second (0..0.2).");
+        microphysicsAutoconversionThreshold = configuration.getFloat(
+            "Autoconversion Threshold",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsAutoconversionThreshold,
+            0.0F,
+            0.8F,
+            "Cloud condensate threshold before autoconversion starts (0..0.8).");
+        microphysicsAccretionPerSecond = configuration.getFloat(
+            "Accretion Per Second",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsAccretionPerSecond,
+            0.0F,
+            0.5F,
+            "Collection/accretion of cloud by existing precipitation rate (0..0.5).");
+        microphysicsMeltingPerSecond = configuration.getFloat(
+            "Melting Per Second",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsMeltingPerSecond,
+            0.0F,
+            0.5F,
+            "Warm snow/graupel melting rate per second (0..0.5).");
+        microphysicsFreezingPerSecond = configuration.getFloat(
+            "Freezing Per Second",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsFreezingPerSecond,
+            0.0F,
+            0.5F,
+            "Cold rain freezing rate per second (0..0.5).");
+        microphysicsRimingPerSecond = configuration.getFloat(
+            "Riming Per Second",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsRimingPerSecond,
+            0.0F,
+            0.3F,
+            "Supercooled cloud riming into graupel/hail proxy rate (0..0.3).");
+        microphysicsGraupelFraction = configuration.getFloat(
+            "Graupel Fraction",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsGraupelFraction,
+            0.0F,
+            1.0F,
+            "Share of riming/freezing converted to graupel/hail proxy versus snow (0..1).");
+        microphysicsColdPhaseRangeC = configuration.getFloat(
+            "Cold Phase Range C",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsColdPhaseRangeC,
+            1.0F,
+            40.0F,
+            "Temperature range below freezing over which cloud shifts from liquid to ice (1..40).");
+        microphysicsFallSpeedRainMps = configuration.getFloat(
+            "Fall Speed Rain Mps",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsFallSpeedRainMps,
+            0.5F,
+            30.0F,
+            "Rain fallout speed proxy in m/s (0.5..30).");
+        microphysicsFallSpeedSnowMps = configuration.getFloat(
+            "Fall Speed Snow Mps",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsFallSpeedSnowMps,
+            0.1F,
+            15.0F,
+            "Snow fallout speed proxy in m/s (0.1..15).");
+        microphysicsFallSpeedGraupelMps = configuration.getFloat(
+            "Fall Speed Graupel Mps",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsFallSpeedGraupelMps,
+            0.5F,
+            30.0F,
+            "Graupel/hail fallout speed proxy in m/s (0.5..30).");
+        microphysicsEvaporationPerSecond = configuration.getFloat(
+            "Evaporation Per Second",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsEvaporationPerSecond,
+            0.0F,
+            0.3F,
+            "Sub-cloud evaporation/sublimation rate per second (0..0.3).");
+        microphysicsEvaporationRhThreshold = configuration.getFloat(
+            "Evaporation Rh Threshold",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsEvaporationRhThreshold,
+            0.0F,
+            1.0F,
+            "Relative humidity below which hydrometeors evaporate/sublimate (0..1).");
+        microphysicsEvaporationCoolingCPerFraction = configuration.getFloat(
+            "Evaporation Cooling C Per Fraction",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsEvaporationCoolingCPerFraction,
+            0.0F,
+            40.0F,
+            "Cooling Celsius per evaporated hydrometeor fraction (0..40).");
+        microphysicsEvaporationMoisteningGain = configuration.getFloat(
+            "Evaporation Moistening Gain",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsEvaporationMoisteningGain,
+            0.0F,
+            3.0F,
+            "Humidity gain per evaporated hydrometeor fraction (0..3).");
+        microphysicsMeltingTempScaleC = configuration.getFloat(
+            "Melting Temp Scale C",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsMeltingTempScaleC,
+            1.0F,
+            40.0F,
+            "Warm temperature scaling for melting rate in Celsius (1..40).");
+        microphysicsFreezingLevelC = configuration.getFloat(
+            "Freezing Level C",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsFreezingLevelC,
+            -10.0F,
+            10.0F,
+            "Temperature threshold for freezing level and phase partition (C).");
+        microphysicsSnowLevelOffsetMeters = configuration.getFloat(
+            "Snow Level Offset Meters",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsSnowLevelOffsetMeters,
+            0.0F,
+            3000.0F,
+            "Snow-level proxy offset below the freezing level in meters (0..3000).");
+        microphysicsReflectivityRainCoeff = configuration.getFloat(
+            "Reflectivity Rain Coeff",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsReflectivityRainCoeff,
+            0.0F,
+            2000.0F,
+            "Rain contribution coefficient to reflectivity proxy (0..2000).");
+        microphysicsReflectivitySnowCoeff = configuration.getFloat(
+            "Reflectivity Snow Coeff",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsReflectivitySnowCoeff,
+            0.0F,
+            2000.0F,
+            "Snow contribution coefficient to reflectivity proxy (0..2000).");
+        microphysicsReflectivityGraupelCoeff = configuration.getFloat(
+            "Reflectivity Graupel Coeff",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsReflectivityGraupelCoeff,
+            0.0F,
+            3000.0F,
+            "Graupel/hail contribution coefficient to reflectivity proxy (0..3000).");
+        microphysicsMaxReflectivityDbz = configuration.getFloat(
+            "Max Reflectivity Dbz",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsMaxReflectivityDbz,
+            10.0F,
+            100.0F,
+            "Hard cap on reflectivity proxy in dBZ (10..100).");
+        microphysicsMaxHydrometeor01 = configuration.getFloat(
+            "Max Hydrometeor",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsMaxHydrometeor01,
+            0.1F,
+            2.0F,
+            "Hard cap on each normalized hydrometeor proxy (0.1..2).");
+        microphysicsStormSeedFractionPerSecond = configuration.getFloat(
+            "Storm Seed Fraction Per Second",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsStormSeedFractionPerSecond,
+            0.0F,
+            0.5F,
+            "Hydrometeor seeding fraction per second from storm precipitation feedback (0..0.5).");
+        microphysicsPrecipitationEfficiencyCloudScale = configuration.getFloat(
+            "Precipitation Efficiency Cloud Scale",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsPrecipitationEfficiencyCloudScale,
+            0.001F,
+            10.0F,
+            "Cloud loading scale in precipitation-efficiency denominator (0.001..10).");
+    }
+
     private static void loadSingleCellProfile(Configuration configuration) {
         singleMinLifetimeSeconds = configuration.getFloat(
             "Min Lifetime Seconds",
@@ -2027,6 +2241,43 @@ public class Config {
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid terrain config; using defaults", e);
             return TerrainConfig.defaults();
+        }
+    }
+
+    /** Builds the bounded cloud/moisture microphysics config; defaults are disabled/legacy-compatible. */
+    public static MicrophysicsConfig microphysicsConfig() {
+        try {
+            return MicrophysicsConfig.builder()
+                .enabled(microphysicsEnabled)
+                .autoconversionPerSecond(microphysicsAutoconversionPerSecond)
+                .autoconversionThreshold(microphysicsAutoconversionThreshold)
+                .accretionPerSecond(microphysicsAccretionPerSecond)
+                .meltingPerSecond(microphysicsMeltingPerSecond)
+                .freezingPerSecond(microphysicsFreezingPerSecond)
+                .rimingPerSecond(microphysicsRimingPerSecond)
+                .graupelFraction(microphysicsGraupelFraction)
+                .coldPhaseRangeC(microphysicsColdPhaseRangeC)
+                .fallSpeedRainMps(microphysicsFallSpeedRainMps)
+                .fallSpeedSnowMps(microphysicsFallSpeedSnowMps)
+                .fallSpeedGraupelMps(microphysicsFallSpeedGraupelMps)
+                .evaporationPerSecond(microphysicsEvaporationPerSecond)
+                .evaporationRhThreshold(microphysicsEvaporationRhThreshold)
+                .evaporationCoolingCPerFraction(microphysicsEvaporationCoolingCPerFraction)
+                .evaporationMoisteningGain(microphysicsEvaporationMoisteningGain)
+                .meltingTempScaleC(microphysicsMeltingTempScaleC)
+                .freezingLevelC(microphysicsFreezingLevelC)
+                .snowLevelOffsetMeters(microphysicsSnowLevelOffsetMeters)
+                .reflectivityRainCoeff(microphysicsReflectivityRainCoeff)
+                .reflectivitySnowCoeff(microphysicsReflectivitySnowCoeff)
+                .reflectivityGraupelCoeff(microphysicsReflectivityGraupelCoeff)
+                .maxReflectivityDbz(microphysicsMaxReflectivityDbz)
+                .maxHydrometeor01(microphysicsMaxHydrometeor01)
+                .stormSeedFractionPerSecond(microphysicsStormSeedFractionPerSecond)
+                .precipitationEfficiencyCloudScale(microphysicsPrecipitationEfficiencyCloudScale)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid microphysics config; using defaults", e);
+            return MicrophysicsConfig.defaults();
         }
     }
 

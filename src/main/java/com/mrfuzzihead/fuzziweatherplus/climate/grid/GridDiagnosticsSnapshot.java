@@ -49,4 +49,23 @@ final class GridDiagnosticsSnapshot {
     double maxRainShadow01;
     double maxTerrainBlocking01;
     double maxPrecipitationProxy01;
+    double meanCloudLiquid01;
+    double meanCloudIce01;
+    double maxRain01;
+    double maxSnow01;
+    double maxGraupel01;
+    double meanPrecipitationFlux01;
+    double maxPrecipitationFlux01;
+    double maxSurfaceRainRate01;
+    double maxSurfaceSnowRate01;
+    double meanReflectivityDbz;
+    double maxReflectivityDbz;
+    double meanFreezingLevelMeters;
+    double minFreezingLevelMeters;
+    double maxFreezingLevelMeters;
+    double meanSnowLevelMeters;
+    double meanSubCloudEvaporation01;
+    double maxSubCloudEvaporation01;
+    double meanPrecipitationEfficiency01;
+    double maxPrecipitationEfficiency01;
 }

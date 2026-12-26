@@ -202,7 +202,28 @@ Manual M6.2c validation is **not done**.
    `weather.terrain` enabled flags in a disposable world and restart; observe diagnostics only; no new warnings,
    hazards, damage, crop/soil or block/entity gameplay and grid NBT/client sync are not wired yet.
 
-Manual M6.2d validation is **not done**; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
+Manual M6.2d validation is **not done**.
+
+### 12. M6.2e microphysics and precipitation smoke checks (headless; manual in-game not done)
+
+1. Run `./gradlew weatherApp --args="--preset=warmrain --format=all --output=build/reports/weather-app/warmrain"`.
+   Confirm microphysics enabled, rain/cloud liquid/reflectivity/surface rain and precipitation efficiency present,
+   12 artifacts including `microphysics.csv`, deterministic repeated output, and legacy `./gradlew weatherApp` still
+   writes 7 files; M6.2c grid presets write 10, M6.2d presets 11.
+2. Run `snowice --format=all` and confirm snow/cloud ice/surface snow/snow depth/reflectivity and snow level <=
+   freezing level; hydrometeors stay bounded/finite.
+3. Run `graupel --format=all` and confirm graupel/hail proxy >0 with snow/cloud ice and reflectivity; compare
+   `--set microphysics.rimingPerSecond=0` to confirm riming response.
+4. Run `evaporation --format=all` vs `--set microphysics.evaporationPerSecond=0`; confirm sub-cloud evaporation >0
+   and cooled/moistened air or reduced reflectivity; check finite bounds.
+5. Pause a microphysics scenario (`--pause-at=0 --resume-at=60`): confirm `simulated=false`, unavailable timeline
+   fields, `OUTLOOK` with no ETA/NOWCAST, no tornado forecast/genesis/path fields and no NaN/Infinity. Invalid
+   `microphysics.*` overrides exit 2.
+6. Optional in-game: enable grid/surface/microphysics configs in a disposable world and restart; observe diagnostics
+   only; no new warnings, hazards, damage, crop/soil or block/entity gameplay and grid NBT/client sync are not wired.
+
+Manual M6.2e validation is **not done**; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
+Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
 Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
 Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
 
@@ -219,10 +240,11 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
   and awareness/report/commands), but not calibrated physics, a damage survey, or block/entity damage. M6.2b adds a bounded jet-stream/synoptic backend and a Minecraft-free headless weather app; M6.2c adds an opt-in
   bounded multi-level atmosphere grid with boundary-layer/CIN initiation, frontogenesis/jet lift/thermal wind/pressure
   steering and storm-environment feedback plus app presets/diagnostics; M6.2d adds opt-in terrain/surface/radiation
-  coupling, moisture/snow/albedo and orographic lift/rain shadow/blocking with app presets/diagnostics. M6.3 warnings/
+  coupling, moisture/snow/albedo and orographic lift/rain shadow/blocking with app presets/diagnostics; M6.2e adds
+  bounded hydrometeor microphysics/precipitation coupling and reflectivity/freezing-level diagnostics. M6.3 warnings/
   sirens/hazards/damage/gameplay are deferred; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art remain
   out of scope. Grid NBT persistence/client sync are not wired yet.
 - Supercell forecast/report output is diagnostic only: `ForecastEngine` does not forecast splitting or occlusion and
   paused/offscreen storms never produce an ETA.
-- Manual M6.1/M6.2a/M6.2b/M6.2c/M6.2d in-game validation is not yet recorded; do not claim it complete until observations are
+- Manual M6.1/M6.2a/M6.2b/M6.2c/M6.2d/M6.2e in-game validation is not yet recorded; do not claim it complete until observations are
   recorded in the milestone checklists.

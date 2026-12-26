@@ -291,6 +291,26 @@ public final class WeatherAppReport {
         public final double maxRainShadow01;
         public final double maxTerrainBlocking01;
         public final double maxPrecipitationProxy01;
+        public final boolean microphysicsEnabled;
+        public final double meanCloudLiquid01;
+        public final double meanCloudIce01;
+        public final double maxRain01;
+        public final double maxSnow01;
+        public final double maxGraupel01;
+        public final double meanPrecipitationFlux01;
+        public final double maxPrecipitationFlux01;
+        public final double maxSurfaceRainRate01;
+        public final double maxSurfaceSnowRate01;
+        public final double meanReflectivityDbz;
+        public final double maxReflectivityDbz;
+        public final double meanFreezingLevelMeters;
+        public final double minFreezingLevelMeters;
+        public final double maxFreezingLevelMeters;
+        public final double meanSnowLevelMeters;
+        public final double meanSubCloudEvaporation01;
+        public final double maxSubCloudEvaporation01;
+        public final double meanPrecipitationEfficiency01;
+        public final double maxPrecipitationEfficiency01;
 
         public GridSummary(boolean enabled, boolean initialized, boolean active, int widthCells, int heightCells,
             int levelCount, double cellSizeMeters, double originX, double originZ, double timeSeconds, long updateCount,
@@ -312,6 +332,129 @@ public final class WeatherAppReport {
             double maxNetRadiationWm2, double meanSensibleHeatFluxWm2, double meanLatentHeatFluxWm2,
             double maxOrographicLift01, double maxRainShadow01, double maxTerrainBlocking01,
             double maxPrecipitationProxy01) {
+            this(
+                enabled,
+                initialized,
+                active,
+                widthCells,
+                heightCells,
+                levelCount,
+                cellSizeMeters,
+                originX,
+                originZ,
+                timeSeconds,
+                updateCount,
+                meanTemperatureC,
+                minTemperatureC,
+                maxTemperatureC,
+                meanHumidity,
+                minHumidity,
+                maxHumidity,
+                meanPressurePerturbHpa,
+                maxWindMps,
+                meanCloud01,
+                maxCloud01,
+                meanColdPoolDepthMeters,
+                maxColdPoolDepthMeters,
+                meanPblDepthMeters,
+                minPblDepthMeters,
+                maxPblDepthMeters,
+                meanCinJPerKg,
+                maxCinJPerKg,
+                minInitiationFactor01,
+                meanInitiationFactor01,
+                maxFrontogenesis01,
+                maxJetLift01,
+                maxVerticalMps,
+                suppressedCellCount,
+                feedbackStormCount,
+                feedbackMoistureSink,
+                feedbackCoolingC,
+                feedbackEvapReturn,
+                feedbackColdPoolAddedMeters,
+                feedbackWindPeakMps,
+                minInitiationFactor,
+                pblMinMeters,
+                pblMaxMeters,
+                cinScaleJPerKg,
+                frontogenesisGain,
+                jetLiftGain,
+                pressureSteering,
+                stormCoolingCPerSec,
+                stormDowndraftMps,
+                surfaceEnabled,
+                terrainEnabled,
+                landCellCount,
+                waterCellCount,
+                iceCellCount,
+                vegetationCellCount,
+                meanSlope01,
+                maxSlope01,
+                meanSurfaceMoisture01,
+                meanRootZoneMoisture01,
+                meanSnowDepthMeters,
+                maxSnowDepthMeters,
+                meanSnowAlbedo01,
+                meanSurfaceAlbedo01,
+                meanAbsorbedSolarWm2,
+                meanLongwaveLossWm2,
+                minNetRadiationWm2,
+                meanNetRadiationWm2,
+                maxNetRadiationWm2,
+                meanSensibleHeatFluxWm2,
+                meanLatentHeatFluxWm2,
+                maxOrographicLift01,
+                maxRainShadow01,
+                maxTerrainBlocking01,
+                maxPrecipitationProxy01,
+                false,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN);
+        }
+
+        public GridSummary(boolean enabled, boolean initialized, boolean active, int widthCells, int heightCells,
+            int levelCount, double cellSizeMeters, double originX, double originZ, double timeSeconds, long updateCount,
+            double meanTemperatureC, double minTemperatureC, double maxTemperatureC, double meanHumidity,
+            double minHumidity, double maxHumidity, double meanPressurePerturbHpa, double maxWindMps,
+            double meanCloud01, double maxCloud01, double meanColdPoolDepthMeters, double maxColdPoolDepthMeters,
+            double meanPblDepthMeters, double minPblDepthMeters, double maxPblDepthMeters, double meanCinJPerKg,
+            double maxCinJPerKg, double minInitiationFactor01, double meanInitiationFactor01, double maxFrontogenesis01,
+            double maxJetLift01, double maxVerticalMps, int suppressedCellCount, int feedbackStormCount,
+            double feedbackMoistureSink, double feedbackCoolingC, double feedbackEvapReturn,
+            double feedbackColdPoolAddedMeters, double feedbackWindPeakMps, double minInitiationFactor,
+            double pblMinMeters, double pblMaxMeters, double cinScaleJPerKg, double frontogenesisGain,
+            double jetLiftGain, double pressureSteering, double stormCoolingCPerSec, double stormDowndraftMps,
+            boolean surfaceEnabled, boolean terrainEnabled, int landCellCount, int waterCellCount, int iceCellCount,
+            int vegetationCellCount, double meanSlope01, double maxSlope01, double meanSurfaceMoisture01,
+            double meanRootZoneMoisture01, double meanSnowDepthMeters, double maxSnowDepthMeters,
+            double meanSnowAlbedo01, double meanSurfaceAlbedo01, double meanAbsorbedSolarWm2,
+            double meanLongwaveLossWm2, double minNetRadiationWm2, double meanNetRadiationWm2,
+            double maxNetRadiationWm2, double meanSensibleHeatFluxWm2, double meanLatentHeatFluxWm2,
+            double maxOrographicLift01, double maxRainShadow01, double maxTerrainBlocking01,
+            double maxPrecipitationProxy01, boolean microphysicsEnabled, double meanCloudLiquid01,
+            double meanCloudIce01, double maxRain01, double maxSnow01, double maxGraupel01,
+            double meanPrecipitationFlux01, double maxPrecipitationFlux01, double maxSurfaceRainRate01,
+            double maxSurfaceSnowRate01, double meanReflectivityDbz, double maxReflectivityDbz,
+            double meanFreezingLevelMeters, double minFreezingLevelMeters, double maxFreezingLevelMeters,
+            double meanSnowLevelMeters, double meanSubCloudEvaporation01, double maxSubCloudEvaporation01,
+            double meanPrecipitationEfficiency01, double maxPrecipitationEfficiency01) {
             this.enabled = enabled;
             this.initialized = initialized;
             this.active = active;
@@ -386,6 +529,31 @@ public final class WeatherAppReport {
             this.maxRainShadow01 = maxRainShadow01;
             this.maxTerrainBlocking01 = maxTerrainBlocking01;
             this.maxPrecipitationProxy01 = maxPrecipitationProxy01;
+            this.microphysicsEnabled = microphysicsEnabled;
+            this.meanCloudLiquid01 = meanCloudLiquid01;
+            this.meanCloudIce01 = meanCloudIce01;
+            this.maxRain01 = maxRain01;
+            this.maxSnow01 = maxSnow01;
+            this.maxGraupel01 = maxGraupel01;
+            this.meanPrecipitationFlux01 = meanPrecipitationFlux01;
+            this.maxPrecipitationFlux01 = maxPrecipitationFlux01;
+            this.maxSurfaceRainRate01 = maxSurfaceRainRate01;
+            this.maxSurfaceSnowRate01 = maxSurfaceSnowRate01;
+            this.meanReflectivityDbz = meanReflectivityDbz;
+            this.maxReflectivityDbz = maxReflectivityDbz;
+            this.meanFreezingLevelMeters = meanFreezingLevelMeters;
+            this.minFreezingLevelMeters = minFreezingLevelMeters;
+            this.maxFreezingLevelMeters = maxFreezingLevelMeters;
+            this.meanSnowLevelMeters = meanSnowLevelMeters;
+            this.meanSubCloudEvaporation01 = meanSubCloudEvaporation01;
+            this.maxSubCloudEvaporation01 = maxSubCloudEvaporation01;
+            this.meanPrecipitationEfficiency01 = meanPrecipitationEfficiency01;
+            this.maxPrecipitationEfficiency01 = maxPrecipitationEfficiency01;
+        }
+
+        /** Convenience accessor mirroring the public field. */
+        public boolean microphysicsEnabled() {
+            return microphysicsEnabled;
         }
 
         /** Convenience accessor mirroring the public field. */
@@ -458,6 +626,26 @@ public final class WeatherAppReport {
                 0,
                 0,
                 0,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                nan,
+                false,
                 nan,
                 nan,
                 nan,
@@ -584,6 +772,20 @@ public final class WeatherAppReport {
         public final double rainShadow01;
         public final double terrainBlocking01;
         public final double precipitationProxy01;
+        public final boolean microphysicsEnabled;
+        public final double cloudLiquid01;
+        public final double cloudIce01;
+        public final double rain01;
+        public final double snow01;
+        public final double graupel01;
+        public final double columnPrecipitationFlux01;
+        public final double columnSurfaceRainRate01;
+        public final double columnSurfaceSnowRate01;
+        public final double columnReflectivityDbz;
+        public final double columnFreezingLevelMeters;
+        public final double columnSnowLevelMeters;
+        public final double columnSubCloudEvaporation01;
+        public final double columnPrecipitationEfficiency01;
 
         public GridLevelRow(int levelIndex, double heightMeters, double temperatureC, double dewPointC,
             double pressureHpa, double humidity, double windXMps, double windZMps, double cloud01,
@@ -631,6 +833,66 @@ public final class WeatherAppReport {
             double absorbedSolarWm2, double longwaveLossWm2, double netRadiationWm2, double sensibleHeatFluxWm2,
             double latentHeatFluxWm2, double orographicLift01, double rainShadow01, double terrainBlocking01,
             double precipitationProxy01) {
+            this(
+                levelIndex,
+                heightMeters,
+                temperatureC,
+                dewPointC,
+                pressureHpa,
+                humidity,
+                windXMps,
+                windZMps,
+                cloud01,
+                columnFrontogenesis01,
+                columnJetLift01,
+                columnFrontLift01,
+                coldPoolDepthMeters,
+                elevationMeters,
+                surfaceType,
+                slope01,
+                vegetation01,
+                surfaceMoisture01,
+                rootZoneMoisture01,
+                snowDepthMeters,
+                snowAlbedo01,
+                surfaceAlbedo01,
+                absorbedSolarWm2,
+                longwaveLossWm2,
+                netRadiationWm2,
+                sensibleHeatFluxWm2,
+                latentHeatFluxWm2,
+                orographicLift01,
+                rainShadow01,
+                terrainBlocking01,
+                precipitationProxy01,
+                false,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN);
+        }
+
+        public GridLevelRow(int levelIndex, double heightMeters, double temperatureC, double dewPointC,
+            double pressureHpa, double humidity, double windXMps, double windZMps, double cloud01,
+            double columnFrontogenesis01, double columnJetLift01, double columnFrontLift01, double coldPoolDepthMeters,
+            double elevationMeters, String surfaceType, double slope01, double vegetation01, double surfaceMoisture01,
+            double rootZoneMoisture01, double snowDepthMeters, double snowAlbedo01, double surfaceAlbedo01,
+            double absorbedSolarWm2, double longwaveLossWm2, double netRadiationWm2, double sensibleHeatFluxWm2,
+            double latentHeatFluxWm2, double orographicLift01, double rainShadow01, double terrainBlocking01,
+            double precipitationProxy01, boolean microphysicsEnabled, double cloudLiquid01, double cloudIce01,
+            double rain01, double snow01, double graupel01, double columnPrecipitationFlux01,
+            double columnSurfaceRainRate01, double columnSurfaceSnowRate01, double columnReflectivityDbz,
+            double columnFreezingLevelMeters, double columnSnowLevelMeters, double columnSubCloudEvaporation01,
+            double columnPrecipitationEfficiency01) {
             this.levelIndex = levelIndex;
             this.index = levelIndex;
             this.heightMeters = heightMeters;
@@ -663,6 +925,20 @@ public final class WeatherAppReport {
             this.rainShadow01 = rainShadow01;
             this.terrainBlocking01 = terrainBlocking01;
             this.precipitationProxy01 = precipitationProxy01;
+            this.microphysicsEnabled = microphysicsEnabled;
+            this.cloudLiquid01 = cloudLiquid01;
+            this.cloudIce01 = cloudIce01;
+            this.rain01 = rain01;
+            this.snow01 = snow01;
+            this.graupel01 = graupel01;
+            this.columnPrecipitationFlux01 = columnPrecipitationFlux01;
+            this.columnSurfaceRainRate01 = columnSurfaceRainRate01;
+            this.columnSurfaceSnowRate01 = columnSurfaceSnowRate01;
+            this.columnReflectivityDbz = columnReflectivityDbz;
+            this.columnFreezingLevelMeters = columnFreezingLevelMeters;
+            this.columnSnowLevelMeters = columnSnowLevelMeters;
+            this.columnSubCloudEvaporation01 = columnSubCloudEvaporation01;
+            this.columnPrecipitationEfficiency01 = columnPrecipitationEfficiency01;
         }
     }
 
@@ -1020,6 +1296,14 @@ public final class WeatherAppReport {
         public final double maxRainShadow01;
         public final double maxTerrainBlocking01;
         public final double maxPrecipitationProxy01;
+        public final double maxRain01;
+        public final double maxSnow01;
+        public final double maxGraupel01;
+        public final double maxReflectivityDbz;
+        public final double maxSubCloudEvaporation01;
+        public final double meanPrecipitationEfficiency01;
+        public final double minFreezingLevelMeters;
+        public final double maxFreezingLevelMeters;
 
         public TimelineSlot(int slotIndex, double startSeconds, double endSeconds, boolean observerPresent,
             int sampleCount, double minTemperatureCelsius, double maxTemperatureCelsius, double maxWindSpeedMps,
@@ -1097,6 +1381,53 @@ public final class WeatherAppReport {
             double maxCinJPerKg, double maxColdPoolDepthMeters, double maxCloud01, boolean gridActive,
             double minNetRadiationWm2, double maxNetRadiationWm2, double maxSnowDepthMeters, double maxOrographicLift01,
             double maxRainShadow01, double maxTerrainBlocking01, double maxPrecipitationProxy01) {
+            this(
+                slotIndex,
+                startSeconds,
+                endSeconds,
+                observerPresent,
+                sampleCount,
+                minTemperatureCelsius,
+                maxTemperatureCelsius,
+                maxWindSpeedMps,
+                maxJetSpeedMps,
+                activeStormCount,
+                maxStormIntensity,
+                stormIds,
+                tornadoIds,
+                maxFrontogenesis01,
+                maxJetLift01,
+                minInitiationFactor01,
+                maxCinJPerKg,
+                maxColdPoolDepthMeters,
+                maxCloud01,
+                gridActive,
+                minNetRadiationWm2,
+                maxNetRadiationWm2,
+                maxSnowDepthMeters,
+                maxOrographicLift01,
+                maxRainShadow01,
+                maxTerrainBlocking01,
+                maxPrecipitationProxy01,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN);
+        }
+
+        public TimelineSlot(int slotIndex, double startSeconds, double endSeconds, boolean observerPresent,
+            int sampleCount, double minTemperatureCelsius, double maxTemperatureCelsius, double maxWindSpeedMps,
+            double maxJetSpeedMps, int activeStormCount, double maxStormIntensity, List<Long> stormIds,
+            List<Long> tornadoIds, double maxFrontogenesis01, double maxJetLift01, double minInitiationFactor01,
+            double maxCinJPerKg, double maxColdPoolDepthMeters, double maxCloud01, boolean gridActive,
+            double minNetRadiationWm2, double maxNetRadiationWm2, double maxSnowDepthMeters, double maxOrographicLift01,
+            double maxRainShadow01, double maxTerrainBlocking01, double maxPrecipitationProxy01, double maxRain01,
+            double maxSnow01, double maxGraupel01, double maxReflectivityDbz, double maxSubCloudEvaporation01,
+            double meanPrecipitationEfficiency01, double minFreezingLevelMeters, double maxFreezingLevelMeters) {
             this.slotIndex = slotIndex;
             this.startSeconds = startSeconds;
             this.endSeconds = endSeconds;
@@ -1126,6 +1457,14 @@ public final class WeatherAppReport {
             this.maxRainShadow01 = maxRainShadow01;
             this.maxTerrainBlocking01 = maxTerrainBlocking01;
             this.maxPrecipitationProxy01 = maxPrecipitationProxy01;
+            this.maxRain01 = maxRain01;
+            this.maxSnow01 = maxSnow01;
+            this.maxGraupel01 = maxGraupel01;
+            this.maxReflectivityDbz = maxReflectivityDbz;
+            this.maxSubCloudEvaporation01 = maxSubCloudEvaporation01;
+            this.meanPrecipitationEfficiency01 = meanPrecipitationEfficiency01;
+            this.minFreezingLevelMeters = minFreezingLevelMeters;
+            this.maxFreezingLevelMeters = maxFreezingLevelMeters;
         }
     }
 

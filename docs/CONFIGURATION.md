@@ -621,6 +621,41 @@ height and coarse land-cover classification without block/gameplay changes.
 | `Max Elevation Meters` | `4096` | 100..8192 | Hard terrain elevation clamp. |
 | `Orographic Wind Scale Mps` | `8` | 1..30 | Upslope wind speed mapped to full orographic lift. |
 
+### 5.7 Cloud/moisture microphysics knobs (`weather.microphysics`)
+
+M6.2e adds opt-in bulk microphysics for the M6.2c/M6.2d grid. Pure defaults/clamps live in `MicrophysicsConfig`;
+`Enable Microphysics=false` by default preserves M6.2d behavior exactly. Requires `weather.grid.Enable Atmosphere
+Grid=true`; `ClimateMode.SIMPLE` bypasses both. See `docs/subsystems/microphysics-precipitation.md`.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Microphysics` | `false` | boolean | Opt in to M6.2e bounded cloud/condensate microphysics and precipitation coupling; false preserves M6.2d behavior. |
+| `Autoconversion Per Second` | `0.02` | 0..0.2 | Cloud-to-rain/snow autoconversion rate. |
+| `Autoconversion Threshold` | `0.05` | 0..0.8 | Cloud condensate threshold before autoconversion starts. |
+| `Accretion Per Second` | `0.03` | 0..0.5 | Collection/accretion of cloud by existing precipitation. |
+| `Melting Per Second` | `0.03` | 0..0.5 | Warm snow/graupel melting rate. |
+| `Freezing Per Second` | `0.02` | 0..0.5 | Cold rain freezing rate. |
+| `Riming Per Second` | `0.02` | 0..0.3 | Supercooled cloud riming into graupel/hail proxy. |
+| `Graupel Fraction` | `0.3` | 0..1 | Share of riming/freezing converted to graupel/hail versus snow. |
+| `Cold Phase Range C` | `12` | 1..40 | Temperature range below freezing over which cloud shifts from liquid to ice. |
+| `Fall Speed Rain Mps` | `8` | 0.5..30 | Rain fallout speed proxy. |
+| `Fall Speed Snow Mps` | `1.5` | 0.1..15 | Snow fallout speed proxy. |
+| `Fall Speed Graupel Mps` | `6` | 0.5..30 | Graupel/hail fallout speed proxy. |
+| `Evaporation Per Second` | `0.02` | 0..0.3 | Sub-cloud evaporation/sublimation rate. |
+| `Evaporation Rh Threshold` | `0.85` | 0..1 | Relative humidity below which hydrometeors evaporate/sublimate. |
+| `Evaporation Cooling C Per Fraction` | `8` | 0..40 | Cooling Celsius per evaporated hydrometeor fraction. |
+| `Evaporation Moistening Gain` | `1` | 0..3 | Humidity gain per evaporated hydrometeor fraction. |
+| `Melting Temp Scale C` | `8` | 1..40 | Warm temperature scaling for melting rate. |
+| `Freezing Level C` | `0` | -10..10 | Temperature threshold for freezing level and phase partition. |
+| `Snow Level Offset Meters` | `300` | 0..3000 | Snow-level proxy offset below the freezing level. |
+| `Reflectivity Rain Coeff` | `250` | 0..2000 | Rain contribution coefficient to reflectivity proxy. |
+| `Reflectivity Snow Coeff` | `80` | 0..2000 | Snow contribution coefficient to reflectivity proxy. |
+| `Reflectivity Graupel Coeff` | `400` | 0..3000 | Graupel/hail contribution coefficient to reflectivity proxy. |
+| `Max Reflectivity Dbz` | `75` | 10..100 | Hard cap on reflectivity proxy. |
+| `Max Hydrometeor` | `1` | 0.1..2 | Hard cap on each normalized hydrometeor proxy. |
+| `Storm Seed Fraction Per Second` | `0.05` | 0..0.5 | Hydrometeor seeding fraction per second from storm precipitation feedback. |
+| `Precipitation Efficiency Cloud Scale` | `0.1` | 0.001..10 | Cloud loading scale in precipitation-efficiency denominator. |
+
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.
@@ -680,6 +715,7 @@ weather
   boundary                  PBL depth, diurnal heating/cooling, moisture flux, friction, mixing, CIN/cap suppression and initiation threshold
   surface                   opt-in radiation/solar/cloud shading/longwave, heat-capacity factors, sensible/latent flux, evapotranspiration, snow/albedo and breeze coupling
   terrain                   opt-in elevation lapse, orographic lift/cloud/rain shadow, blocking/steering and elevation cap
+  microphysics              opt-in cloud liquid/ice, rain/snow/graupel proxies, autoconversion/accretion/riming/melting/freezing, evaporation, fallout, reflectivity and freezing/snow levels
 
 debug
   logging, diagnostics, weather lab, seed controls
@@ -765,11 +801,15 @@ M6.2b adds a Minecraft-agnostic console that drives the same `AtmosphericRuntime
 ./gradlew weatherApp --args="--preset=landsea --position=-300,0 --format=all"
 ./gradlew weatherApp --args="--preset=snow --format=all"
 ./gradlew weatherApp --args="--preset=radiation --format=all"
+./gradlew weatherApp --args="--preset=warmrain --format=all --output=build/reports/weather-app/warmrain"
+./gradlew weatherApp --args="--preset=snowice --format=all"
+./gradlew weatherApp --args="--preset=graupel --format=all"
+./gradlew weatherApp --args="--preset=evaporation --format=all"
 ./gradlew weatherApp --args="--help"
 ./gradlew weatherApp --args="--list-presets"
 ```
 
-Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke|grid|capped|front|feedback|terrain|landsea|snow|radiation`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
+Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke|grid|capped|front|feedback|terrain|landsea|snow|radiation|warmrain|snowice|graupel|evaporation`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
 `--duration`, `--step`, `--horizon`, `--timeline=hourly|daily|none`, `--slot-seconds`, `--pause-at`, `--resume-at`,
 `--format=text|json|csv|all`, `--output`, repeatable `--set key=value` (bare `key=value` also accepted), `--help` and
 `--list-presets`. Pause timestamps are whole seconds: `0 <= pauseAt < resumeAt <= duration` (resume equal to duration
@@ -794,6 +834,10 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
 - `terrain.*` — every `TerrainConfig` field listed in §5.6, e.g. `terrain.enabled`, `terrain.orographicLiftGain`,
   `terrain.rainShadowDryingGain`, `terrain.blockingStrength`, `terrain.terrainSteeringWeight`,
   `terrain.elevationLapseKPerMeter`, `terrain.maxElevationMeters`.
+- `microphysics.*` — every `MicrophysicsConfig` field listed in §5.7, e.g. `microphysics.enabled`,
+  `microphysics.autoconversionPerSecond`, `microphysics.rimingPerSecond`, `microphysics.graupelFraction`,
+  `microphysics.evaporationPerSecond`, `microphysics.evaporationRhThreshold`, `microphysics.freezingLevelC`,
+  `microphysics.maxReflectivityDbz`.
 - `storm.*` — main `SimulationConfig` controls including `storm.maxStorms`, `storm.autoSpawn`,
   `storm.spawnIntervalSeconds`, `storm.maxStepSeconds`, `storm.motionScale`, `storm.supercellDynamicsEnabled`,
   `storm.kinematicsRefreshSeconds`, `storm.bunkersDeviationMps`, `storm.maxSplitGeneration`, `storm.maxSplitsPerStorm`.
@@ -808,15 +852,16 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
 Precedence is default → preset → CLI override. Unknown keys, malformed values or out-of-range overrides fail with
 exit code `2`; successful runs print `FUZZIWEATHERPLUS_WEATHER_APP_OK <output>` and write `report.txt`,
 `weather-report.txt` (shared `WeatherReportFormatter` view), `report.json`, `effective-config.csv`, `timeline.csv`,
-`wind-profile.csv` and `tracks.csv` according to `--format`. M6.2d bumps the JSON schema version to
-`m6.2d-weather-app-1`: grid/surface/terrain/radiation/snow fields are added to `grid`, `surface`, `terrain` summaries,
-`gridProfile` rows and timeline rows. New presets `terrain`, `landsea`, `snow` and `radiation` demonstrate terrain
-orographic lift/rain shadow/blocking, land-vs-water heat capacity/breeze, snow/albedo evolution and solar/cloud
-radiation. When surface/terrain physics is enabled, csv/all also write `surface.csv` (one final-state summary row;
-11 files total including text/JSON/CSV); M6.2c grid presets with surface/terrain disabled keep their ten files and
-legacy/grid-disabled presets keep the seven-file set and report `disabled (legacy path)`. `report.json` uses finite numbers only and `null` for unavailable data; paused/offscreen
+`wind-profile.csv` and `tracks.csv` according to `--format`. M6.2e bumps the JSON schema version to
+`m6.2e-weather-app-1`: `microphysics` summary plus hydrometeor, precipitation flux, reflectivity, freezing/snow-level,
+sub-cloud evaporation and precipitation-efficiency fields are added to grid/microphysics/profile/timeline output.
+New presets `warmrain`, `snowice`, `graupel` and `evaporation` demonstrate warm-rain, cold snow/ice, riming/graupel
+and dry sub-cloud evaporation with reflectivity evolution. When microphysics is enabled, csv/all also write
+`microphysics.csv` (one final-state summary row; 12 files total with text/JSON/CSV); M6.2d surface/terrain presets
+keep 11 files, M6.2c grid presets 10, and legacy/grid-disabled presets 7 with `disabled (legacy path)`. `report.json` uses finite numbers only and `null` for unavailable data; paused/offscreen
 storms and tornados carry `simulated=false` and never receive invented ETAs. The app outlook is final-state
 straight-line storm forecast only and never predicts future tornado genesis, path or ETA. See
+`docs/M6.2e_MICROPHYSICS_PRECIPITATION_CHECKLIST.md` for M6.2e microphysics presets and manual steps,
 `docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md` for M6.2d surface/terrain/radiation presets and manual steps,
 `docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md` for the M6.2c knob provenance/presets/manual steps and
 `docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` for the base app CLI/outputs.

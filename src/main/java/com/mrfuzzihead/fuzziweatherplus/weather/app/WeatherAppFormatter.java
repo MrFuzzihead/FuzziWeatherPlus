@@ -20,7 +20,7 @@ import java.util.Locale;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.2d-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.2e-weather-app-1";
 
     private static final String NA = "n/a";
 
@@ -28,7 +28,9 @@ public final class WeatherAppFormatter {
     public static final String TIMELINE_HEADER = "slot_index,start_seconds,end_seconds,observer_present,sample_count,min_temperature_c,max_temperature_c,"
         + "max_wind_speed_mps,max_jet_speed_mps,active_storm_count,max_storm_intensity,storm_ids,tornado_ids,"
         + "grid_active,max_frontogenesis,max_jet_lift,min_initiation_factor,max_cin_j_per_kg,max_cold_pool_depth_m,max_cloud,"
-        + "min_net_radiation_wm2,max_net_radiation_wm2,max_snow_depth_m,max_orographic_lift,max_rain_shadow,max_terrain_blocking,max_precipitation_proxy";
+        + "min_net_radiation_wm2,max_net_radiation_wm2,max_snow_depth_m,max_orographic_lift,max_rain_shadow,max_terrain_blocking,max_precipitation_proxy,"
+        + "max_rain,max_snow,max_graupel,max_reflectivity_dbz,max_subcloud_evaporation,mean_precipitation_efficiency,"
+        + "min_freezing_level_m,max_freezing_level_m";
     public static final String WIND_PROFILE_HEADER = "height_m,temperature_c,dew_point_c,pressure_hpa,wind_x_mps,wind_z_mps,wind_speed_mps";
     public static final String TRACKS_HEADER = "record_type,id,parent_storm_id,mode,stage,x,z,velocity,radius,intensity,active,simulated,mover_hand,"
         + "rotation,srh_0to1,wind,peak_wind,ef_proxy,age_seconds";
@@ -40,7 +42,7 @@ public final class WeatherAppFormatter {
         + "cloud,column_frontogenesis,column_jet_lift,column_front_lift,cold_pool_depth_m,elevation_m,surface_type,slope,"
         + "vegetation,surface_moisture,root_moisture,snow_depth_m,snow_albedo,surface_albedo,absorbed_solar_wm2,"
         + "longwave_loss_wm2,net_radiation_wm2,sensible_heat_flux_wm2,latent_heat_flux_wm2,orographic_lift,"
-        + "rain_shadow,terrain_blocking,precipitation_proxy";
+        + "rain_shadow,terrain_blocking,precipitation_proxy,cloud_liquid,cloud_ice,rain,snow,graupel";
     public static final String STORM_FEEDBACK_HEADER = "time,storm_id,x,z,radius_m,precipitation01,downdraft01,cold_pool_strength01,"
         + "grid_feedback_storm_count,grid_feedback_cooling_c,grid_feedback_moisture_sink,grid_feedback_evap_return,"
         + "grid_feedback_cold_pool_added_m,grid_feedback_wind_peak_mps";
@@ -49,6 +51,12 @@ public final class WeatherAppFormatter {
         + "mean_snow_albedo,mean_surface_albedo,mean_absorbed_solar_wm2,mean_longwave_loss_wm2,min_net_radiation_wm2,"
         + "mean_net_radiation_wm2,max_net_radiation_wm2,mean_sensible_heat_flux_wm2,mean_latent_heat_flux_wm2,"
         + "max_orographic_lift,max_rain_shadow,max_terrain_blocking,max_precipitation_proxy";
+    public static final String MICROPHYSICS_HEADER = "microphysics_enabled,enable_setting,autoconversion_per_second,"
+        + "accretion_per_second,riming_per_second,graupel_fraction,evaporation_per_second,mean_cloud_liquid,"
+        + "mean_cloud_ice,max_rain,max_snow,max_graupel,mean_precipitation_flux,max_precipitation_flux,"
+        + "max_surface_rain_rate,max_surface_snow_rate,mean_reflectivity_dbz,max_reflectivity_dbz,"
+        + "mean_freezing_level_m,min_freezing_level_m,max_freezing_level_m,mean_snow_level_m,"
+        + "mean_subcloud_evaporation,max_subcloud_evaporation,mean_precipitation_efficiency,max_precipitation_efficiency";
 
     /** Renders a human-readable dashboard report. */
     public String toText(WeatherAppReport report) {
@@ -384,6 +392,48 @@ public final class WeatherAppFormatter {
             .append(" maxPrecipitationProxy=")
             .append(number(gs.maxPrecipitationProxy01))
             .append('\n');
+        out.append("  microphysics enabled=")
+            .append(gs.microphysicsEnabled)
+            .append(" cloudLiquid mean=")
+            .append(number(gs.meanCloudLiquid01))
+            .append(" cloudIce mean=")
+            .append(number(gs.meanCloudIce01))
+            .append(" rainMax=")
+            .append(number(gs.maxRain01))
+            .append(" snowMax=")
+            .append(number(gs.maxSnow01))
+            .append(" graupelMax=")
+            .append(number(gs.maxGraupel01))
+            .append(" precipFlux mean=")
+            .append(number(gs.meanPrecipitationFlux01))
+            .append(" max=")
+            .append(number(gs.maxPrecipitationFlux01))
+            .append(" surfaceRainMax=")
+            .append(number(gs.maxSurfaceRainRate01))
+            .append(" surfaceSnowMax=")
+            .append(number(gs.maxSurfaceSnowRate01))
+            .append('\n');
+        out.append("  microphysics reflectivity mean=")
+            .append(number(gs.meanReflectivityDbz))
+            .append("dBZ max=")
+            .append(number(gs.maxReflectivityDbz))
+            .append("dBZ freezingLevel mean=")
+            .append(number(gs.meanFreezingLevelMeters))
+            .append("m min=")
+            .append(number(gs.minFreezingLevelMeters))
+            .append("m max=")
+            .append(number(gs.maxFreezingLevelMeters))
+            .append("m snowLevel mean=")
+            .append(number(gs.meanSnowLevelMeters))
+            .append("m evaporation mean=")
+            .append(number(gs.meanSubCloudEvaporation01))
+            .append(" max=")
+            .append(number(gs.maxSubCloudEvaporation01))
+            .append(" efficiency mean=")
+            .append(number(gs.meanPrecipitationEfficiency01))
+            .append(" max=")
+            .append(number(gs.maxPrecipitationEfficiency01))
+            .append('\n');
 
         WeatherAppReport.BoundarySummary bs = report.boundary();
         out.append("boundary (")
@@ -550,6 +600,73 @@ public final class WeatherAppFormatter {
                 .append('\n');
         }
 
+        out.append("microphysics (")
+            .append(gs.microphysicsEnabled ? "enabled" : "disabled")
+            .append("):\n");
+        if (!gs.microphysicsEnabled) {
+            out.append("  status=disabled (legacy path) enabled=false\n");
+        } else {
+            out.append("  status=enabled autoconversion=")
+                .append(cfg(report, "microphysics.autoconversionPerSecond"))
+                .append("/s threshold=")
+                .append(cfg(report, "microphysics.autoconversionThreshold"))
+                .append(" accretion=")
+                .append(cfg(report, "microphysics.accretionPerSecond"))
+                .append("/s riming=")
+                .append(cfg(report, "microphysics.rimingPerSecond"))
+                .append("/s graupelFraction=")
+                .append(cfg(report, "microphysics.graupelFraction"))
+                .append(" evaporation=")
+                .append(cfg(report, "microphysics.evaporationPerSecond"))
+                .append("/s evaporationRhThreshold=")
+                .append(cfg(report, "microphysics.evaporationRhThreshold"))
+                .append(" freezingLevel=")
+                .append(cfg(report, "microphysics.freezingLevelC"))
+                .append("C coldPhaseRange=")
+                .append(cfg(report, "microphysics.coldPhaseRangeC"))
+                .append("C\n");
+            out.append("  metrics meanCloudLiquid=")
+                .append(number(gs.meanCloudLiquid01))
+                .append(" meanCloudIce=")
+                .append(number(gs.meanCloudIce01))
+                .append(" maxRain=")
+                .append(number(gs.maxRain01))
+                .append(" maxSnow=")
+                .append(number(gs.maxSnow01))
+                .append(" maxGraupel=")
+                .append(number(gs.maxGraupel01))
+                .append(" meanPrecipFlux=")
+                .append(number(gs.meanPrecipitationFlux01))
+                .append(" maxPrecipFlux=")
+                .append(number(gs.maxPrecipitationFlux01))
+                .append(" maxSurfaceRain=")
+                .append(number(gs.maxSurfaceRainRate01))
+                .append(" maxSurfaceSnow=")
+                .append(number(gs.maxSurfaceSnowRate01))
+                .append('\n');
+            out.append("  metrics meanReflectivity=")
+                .append(number(gs.meanReflectivityDbz))
+                .append("dBZ maxReflectivity=")
+                .append(number(gs.maxReflectivityDbz))
+                .append("dBZ meanFreezingLevel=")
+                .append(number(gs.meanFreezingLevelMeters))
+                .append("m minFreezingLevel=")
+                .append(number(gs.minFreezingLevelMeters))
+                .append("m maxFreezingLevel=")
+                .append(number(gs.maxFreezingLevelMeters))
+                .append("m meanSnowLevel=")
+                .append(number(gs.meanSnowLevelMeters))
+                .append("m meanEvaporation=")
+                .append(number(gs.meanSubCloudEvaporation01))
+                .append(" maxEvaporation=")
+                .append(number(gs.maxSubCloudEvaporation01))
+                .append(" meanEfficiency=")
+                .append(number(gs.meanPrecipitationEfficiency01))
+                .append(" maxEfficiency=")
+                .append(number(gs.maxPrecipitationEfficiency01))
+                .append('\n');
+        }
+
         out.append("gridProfile (")
             .append(
                 report.gridProfile()
@@ -618,6 +735,32 @@ public final class WeatherAppFormatter {
                 .append(number(row.terrainBlocking01))
                 .append(" precipProxy=")
                 .append(number(row.precipitationProxy01))
+                .append(" cloudLiquid=")
+                .append(number(row.cloudLiquid01))
+                .append(" cloudIce=")
+                .append(number(row.cloudIce01))
+                .append(" rain=")
+                .append(number(row.rain01))
+                .append(" snow=")
+                .append(number(row.snow01))
+                .append(" graupel=")
+                .append(number(row.graupel01))
+                .append(" columnPrecipFlux=")
+                .append(number(row.columnPrecipitationFlux01))
+                .append(" columnSurfaceRain=")
+                .append(number(row.columnSurfaceRainRate01))
+                .append(" columnSurfaceSnow=")
+                .append(number(row.columnSurfaceSnowRate01))
+                .append(" columnReflectivity=")
+                .append(number(row.columnReflectivityDbz))
+                .append("dBZ columnFreezingLevel=")
+                .append(number(row.columnFreezingLevelMeters))
+                .append("m columnSnowLevel=")
+                .append(number(row.columnSnowLevelMeters))
+                .append("m columnEvaporation=")
+                .append(number(row.columnSubCloudEvaporation01))
+                .append(" columnEfficiency=")
+                .append(number(row.columnPrecipitationEfficiency01))
                 .append('\n');
         }
 
@@ -810,6 +953,23 @@ public final class WeatherAppFormatter {
                 .append(number(slot.maxTerrainBlocking01))
                 .append(" maxPrecipitationProxy=")
                 .append(number(slot.maxPrecipitationProxy01))
+                .append(" maxRain=")
+                .append(number(slot.maxRain01))
+                .append(" maxSnow=")
+                .append(number(slot.maxSnow01))
+                .append(" maxGraupel=")
+                .append(number(slot.maxGraupel01))
+                .append(" maxReflectivity=")
+                .append(number(slot.maxReflectivityDbz))
+                .append("dBZ maxSubCloudEvaporation=")
+                .append(number(slot.maxSubCloudEvaporation01))
+                .append(" meanPrecipitationEfficiency=")
+                .append(number(slot.meanPrecipitationEfficiency01))
+                .append(" minFreezingLevel=")
+                .append(number(slot.minFreezingLevelMeters))
+                .append("m maxFreezingLevel=")
+                .append(number(slot.maxFreezingLevelMeters))
+                .append("m")
                 .append('\n');
         }
 
@@ -1217,6 +1377,46 @@ public final class WeatherAppFormatter {
             .value(gs.maxTerrainBlocking01);
         json.name("maxPrecipitationProxy01")
             .value(gs.maxPrecipitationProxy01);
+        json.name("microphysicsEnabled")
+            .value(gs.microphysicsEnabled);
+        json.name("meanCloudLiquid01")
+            .value(gs.meanCloudLiquid01);
+        json.name("meanCloudIce01")
+            .value(gs.meanCloudIce01);
+        json.name("maxRain01")
+            .value(gs.maxRain01);
+        json.name("maxSnow01")
+            .value(gs.maxSnow01);
+        json.name("maxGraupel01")
+            .value(gs.maxGraupel01);
+        json.name("meanPrecipitationFlux01")
+            .value(gs.meanPrecipitationFlux01);
+        json.name("maxPrecipitationFlux01")
+            .value(gs.maxPrecipitationFlux01);
+        json.name("maxSurfaceRainRate01")
+            .value(gs.maxSurfaceRainRate01);
+        json.name("maxSurfaceSnowRate01")
+            .value(gs.maxSurfaceSnowRate01);
+        json.name("meanReflectivityDbz")
+            .value(gs.meanReflectivityDbz);
+        json.name("maxReflectivityDbz")
+            .value(gs.maxReflectivityDbz);
+        json.name("meanFreezingLevelMeters")
+            .value(gs.meanFreezingLevelMeters);
+        json.name("minFreezingLevelMeters")
+            .value(gs.minFreezingLevelMeters);
+        json.name("maxFreezingLevelMeters")
+            .value(gs.maxFreezingLevelMeters);
+        json.name("meanSnowLevelMeters")
+            .value(gs.meanSnowLevelMeters);
+        json.name("meanSubCloudEvaporation01")
+            .value(gs.meanSubCloudEvaporation01);
+        json.name("maxSubCloudEvaporation01")
+            .value(gs.maxSubCloudEvaporation01);
+        json.name("meanPrecipitationEfficiency01")
+            .value(gs.meanPrecipitationEfficiency01);
+        json.name("maxPrecipitationEfficiency01")
+            .value(gs.maxPrecipitationEfficiency01);
         json.endObject();
 
         WeatherAppReport.BoundarySummary bs = report.boundary();
@@ -1382,6 +1582,100 @@ public final class WeatherAppFormatter {
             .value(gs.maxPrecipitationProxy01);
         json.endObject();
 
+        json.name("microphysics")
+            .beginObject();
+        json.name("enabled")
+            .value(gs.microphysicsEnabled);
+        json.name("autoconversionPerSecond")
+            .value(cfgDouble(report, "microphysics.autoconversionPerSecond"));
+        json.name("autoconversionThreshold")
+            .value(cfgDouble(report, "microphysics.autoconversionThreshold"));
+        json.name("accretionPerSecond")
+            .value(cfgDouble(report, "microphysics.accretionPerSecond"));
+        json.name("meltingPerSecond")
+            .value(cfgDouble(report, "microphysics.meltingPerSecond"));
+        json.name("freezingPerSecond")
+            .value(cfgDouble(report, "microphysics.freezingPerSecond"));
+        json.name("rimingPerSecond")
+            .value(cfgDouble(report, "microphysics.rimingPerSecond"));
+        json.name("graupelFraction")
+            .value(cfgDouble(report, "microphysics.graupelFraction"));
+        json.name("coldPhaseRangeC")
+            .value(cfgDouble(report, "microphysics.coldPhaseRangeC"));
+        json.name("fallSpeedRainMps")
+            .value(cfgDouble(report, "microphysics.fallSpeedRainMps"));
+        json.name("fallSpeedSnowMps")
+            .value(cfgDouble(report, "microphysics.fallSpeedSnowMps"));
+        json.name("fallSpeedGraupelMps")
+            .value(cfgDouble(report, "microphysics.fallSpeedGraupelMps"));
+        json.name("evaporationPerSecond")
+            .value(cfgDouble(report, "microphysics.evaporationPerSecond"));
+        json.name("evaporationRhThreshold")
+            .value(cfgDouble(report, "microphysics.evaporationRhThreshold"));
+        json.name("evaporationCoolingCPerFraction")
+            .value(cfgDouble(report, "microphysics.evaporationCoolingCPerFraction"));
+        json.name("evaporationMoisteningGain")
+            .value(cfgDouble(report, "microphysics.evaporationMoisteningGain"));
+        json.name("meltingTempScaleC")
+            .value(cfgDouble(report, "microphysics.meltingTempScaleC"));
+        json.name("freezingLevelC")
+            .value(cfgDouble(report, "microphysics.freezingLevelC"));
+        json.name("snowLevelOffsetMeters")
+            .value(cfgDouble(report, "microphysics.snowLevelOffsetMeters"));
+        json.name("reflectivityRainCoeff")
+            .value(cfgDouble(report, "microphysics.reflectivityRainCoeff"));
+        json.name("reflectivitySnowCoeff")
+            .value(cfgDouble(report, "microphysics.reflectivitySnowCoeff"));
+        json.name("reflectivityGraupelCoeff")
+            .value(cfgDouble(report, "microphysics.reflectivityGraupelCoeff"));
+        json.name("maxReflectivityDbz")
+            .value(cfgDouble(report, "microphysics.maxReflectivityDbz"));
+        json.name("maxHydrometeor01")
+            .value(cfgDouble(report, "microphysics.maxHydrometeor01"));
+        json.name("stormSeedFractionPerSecond")
+            .value(cfgDouble(report, "microphysics.stormSeedFractionPerSecond"));
+        json.name("precipitationEfficiencyCloudScale")
+            .value(cfgDouble(report, "microphysics.precipitationEfficiencyCloudScale"));
+        json.name("meanCloudLiquid01")
+            .value(gs.meanCloudLiquid01);
+        json.name("meanCloudIce01")
+            .value(gs.meanCloudIce01);
+        json.name("maxRain01")
+            .value(gs.maxRain01);
+        json.name("maxSnow01")
+            .value(gs.maxSnow01);
+        json.name("maxGraupel01")
+            .value(gs.maxGraupel01);
+        json.name("meanPrecipitationFlux01")
+            .value(gs.meanPrecipitationFlux01);
+        json.name("maxPrecipitationFlux01")
+            .value(gs.maxPrecipitationFlux01);
+        json.name("maxSurfaceRainRate01")
+            .value(gs.maxSurfaceRainRate01);
+        json.name("maxSurfaceSnowRate01")
+            .value(gs.maxSurfaceSnowRate01);
+        json.name("meanReflectivityDbz")
+            .value(gs.meanReflectivityDbz);
+        json.name("maxReflectivityDbz")
+            .value(gs.maxReflectivityDbz);
+        json.name("meanFreezingLevelMeters")
+            .value(gs.meanFreezingLevelMeters);
+        json.name("minFreezingLevelMeters")
+            .value(gs.minFreezingLevelMeters);
+        json.name("maxFreezingLevelMeters")
+            .value(gs.maxFreezingLevelMeters);
+        json.name("meanSnowLevelMeters")
+            .value(gs.meanSnowLevelMeters);
+        json.name("meanSubCloudEvaporation01")
+            .value(gs.meanSubCloudEvaporation01);
+        json.name("maxSubCloudEvaporation01")
+            .value(gs.maxSubCloudEvaporation01);
+        json.name("meanPrecipitationEfficiency01")
+            .value(gs.meanPrecipitationEfficiency01);
+        json.name("maxPrecipitationEfficiency01")
+            .value(gs.maxPrecipitationEfficiency01);
+        json.endObject();
+
         json.name("gridProfile")
             .beginArray();
         for (WeatherAppReport.GridLevelRow row : report.gridProfile()) {
@@ -1450,6 +1744,34 @@ public final class WeatherAppFormatter {
                 .value(row.terrainBlocking01);
             json.name("precipitationProxy01")
                 .value(row.precipitationProxy01);
+            json.name("cloudLiquid01")
+                .value(row.cloudLiquid01);
+            json.name("cloudIce01")
+                .value(row.cloudIce01);
+            json.name("rain01")
+                .value(row.rain01);
+            json.name("snow01")
+                .value(row.snow01);
+            json.name("graupel01")
+                .value(row.graupel01);
+            json.name("microphysicsEnabled")
+                .value(row.microphysicsEnabled);
+            json.name("columnPrecipitationFlux01")
+                .value(row.columnPrecipitationFlux01);
+            json.name("columnSurfaceRainRate01")
+                .value(row.columnSurfaceRainRate01);
+            json.name("columnSurfaceSnowRate01")
+                .value(row.columnSurfaceSnowRate01);
+            json.name("columnReflectivityDbz")
+                .value(row.columnReflectivityDbz);
+            json.name("columnFreezingLevelMeters")
+                .value(row.columnFreezingLevelMeters);
+            json.name("columnSnowLevelMeters")
+                .value(row.columnSnowLevelMeters);
+            json.name("columnSubCloudEvaporation01")
+                .value(row.columnSubCloudEvaporation01);
+            json.name("columnPrecipitationEfficiency01")
+                .value(row.columnPrecipitationEfficiency01);
             json.endObject();
         }
         json.endArray();
@@ -1664,6 +1986,22 @@ public final class WeatherAppFormatter {
                 .value(slot.maxTerrainBlocking01);
             json.name("maxPrecipitationProxy01")
                 .value(slot.maxPrecipitationProxy01);
+            json.name("maxRain01")
+                .value(slot.maxRain01);
+            json.name("maxSnow01")
+                .value(slot.maxSnow01);
+            json.name("maxGraupel01")
+                .value(slot.maxGraupel01);
+            json.name("maxReflectivityDbz")
+                .value(slot.maxReflectivityDbz);
+            json.name("maxSubCloudEvaporation01")
+                .value(slot.maxSubCloudEvaporation01);
+            json.name("meanPrecipitationEfficiency01")
+                .value(slot.meanPrecipitationEfficiency01);
+            json.name("minFreezingLevelMeters")
+                .value(slot.minFreezingLevelMeters);
+            json.name("maxFreezingLevelMeters")
+                .value(slot.maxFreezingLevelMeters);
             json.endObject();
         }
         json.endArray();
@@ -1787,6 +2125,22 @@ public final class WeatherAppFormatter {
                 .append(number(slot.maxTerrainBlocking01))
                 .append(',')
                 .append(number(slot.maxPrecipitationProxy01))
+                .append(',')
+                .append(number(slot.maxRain01))
+                .append(',')
+                .append(number(slot.maxSnow01))
+                .append(',')
+                .append(number(slot.maxGraupel01))
+                .append(',')
+                .append(number(slot.maxReflectivityDbz))
+                .append(',')
+                .append(number(slot.maxSubCloudEvaporation01))
+                .append(',')
+                .append(number(slot.meanPrecipitationEfficiency01))
+                .append(',')
+                .append(number(slot.minFreezingLevelMeters))
+                .append(',')
+                .append(number(slot.maxFreezingLevelMeters))
                 .append('\n');
         }
         return out.toString();
@@ -2041,6 +2395,16 @@ public final class WeatherAppFormatter {
                 .append(number(row.terrainBlocking01))
                 .append(',')
                 .append(number(row.precipitationProxy01))
+                .append(',')
+                .append(number(row.cloudLiquid01))
+                .append(',')
+                .append(number(row.cloudIce01))
+                .append(',')
+                .append(number(row.rain01))
+                .append(',')
+                .append(number(row.snow01))
+                .append(',')
+                .append(number(row.graupel01))
                 .append('\n');
         }
         return out.toString();
@@ -2109,6 +2473,72 @@ public final class WeatherAppFormatter {
         return out.toString();
     }
 
+    /**
+     * Renders one final-state cloud/moisture microphysics summary row (effective settings, hydrometeor maxima,
+     * precipitation flux/surface rates, reflectivity, freezing/snow levels, evaporation and efficiency proxies) as
+     * CSV.
+     */
+    public String toMicrophysicsCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.GridSummary gs = report.grid();
+        StringBuilder out = new StringBuilder();
+        out.append(MICROPHYSICS_HEADER)
+            .append('\n');
+        out.append(gs.microphysicsEnabled)
+            .append(',')
+            .append(csvOrNa(cfg(report, "microphysics.enabled")))
+            .append(',')
+            .append(number(cfgDouble(report, "microphysics.autoconversionPerSecond")))
+            .append(',')
+            .append(number(cfgDouble(report, "microphysics.accretionPerSecond")))
+            .append(',')
+            .append(number(cfgDouble(report, "microphysics.rimingPerSecond")))
+            .append(',')
+            .append(number(cfgDouble(report, "microphysics.graupelFraction")))
+            .append(',')
+            .append(number(cfgDouble(report, "microphysics.evaporationPerSecond")))
+            .append(',')
+            .append(number(gs.meanCloudLiquid01))
+            .append(',')
+            .append(number(gs.meanCloudIce01))
+            .append(',')
+            .append(number(gs.maxRain01))
+            .append(',')
+            .append(number(gs.maxSnow01))
+            .append(',')
+            .append(number(gs.maxGraupel01))
+            .append(',')
+            .append(number(gs.meanPrecipitationFlux01))
+            .append(',')
+            .append(number(gs.maxPrecipitationFlux01))
+            .append(',')
+            .append(number(gs.maxSurfaceRainRate01))
+            .append(',')
+            .append(number(gs.maxSurfaceSnowRate01))
+            .append(',')
+            .append(number(gs.meanReflectivityDbz))
+            .append(',')
+            .append(number(gs.maxReflectivityDbz))
+            .append(',')
+            .append(number(gs.meanFreezingLevelMeters))
+            .append(',')
+            .append(number(gs.minFreezingLevelMeters))
+            .append(',')
+            .append(number(gs.maxFreezingLevelMeters))
+            .append(',')
+            .append(number(gs.meanSnowLevelMeters))
+            .append(',')
+            .append(number(gs.meanSubCloudEvaporation01))
+            .append(',')
+            .append(number(gs.maxSubCloudEvaporation01))
+            .append(',')
+            .append(number(gs.meanPrecipitationEfficiency01))
+            .append(',')
+            .append(number(gs.maxPrecipitationEfficiency01))
+            .append('\n');
+        return out.toString();
+    }
+
     /** Renders final active-storm grid feedback inputs and aggregate grid feedback metrics as CSV. */
     public String toStormFeedbackCsv(WeatherAppReport report) {
         require(report);
@@ -2165,7 +2595,8 @@ public final class WeatherAppFormatter {
      * Writes the selected output files into {@code outputDir}, creating directories as needed. File order is fixed:
      * report.txt, weather-report.txt (shared WeatherReport text), report.json, effective-config.csv, timeline.csv,
      * wind-profile.csv, tracks.csv, and when the grid is enabled additionally atmosphere.csv, grid-profile.csv and
-     * storm-feedback.csv, plus surface.csv when the surface or terrain physics proxy is enabled.
+     * storm-feedback.csv, plus surface.csv when the surface or terrain physics proxy is enabled, plus
+     * microphysics.csv when cloud/moisture microphysics is enabled.
      */
     public List<Path> writeFiles(WeatherAppReport report, WeatherAppOptions.OutputFormat format, String outputDir)
         throws IOException {
@@ -2216,6 +2647,11 @@ public final class WeatherAppFormatter {
                 if (report.grid().surfaceEnabled || report.grid().terrainEnabled) {
                     path = directory.resolve("surface.csv");
                     writeUtf8(path, toSurfaceCsv(report));
+                    written.add(path);
+                }
+                if (report.grid().microphysicsEnabled) {
+                    path = directory.resolve("microphysics.csv");
+                    writeUtf8(path, toMicrophysicsCsv(report));
                     written.add(path);
                 }
             }

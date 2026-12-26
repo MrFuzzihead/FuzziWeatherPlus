@@ -77,6 +77,8 @@ developed against a regression net.
 ./gradlew weatherApp --args="--preset=grid --format=all"  # M6.2c multi-level grid / feedback preset
 ./gradlew weatherApp --args="--preset=terrain --format=all"  # M6.2d terrain/rain shadow/orographic preset
 ./gradlew weatherApp --args="--preset=landsea --format=all"  # M6.2d land-vs-water heat capacity/breeze preset
+./gradlew weatherApp --args="--preset=warmrain --format=all"  # M6.2e warm-rain microphysics preset
+./gradlew weatherApp --args="--preset=graupel --format=all"  # M6.2e cold riming/graupel preset
 
 ./gradlew gameTestServer        # non-shipped in-game server assertions, exits with result
 ./gradlew gameTestClient        # non-shipped in-game client startup assertions, exits with result
@@ -159,6 +161,7 @@ The simulation tuning categories are also live in Forge config:
 - `weather.boundary` — grid boundary-layer depth, diurnal heat/cooling, moisture flux, friction, mixing, CIN/cap suppression and initiation threshold. M6.2c app presets `grid`, `capped`, `front`, `feedback` exercise these; manual in-game validation is not recorded.
 - `weather.surface` — opt-in radiation/solar/cloud shading, longwave cooling, land/water/ice heat-capacity factors, sensible/latent flux, evapotranspiration, snow/albedo and breeze tuning (M6.2d, disabled by default).
 - `weather.terrain` — opt-in terrain elevation lapse, slope/orographic lift/cloud, rain shadow, blocking/steering and elevation cap (M6.2d, disabled by default). M6.2d app presets `terrain`, `landsea`, `snow`, `radiation` demonstrate these.
+- `weather.microphysics` — opt-in bounded cloud liquid/ice, rain/snow/graupel proxies, autoconversion/accretion/riming/melting/freezing, sub-cloud evaporation, fallout, reflectivity and freezing/snow levels (M6.2e, disabled by default). App presets `warmrain`, `snowice`, `graupel`, `evaporation` demonstrate these.
 
 The public positional API is `com.mrfuzzihead.fuzziweatherplus.api.WeatherAPI`; see `docs/subsystems/api.md`.
 

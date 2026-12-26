@@ -94,6 +94,7 @@ public final class ServerWeatherRuntime {
             .boundaryConfig(Config.boundaryConfig())
             .surfaceConfig(Config.surfaceConfig())
             .terrainConfig(Config.terrainConfig())
+            .microphysicsConfig(Config.microphysicsConfig())
             .surfaceProvider(new WorldSurfaceProvider(world))
             .gridOrigin(
                 world.getWorldInfo()

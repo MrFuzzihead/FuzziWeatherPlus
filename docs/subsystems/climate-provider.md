@@ -67,6 +67,7 @@ remaining work is the full physical solver and the Minecraft/client adapters, no
 | `ColdPoolField.influenceAt` / `inflowCutoffAt` | non-owning outflow overlap and wind-relative inflow cutoff |
 | `AtmosphereGridConfig` / `BoundaryLayerConfig` / `AtmosphereGrid` | opt-in bounded multi-level grid, boundary layer/CIN, frontogenesis/jet lift/thermal wind, pressure steering and storm feedback (M6.2c) |
 | `SurfaceConfig` / `TerrainConfig` / `GridSurfaceProvider` / `GridSurfaceProperties` / `SurfaceType` | opt-in surface radiation/energy/moisture/snow/albedo and terrain elevation/orography/blocking coupling (M6.2d) |
+| `MicrophysicsConfig` / `AtmosphereGrid` microphysics | opt-in bounded hydrometeor/precipitation/reflectivity/evaporation/freezing-level proxies (M6.2e) |
 
 `ClimateProvider` has no `net.minecraft` imports. The Minecraft adapter is separate.
 
