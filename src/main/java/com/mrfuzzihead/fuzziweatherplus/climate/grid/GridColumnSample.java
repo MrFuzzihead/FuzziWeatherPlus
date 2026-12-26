@@ -43,6 +43,20 @@ public final class GridColumnSample {
     public final double precipitationProxy01;
     public final boolean surfaceEnabled;
     public final boolean terrainEnabled;
+    public final boolean microphysicsEnabled;
+    public final double cloudLiquid01;
+    public final double cloudIce01;
+    public final double rain01;
+    public final double snow01;
+    public final double graupel01;
+    public final double precipitationFlux01;
+    public final double surfaceRainRate01;
+    public final double surfaceSnowRate01;
+    public final double reflectivityDbz;
+    public final double freezingLevelMeters;
+    public final double snowLevelMeters;
+    public final double subCloudEvaporation01;
+    public final double precipitationEfficiency01;
 
     GridColumnSample(double temperatureCelsius, double normalizedTemperature, double relativeHumidity,
         double dewPointCelsius, double pressureHpa, double pressurePerturbHpa, double elevationMeters, double windXMps,
@@ -53,7 +67,10 @@ public final class GridColumnSample {
         double snowAlbedo01, double surfaceAlbedo01, double absorbedSolarWm2, double longwaveLossWm2,
         double netRadiationWm2, double sensibleHeatFluxWm2, double latentHeatFluxWm2, double orographicLift01,
         double rainShadow01, double terrainBlocking01, double precipitationProxy01, boolean surfaceEnabled,
-        boolean terrainEnabled) {
+        boolean terrainEnabled, boolean microphysicsEnabled, double cloudLiquid01, double cloudIce01, double rain01,
+        double snow01, double graupel01, double precipitationFlux01, double surfaceRainRate01, double surfaceSnowRate01,
+        double reflectivityDbz, double freezingLevelMeters, double snowLevelMeters, double subCloudEvaporation01,
+        double precipitationEfficiency01) {
         this.temperatureCelsius = temperatureCelsius;
         this.normalizedTemperature = normalizedTemperature;
         this.relativeHumidity = relativeHumidity;
@@ -94,5 +111,19 @@ public final class GridColumnSample {
         this.precipitationProxy01 = precipitationProxy01;
         this.surfaceEnabled = surfaceEnabled;
         this.terrainEnabled = terrainEnabled;
+        this.microphysicsEnabled = microphysicsEnabled;
+        this.cloudLiquid01 = cloudLiquid01;
+        this.cloudIce01 = cloudIce01;
+        this.rain01 = rain01;
+        this.snow01 = snow01;
+        this.graupel01 = graupel01;
+        this.precipitationFlux01 = precipitationFlux01;
+        this.surfaceRainRate01 = surfaceRainRate01;
+        this.surfaceSnowRate01 = surfaceSnowRate01;
+        this.reflectivityDbz = reflectivityDbz;
+        this.freezingLevelMeters = freezingLevelMeters;
+        this.snowLevelMeters = snowLevelMeters;
+        this.subCloudEvaporation01 = subCloudEvaporation01;
+        this.precipitationEfficiency01 = precipitationEfficiency01;
     }
 }

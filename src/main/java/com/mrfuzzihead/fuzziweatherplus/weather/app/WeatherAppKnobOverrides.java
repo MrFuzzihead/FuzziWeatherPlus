@@ -768,6 +768,174 @@ public final class WeatherAppKnobOverrides {
             "m/s",
             "Upslope wind scale for orographic lift");
 
+        // Cloud/moisture microphysics and precipitation coupling tuning (matches MicrophysicsConfig clamps).
+        addBoolean(map, "microphysics.enabled", false, "Enable bounded cloud microphysics and precipitation coupling");
+        addDouble(
+            map,
+            "microphysics.autoconversionPerSecond",
+            0.02D,
+            0.0D,
+            0.2D,
+            "1/s",
+            "Cloud condensate autoconversion rate");
+        addDouble(
+            map,
+            "microphysics.autoconversionThreshold",
+            0.05D,
+            0.0D,
+            0.8D,
+            "fraction",
+            "Cloud condensate threshold for autoconversion");
+        addDouble(
+            map,
+            "microphysics.accretionPerSecond",
+            0.03D,
+            0.0D,
+            0.5D,
+            "1/s",
+            "Precipitation accretion/collection rate");
+        addDouble(map, "microphysics.meltingPerSecond", 0.03D, 0.0D, 0.5D, "1/s", "Warm snow/graupel melting rate");
+        addDouble(map, "microphysics.freezingPerSecond", 0.02D, 0.0D, 0.5D, "1/s", "Cold rain freezing rate");
+        addDouble(
+            map,
+            "microphysics.rimingPerSecond",
+            0.02D,
+            0.0D,
+            0.3D,
+            "1/s",
+            "Supercooled liquid riming rate onto snow/rain");
+        addDouble(
+            map,
+            "microphysics.graupelFraction",
+            0.3D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Fraction of riming/freezing converted to graupel");
+        addDouble(
+            map,
+            "microphysics.coldPhaseRangeC",
+            12.0D,
+            1.0D,
+            40.0D,
+            "C",
+            "Temperature range over which cloud phases between liquid and ice");
+        addDouble(map, "microphysics.fallSpeedRainMps", 8.0D, 0.5D, 30.0D, "m/s", "Rain fallout speed proxy");
+        addDouble(map, "microphysics.fallSpeedSnowMps", 1.5D, 0.1D, 15.0D, "m/s", "Snow fallout speed proxy");
+        addDouble(map, "microphysics.fallSpeedGraupelMps", 6.0D, 0.5D, 30.0D, "m/s", "Graupel fallout speed proxy");
+        addDouble(
+            map,
+            "microphysics.evaporationPerSecond",
+            0.02D,
+            0.0D,
+            0.3D,
+            "1/s",
+            "Sub-cloud evaporation/sublimation rate");
+        addDouble(
+            map,
+            "microphysics.evaporationRhThreshold",
+            0.85D,
+            0.0D,
+            1.0D,
+            "fraction",
+            "Relative humidity threshold for sub-cloud evaporation");
+        addDouble(
+            map,
+            "microphysics.evaporationCoolingCPerFraction",
+            8.0D,
+            0.0D,
+            40.0D,
+            "C",
+            "Evaporative cooling per unit evaporated fraction");
+        addDouble(
+            map,
+            "microphysics.evaporationMoisteningGain",
+            1.0D,
+            0.0D,
+            3.0D,
+            "factor",
+            "Moistening gain from evaporated precipitation");
+        addDouble(
+            map,
+            "microphysics.meltingTempScaleC",
+            8.0D,
+            1.0D,
+            40.0D,
+            "C",
+            "Temperature scale for warm melting rate");
+        addDouble(
+            map,
+            "microphysics.freezingLevelC",
+            0.0D,
+            -10.0D,
+            10.0D,
+            "C",
+            "Temperature threshold for the freezing level proxy");
+        addDouble(
+            map,
+            "microphysics.snowLevelOffsetMeters",
+            300.0D,
+            0.0D,
+            3000.0D,
+            "m",
+            "Snow level offset below the freezing level");
+        addDouble(
+            map,
+            "microphysics.reflectivityRainCoeff",
+            250.0D,
+            0.0D,
+            2000.0D,
+            "factor",
+            "Reflectivity proxy coefficient for rain");
+        addDouble(
+            map,
+            "microphysics.reflectivitySnowCoeff",
+            80.0D,
+            0.0D,
+            2000.0D,
+            "factor",
+            "Reflectivity proxy coefficient for snow");
+        addDouble(
+            map,
+            "microphysics.reflectivityGraupelCoeff",
+            400.0D,
+            0.0D,
+            3000.0D,
+            "factor",
+            "Reflectivity proxy coefficient for graupel");
+        addDouble(
+            map,
+            "microphysics.maxReflectivityDbz",
+            75.0D,
+            10.0D,
+            100.0D,
+            "dBZ",
+            "Upper bound on reflectivity proxy");
+        addDouble(
+            map,
+            "microphysics.maxHydrometeor01",
+            1.0D,
+            0.1D,
+            2.0D,
+            "fraction",
+            "Upper bound on each hydrometeor proxy");
+        addDouble(
+            map,
+            "microphysics.stormSeedFractionPerSecond",
+            0.05D,
+            0.0D,
+            0.5D,
+            "1/s",
+            "Hydrometeor seeding rate from storm precipitation");
+        addDouble(
+            map,
+            "microphysics.precipitationEfficiencyCloudScale",
+            0.1D,
+            0.001D,
+            10.0D,
+            "factor",
+            "Cloud scale for precipitation efficiency denominator");
+
         REGISTRY = Collections.unmodifiableMap(map);
     }
 

@@ -128,8 +128,8 @@ public class WeatherAppSurfaceTerrainTest {
 
             String text = FORMATTER.toText(first);
             String json = FORMATTER.toJson(first);
-            assertTrue(text.contains("schemaVersion: m6.2d-weather-app-1"));
-            assertTrue(json.contains("\"schemaVersion\": \"m6.2d-weather-app-1\""));
+            assertTrue(text.contains("schemaVersion: m6.2e-weather-app-1"));
+            assertTrue(json.contains("\"schemaVersion\": \"m6.2e-weather-app-1\""));
             assertTrue(text.contains("surface (" + (g.surfaceEnabled ? "enabled" : "disabled") + "):"));
             assertTrue(text.contains("terrain (" + (g.terrainEnabled ? "enabled" : "disabled") + "):"));
             assertFalse(text.contains("NaN"));

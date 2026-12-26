@@ -43,6 +43,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridBackground;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridStormInput;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSurfaceProvider;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 
@@ -83,6 +84,7 @@ public final class AtmosphericRuntime {
     private final BoundaryLayerConfig boundaryConfig;
     private final SurfaceConfig surfaceConfig;
     private final TerrainConfig terrainConfig;
+    private final MicrophysicsConfig microphysicsConfig;
     private final AtmosphereGrid grid;
     private final GridBackground gridBackground;
     private final WindSource gridSteeringWind;
@@ -118,6 +120,7 @@ public final class AtmosphericRuntime {
         this.boundaryConfig = builder.boundaryConfig;
         this.surfaceConfig = builder.surfaceConfig;
         this.terrainConfig = builder.terrainConfig;
+        this.microphysicsConfig = builder.microphysicsConfig;
         this.maxStepSeconds = builder.maxStepSeconds;
         this.synopticJet = new SynopticJetWindSource(this.jetConfig, pressureSystems, this.seasonClock);
         boolean legacyDefaultJet = !builder.jetStreamConfigured && !builder.upperWindExplicit
@@ -251,6 +254,7 @@ public final class AtmosphericRuntime {
                 this.boundaryConfig,
                 this.surfaceConfig,
                 this.terrainConfig,
+                this.microphysicsConfig,
                 gridOriginX,
                 gridOriginZ)
             : null;
@@ -556,6 +560,10 @@ public final class AtmosphericRuntime {
         return terrainConfig;
     }
 
+    public MicrophysicsConfig microphysicsConfig() {
+        return microphysicsConfig;
+    }
+
     public ClimateProvider climate() {
         return climate;
     }
@@ -607,6 +615,7 @@ public final class AtmosphericRuntime {
         private BoundaryLayerConfig boundaryConfig = BoundaryLayerConfig.defaults();
         private SurfaceConfig surfaceConfig = SurfaceConfig.defaults();
         private TerrainConfig terrainConfig = TerrainConfig.defaults();
+        private MicrophysicsConfig microphysicsConfig = MicrophysicsConfig.defaults();
         private GridSurfaceProvider surfaceProvider;
         private boolean gridOriginExplicit;
         private double gridOriginX;
@@ -704,6 +713,12 @@ public final class AtmosphericRuntime {
         public Builder terrainConfig(TerrainConfig terrainConfig) {
             if (terrainConfig == null) throw new IllegalArgumentException("terrainConfig");
             this.terrainConfig = terrainConfig;
+            return this;
+        }
+
+        public Builder microphysicsConfig(MicrophysicsConfig microphysicsConfig) {
+            if (microphysicsConfig == null) throw new IllegalArgumentException("microphysicsConfig");
+            this.microphysicsConfig = microphysicsConfig;
             return this;
         }
 

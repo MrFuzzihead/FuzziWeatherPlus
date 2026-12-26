@@ -78,6 +78,7 @@ public final class WeatherApp {
             .boundaryConfig(boundaryConfig)
             .surfaceConfig(effective.surfaceConfig())
             .terrainConfig(effective.terrainConfig())
+            .microphysicsConfig(effective.microphysicsConfig())
             .surfaceProvider(preset.surfaceProvider())
             .gridOrigin(observerX - gridConfig.extentMetersX() / 2.0D, observerZ - gridConfig.extentMetersZ() / 2.0D)
             .maxStepSeconds(RUNTIME_STEP_SECONDS)
@@ -431,7 +432,27 @@ public final class WeatherApp {
                 gd.maxOrographicLift01,
                 gd.maxRainShadow01,
                 gd.maxTerrainBlocking01,
-                gd.maxPrecipitationProxy01);
+                gd.maxPrecipitationProxy01,
+                gd.microphysicsEnabled,
+                gd.meanCloudLiquid01,
+                gd.meanCloudIce01,
+                gd.maxRain01,
+                gd.maxSnow01,
+                gd.maxGraupel01,
+                gd.meanPrecipitationFlux01,
+                gd.maxPrecipitationFlux01,
+                gd.maxSurfaceRainRate01,
+                gd.maxSurfaceSnowRate01,
+                gd.meanReflectivityDbz,
+                gd.maxReflectivityDbz,
+                gd.meanFreezingLevelMeters,
+                gd.minFreezingLevelMeters,
+                gd.maxFreezingLevelMeters,
+                gd.meanSnowLevelMeters,
+                gd.meanSubCloudEvaporation01,
+                gd.maxSubCloudEvaporation01,
+                gd.meanPrecipitationEfficiency01,
+                gd.maxPrecipitationEfficiency01);
             boundarySummary = new WeatherAppReport.BoundarySummary(
                 gd.minPblDepthMeters,
                 gd.meanPblDepthMeters,
@@ -464,6 +485,11 @@ public final class WeatherApp {
                     double windZ = gridLevel == null ? Double.NaN : gridLevel.windZMps;
                     double humidity = grid.humidityAtLevel(observerX, observerZ, level);
                     double cloud = grid.cloudAtLevel(observerX, observerZ, level);
+                    double cloudLiquid = grid.cloudLiquidAtLevel(observerX, observerZ, level);
+                    double cloudIce = grid.cloudIceAtLevel(observerX, observerZ, level);
+                    double rain = grid.rainAtLevel(observerX, observerZ, level);
+                    double snow = grid.snowAtLevel(observerX, observerZ, level);
+                    double graupel = grid.graupelAtLevel(observerX, observerZ, level);
                     gridProfileRows.add(
                         new WeatherAppReport.GridLevelRow(
                             level,
@@ -496,7 +522,21 @@ public final class WeatherApp {
                             obsColumn.orographicLift01,
                             obsColumn.rainShadow01,
                             obsColumn.terrainBlocking01,
-                            obsColumn.precipitationProxy01));
+                            obsColumn.precipitationProxy01,
+                            obsColumn.microphysicsEnabled,
+                            cloudLiquid,
+                            cloudIce,
+                            rain,
+                            snow,
+                            graupel,
+                            obsColumn.precipitationFlux01,
+                            obsColumn.surfaceRainRate01,
+                            obsColumn.surfaceSnowRate01,
+                            obsColumn.reflectivityDbz,
+                            obsColumn.freezingLevelMeters,
+                            obsColumn.snowLevelMeters,
+                            obsColumn.subCloudEvaporation01,
+                            obsColumn.precipitationEfficiency01));
                 }
                 for (Storm storm : storms) {
                     if (!storm.active()) continue;
@@ -627,6 +667,16 @@ public final class WeatherApp {
                 notes.add(
                     "Terrain/orography proxy disabled: no orographic lift, rain-shadow drying or terrain blocking/steering is applied.");
             }
+            if (gridSummary.microphysicsEnabled) {
+                notes.add(
+                    "Cloud/moisture microphysics proxy enabled: bounded bulk cloud liquid/ice, rain, snow and graupel/graupel-hail proxies with autoconversion, accretion, riming, melting/freezing, fallout, sub-cloud evaporation and reflectivity/precipitation-efficiency proxies; this is a design-level bulk microphysics proxy, not a bin microphysics or cloud-resolving model.");
+            } else {
+                notes.add(
+                    "Cloud/moisture microphysics disabled: legacy grid cloud proxy path only, with no hydrometeor categories, precipitation flux, reflectivity or evaporation feedback.");
+            }
+        } else if (effective.microphysicsConfig().enabled) {
+            notes.add(
+                "Cloud/moisture microphysics configured but the atmosphere grid is not active; legacy analytic atmosphere path was sampled.");
         }
 
         WeatherReport sharedReport = buildSharedWeatherReport(seed, finalTime, storms, runtime, eventRows, notes);
@@ -809,6 +859,14 @@ public final class WeatherApp {
         double rainShadow = Double.NaN;
         double terrainBlocking = Double.NaN;
         double precipitationProxy = Double.NaN;
+        boolean microphysicsActive = false;
+        double rain01 = Double.NaN;
+        double snow01 = Double.NaN;
+        double graupel01 = Double.NaN;
+        double reflectivityDbz = Double.NaN;
+        double subCloudEvaporation01 = Double.NaN;
+        double precipitationEfficiency01 = Double.NaN;
+        double freezingLevelMeters = Double.NaN;
         AtmosphereGrid grid = runtime.grid();
         if (grid != null && grid.isInitialized()) {
             GridColumnSample column = grid.sampleColumn(x, z);
@@ -830,6 +888,16 @@ public final class WeatherApp {
                 rainShadow = column.rainShadow01;
                 terrainBlocking = column.terrainBlocking01;
                 precipitationProxy = column.precipitationProxy01;
+            }
+            if (column.microphysicsEnabled) {
+                microphysicsActive = true;
+                rain01 = column.rain01;
+                snow01 = column.snow01;
+                graupel01 = column.graupel01;
+                reflectivityDbz = column.reflectivityDbz;
+                subCloudEvaporation01 = column.subCloudEvaporation01;
+                precipitationEfficiency01 = column.precipitationEfficiency01;
+                freezingLevelMeters = column.freezingLevelMeters;
             }
         }
 
@@ -872,7 +940,15 @@ public final class WeatherApp {
             orographicLift,
             rainShadow,
             terrainBlocking,
-            precipitationProxy);
+            precipitationProxy,
+            microphysicsActive,
+            rain01,
+            snow01,
+            graupel01,
+            reflectivityDbz,
+            subCloudEvaporation01,
+            precipitationEfficiency01,
+            freezingLevelMeters);
     }
 
     private static Storm findDominantStorm(List<Storm> storms, double x, double z) {
@@ -965,6 +1041,16 @@ public final class WeatherApp {
         private double maxRainShadow = Double.NEGATIVE_INFINITY;
         private double maxTerrainBlocking = Double.NEGATIVE_INFINITY;
         private double maxPrecipitationProxy = Double.NEGATIVE_INFINITY;
+        private boolean microphysicsActive;
+        private double maxRain = Double.NEGATIVE_INFINITY;
+        private double maxSnow = Double.NEGATIVE_INFINITY;
+        private double maxGraupel = Double.NEGATIVE_INFINITY;
+        private double maxReflectivity = Double.NEGATIVE_INFINITY;
+        private double maxSubCloudEvaporation = Double.NEGATIVE_INFINITY;
+        private double precipitationEfficiencySum;
+        private int precipitationEfficiencyCount;
+        private double minFreezingLevel = Double.POSITIVE_INFINITY;
+        private double maxFreezingLevel = Double.NEGATIVE_INFINITY;
         private final TreeSet<Long> stormIds = new TreeSet<Long>();
         private final TreeSet<Long> tornadoIds = new TreeSet<Long>();
 
@@ -980,7 +1066,10 @@ public final class WeatherApp {
             double observedMaxCin, double observedMaxColdPool, double observedMaxCloud, boolean observedSurfaceActive,
             boolean observedTerrainActive, double observedNetRadiation, double observedSnowDepth,
             double observedOrographicLift, double observedRainShadow, double observedTerrainBlocking,
-            double observedPrecipitationProxy) {
+            double observedPrecipitationProxy, boolean observedMicrophysicsActive, double observedRain01,
+            double observedSnow01, double observedGraupel01, double observedReflectivityDbz,
+            double observedSubCloudEvaporation01, double observedPrecipitationEfficiency01,
+            double observedFreezingLevelMeters) {
             sampleCount++;
             if (observedGridActive) {
                 if (observedSurfaceActive) {
@@ -1024,6 +1113,33 @@ public final class WeatherApp {
                     maxColdPoolDepth = observedMaxColdPool;
                 }
                 if (Double.isFinite(observedMaxCloud) && observedMaxCloud > maxCloud) maxCloud = observedMaxCloud;
+                if (observedMicrophysicsActive) {
+                    microphysicsActive = true;
+                    if (Double.isFinite(observedRain01) && observedRain01 > maxRain) maxRain = observedRain01;
+                    if (Double.isFinite(observedSnow01) && observedSnow01 > maxSnow) maxSnow = observedSnow01;
+                    if (Double.isFinite(observedGraupel01) && observedGraupel01 > maxGraupel) {
+                        maxGraupel = observedGraupel01;
+                    }
+                    if (Double.isFinite(observedReflectivityDbz) && observedReflectivityDbz > maxReflectivity) {
+                        maxReflectivity = observedReflectivityDbz;
+                    }
+                    if (Double.isFinite(observedSubCloudEvaporation01)
+                        && observedSubCloudEvaporation01 > maxSubCloudEvaporation) {
+                        maxSubCloudEvaporation = observedSubCloudEvaporation01;
+                    }
+                    if (Double.isFinite(observedPrecipitationEfficiency01)) {
+                        precipitationEfficiencySum += observedPrecipitationEfficiency01;
+                        precipitationEfficiencyCount++;
+                    }
+                    if (Double.isFinite(observedFreezingLevelMeters)) {
+                        if (observedFreezingLevelMeters < minFreezingLevel) {
+                            minFreezingLevel = observedFreezingLevelMeters;
+                        }
+                        if (observedFreezingLevelMeters > maxFreezingLevel) {
+                            maxFreezingLevel = observedFreezingLevelMeters;
+                        }
+                    }
+                }
             }
             if (Double.isFinite(temperature)) {
                 if (temperature < minTemperature) minTemperature = temperature;
@@ -1068,6 +1184,14 @@ public final class WeatherApp {
                     Double.NaN,
                     Double.NaN,
                     Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
+                    Double.NaN,
                     Double.NaN);
             }
             double minTemp = Double.isInfinite(minTemperature) ? Double.NaN : minTemperature;
@@ -1094,6 +1218,17 @@ public final class WeatherApp {
             double precip = gridActive && terrainActive && Double.isFinite(maxPrecipitationProxy)
                 ? maxPrecipitationProxy
                 : Double.NaN;
+            boolean micro = gridActive && microphysicsActive;
+            double microRain = micro && Double.isFinite(maxRain) ? maxRain : Double.NaN;
+            double microSnow = micro && Double.isFinite(maxSnow) ? maxSnow : Double.NaN;
+            double microGraupel = micro && Double.isFinite(maxGraupel) ? maxGraupel : Double.NaN;
+            double microReflectivity = micro && Double.isFinite(maxReflectivity) ? maxReflectivity : Double.NaN;
+            double microEvap = micro && Double.isFinite(maxSubCloudEvaporation) ? maxSubCloudEvaporation : Double.NaN;
+            double microEfficiency = micro && precipitationEfficiencyCount > 0
+                ? precipitationEfficiencySum / precipitationEfficiencyCount
+                : Double.NaN;
+            double freezingMin = micro && Double.isFinite(minFreezingLevel) ? minFreezingLevel : Double.NaN;
+            double freezingMax = micro && Double.isFinite(maxFreezingLevel) ? maxFreezingLevel : Double.NaN;
             return new WeatherAppReport.TimelineSlot(
                 slotIndex,
                 startSeconds,
@@ -1121,7 +1256,15 @@ public final class WeatherApp {
                 oro,
                 shadow,
                 block,
-                precip);
+                precip,
+                microRain,
+                microSnow,
+                microGraupel,
+                microReflectivity,
+                microEvap,
+                microEfficiency,
+                freezingMin,
+                freezingMax);
         }
     }
 

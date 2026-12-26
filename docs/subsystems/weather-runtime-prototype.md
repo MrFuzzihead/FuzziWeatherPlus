@@ -268,6 +268,17 @@ state; old snapshot constructors remain compatible. WeatherApp adds terrain/land
 surface/terrain diagnostics/outputs. No M6.3 warnings/hazards/damage/gameplay or Minecraft crop/soil behavior is added;
 grid NBT persistence/client sync remain future integration work. Manual in-game validation is **not done**.
 
+## M6.2e microphysics and precipitation runtime
+
+M6.2e adds opt-in `weather.microphysics` tuning and bounded hydrometeor/precipitation state to the shared grid.
+`AtmosphericRuntime` accepts `MicrophysicsConfig`, passes it to the grid, and runs microphysics after storm feedback
+and before surface hydrology; storm feedback seeds rain/snow when enabled and surface accumulation is routed through
+microphysics. Defaults keep microphysics disabled and preserve all M2–M6.2d behavior/game tests. Grid snapshots
+include hydrometeor arrays with old constructors kept compatible; diagnostics/profile/timeline expose hydrometeor,
+flux, reflectivity, freezing/snow-level, evaporation and efficiency fields. WeatherApp adds warmrain/snowice/graupel/
+evaporation presets and `microphysics.csv`. No M6.3 warnings/hazards/damage/gameplay; grid NBT/client sync remain
+future work. Manual in-game validation is **not done**.
+
 ## Next
 
 M3/M3.5 is accepted as an experimental readability milestone with manual visual/audio validation deferred. M4 is the
@@ -283,5 +294,7 @@ M6.2c adds the opt-in multi-level atmosphere grid and storm-environment feedback
 [`docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md`](../M6.2c_ATMOSPHERE_GRID_CHECKLIST.md) and
 [`docs/subsystems/atmosphere-grid.md`](atmosphere-grid.md). M6.2d adds opt-in surface/terrain/radiation coupling; see
 [`docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md`](../M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md) and
-[`docs/subsystems/surface-terrain.md`](surface-terrain.md). M6.3 warnings/sirens/hazards/damage/gameplay and final
-art remain deferred.
+[`docs/subsystems/surface-terrain.md`](surface-terrain.md). M6.2e adds bounded cloud/moisture microphysics and
+precipitation coupling; see [`docs/M6.2e_MICROPHYSICS_PRECIPITATION_CHECKLIST.md`](../M6.2e_MICROPHYSICS_PRECIPITATION_CHECKLIST.md)
+and [`docs/subsystems/microphysics-precipitation.md`](microphysics-precipitation.md). M6.3 warnings/sirens/hazards/
+damage/gameplay and final art remain deferred.

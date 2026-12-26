@@ -49,6 +49,7 @@ public final class AtmosphereGrid {
     private final BoundaryLayerConfig boundary;
     private final SurfaceConfig surface;
     private final TerrainConfig terrain;
+    private final MicrophysicsConfig microphysics;
     private final double originX;
     private final double originZ;
 
@@ -91,6 +92,21 @@ public final class AtmosphereGrid {
     private final double[] terrainBlocking01;
     private final double[] precipitationProxy01;
 
+    // M6.2e microphysics/hydrometeor state (per point) and column diagnostics.
+    private final double[] cloudLiquid01;
+    private final double[] cloudIce01;
+    private final double[] rain01;
+    private final double[] snow01;
+    private final double[] graupel01;
+    private final double[] precipitationFlux01;
+    private final double[] surfaceRainRate01;
+    private final double[] surfaceSnowRate01;
+    private final double[] reflectivityDbz;
+    private final double[] freezingLevelMeters;
+    private final double[] snowLevelMeters;
+    private final double[] subCloudEvaporation01;
+    private final double[] precipitationEfficiency01;
+
     // Advection scratch arrays.
     private final double[] tempNext;
     private final double[] humidityNext;
@@ -113,15 +129,25 @@ public final class AtmosphereGrid {
     private double feedbackWindPeakMps;
 
     public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, double originX, double originZ) {
-        this(config, boundary, SurfaceConfig.defaults(), TerrainConfig.defaults(), originX, originZ);
+        this(config, boundary, SurfaceConfig.defaults(), TerrainConfig.defaults(), mixDefault(), originX, originZ);
     }
 
     public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, SurfaceConfig surface,
         TerrainConfig terrain, double originX, double originZ) {
+        this(config, boundary, surface, terrain, MicrophysicsConfig.defaults(), originX, originZ);
+    }
+
+    private static MicrophysicsConfig mixDefault() {
+        return MicrophysicsConfig.defaults();
+    }
+
+    public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, SurfaceConfig surface,
+        TerrainConfig terrain, MicrophysicsConfig microphysics, double originX, double originZ) {
         if (config == null) throw new IllegalArgumentException("config");
         if (boundary == null) throw new IllegalArgumentException("boundary");
         if (surface == null) throw new IllegalArgumentException("surface");
         if (terrain == null) throw new IllegalArgumentException("terrain");
+        if (microphysics == null) throw new IllegalArgumentException("microphysics");
         if (!Double.isFinite(originX) || !Double.isFinite(originZ)) {
             throw new IllegalArgumentException("grid origin must be finite");
         }
@@ -129,6 +155,7 @@ public final class AtmosphereGrid {
         this.boundary = boundary;
         this.surface = surface;
         this.terrain = terrain;
+        this.microphysics = microphysics;
         this.originX = originX;
         this.originZ = originZ;
         int points = config.pointCount();
@@ -166,6 +193,19 @@ public final class AtmosphereGrid {
         this.rainShadow01 = new double[columns];
         this.terrainBlocking01 = new double[columns];
         this.precipitationProxy01 = new double[columns];
+        this.cloudLiquid01 = new double[points];
+        this.cloudIce01 = new double[points];
+        this.rain01 = new double[points];
+        this.snow01 = new double[points];
+        this.graupel01 = new double[points];
+        this.precipitationFlux01 = new double[columns];
+        this.surfaceRainRate01 = new double[columns];
+        this.surfaceSnowRate01 = new double[columns];
+        this.reflectivityDbz = new double[columns];
+        this.freezingLevelMeters = new double[columns];
+        this.snowLevelMeters = new double[columns];
+        this.subCloudEvaporation01 = new double[columns];
+        this.precipitationEfficiency01 = new double[columns];
         this.tempNext = new double[points];
         this.humidityNext = new double[points];
         this.pressureNext = new double[points];
@@ -189,6 +229,10 @@ public final class AtmosphereGrid {
 
     public TerrainConfig terrainConfig() {
         return terrain;
+    }
+
+    public MicrophysicsConfig microphysicsConfig() {
+        return microphysics;
     }
 
     public double originX() {
@@ -342,6 +386,14 @@ public final class AtmosphereGrid {
                 rainShadow01[col] = 0.0D;
                 terrainBlocking01[col] = 0.0D;
                 precipitationProxy01[col] = 0.0D;
+                precipitationFlux01[col] = 0.0D;
+                surfaceRainRate01[col] = 0.0D;
+                surfaceSnowRate01[col] = 0.0D;
+                reflectivityDbz[col] = 0.0D;
+                freezingLevelMeters[col] = 0.0D;
+                snowLevelMeters[col] = 0.0D;
+                subCloudEvaporation01[col] = 0.0D;
+                precipitationEfficiency01[col] = 0.0D;
                 double targetP = background.pressurePerturbTargetHpa(x, z, safeTime);
                 double surfacePerturb = clamp(
                     finiteOrZero(bgSample.pressureHpa - backgroundBase),
@@ -362,6 +414,11 @@ public final class AtmosphereGrid {
                     clampWind(p);
                     verticalMps[p] = 0.0D;
                     cloud01[p] = 0.0D;
+                    cloudLiquid01[p] = 0.0D;
+                    cloudIce01[p] = 0.0D;
+                    rain01[p] = 0.0D;
+                    snow01[p] = 0.0D;
+                    graupel01[p] = 0.0D;
                 }
             }
         }
@@ -434,6 +491,9 @@ public final class AtmosphereGrid {
         applyClouds(dt, nx, nz);
         applyPressureRelaxation(dt, forcingTimeSeconds, background, nx, nz);
         applyStormFeedback(dt, storms, nx, nz);
+        if (microphysics.enabled) {
+            applyMicrophysics(dt, nx, nz);
+        }
         if (this.surface.enabled) {
             applySurfaceHydrology(dt, forcingTimeSeconds, nx, nz);
         }
@@ -729,6 +789,7 @@ public final class AtmosphereGrid {
                 int surfacePoint = point(i, j, 0);
                 SurfaceType type = surfaceTypeOf(surfaceTypeOrdinal[col]);
                 double temp = temperatureC[surfacePoint];
+                double freezeThreshold = microphysics.enabled ? microphysics.freezingLevelC : 0.0D;
                 double snow = clamp(snowDepthMeters[col], 0.0D, MAX_SNOW_DEPTH_M);
                 double surfaceMoisture = clamp01(surfaceMoisture01[col]);
                 double rootMoisture = clamp01(rootZoneMoisture01[col]);
@@ -737,7 +798,7 @@ public final class AtmosphereGrid {
                     rootMoisture = 1.0D;
                     snow = 0.0D;
                 } else {
-                    if (snow > 0.0D && temp > 0.0D) {
+                    if (snow > 0.0D && temp > freezeThreshold) {
                         double melt = Math.min(
                             snow,
                             this.surface.snowMeltMetersPerSecond
@@ -746,7 +807,7 @@ public final class AtmosphereGrid {
                         snow -= melt;
                         surfaceMoisture = clamp01(surfaceMoisture + melt * 2.0D);
                     }
-                    if (temp <= 0.0D && surfaceMoisture > 0.01D) {
+                    if (temp <= freezeThreshold && surfaceMoisture > 0.01D) {
                         double freeze = Math
                             .min(surfaceMoisture, this.surface.freezeMoisturePerHour * dtHours * surfaceMoisture);
                         surfaceMoisture = clamp01(surfaceMoisture - freeze);
@@ -788,6 +849,200 @@ public final class AtmosphereGrid {
                 double shadow = terrain.enabled ? rainShadow01[col] : 0.0D;
                 precipitationProxy01[col] = clamp01(
                     cloud * (0.2D + 0.8D * lift) * (0.4D + 0.6D * rh) * (1.0D - 0.5D * shadow));
+            }
+        }
+    }
+
+    private void applyMicrophysics(double dt, int nx, int nz) {
+        double maxH = microphysics.maxHydrometeor01;
+        double warmRange = microphysics.coldPhaseRangeC;
+        double dtHours = dt / 3600.0D;
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                double columnEvap = 0.0D;
+                for (int k = 0; k < LEVELS; k++) {
+                    int p = point(i, j, k);
+                    double temp = temperatureC[p];
+                    double cloud = clamp01(cloud01[p]);
+                    double warmFrac = clamp01((temp - (microphysics.freezingLevelC - warmRange)) / warmRange);
+                    double liquid = cloud * warmFrac;
+                    double ice = cloud * (1.0D - warmFrac);
+                    double rain = clamp(rain01[p], 0.0D, maxH);
+                    double snow = clamp(snow01[p], 0.0D, maxH);
+                    double graupel = clamp(graupel01[p], 0.0D, maxH);
+
+                    // Autoconversion of cloud condensate above threshold into rain/snow.
+                    double cloudTotal = liquid + ice;
+                    double excess = Math.max(0.0D, cloudTotal - microphysics.autoconversionThreshold);
+                    double auto = Math.min(cloudTotal, excess * clamp01(microphysics.autoconversionPerSecond * dt));
+                    cloud -= auto;
+                    rain = clamp(rain + auto * warmFrac, 0.0D, maxH);
+                    snow = clamp(snow + auto * (1.0D - warmFrac), 0.0D, maxH);
+
+                    // Accretion/collection of remaining cloud by existing precipitation.
+                    double collector = rain + snow + graupel;
+                    double accrete = Math.min(cloud, cloud * collector * clamp01(microphysics.accretionPerSecond * dt));
+                    cloud -= accrete;
+                    rain = clamp(rain + accrete * warmFrac, 0.0D, maxH);
+                    snow = clamp(snow + accrete * (1.0D - warmFrac), 0.0D, maxH);
+
+                    // Riming of supercooled liquid cloud by rain/snow creates graupel/hail proxy.
+                    double coldFactor = clamp01((microphysics.freezingLevelC - temp) / warmRange);
+                    double supercooledLiquid = cloud * warmFrac;
+                    double riming = Math.min(
+                        supercooledLiquid,
+                        supercooledLiquid * (snow + 0.5D * rain) * microphysics.rimingPerSecond * dt * coldFactor);
+                    cloud -= riming;
+                    graupel = clamp(graupel + riming * microphysics.graupelFraction, 0.0D, maxH);
+                    snow = clamp(snow + riming * (1.0D - microphysics.graupelFraction), 0.0D, maxH);
+
+                    // Warm melting and cold freezing.
+                    if (temp > microphysics.freezingLevelC) {
+                        double meltMix = clamp01(
+                            microphysics.meltingPerSecond * dt
+                                * Math
+                                    .max(0.1D, (temp - microphysics.freezingLevelC) / microphysics.meltingTempScaleC));
+                        double meltSnow = Math.min(snow, snow * meltMix);
+                        snow -= meltSnow;
+                        rain = clamp(rain + meltSnow, 0.0D, maxH);
+                        double meltGraupel = Math.min(graupel, graupel * meltMix * 0.6D);
+                        graupel -= meltGraupel;
+                        rain = clamp(rain + meltGraupel, 0.0D, maxH);
+                    } else {
+                        double freezeMix = clamp01(microphysics.freezingPerSecond * dt * coldFactor);
+                        double freezeRain = Math.min(rain, rain * freezeMix);
+                        rain -= freezeRain;
+                        snow = clamp(snow + freezeRain * (1.0D - microphysics.graupelFraction), 0.0D, maxH);
+                        graupel = clamp(graupel + freezeRain * microphysics.graupelFraction, 0.0D, maxH);
+                    }
+
+                    // Sub-cloud evaporation/sublimation in unsaturated air cools and moistens the level.
+                    double rh = clamp01(humidity01[p]);
+                    double deficit = Math.max(0.0D, microphysics.evaporationRhThreshold - rh);
+                    double precipAtLevel = rain + snow + graupel;
+                    if (deficit > 0.0D && precipAtLevel > 0.0D && microphysics.evaporationPerSecond > 0.0D) {
+                        double evapMix = clamp01(
+                            microphysics.evaporationPerSecond * dt
+                                * deficit
+                                / Math.max(1.0E-6D, microphysics.evaporationRhThreshold));
+                        double evapRain = Math.min(rain, rain * evapMix);
+                        double evapSnow = Math.min(snow, snow * evapMix * 0.5D);
+                        double evapGraupel = Math.min(graupel, graupel * evapMix * 0.3D);
+                        rain -= evapRain;
+                        snow -= evapSnow;
+                        graupel -= evapGraupel;
+                        double evap = evapRain + evapSnow + evapGraupel;
+                        if (evap > 0.0D) {
+                            humidity01[p] = clamp01(rh + evap * microphysics.evaporationMoisteningGain * 0.5D);
+                            temperatureC[p] = clamp(
+                                temp - evap * microphysics.evaporationCoolingCPerFraction,
+                                MIN_TEMP_C,
+                                MAX_TEMP_C);
+                            columnEvap += evap;
+                        }
+                    }
+
+                    cloud = clamp01(cloud);
+                    cloud01[p] = cloud;
+                    cloudLiquid01[p] = clamp01(cloud * warmFrac);
+                    cloudIce01[p] = clamp01(cloud * (1.0D - warmFrac));
+                    rain01[p] = clamp(rain, 0.0D, maxH);
+                    snow01[p] = clamp(snow, 0.0D, maxH);
+                    graupel01[p] = clamp(graupel, 0.0D, maxH);
+                }
+
+                // Deterministic fallout bottom-up: each update moves at most one level per hydrometeor class.
+                for (int k = 0; k < LEVELS - 1; k++) {
+                    double gap = Math.max(1.0D, HEIGHTS[k + 1] - HEIGHTS[k]);
+                    int upper = point(i, j, k + 1);
+                    int lower = point(i, j, k);
+                    double rainMove = rain01[upper] * clamp01(microphysics.fallSpeedRainMps * dt / gap);
+                    double snowMove = snow01[upper] * clamp01(microphysics.fallSpeedSnowMps * dt / gap);
+                    double graupelMove = graupel01[upper] * clamp01(microphysics.fallSpeedGraupelMps * dt / gap);
+                    rain01[upper] -= rainMove;
+                    snow01[upper] -= snowMove;
+                    graupel01[upper] -= graupelMove;
+                    rain01[lower] = clamp(rain01[lower] + rainMove, 0.0D, maxH);
+                    snow01[lower] = clamp(snow01[lower] + snowMove, 0.0D, maxH);
+                    graupel01[lower] = clamp(graupel01[lower] + graupelMove, 0.0D, maxH);
+                }
+
+                int surfacePoint = point(i, j, 0);
+                double surfaceTemp = temperatureC[surfacePoint];
+                double outRain = rain01[surfacePoint] * clamp01(microphysics.fallSpeedRainMps * dt / 200.0D);
+                double outSnow = snow01[surfacePoint] * clamp01(microphysics.fallSpeedSnowMps * dt / 200.0D);
+                double outGraupel = graupel01[surfacePoint] * clamp01(microphysics.fallSpeedGraupelMps * dt / 200.0D);
+                rain01[surfacePoint] -= outRain;
+                snow01[surfacePoint] -= outSnow;
+                graupel01[surfacePoint] -= outGraupel;
+                double surfaceRain;
+                double surfaceSnow;
+                if (surfaceTemp > microphysics.freezingLevelC) {
+                    surfaceRain = outRain + outSnow + outGraupel;
+                    surfaceSnow = 0.0D;
+                } else {
+                    surfaceRain = 0.0D;
+                    surfaceSnow = outRain + outSnow + outGraupel;
+                }
+                surfaceRainRate01[col] = clamp01(surfaceRain);
+                surfaceSnowRate01[col] = clamp01(surfaceSnow);
+                precipitationFlux01[col] = clamp01(surfaceRain + surfaceSnow);
+                if (this.surface.enabled) {
+                    double surfaceSeconds = dt;
+                    if (surfaceSnow > 0.0D) {
+                        snowDepthMeters[col] = clamp(
+                            snowDepthMeters[col] + surfaceSnow * surfaceSeconds * this.surface.snowGainMetersPerSecond,
+                            0.0D,
+                            MAX_SNOW_DEPTH_M);
+                    }
+                    if (surfaceRain > 0.0D) {
+                        surfaceMoisture01[col] = clamp01(
+                            surfaceMoisture01[col] + surfaceRain * surfaceSeconds * this.surface.moistureGainPerSecond);
+                    }
+                }
+                subCloudEvaporation01[col] = clamp(subCloudEvaporation01[col] + columnEvap, 0.0D, maxH);
+
+                // Freezing level and snow-level proxy from the column temperature profile.
+                double elevation = elevationMeters[col];
+                double freezing = elevation + MAX_HEIGHT_METERS + 500.0D;
+                if (temperatureC[surfacePoint] <= microphysics.freezingLevelC) {
+                    freezing = elevation;
+                } else {
+                    for (int k = 1; k < LEVELS; k++) {
+                        double prev = temperatureC[point(i, j, k - 1)];
+                        double current = temperatureC[point(i, j, k)];
+                        if (current <= microphysics.freezingLevelC) {
+                            double span = prev - current;
+                            double frac = span <= 1.0E-9D ? 0.0D : (prev - microphysics.freezingLevelC) / span;
+                            freezing = elevation + HEIGHTS[k - 1] + frac * (HEIGHTS[k] - HEIGHTS[k - 1]);
+                            break;
+                        }
+                    }
+                }
+                freezingLevelMeters[col] = clamp(freezing, -2000.0D, 20000.0D);
+                snowLevelMeters[col] = clamp(freezing - microphysics.snowLevelOffsetMeters, -2000.0D, 20000.0D);
+
+                // Reflectivity proxy from hydrometeor loading.
+                double rainSum = 0.0D;
+                double snowSum = 0.0D;
+                double graupelSum = 0.0D;
+                double cloudSum = 0.0D;
+                for (int k = 0; k < LEVELS; k++) {
+                    int p = point(i, j, k);
+                    rainSum += rain01[p];
+                    snowSum += snow01[p];
+                    graupelSum += graupel01[p];
+                    cloudSum += cloud01[p];
+                }
+                double linear = microphysics.reflectivityRainCoeff * rainSum
+                    + microphysics.reflectivitySnowCoeff * snowSum
+                    + microphysics.reflectivityGraupelCoeff * graupelSum;
+                double reflectivity = linear <= 0.0D ? 0.0D : 10.0D * Math.log10(1.0D + linear);
+                reflectivityDbz[col] = clamp(reflectivity, 0.0D, microphysics.maxReflectivityDbz);
+                double precip = precipitationFlux01[col];
+                double denom = cloudSum * microphysics.precipitationEfficiencyCloudScale + precip;
+                precipitationEfficiency01[col] = denom <= 1.0E-9D ? 0.0D : clamp01(precip / denom);
             }
         }
     }
@@ -1126,7 +1381,27 @@ public final class AtmosphereGrid {
                     double evap = config.stormEvapFraction * storm.precipitation01 * influence * dt * 0.01D;
                     int surface = point(i, j, 0);
                     humidity01[surface] = clamp01(humidity01[surface] + evap);
-                    if (this.surface.enabled) {
+                    if (microphysics.enabled) {
+                        double seed = storm.precipitation01 * influence
+                            * microphysics.stormSeedFractionPerSecond
+                            * dt
+                            * 0.25D;
+                        for (int k = 0; k < LEVELS; k++) {
+                            int seedPoint = point(i, j, k);
+                            double levelSeed = seed * (k == 0 ? 1.0D : Math.exp(-HEIGHTS[k] / 1500.0D));
+                            if (temperatureC[seedPoint] <= microphysics.freezingLevelC) {
+                                snow01[seedPoint] = clamp(
+                                    snow01[seedPoint] + levelSeed,
+                                    0.0D,
+                                    microphysics.maxHydrometeor01);
+                            } else {
+                                rain01[seedPoint] = clamp(
+                                    rain01[seedPoint] + levelSeed,
+                                    0.0D,
+                                    microphysics.maxHydrometeor01);
+                            }
+                        }
+                    } else if (this.surface.enabled) {
                         double precipitationSeconds = storm.precipitation01 * influence * dt;
                         if (temperatureC[surface] <= 0.0D) {
                             snowDepthMeters[col] = clamp(
@@ -1227,6 +1502,35 @@ public final class AtmosphereGrid {
                 rainShadow01[col] = clamp01(finiteOrDefault(rainShadow01[col], 0.0D));
                 terrainBlocking01[col] = clamp01(finiteOrDefault(terrainBlocking01[col], 0.0D));
                 precipitationProxy01[col] = clamp01(finiteOrDefault(precipitationProxy01[col], 0.0D));
+                precipitationFlux01[col] = clamp(
+                    finiteOrDefault(precipitationFlux01[col], 0.0D),
+                    0.0D,
+                    microphysics.maxHydrometeor01);
+                surfaceRainRate01[col] = clamp(
+                    finiteOrDefault(surfaceRainRate01[col], 0.0D),
+                    0.0D,
+                    microphysics.maxHydrometeor01);
+                surfaceSnowRate01[col] = clamp(
+                    finiteOrDefault(surfaceSnowRate01[col], 0.0D),
+                    0.0D,
+                    microphysics.maxHydrometeor01);
+                reflectivityDbz[col] = clamp(
+                    finiteOrDefault(reflectivityDbz[col], 0.0D),
+                    0.0D,
+                    microphysics.maxReflectivityDbz);
+                freezingLevelMeters[col] = clamp(
+                    finiteOrDefault(freezingLevelMeters[col], elevationMeters[col]),
+                    -2000.0D,
+                    20000.0D);
+                snowLevelMeters[col] = clamp(
+                    finiteOrDefault(snowLevelMeters[col], elevationMeters[col]),
+                    -2000.0D,
+                    20000.0D);
+                subCloudEvaporation01[col] = clamp(
+                    finiteOrDefault(subCloudEvaporation01[col], 0.0D),
+                    0.0D,
+                    microphysics.maxHydrometeor01);
+                precipitationEfficiency01[col] = clamp01(finiteOrDefault(precipitationEfficiency01[col], 0.0D));
                 for (int k = 0; k < LEVELS; k++) {
                     int p = point(i, j, k);
                     temperatureC[p] = clamp(finiteOrDefault(temperatureC[p], 15.0D), MIN_TEMP_C, MAX_TEMP_C);
@@ -1236,6 +1540,11 @@ public final class AtmosphereGrid {
                         -config.maxPressurePerturbHpa,
                         config.maxPressurePerturbHpa);
                     cloud01[p] = clamp01(finiteOrDefault(cloud01[p], 0.0D));
+                    cloudLiquid01[p] = clamp01(finiteOrDefault(cloudLiquid01[p], 0.0D));
+                    cloudIce01[p] = clamp01(finiteOrDefault(cloudIce01[p], 0.0D));
+                    rain01[p] = clamp(finiteOrDefault(rain01[p], 0.0D), 0.0D, microphysics.maxHydrometeor01);
+                    snow01[p] = clamp(finiteOrDefault(snow01[p], 0.0D), 0.0D, microphysics.maxHydrometeor01);
+                    graupel01[p] = clamp(finiteOrDefault(graupel01[p], 0.0D), 0.0D, microphysics.maxHydrometeor01);
                     verticalMps[p] = clamp(
                         finiteOrDefault(verticalMps[p], 0.0D),
                         -config.maxVerticalMps,
@@ -1308,6 +1617,18 @@ public final class AtmosphereGrid {
         double pblDeficit = clamp01(1.0D - pblDepth / boundary.pblMaxMeters);
         double suppression = clamp01(cap + boundary.pblSuppressionWeight * pblDeficit);
         double initiation = clamp01(1.0D - suppression);
+        double maxCloudLiquid = 0.0D;
+        double maxCloudIce = 0.0D;
+        double maxRain = 0.0D;
+        double maxSnow = 0.0D;
+        double maxGraupel = 0.0D;
+        for (int k = 0; k < LEVELS; k++) {
+            maxCloudLiquid = Math.max(maxCloudLiquid, bilinearColumn(cloudLiquid01, x0, x1, z0, z1, k, tx, tz));
+            maxCloudIce = Math.max(maxCloudIce, bilinearColumn(cloudIce01, x0, x1, z0, z1, k, tx, tz));
+            maxRain = Math.max(maxRain, bilinearColumn(rain01, x0, x1, z0, z1, k, tx, tz));
+            maxSnow = Math.max(maxSnow, bilinearColumn(snow01, x0, x1, z0, z1, k, tx, tz));
+            maxGraupel = Math.max(maxGraupel, bilinearColumn(graupel01, x0, x1, z0, z1, k, tx, tz));
+        }
         int nearest = z0 * nx + x0;
         return new GridColumnSample(
             temperature,
@@ -1349,7 +1670,21 @@ public final class AtmosphereGrid {
             bilinearArray(terrainBlocking01, x0, x1, z0, z1, tx, tz),
             bilinearArray(precipitationProxy01, x0, x1, z0, z1, tx, tz),
             this.surface.enabled,
-            terrain.enabled);
+            terrain.enabled,
+            microphysics.enabled,
+            maxCloudLiquid,
+            maxCloudIce,
+            maxRain,
+            maxSnow,
+            maxGraupel,
+            bilinearArray(precipitationFlux01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(surfaceRainRate01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(surfaceSnowRate01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(reflectivityDbz, x0, x1, z0, z1, tx, tz),
+            microphysics.enabled ? bilinearArray(freezingLevelMeters, x0, x1, z0, z1, tx, tz) : Double.NaN,
+            microphysics.enabled ? bilinearArray(snowLevelMeters, x0, x1, z0, z1, tx, tz) : Double.NaN,
+            bilinearArray(subCloudEvaporation01, x0, x1, z0, z1, tx, tz),
+            bilinearArray(precipitationEfficiency01, x0, x1, z0, z1, tx, tz));
     }
 
     public ClimateSample sampleClimate(double x, double z, double timeSeconds) {
@@ -1515,6 +1850,58 @@ public final class AtmosphereGrid {
         return bilinearColField(precipitationProxy01, x, z);
     }
 
+    public double cloudLiquidAtLevel(double x, double z, int level) {
+        return bilinearPointField(cloudLiquid01, x, z, clampInt(level, 0, LEVELS - 1));
+    }
+
+    public double cloudIceAtLevel(double x, double z, int level) {
+        return bilinearPointField(cloudIce01, x, z, clampInt(level, 0, LEVELS - 1));
+    }
+
+    public double rainAtLevel(double x, double z, int level) {
+        return bilinearPointField(rain01, x, z, clampInt(level, 0, LEVELS - 1));
+    }
+
+    public double snowAtLevel(double x, double z, int level) {
+        return bilinearPointField(snow01, x, z, clampInt(level, 0, LEVELS - 1));
+    }
+
+    public double graupelAtLevel(double x, double z, int level) {
+        return bilinearPointField(graupel01, x, z, clampInt(level, 0, LEVELS - 1));
+    }
+
+    public double precipitationFluxAt(double x, double z) {
+        return bilinearColField(precipitationFlux01, x, z);
+    }
+
+    public double surfaceRainRateAt(double x, double z) {
+        return bilinearColField(surfaceRainRate01, x, z);
+    }
+
+    public double surfaceSnowRateAt(double x, double z) {
+        return bilinearColField(surfaceSnowRate01, x, z);
+    }
+
+    public double reflectivityAt(double x, double z) {
+        return bilinearColField(reflectivityDbz, x, z);
+    }
+
+    public double freezingLevelAt(double x, double z) {
+        return bilinearColField(freezingLevelMeters, x, z);
+    }
+
+    public double snowLevelAt(double x, double z) {
+        return bilinearColField(snowLevelMeters, x, z);
+    }
+
+    public double subCloudEvaporationAt(double x, double z) {
+        return bilinearColField(subCloudEvaporation01, x, z);
+    }
+
+    public double precipitationEfficiencyAt(double x, double z) {
+        return bilinearColField(precipitationEfficiency01, x, z);
+    }
+
     public double humidityAtLevel(double x, double z, int level) {
         return clamp01(bilinearPointField(humidity01, x, z, clampInt(level, 0, LEVELS - 1)));
     }
@@ -1599,6 +1986,11 @@ public final class AtmosphereGrid {
         double cloudSum = 0.0D;
         double cloudMax = 0.0D;
         double verticalMax = 0.0D;
+        double cloudLiquidSum = 0.0D;
+        double cloudIceSum = 0.0D;
+        double rainMax = 0.0D;
+        double snowHydroMax = 0.0D;
+        double graupelMax = 0.0D;
         for (int p = 0; p < points; p++) {
             tempSum += temperatureC[p];
             if (temperatureC[p] < tempMin) tempMin = temperatureC[p];
@@ -1613,6 +2005,11 @@ public final class AtmosphereGrid {
             if (cloud01[p] > cloudMax) cloudMax = cloud01[p];
             double vertical = Math.abs(verticalMps[p]);
             if (vertical > verticalMax) verticalMax = vertical;
+            cloudLiquidSum += cloudLiquid01[p];
+            cloudIceSum += cloudIce01[p];
+            if (rain01[p] > rainMax) rainMax = rain01[p];
+            if (snow01[p] > snowHydroMax) snowHydroMax = snow01[p];
+            if (graupel01[p] > graupelMax) graupelMax = graupel01[p];
         }
         d.meanTemperatureC = tempSum / points;
         d.minTemperatureC = tempMin;
@@ -1660,6 +2057,20 @@ public final class AtmosphereGrid {
         double rainShadowMax = 0.0D;
         double blockingMax = 0.0D;
         double precipitationProxyMax = 0.0D;
+        double precipitationFluxSum = 0.0D;
+        double precipitationFluxMax = 0.0D;
+        double surfaceRainRateMax = 0.0D;
+        double surfaceSnowRateMax = 0.0D;
+        double reflectivitySum = 0.0D;
+        double reflectivityMax = 0.0D;
+        double freezingSum = 0.0D;
+        double freezingMin = Double.POSITIVE_INFINITY;
+        double freezingMax = Double.NEGATIVE_INFINITY;
+        double snowLevelSum = 0.0D;
+        double subCloudEvapSum = 0.0D;
+        double subCloudEvapMax = 0.0D;
+        double precipEffSum = 0.0D;
+        double precipEffMax = 0.0D;
         for (int j = 0; j < nz; j++) {
             for (int i = 0; i < nx; i++) {
                 int col = column(i, j);
@@ -1697,6 +2108,24 @@ public final class AtmosphereGrid {
                 if (precipitationProxy01[col] > precipitationProxyMax) {
                     precipitationProxyMax = precipitationProxy01[col];
                 }
+                precipitationFluxSum += precipitationFlux01[col];
+                if (precipitationFlux01[col] > precipitationFluxMax) precipitationFluxMax = precipitationFlux01[col];
+                if (surfaceRainRate01[col] > surfaceRainRateMax) surfaceRainRateMax = surfaceRainRate01[col];
+                if (surfaceSnowRate01[col] > surfaceSnowRateMax) surfaceSnowRateMax = surfaceSnowRate01[col];
+                reflectivitySum += reflectivityDbz[col];
+                if (reflectivityDbz[col] > reflectivityMax) reflectivityMax = reflectivityDbz[col];
+                freezingSum += freezingLevelMeters[col];
+                if (freezingLevelMeters[col] < freezingMin) freezingMin = freezingLevelMeters[col];
+                if (freezingLevelMeters[col] > freezingMax) freezingMax = freezingLevelMeters[col];
+                snowLevelSum += snowLevelMeters[col];
+                subCloudEvapSum += subCloudEvaporation01[col];
+                if (subCloudEvaporation01[col] > subCloudEvapMax) {
+                    subCloudEvapMax = subCloudEvaporation01[col];
+                }
+                precipEffSum += precipitationEfficiency01[col];
+                if (precipitationEfficiency01[col] > precipEffMax) {
+                    precipEffMax = precipitationEfficiency01[col];
+                }
                 GridColumnSample sample = sampleColumn(cellCenterX(i), cellCenterZ(j));
                 cinSum += sample.cinJPerKg;
                 if (sample.cinJPerKg > cinMax) cinMax = sample.cinJPerKg;
@@ -1729,6 +2158,25 @@ public final class AtmosphereGrid {
         d.maxRainShadow01 = rainShadowMax;
         d.maxTerrainBlocking01 = blockingMax;
         d.maxPrecipitationProxy01 = precipitationProxyMax;
+        d.meanCloudLiquid01 = cloudLiquidSum / points;
+        d.meanCloudIce01 = cloudIceSum / points;
+        d.maxRain01 = rainMax;
+        d.maxSnow01 = snowHydroMax;
+        d.maxGraupel01 = graupelMax;
+        d.meanPrecipitationFlux01 = precipitationFluxSum / columns;
+        d.maxPrecipitationFlux01 = precipitationFluxMax;
+        d.maxSurfaceRainRate01 = surfaceRainRateMax;
+        d.maxSurfaceSnowRate01 = surfaceSnowRateMax;
+        d.meanReflectivityDbz = reflectivitySum / columns;
+        d.maxReflectivityDbz = reflectivityMax;
+        d.meanFreezingLevelMeters = freezingSum / columns;
+        d.minFreezingLevelMeters = freezingMin;
+        d.maxFreezingLevelMeters = freezingMax;
+        d.meanSnowLevelMeters = snowLevelSum / columns;
+        d.meanSubCloudEvaporation01 = subCloudEvapSum / columns;
+        d.maxSubCloudEvaporation01 = subCloudEvapMax;
+        d.meanPrecipitationEfficiency01 = precipEffSum / columns;
+        d.maxPrecipitationEfficiency01 = precipEffMax;
         d.meanColdPoolDepthMeters = coldSum / columns;
         d.maxColdPoolDepthMeters = coldMax;
         d.meanPblDepthMeters = pblSum / columns;
@@ -1818,7 +2266,20 @@ public final class AtmosphereGrid {
             orographicLift01.clone(),
             rainShadow01.clone(),
             terrainBlocking01.clone(),
-            precipitationProxy01.clone());
+            precipitationProxy01.clone(),
+            cloudLiquid01.clone(),
+            cloudIce01.clone(),
+            rain01.clone(),
+            snow01.clone(),
+            graupel01.clone(),
+            precipitationFlux01.clone(),
+            surfaceRainRate01.clone(),
+            surfaceSnowRate01.clone(),
+            reflectivityDbz.clone(),
+            freezingLevelMeters.clone(),
+            snowLevelMeters.clone(),
+            subCloudEvaporation01.clone(),
+            precipitationEfficiency01.clone());
     }
 
     public void restore(Snapshot snapshot) {
@@ -1862,6 +2323,19 @@ public final class AtmosphereGrid {
         requireLength(snapshot.rainShadow01, config.columnCount(), "rainShadow01");
         requireLength(snapshot.terrainBlocking01, config.columnCount(), "terrainBlocking01");
         requireLength(snapshot.precipitationProxy01, config.columnCount(), "precipitationProxy01");
+        requireLength(snapshot.cloudLiquid01, config.pointCount(), "cloudLiquid01");
+        requireLength(snapshot.cloudIce01, config.pointCount(), "cloudIce01");
+        requireLength(snapshot.rain01, config.pointCount(), "rain01");
+        requireLength(snapshot.snow01, config.pointCount(), "snow01");
+        requireLength(snapshot.graupel01, config.pointCount(), "graupel01");
+        requireLength(snapshot.precipitationFlux01, config.columnCount(), "precipitationFlux01");
+        requireLength(snapshot.surfaceRainRate01, config.columnCount(), "surfaceRainRate01");
+        requireLength(snapshot.surfaceSnowRate01, config.columnCount(), "surfaceSnowRate01");
+        requireLength(snapshot.reflectivityDbz, config.columnCount(), "reflectivityDbz");
+        requireLength(snapshot.freezingLevelMeters, config.columnCount(), "freezingLevelMeters");
+        requireLength(snapshot.snowLevelMeters, config.columnCount(), "snowLevelMeters");
+        requireLength(snapshot.subCloudEvaporation01, config.columnCount(), "subCloudEvaporation01");
+        requireLength(snapshot.precipitationEfficiency01, config.columnCount(), "precipitationEfficiency01");
         if (snapshot.surfaceTypeOrdinal == null || snapshot.surfaceTypeOrdinal.length != config.columnCount()) {
             throw new IllegalArgumentException("surfaceTypeOrdinal snapshot dimensions do not match");
         }
@@ -1913,6 +2387,19 @@ public final class AtmosphereGrid {
         requireFinite(snapshot.rainShadow01, "rainShadow01");
         requireFinite(snapshot.terrainBlocking01, "terrainBlocking01");
         requireFinite(snapshot.precipitationProxy01, "precipitationProxy01");
+        requireFinite(snapshot.cloudLiquid01, "cloudLiquid01");
+        requireFinite(snapshot.cloudIce01, "cloudIce01");
+        requireFinite(snapshot.rain01, "rain01");
+        requireFinite(snapshot.snow01, "snow01");
+        requireFinite(snapshot.graupel01, "graupel01");
+        requireFinite(snapshot.precipitationFlux01, "precipitationFlux01");
+        requireFinite(snapshot.surfaceRainRate01, "surfaceRainRate01");
+        requireFinite(snapshot.surfaceSnowRate01, "surfaceSnowRate01");
+        requireFinite(snapshot.reflectivityDbz, "reflectivityDbz");
+        requireFinite(snapshot.freezingLevelMeters, "freezingLevelMeters");
+        requireFinite(snapshot.snowLevelMeters, "snowLevelMeters");
+        requireFinite(snapshot.subCloudEvaporation01, "subCloudEvaporation01");
+        requireFinite(snapshot.precipitationEfficiency01, "precipitationEfficiency01");
 
         System.arraycopy(snapshot.temperatureC, 0, temperatureC, 0, temperatureC.length);
         System.arraycopy(snapshot.humidity01, 0, humidity01, 0, humidity01.length);
@@ -1947,6 +2434,24 @@ public final class AtmosphereGrid {
         System.arraycopy(snapshot.rainShadow01, 0, rainShadow01, 0, rainShadow01.length);
         System.arraycopy(snapshot.terrainBlocking01, 0, terrainBlocking01, 0, terrainBlocking01.length);
         System.arraycopy(snapshot.precipitationProxy01, 0, precipitationProxy01, 0, precipitationProxy01.length);
+        System.arraycopy(snapshot.cloudLiquid01, 0, cloudLiquid01, 0, cloudLiquid01.length);
+        System.arraycopy(snapshot.cloudIce01, 0, cloudIce01, 0, cloudIce01.length);
+        System.arraycopy(snapshot.rain01, 0, rain01, 0, rain01.length);
+        System.arraycopy(snapshot.snow01, 0, snow01, 0, snow01.length);
+        System.arraycopy(snapshot.graupel01, 0, graupel01, 0, graupel01.length);
+        System.arraycopy(snapshot.precipitationFlux01, 0, precipitationFlux01, 0, precipitationFlux01.length);
+        System.arraycopy(snapshot.surfaceRainRate01, 0, surfaceRainRate01, 0, surfaceRainRate01.length);
+        System.arraycopy(snapshot.surfaceSnowRate01, 0, surfaceSnowRate01, 0, surfaceSnowRate01.length);
+        System.arraycopy(snapshot.reflectivityDbz, 0, reflectivityDbz, 0, reflectivityDbz.length);
+        System.arraycopy(snapshot.freezingLevelMeters, 0, freezingLevelMeters, 0, freezingLevelMeters.length);
+        System.arraycopy(snapshot.snowLevelMeters, 0, snowLevelMeters, 0, snowLevelMeters.length);
+        System.arraycopy(snapshot.subCloudEvaporation01, 0, subCloudEvaporation01, 0, subCloudEvaporation01.length);
+        System.arraycopy(
+            snapshot.precipitationEfficiency01,
+            0,
+            precipitationEfficiency01,
+            0,
+            precipitationEfficiency01.length);
         this.initialized = snapshot.initialized;
         this.timeSeconds = snapshot.timeSeconds;
         this.pendingSeconds = snapshot.pendingSeconds;
@@ -2108,8 +2613,21 @@ public final class AtmosphereGrid {
         public final double[] rainShadow01;
         public final double[] terrainBlocking01;
         public final double[] precipitationProxy01;
+        public final double[] cloudLiquid01;
+        public final double[] cloudIce01;
+        public final double[] rain01;
+        public final double[] snow01;
+        public final double[] graupel01;
+        public final double[] precipitationFlux01;
+        public final double[] surfaceRainRate01;
+        public final double[] surfaceSnowRate01;
+        public final double[] reflectivityDbz;
+        public final double[] freezingLevelMeters;
+        public final double[] snowLevelMeters;
+        public final double[] subCloudEvaporation01;
+        public final double[] precipitationEfficiency01;
 
-        /** Legacy M6.2c snapshot constructor; new surface/terrain state is initialized to safe defaults. */
+        /** Legacy M6.2c snapshot constructor; new surface/terrain microphysics state is initialized safely. */
         public Snapshot(int widthCells, int heightCells, double cellSizeMeters, double originX, double originZ,
             boolean initialized, double timeSeconds, double pendingSeconds, long updateCount, int feedbackStormCount,
             double feedbackMoistureSink, double feedbackCoolingC, double feedbackEvapReturn,
@@ -2169,7 +2687,7 @@ public final class AtmosphereGrid {
                 defaultZeros(widthCells * heightCells));
         }
 
-        /** Full M6.2d snapshot including surface/terrain state. */
+        /** Full M6.2d snapshot including surface/terrain state; microphysics arrays default to zero. */
         public Snapshot(int widthCells, int heightCells, double cellSizeMeters, double originX, double originZ,
             boolean initialized, double timeSeconds, double pendingSeconds, long updateCount, int feedbackStormCount,
             double feedbackMoistureSink, double feedbackCoolingC, double feedbackEvapReturn,
@@ -2182,6 +2700,87 @@ public final class AtmosphereGrid {
             double[] surfaceAlbedo01, double[] absorbedSolarWm2, double[] longwaveLossWm2, double[] netRadiationWm2,
             double[] sensibleHeatFluxWm2, double[] latentHeatFluxWm2, double[] orographicLift01, double[] rainShadow01,
             double[] terrainBlocking01, double[] precipitationProxy01) {
+            this(
+                widthCells,
+                heightCells,
+                cellSizeMeters,
+                originX,
+                originZ,
+                initialized,
+                timeSeconds,
+                pendingSeconds,
+                updateCount,
+                feedbackStormCount,
+                feedbackMoistureSink,
+                feedbackCoolingC,
+                feedbackEvapReturn,
+                feedbackColdPoolAddedMeters,
+                feedbackWindPeakMps,
+                temperatureC,
+                humidity01,
+                pressurePerturbHpa,
+                windXMps,
+                windZMps,
+                verticalMps,
+                cloud01,
+                basePressureHpa,
+                elevationMeters,
+                normalizedTemperature,
+                pblDepthMeters,
+                coldPoolDepthMeters,
+                coldPoolStrength01,
+                frontogenesis01,
+                jetLift01,
+                frontLift01,
+                surfaceTypeOrdinal,
+                vegetation01,
+                terrainSlope01,
+                surfaceMoisture01,
+                rootZoneMoisture01,
+                snowDepthMeters,
+                snowAlbedo01,
+                surfaceAlbedo01,
+                absorbedSolarWm2,
+                longwaveLossWm2,
+                netRadiationWm2,
+                sensibleHeatFluxWm2,
+                latentHeatFluxWm2,
+                orographicLift01,
+                rainShadow01,
+                terrainBlocking01,
+                precipitationProxy01,
+                defaultZeros(widthCells * heightCells * AtmosphereGridConfig.LEVEL_COUNT),
+                defaultZeros(widthCells * heightCells * AtmosphereGridConfig.LEVEL_COUNT),
+                defaultZeros(widthCells * heightCells * AtmosphereGridConfig.LEVEL_COUNT),
+                defaultZeros(widthCells * heightCells * AtmosphereGridConfig.LEVEL_COUNT),
+                defaultZeros(widthCells * heightCells * AtmosphereGridConfig.LEVEL_COUNT),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells),
+                defaultZeros(widthCells * heightCells));
+        }
+
+        /** Full M6.2e snapshot including hydrometeor and precipitation state. */
+        public Snapshot(int widthCells, int heightCells, double cellSizeMeters, double originX, double originZ,
+            boolean initialized, double timeSeconds, double pendingSeconds, long updateCount, int feedbackStormCount,
+            double feedbackMoistureSink, double feedbackCoolingC, double feedbackEvapReturn,
+            double feedbackColdPoolAddedMeters, double feedbackWindPeakMps, double[] temperatureC, double[] humidity01,
+            double[] pressurePerturbHpa, double[] windXMps, double[] windZMps, double[] verticalMps, double[] cloud01,
+            double[] basePressureHpa, double[] elevationMeters, double[] normalizedTemperature, double[] pblDepthMeters,
+            double[] coldPoolDepthMeters, double[] coldPoolStrength01, double[] frontogenesis01, double[] jetLift01,
+            double[] frontLift01, int[] surfaceTypeOrdinal, double[] vegetation01, double[] terrainSlope01,
+            double[] surfaceMoisture01, double[] rootZoneMoisture01, double[] snowDepthMeters, double[] snowAlbedo01,
+            double[] surfaceAlbedo01, double[] absorbedSolarWm2, double[] longwaveLossWm2, double[] netRadiationWm2,
+            double[] sensibleHeatFluxWm2, double[] latentHeatFluxWm2, double[] orographicLift01, double[] rainShadow01,
+            double[] terrainBlocking01, double[] precipitationProxy01, double[] cloudLiquid01, double[] cloudIce01,
+            double[] rain01, double[] snow01, double[] graupel01, double[] precipitationFlux01,
+            double[] surfaceRainRate01, double[] surfaceSnowRate01, double[] reflectivityDbz,
+            double[] freezingLevelMeters, double[] snowLevelMeters, double[] subCloudEvaporation01,
+            double[] precipitationEfficiency01) {
             this.widthCells = widthCells;
             this.heightCells = heightCells;
             this.cellSizeMeters = cellSizeMeters;
@@ -2230,6 +2829,20 @@ public final class AtmosphereGrid {
             this.rainShadow01 = rainShadow01 == null ? null : rainShadow01.clone();
             this.terrainBlocking01 = terrainBlocking01 == null ? null : terrainBlocking01.clone();
             this.precipitationProxy01 = precipitationProxy01 == null ? null : precipitationProxy01.clone();
+            this.cloudLiquid01 = cloudLiquid01 == null ? null : cloudLiquid01.clone();
+            this.cloudIce01 = cloudIce01 == null ? null : cloudIce01.clone();
+            this.rain01 = rain01 == null ? null : rain01.clone();
+            this.snow01 = snow01 == null ? null : snow01.clone();
+            this.graupel01 = graupel01 == null ? null : graupel01.clone();
+            this.precipitationFlux01 = precipitationFlux01 == null ? null : precipitationFlux01.clone();
+            this.surfaceRainRate01 = surfaceRainRate01 == null ? null : surfaceRainRate01.clone();
+            this.surfaceSnowRate01 = surfaceSnowRate01 == null ? null : surfaceSnowRate01.clone();
+            this.reflectivityDbz = reflectivityDbz == null ? null : reflectivityDbz.clone();
+            this.freezingLevelMeters = freezingLevelMeters == null ? null : freezingLevelMeters.clone();
+            this.snowLevelMeters = snowLevelMeters == null ? null : snowLevelMeters.clone();
+            this.subCloudEvaporation01 = subCloudEvaporation01 == null ? null : subCloudEvaporation01.clone();
+            this.precipitationEfficiency01 = precipitationEfficiency01 == null ? null
+                : precipitationEfficiency01.clone();
         }
 
         private static int[] defaultSurfaceTypes(int columns) {

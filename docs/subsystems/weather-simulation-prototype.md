@@ -234,6 +234,21 @@ M6.3 gameplay/hazards/damage, crop/soil gameplay, full radiation/hydrology/terra
 future tornado prediction. See `docs/subsystems/surface-terrain.md` and
 `docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md`. Manual in-game validation is not done.
 
+## M6.2e bounded cloud/moisture microphysics and precipitation coupling
+
+M6.2e extends the opt-in grid with a bounded bulk microphysics layer (`weather.microphysics`, disabled by default).
+`MicrophysicsConfig` controls cloud liquid/ice partition, autoconversion/accretion/riming/graupel-hail, melting/
+freezing, sub-cloud evaporation cooling/moistening, fallout/surface routing, freezing/snow levels, reflectivity and
+precipitation-efficiency proxies. Storm feedback seeds rain/snow hydrometeors when enabled; surface rain/snow
+accumulation respects surface/terrain state; `cloud01` remains the total cloud proxy consumed by microphysics. All
+rates are dt-bounded/clamped and snapshots validate new arrays with old constructors preserved. WeatherApp adds
+`warmrain`, `snowice`, `graupel`, `evaporation` presets, `microphysics.*` overrides, extended reports/profile/timeline
+and conditional `microphysics.csv` (12 files for new presets; legacy 7/M6.2c 10/M6.2d 11 preserved), schema
+`m6.2e-weather-app-1`, deterministic outputs and unchanged honesty rules. No M6.3 gameplay/hazards/damage, full bin
+microphysics/CFD, operational radar or future tornado prediction. See
+`docs/subsystems/microphysics-precipitation.md` and `docs/M6.2e_MICROPHYSICS_PRECIPITATION_CHECKLIST.md`. Manual
+in-game validation is not done.
+
 ## Open questions
 
 1. Is 1:1 real time (0.05 simulated seconds per game tick) the right lifecycle default, or should we ship a

@@ -20,6 +20,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSurfaceProperties;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSurfaceProvider;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceType;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
@@ -806,7 +807,202 @@ public enum WeatherAppPreset {
             .cloudLongwaveReduction(0.40D)
             .thermalResponseCPerHourPerWm2(0.02D)
             .build(),
-        TerrainConfig.defaults(), new FlatLandSurfaceProvider());
+        TerrainConfig.defaults(), new FlatLandSurfaceProvider()),
+
+    WARMRAIN("warmrain", 300L,
+        "Warm humid surface with a mature single cell exercising warm-rain autoconversion, accretion and surface rainfall.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(30.0D)
+            .widthMeters(2400.0D)
+            .wavelengthMeters(9000.0D)
+            .waveAmplitude(0.20D)
+            .phaseSpeedMps(15.0D)
+            .meanderAmplitudeMeters(0.0D)
+            .meanderWavelengthMeters(16000.0D)
+            .lowPressureCoupling(0.0D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.0D)
+            .intensityScale(1.0D)
+            .verticalCoupling(0.5D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.0D)
+            .crossFlowFraction(0.05D)
+            .build(),
+        new ClimateConfig(
+            -20.0D,
+            40.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            0.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.0D,
+            false),
+        0.80D, 0.85D, 64.0D, 0.60D, 0.30D, surfaceSimulation(), new AirMassSpec[0], new PressureSpec[0],
+        new FrontSpec[0], new StormPlan[] { new StormPlan(StormMode.SINGLE_CELL, 60.0D, 30.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .thermalResponseCPerHourPerWm2(0.03D)
+            .build(),
+        TerrainConfig.defaults(), new FlatLandSurfaceProvider(), MicrophysicsConfig.builder()
+            .enabled(true)
+            .build()),
+
+    SNOWICE("snowice", 300L,
+        "Cold snowy surface with a mature single cell exercising cloud ice, snow production, fallout and accumulation.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(24.0D)
+            .widthMeters(2400.0D)
+            .wavelengthMeters(9000.0D)
+            .waveAmplitude(0.15D)
+            .phaseSpeedMps(12.0D)
+            .meanderAmplitudeMeters(0.0D)
+            .meanderWavelengthMeters(16000.0D)
+            .lowPressureCoupling(0.0D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.0D)
+            .intensityScale(1.0D)
+            .verticalCoupling(0.4D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.0D)
+            .crossFlowFraction(0.05D)
+            .build(),
+        new ClimateConfig(
+            -25.0D,
+            5.0D,
+            64.0D,
+            0.0065D,
+            3.0D,
+            0.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.0D,
+            false),
+        0.15D, 0.80D, 64.0D, 0.65D, 0.30D, surfaceSimulation(), new AirMassSpec[0], new PressureSpec[0],
+        new FrontSpec[0], new StormPlan[] { new StormPlan(StormMode.SINGLE_CELL, 60.0D, 30.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .snowAlbedoMax(0.80D)
+            .snowFullDepthMeters(0.20D)
+            .snowGainMetersPerSecond(0.01D)
+            .snowMeltMetersPerSecond(0.001D)
+            .snowMeltTempScaleC(8.0D)
+            .freezeMoisturePerHour(0.05D)
+            .build(),
+        TerrainConfig.defaults(), new FlatLandSurfaceProvider(), MicrophysicsConfig.builder()
+            .enabled(true)
+            .freezingLevelC(0.0D)
+            .build()),
+
+    GRAUPEL("graupel", 300L,
+        "Cool mixed-phase environment with a mature single cell exercising supercooled riming, graupel and snow.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(28.0D)
+            .widthMeters(2400.0D)
+            .wavelengthMeters(9000.0D)
+            .waveAmplitude(0.20D)
+            .phaseSpeedMps(14.0D)
+            .meanderAmplitudeMeters(0.0D)
+            .meanderWavelengthMeters(16000.0D)
+            .lowPressureCoupling(0.0D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.0D)
+            .intensityScale(1.0D)
+            .verticalCoupling(0.5D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.0D)
+            .crossFlowFraction(0.05D)
+            .build(),
+        new ClimateConfig(
+            -30.0D,
+            10.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            0.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.0D,
+            false),
+        0.58D, 0.85D, 64.0D, 0.60D, 0.30D, surfaceSimulation(), new AirMassSpec[0], new PressureSpec[0],
+        new FrontSpec[0], new StormPlan[] { new StormPlan(StormMode.SINGLE_CELL, 60.0D, 30.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .snowAlbedoMax(0.80D)
+            .snowFullDepthMeters(0.20D)
+            .snowGainMetersPerSecond(0.01D)
+            .snowMeltMetersPerSecond(0.001D)
+            .snowMeltTempScaleC(8.0D)
+            .freezeMoisturePerHour(0.05D)
+            .build(),
+        TerrainConfig.defaults(), new FlatLandSurfaceProvider(), MicrophysicsConfig.builder()
+            .enabled(true)
+            .rimingPerSecond(0.20D)
+            .graupelFraction(0.60D)
+            .freezingLevelC(0.0D)
+            .coldPhaseRangeC(12.0D)
+            .build()),
+
+    EVAPORATION("evaporation", 300L,
+        "Warm dry environment with a mature single cell exercising sub-cloud evaporation, evaporative cooling and moistening.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(28.0D)
+            .widthMeters(2400.0D)
+            .wavelengthMeters(9000.0D)
+            .waveAmplitude(0.20D)
+            .phaseSpeedMps(14.0D)
+            .meanderAmplitudeMeters(0.0D)
+            .meanderWavelengthMeters(16000.0D)
+            .lowPressureCoupling(0.0D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.0D)
+            .intensityScale(1.0D)
+            .verticalCoupling(0.5D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.0D)
+            .crossFlowFraction(0.05D)
+            .build(),
+        new ClimateConfig(
+            -20.0D,
+            40.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            0.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1013.25D,
+            0.0D,
+            false),
+        0.78D, 0.20D, 64.0D, 0.40D, 0.30D, surfaceSimulation(), new AirMassSpec[0], new PressureSpec[0],
+        new FrontSpec[0], new StormPlan[] { new StormPlan(StormMode.SINGLE_CELL, 60.0D, 30.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .thermalResponseCPerHourPerWm2(0.03D)
+            .build(),
+        TerrainConfig.defaults(), new FlatLandSurfaceProvider(), MicrophysicsConfig.builder()
+            .enabled(true)
+            .evaporationPerSecond(0.20D)
+            .evaporationRhThreshold(0.85D)
+            .evaporationCoolingCPerFraction(8.0D)
+            .evaporationMoisteningGain(1.0D)
+            .build());
 
     private final String flagName;
     private final long defaultDurationSeconds;
@@ -828,6 +1024,7 @@ public enum WeatherAppPreset {
     private final SurfaceConfig surfaceConfig;
     private final TerrainConfig terrainConfig;
     private final GridSurfaceProvider surfaceProvider;
+    private final MicrophysicsConfig microphysicsConfig;
 
     WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
         ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
@@ -891,6 +1088,37 @@ public enum WeatherAppPreset {
         SimulationConfig simulationConfig, AirMassSpec[] airMasses, PressureSpec[] pressures, FrontSpec[] fronts,
         StormPlan[] stormPlans, AtmosphereGridConfig gridConfig, BoundaryLayerConfig boundaryConfig,
         SurfaceConfig surfaceConfig, TerrainConfig terrainConfig, GridSurfaceProvider surfaceProvider) {
+        this(
+            flagName,
+            defaultDurationSeconds,
+            description,
+            jetConfig,
+            climateConfig,
+            sourceNormalizedTemperature,
+            sourceRelativeHumidity,
+            sourceElevationMeters,
+            initialMoisture,
+            moistureFrontGain,
+            simulationConfig,
+            airMasses,
+            pressures,
+            fronts,
+            stormPlans,
+            gridConfig,
+            boundaryConfig,
+            surfaceConfig,
+            terrainConfig,
+            surfaceProvider,
+            MicrophysicsConfig.defaults());
+    }
+
+    WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
+        ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
+        double sourceElevationMeters, double initialMoisture, double moistureFrontGain,
+        SimulationConfig simulationConfig, AirMassSpec[] airMasses, PressureSpec[] pressures, FrontSpec[] fronts,
+        StormPlan[] stormPlans, AtmosphereGridConfig gridConfig, BoundaryLayerConfig boundaryConfig,
+        SurfaceConfig surfaceConfig, TerrainConfig terrainConfig, GridSurfaceProvider surfaceProvider,
+        MicrophysicsConfig microphysicsConfig) {
         this.flagName = flagName;
         this.defaultDurationSeconds = defaultDurationSeconds;
         this.description = description;
@@ -911,6 +1139,7 @@ public enum WeatherAppPreset {
         this.surfaceConfig = surfaceConfig == null ? SurfaceConfig.defaults() : surfaceConfig;
         this.terrainConfig = terrainConfig == null ? TerrainConfig.defaults() : terrainConfig;
         this.surfaceProvider = surfaceProvider;
+        this.microphysicsConfig = microphysicsConfig == null ? MicrophysicsConfig.defaults() : microphysicsConfig;
     }
 
     public String flagName() {
@@ -989,6 +1218,10 @@ public enum WeatherAppPreset {
 
     public GridSurfaceProvider surfaceProvider() {
         return surfaceProvider;
+    }
+
+    public MicrophysicsConfig microphysicsConfig() {
+        return microphysicsConfig;
     }
 
     /** Parses a case-insensitive preset flag name. */

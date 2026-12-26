@@ -13,6 +13,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
@@ -96,6 +97,7 @@ public final class WeatherAppEffectiveConfig {
     private final BoundaryLayerConfig boundaryConfig;
     private final SurfaceConfig surfaceConfig;
     private final TerrainConfig terrainConfig;
+    private final MicrophysicsConfig microphysicsConfig;
     private final double sourceNormalizedTemperature;
     private final double sourceRelativeHumidity;
     private final double sourceElevationMeters;
@@ -327,6 +329,34 @@ public final class WeatherAppEffectiveConfig {
                 .stormFeedbackRadiusFactor(d(values, "grid.stormFeedbackRadiusFactor"))
                 .stormFeedbackMax(i(values, "grid.stormFeedbackMax"))
                 .build();
+            this.microphysicsConfig = MicrophysicsConfig.builder()
+                .enabled(b(values, "microphysics.enabled"))
+                .autoconversionPerSecond(d(values, "microphysics.autoconversionPerSecond"))
+                .autoconversionThreshold(d(values, "microphysics.autoconversionThreshold"))
+                .accretionPerSecond(d(values, "microphysics.accretionPerSecond"))
+                .meltingPerSecond(d(values, "microphysics.meltingPerSecond"))
+                .freezingPerSecond(d(values, "microphysics.freezingPerSecond"))
+                .rimingPerSecond(d(values, "microphysics.rimingPerSecond"))
+                .graupelFraction(d(values, "microphysics.graupelFraction"))
+                .coldPhaseRangeC(d(values, "microphysics.coldPhaseRangeC"))
+                .fallSpeedRainMps(d(values, "microphysics.fallSpeedRainMps"))
+                .fallSpeedSnowMps(d(values, "microphysics.fallSpeedSnowMps"))
+                .fallSpeedGraupelMps(d(values, "microphysics.fallSpeedGraupelMps"))
+                .evaporationPerSecond(d(values, "microphysics.evaporationPerSecond"))
+                .evaporationRhThreshold(d(values, "microphysics.evaporationRhThreshold"))
+                .evaporationCoolingCPerFraction(d(values, "microphysics.evaporationCoolingCPerFraction"))
+                .evaporationMoisteningGain(d(values, "microphysics.evaporationMoisteningGain"))
+                .meltingTempScaleC(d(values, "microphysics.meltingTempScaleC"))
+                .freezingLevelC(d(values, "microphysics.freezingLevelC"))
+                .snowLevelOffsetMeters(d(values, "microphysics.snowLevelOffsetMeters"))
+                .reflectivityRainCoeff(d(values, "microphysics.reflectivityRainCoeff"))
+                .reflectivitySnowCoeff(d(values, "microphysics.reflectivitySnowCoeff"))
+                .reflectivityGraupelCoeff(d(values, "microphysics.reflectivityGraupelCoeff"))
+                .maxReflectivityDbz(d(values, "microphysics.maxReflectivityDbz"))
+                .maxHydrometeor01(d(values, "microphysics.maxHydrometeor01"))
+                .stormSeedFractionPerSecond(d(values, "microphysics.stormSeedFractionPerSecond"))
+                .precipitationEfficiencyCloudScale(d(values, "microphysics.precipitationEfficiencyCloudScale"))
+                .build();
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
                 "Invalid effective configuration for preset '" + preset.flagName() + "': " + error.getMessage(),
@@ -376,6 +406,10 @@ public final class WeatherAppEffectiveConfig {
 
     public TerrainConfig terrainConfig() {
         return terrainConfig;
+    }
+
+    public MicrophysicsConfig microphysicsConfig() {
+        return microphysicsConfig;
     }
 
     public ConstantClimateSource climateSource() {
@@ -594,6 +628,43 @@ public final class WeatherAppEffectiveConfig {
         if ("terrain.elevationLapseKPerMeter".equals(key)) return num(terrain.elevationLapseKPerMeter);
         if ("terrain.maxElevationMeters".equals(key)) return num(terrain.maxElevationMeters);
         if ("terrain.orographicWindScaleMps".equals(key)) return num(terrain.orographicWindScaleMps);
+
+        MicrophysicsConfig micro = preset.microphysicsConfig();
+        if (micro == null) micro = MicrophysicsConfig.defaults();
+        if ("microphysics.enabled".equals(key)) return Boolean.toString(micro.enabled);
+        if ("microphysics.autoconversionPerSecond".equals(key)) return num(micro.autoconversionPerSecond);
+        if ("microphysics.autoconversionThreshold".equals(key)) return num(micro.autoconversionThreshold);
+        if ("microphysics.accretionPerSecond".equals(key)) return num(micro.accretionPerSecond);
+        if ("microphysics.meltingPerSecond".equals(key)) return num(micro.meltingPerSecond);
+        if ("microphysics.freezingPerSecond".equals(key)) return num(micro.freezingPerSecond);
+        if ("microphysics.rimingPerSecond".equals(key)) return num(micro.rimingPerSecond);
+        if ("microphysics.graupelFraction".equals(key)) return num(micro.graupelFraction);
+        if ("microphysics.coldPhaseRangeC".equals(key)) return num(micro.coldPhaseRangeC);
+        if ("microphysics.fallSpeedRainMps".equals(key)) return num(micro.fallSpeedRainMps);
+        if ("microphysics.fallSpeedSnowMps".equals(key)) return num(micro.fallSpeedSnowMps);
+        if ("microphysics.fallSpeedGraupelMps".equals(key)) return num(micro.fallSpeedGraupelMps);
+        if ("microphysics.evaporationPerSecond".equals(key)) return num(micro.evaporationPerSecond);
+        if ("microphysics.evaporationRhThreshold".equals(key)) return num(micro.evaporationRhThreshold);
+        if ("microphysics.evaporationCoolingCPerFraction".equals(key)) {
+            return num(micro.evaporationCoolingCPerFraction);
+        }
+        if ("microphysics.evaporationMoisteningGain".equals(key)) {
+            return num(micro.evaporationMoisteningGain);
+        }
+        if ("microphysics.meltingTempScaleC".equals(key)) return num(micro.meltingTempScaleC);
+        if ("microphysics.freezingLevelC".equals(key)) return num(micro.freezingLevelC);
+        if ("microphysics.snowLevelOffsetMeters".equals(key)) return num(micro.snowLevelOffsetMeters);
+        if ("microphysics.reflectivityRainCoeff".equals(key)) return num(micro.reflectivityRainCoeff);
+        if ("microphysics.reflectivitySnowCoeff".equals(key)) return num(micro.reflectivitySnowCoeff);
+        if ("microphysics.reflectivityGraupelCoeff".equals(key)) return num(micro.reflectivityGraupelCoeff);
+        if ("microphysics.maxReflectivityDbz".equals(key)) return num(micro.maxReflectivityDbz);
+        if ("microphysics.maxHydrometeor01".equals(key)) return num(micro.maxHydrometeor01);
+        if ("microphysics.stormSeedFractionPerSecond".equals(key)) {
+            return num(micro.stormSeedFractionPerSecond);
+        }
+        if ("microphysics.precipitationEfficiencyCloudScale".equals(key)) {
+            return num(micro.precipitationEfficiencyCloudScale);
+        }
 
         throw new IllegalArgumentException("Unhandled override key '" + key + "'");
     }
