@@ -4,13 +4,18 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.World;
 
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWarningSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningState;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
@@ -37,6 +42,7 @@ public final class ClientWeatherState {
     public static final ClientWeatherState INSTANCE = new ClientWeatherState();
 
     private static final int INTERPOLATION_TICKS = 10;
+    private static final double WARNING_TICK_SECONDS = 0.05D;
     private static final SyncedWeatherField FIELD = new SyncedWeatherField();
     private static final Map<Long, SyncedStorm> CURRENT = new LinkedHashMap<Long, SyncedStorm>();
     private static final Map<Long, SyncedStorm> TARGET = new LinkedHashMap<Long, SyncedStorm>();
@@ -50,6 +56,11 @@ public final class ClientWeatherState {
     private static double coreFraction = 0.55D;
     private static int interpolationTicks;
     private static boolean hasSnapshot;
+    private static final List<WarningAlert> WARNINGS = new ArrayList<WarningAlert>();
+    private static final List<ObservedHazard> HAZARDS = new ArrayList<ObservedHazard>();
+    private static int warningDimension = Integer.MIN_VALUE;
+    private static double warningBaseServerTimeSeconds;
+    private static double warningElapsedSeconds;
 
     private ClientWeatherState() {}
 
@@ -66,7 +77,8 @@ public final class ClientWeatherState {
         }
 
         if (dimension != message.dimension) {
-            clear();
+            if (warningDimension != message.dimension) clearWarnings();
+            clearStormState();
             dimension = message.dimension;
         }
         coreFraction = message.coreFraction;
@@ -111,6 +123,7 @@ public final class ClientWeatherState {
 
     /** Advances interpolation. Called from the client tick; exposed for deterministic tests. */
     static void tick() {
+        advanceWarningClock();
         if (!hasSnapshot) return;
         flashStrength *= 0.82F;
         if (flashStrength < 0.01F) flashStrength = 0.0F;
@@ -144,6 +157,11 @@ public final class ClientWeatherState {
     }
 
     public static void clear() {
+        clearStormState();
+        clearWarnings();
+    }
+
+    private static void clearStormState() {
         CURRENT.clear();
         TARGET.clear();
         FIELD.clear();
@@ -156,6 +174,163 @@ public final class ClientWeatherState {
         dimension = Integer.MIN_VALUE;
         interpolationTicks = 0;
         hasSnapshot = false;
+    }
+
+    /** Clears only the stored observed warnings/hazards and their local clock. */
+    public static void clearWarnings() {
+        WARNINGS.clear();
+        HAZARDS.clear();
+        warningDimension = Integer.MIN_VALUE;
+        warningBaseServerTimeSeconds = 0.0D;
+        warningElapsedSeconds = 0.0D;
+    }
+
+    /** Applies a versioned observed-warning/hazard snapshot from the server on the client thread. */
+    public static void handle(MessageWarningSync message) {
+        if (message == null) return;
+        if (message.action == MessageWarningSync.CLEAR) {
+            clearWarnings();
+            warningDimension = message.dimension;
+            return;
+        }
+        if (message.action != MessageWarningSync.SNAPSHOT) return;
+
+        if (warningDimension != message.dimension) {
+            clearWarnings();
+            warningDimension = message.dimension;
+        }
+        WARNINGS.clear();
+        HAZARDS.clear();
+        if (message.warnings != null) {
+            int warningCount = Math.min(MessageWarningSync.MAX_WARNINGS, message.warnings.size());
+            for (int i = 0; i < warningCount; i++) {
+                WarningAlert warning = message.warnings.get(i);
+                if (warning != null) WARNINGS.add(warning);
+            }
+        }
+        if (message.hazards != null) {
+            int hazardCount = Math.min(MessageWarningSync.MAX_HAZARDS, message.hazards.size());
+            for (int i = 0; i < hazardCount; i++) {
+                ObservedHazard hazard = message.hazards.get(i);
+                if (hazard != null) HAZARDS.add(hazard);
+            }
+        }
+        warningBaseServerTimeSeconds = sanitizeTime(message.serverTimeSeconds);
+        warningElapsedSeconds = 0.0D;
+        pruneExpiredWarnings();
+    }
+
+    /** Current warning clock: server snapshot time plus locally elapsed client seconds. */
+    public static double warningTimeSeconds() {
+        return warningBaseServerTimeSeconds + warningElapsedSeconds;
+    }
+
+    private static void advanceWarningClock() {
+        if (warningDimension == Integer.MIN_VALUE) return;
+        if (WARNINGS.isEmpty() && HAZARDS.isEmpty()) return;
+        warningElapsedSeconds += WARNING_TICK_SECONDS;
+        pruneExpiredWarnings();
+    }
+
+    private static void pruneExpiredWarnings() {
+        double now = warningTimeSeconds();
+        for (int i = WARNINGS.size() - 1; i >= 0; i--) {
+            WarningAlert warning = WARNINGS.get(i);
+            if (warning == null || !warning.active
+                || warning.state == WarningState.EXPIRED
+                || warning.expiresAtSeconds < now) {
+                WARNINGS.remove(i);
+            }
+        }
+        for (int i = HAZARDS.size() - 1; i >= 0; i--) {
+            ObservedHazard hazard = HAZARDS.get(i);
+            if (hazard == null || !hazard.active || hazard.expiresAtSeconds < now) {
+                HAZARDS.remove(i);
+            }
+        }
+    }
+
+    public static int warningDimension() {
+        return warningDimension;
+    }
+
+    public static List<WarningAlert> activeWarnings() {
+        pruneExpiredWarnings();
+        return new ArrayList<WarningAlert>(WARNINGS);
+    }
+
+    public static List<WarningAlert> activeWarnings(int dimensionId) {
+        if (warningDimension != dimensionId) return new ArrayList<WarningAlert>();
+        return activeWarnings();
+    }
+
+    public static List<WarningAlert> activeWarnings(World world) {
+        if (world == null || world.provider == null) return new ArrayList<WarningAlert>();
+        return activeWarnings(world.provider.dimensionId);
+    }
+
+    public static List<ObservedHazard> activeHazards() {
+        pruneExpiredWarnings();
+        return new ArrayList<ObservedHazard>(HAZARDS);
+    }
+
+    public static List<ObservedHazard> activeHazards(int dimensionId) {
+        if (warningDimension != dimensionId) return new ArrayList<ObservedHazard>();
+        return activeHazards();
+    }
+
+    public static List<ObservedHazard> activeHazards(World world) {
+        if (world == null || world.provider == null) return new ArrayList<ObservedHazard>();
+        return activeHazards(world.provider.dimensionId);
+    }
+
+    public static boolean hasWarnings(World world) {
+        if (world == null || world.provider == null) return false;
+        return hasWarnings(world.provider.dimensionId);
+    }
+
+    public static boolean hasWarnings(int dimensionId) {
+        return !activeWarnings(dimensionId).isEmpty();
+    }
+
+    /**
+     * Readable debug lines for the active observed warnings. Returns an empty list when no warning snapshot exists,
+     * the world is for another dimension, or every warning has expired.
+     */
+    public static List<String> debugWarningLines(World world) {
+        if (world == null || world.provider == null) return new ArrayList<String>();
+        return debugWarningLines(world.provider.dimensionId);
+    }
+
+    public static List<String> debugWarningLines(int dimensionId) {
+        List<String> lines = new ArrayList<String>();
+        if (warningDimension != dimensionId) return lines;
+        pruneExpiredWarnings();
+        double now = warningTimeSeconds();
+        for (WarningAlert warning : WARNINGS) {
+            lines.add(formatWarningLine(warning, now));
+        }
+        return lines;
+    }
+
+    private static String formatWarningLine(WarningAlert warning, double nowSeconds) {
+        double remainingSeconds = Math.max(0.0D, warning.expiresAtSeconds - nowSeconds);
+        String summary = warning.summary == null ? "" : warning.summary;
+        return String.format(
+            Locale.ROOT,
+            "#%d %s %s %s confidence=%.2f expires=%.0fs | %s",
+            warning.id,
+            warning.type.name(),
+            warning.severity.name(),
+            warning.state.name(),
+            warning.confidence01,
+            remainingSeconds,
+            summary);
+    }
+
+    private static double sanitizeTime(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value) || value < 0.0D) return 0.0D;
+        return value;
     }
 
     public static boolean isActive(World world) {

@@ -38,6 +38,10 @@ import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureReading;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ShelterSample;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.PlayerExposureManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.WorldShelterSampler;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
@@ -66,7 +70,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE|TORNADO]|clear | exposure status|sample [x y z]|clear | debug rain ...";
+        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | hazards [active] | warnings [active] | verification | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE|TORNADO]|clear | exposure status|sample [x y z]|clear | debug rain ...";
     }
 
     @Override
@@ -85,6 +89,9 @@ public class CommandFuzziWeather extends CommandBase {
             "diagnostics",
             "environment",
             "events",
+            "hazards",
+            "warnings",
+            "verification",
             "dump",
             "snapshot",
             "weather",
@@ -97,6 +104,9 @@ public class CommandFuzziWeather extends CommandBase {
             return getListOfStringsMatchingLastWord(args, "save", "load", "diff");
         }
         if (args.length == 2) {
+            if ("hazards".equalsIgnoreCase(args[0]) || "warnings".equalsIgnoreCase(args[0])) {
+                return getListOfStringsMatchingLastWord(args, "active", "history");
+            }
             if ("weather".equalsIgnoreCase(args[0])) {
                 return getListOfStringsMatchingLastWord(args, "status", "spawn", "clear", "track");
             }
@@ -166,6 +176,21 @@ public class CommandFuzziWeather extends CommandBase {
 
         if (args.length >= 1 && "diagnostics".equalsIgnoreCase(args[0])) {
             processDiagnostics(sender, world);
+            return;
+        }
+
+        if (args.length >= 1 && "hazards".equalsIgnoreCase(args[0])) {
+            processHazards(sender, world, args);
+            return;
+        }
+
+        if (args.length >= 1 && "warnings".equalsIgnoreCase(args[0])) {
+            processWarnings(sender, world, args);
+            return;
+        }
+
+        if (args.length >= 1 && "verification".equalsIgnoreCase(args[0])) {
+            processVerification(sender, world, args);
             return;
         }
 
@@ -325,6 +350,189 @@ public class CommandFuzziWeather extends CommandBase {
             storm,
             runtime.simulation()
                 .tornados());
+    }
+
+    private void processHazards(ICommandSender sender, World world, String[] args) {
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        double[] p = position(sender);
+        double now = runtime.simulation()
+            .timeSeconds();
+        boolean activeOnly = args.length >= 2 && "active".equalsIgnoreCase(args[1]);
+        List<ObservedHazard> listed = activeOnly ? runtime.activeHazards() : runtime.hazards();
+        sender.addChatMessage(
+            new ChatComponentText(
+                "Observed hazards (active=" + runtime.activeHazards()
+                    .size()
+                    + " retained="
+                    + runtime.hazards()
+                        .size()
+                    + "):"));
+        if (listed.isEmpty()) {
+            sender.addChatMessage(new ChatComponentText("  none"));
+            return;
+        }
+        int start = Math.max(0, listed.size() - 24);
+        for (int i = start; i < listed.size(); i++) {
+            sender.addChatMessage(new ChatComponentText("  " + hazardLine(listed.get(i), now, p[0], p[1])));
+        }
+    }
+
+    private void processWarnings(ICommandSender sender, World world, String[] args) {
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        double[] p = position(sender);
+        double now = runtime.simulation()
+            .timeSeconds();
+        boolean activeOnly = args.length >= 2 && "active".equalsIgnoreCase(args[1]);
+        List<WarningAlert> listed = activeOnly ? runtime.activeWarnings() : runtime.warnings();
+        sender.addChatMessage(
+            new ChatComponentText(
+                "Observed warnings (active=" + runtime.activeWarnings()
+                    .size()
+                    + " retained="
+                    + runtime.warnings()
+                        .size()
+                    + ", enabled="
+                    + Config.warningConfig().enabled
+                    + "):"));
+        if (listed.isEmpty()) {
+            sender.addChatMessage(new ChatComponentText("  none"));
+            return;
+        }
+        int start = Math.max(0, listed.size() - 24);
+        for (int i = start; i < listed.size(); i++) {
+            sender.addChatMessage(new ChatComponentText("  " + warningLine(listed.get(i), now, p[0], p[1])));
+        }
+    }
+
+    private void processVerification(ICommandSender sender, World world, String[] args) {
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        boolean enabled = Config.verificationConfig().enabled;
+        sender.addChatMessage(new ChatComponentText("Verification (enabled=" + enabled + "):"));
+        sender.addChatMessage(new ChatComponentText("  " + verificationSummaryLine(runtime.verificationSummary())));
+        List<VerificationMonitor.ForecastRecord> forecasts = runtime.verificationForecasts();
+        List<VerificationMonitor.WarningRecord> warnings = runtime.verificationWarnings();
+        if (!forecasts.isEmpty()) {
+            sender.addChatMessage(new ChatComponentText("  recent forecast records:"));
+            int start = Math.max(0, forecasts.size() - 8);
+            for (int i = start; i < forecasts.size(); i++) {
+                sender.addChatMessage(new ChatComponentText("    " + forecastRecordLine(forecasts.get(i))));
+            }
+        }
+        if (!warnings.isEmpty()) {
+            sender.addChatMessage(new ChatComponentText("  recent warning records:"));
+            int start = Math.max(0, warnings.size() - 8);
+            for (int i = start; i < warnings.size(); i++) {
+                sender.addChatMessage(new ChatComponentText("    " + warningRecordLine(warnings.get(i))));
+            }
+        }
+    }
+
+    static String hazardLine(ObservedHazard hazard, double nowSeconds, double x, double z) {
+        double bearing = bearing(x, z, hazard.centerX, hazard.centerZ);
+        double range = Math.hypot(hazard.centerX - x, hazard.centerZ - z);
+        return String.format(
+            java.util.Locale.ROOT,
+            "hazard[%d]=type=%s severity=%s active=%s intensity=%.2f bearing=%.0f° range=%.0fm radius=%.0fm length=%.0fm expires=%.0fs sourceStorm=%d sourceTornado=%d",
+            hazard.id,
+            hazard.type,
+            hazard.severity,
+            hazard.isActiveAt(nowSeconds),
+            hazard.intensity01,
+            bearing,
+            range,
+            hazard.radiusMeters,
+            hazard.lengthMeters,
+            hazard.expiresAtSeconds,
+            hazard.sourceStormId,
+            hazard.sourceTornadoId);
+    }
+
+    static String warningLine(WarningAlert warning, double nowSeconds, double x, double z) {
+        double bearing = bearing(x, z, warning.centerX, warning.centerZ);
+        double range = Math.hypot(warning.centerX - x, warning.centerZ - z);
+        return String.format(
+            java.util.Locale.ROOT,
+            "warning[%d]=type=%s severity=%s state=%s active=%s confidence=%.2f bearing=%.0f° range=%.0fm radius=%.0fm issued=%.0fs expires=%.0fs transitions=%d vertices=%d sourceHazard=%d summary=%s",
+            warning.id,
+            warning.type,
+            warning.severity,
+            warning.state,
+            warning.isActiveAt(nowSeconds),
+            warning.confidence01,
+            bearing,
+            range,
+            warning.radiusMeters,
+            warning.issuedAtSeconds,
+            warning.expiresAtSeconds,
+            warning.transitions,
+            warning.polygonX.length,
+            warning.sourceHazardId,
+            warning.summary == null ? "" : warning.summary);
+    }
+
+    static String verificationSummaryLine(VerificationSummary summary) {
+        if (summary == null) return "summary=n/a";
+        return String.format(
+            java.util.Locale.ROOT,
+            "forecasts=%d hits=%d falseAlarms=%d misses=%d pending=%d hitRate=%s falseAlarmRate=%s missRate=%s brier=%s etaMae=%s rangeMae=%s lead=%s warnings=%d warningHits=%d warningFalseAlarms=%d warningMisses=%d warningHitRate=%s warningBrier=%s warningLead=%s",
+            summary.forecastRecords,
+            summary.forecastHits,
+            summary.forecastFalseAlarms,
+            summary.forecastMisses,
+            summary.forecastPending,
+            metric(summary.forecastHitRate),
+            metric(summary.forecastFalseAlarmRate),
+            metric(summary.forecastMissRate),
+            metric(summary.forecastBrierScore),
+            metric(summary.meanAbsoluteEtaErrorSeconds),
+            metric(summary.meanAbsoluteRangeErrorMeters),
+            metric(summary.meanLeadTimeSeconds),
+            summary.warningRecords,
+            summary.warningHits,
+            summary.warningFalseAlarms,
+            summary.warningMisses,
+            metric(summary.warningHitRate),
+            metric(summary.warningBrierScore),
+            metric(summary.meanWarningLeadTimeSeconds));
+    }
+
+    static String forecastRecordLine(VerificationMonitor.ForecastRecord record) {
+        if (record == null) return "forecast=n/a";
+        return String.format(
+            java.util.Locale.ROOT,
+            "forecast[%d] storm=%d basis=%s hazard=%s outcome=%s issued=%.0fs resolved=%.0fs lead=%s etaError=%s rangeError=%s brier=%s simulated=%s",
+            record.id,
+            record.stormId,
+            record.basis,
+            record.hazard,
+            record.outcome,
+            record.issuedAtSeconds,
+            record.resolvedAtSeconds,
+            metric(record.leadTimeSeconds),
+            metric(record.etaErrorSeconds),
+            metric(record.rangeErrorMeters),
+            metric(record.brierComponent),
+            record.simulated);
+    }
+
+    static String warningRecordLine(VerificationMonitor.WarningRecord record) {
+        if (record == null) return "warningRecord=n/a";
+        return String.format(
+            java.util.Locale.ROOT,
+            "warningRecord[%d] warning=%d type=%s severity=%s outcome=%s issued=%.0fs resolved=%.0fs lead=%s brier=%s",
+            record.id,
+            record.warningId,
+            record.type,
+            record.severity,
+            record.outcome,
+            record.issuedAtSeconds,
+            record.resolvedAtSeconds,
+            metric(record.leadTimeSeconds),
+            metric(record.brierComponent));
+    }
+
+    private static String metric(double value) {
+        return Double.isFinite(value) ? String.format(java.util.Locale.ROOT, "%.3f", value) : "n/a";
     }
 
     private void processDiagnostics(ICommandSender sender, World world) {
@@ -932,6 +1140,21 @@ public class CommandFuzziWeather extends CommandBase {
             sender.addChatMessage(new ChatComponentText("Runtime: disabled by config."));
         }
 
+        sender.addChatMessage(
+            new ChatComponentText(
+                "M6.2f monitors: hazards=" + Config.hazardConfig().enabled
+                    + " warnings="
+                    + Config.warningConfig().enabled
+                    + " verification="
+                    + Config.verificationConfig().enabled
+                    + (runtime == null ? ""
+                        : " activeHazards=" + runtime.activeHazards()
+                            .size()
+                            + " activeWarnings="
+                            + runtime.activeWarnings()
+                                .size()
+                            + " verificationForecasts="
+                            + runtime.verificationSummary().forecastRecords)));
         if (DebugWeather.isActive(world)) {
             sender.addChatMessage(new ChatComponentText("Debug probe: " + DebugWeather.status(world)));
         } else {

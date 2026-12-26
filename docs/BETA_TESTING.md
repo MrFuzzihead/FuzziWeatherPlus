@@ -178,7 +178,7 @@ the thermal/downdraft-cold-pool/evaporation differences disappear.
 6. Invalid grid/boundary overrides (out of range, pblMax < pblMin) must exit 2; inspect finite JSON/CSV only.
 7. Optional in-game: set `weather.grid.Enable Atmosphere Grid=true` in a disposable world and restart; observe
    diagnostics only via `/fw status`/`/fw climate`/`/fw dump` as available. M6.2c adds no warnings, sirens, hazards,
-   damage, block/entity or crop/soil gameplay; grid NBT persistence/client sync are not wired yet.
+   damage, block/entity or crop/soil gameplay; M6.3 later adds v4 grid NBT persistence and bounded warning/hazard client sync.
 
 Manual M6.2c validation is **not done**.
 
@@ -200,7 +200,7 @@ Manual M6.2c validation is **not done**.
    `./gradlew weatherApp` still writes 7 files; M6.2c grid presets still write 10.
 6. Invalid `surface.*`/`terrain.*` overrides must exit 2. Optional in-game: set `weather.grid` and `weather.surface`/
    `weather.terrain` enabled flags in a disposable world and restart; observe diagnostics only; no new warnings,
-   hazards, damage, crop/soil or block/entity gameplay and grid NBT/client sync are not wired yet.
+   hazards, damage, crop/soil or block/entity gameplay; M6.3 later adds v4 grid NBT persistence and bounded warning/hazard client sync.
 
 Manual M6.2d validation is **not done**.
 
@@ -220,9 +220,10 @@ Manual M6.2d validation is **not done**.
    fields, `OUTLOOK` with no ETA/NOWCAST, no tornado forecast/genesis/path fields and no NaN/Infinity. Invalid
    `microphysics.*` overrides exit 2.
 6. Optional in-game: enable grid/surface/microphysics configs in a disposable world and restart; observe diagnostics
-   only; no new warnings, hazards, damage, crop/soil or block/entity gameplay and grid NBT/client sync are not wired.
+   only; no damage, crop/soil or block/entity gameplay. M6.3 later adds full v4 grid persistence, observed-warning
+   sirens/commands and bounded client warning/hazard sync (see section 14); destructive gameplay remains deferred.
 
-Manual M6.2e validation is **not done**; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
+Manual M6.2e validation is **not done**; destructive M6.3+ gameplay/damage remains deferred.
 
 ### 13. M6.2f observed hazards, warnings and verification smoke checks (headless; manual in-game not done)
 
@@ -259,10 +260,31 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
   bounded multi-level atmosphere grid with boundary-layer/CIN initiation, frontogenesis/jet lift/thermal wind/pressure
   steering and storm-environment feedback plus app presets/diagnostics; M6.2d adds opt-in terrain/surface/radiation
   coupling, moisture/snow/albedo and orographic lift/rain shadow/blocking with app presets/diagnostics; M6.2e adds
-  bounded hydrometeor microphysics/precipitation coupling and reflectivity/freezing-level diagnostics. M6.3 warnings/
-  sirens/hazards/damage/gameplay are deferred; barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art remain
-  out of scope. Grid NBT persistence/client sync are not wired yet.
+  bounded hydrometeor microphysics/precipitation coupling and reflectivity/freezing-level diagnostics. M6.3 integrates
+  observed hazards/warnings/verification into the server runtime, v4 world persistence, observed-warning sirens,
+  `/fw` commands and bounded client warning/hazard sync/HUD; block/entity damage, block grief, crop/soil,
+  hunger/fire gameplay, barometer/siren redesign, full 3D CFD and final art remain out of scope. Full grid client sync
+  (all grid cells) is not sent; the grid snapshot is persisted in v4 NBT and summaries/warnings/hazards are synced.
 - Supercell forecast/report output is diagnostic only: `ForecastEngine` does not forecast splitting or occlusion and
   paused/offscreen storms never produce an ETA.
-- Manual M6.1/M6.2a/M6.2b/M6.2c/M6.2d/M6.2e/M6.2f in-game validation is not yet recorded; do not claim it complete until observations are
+- Manual M6.1/M6.2a/M6.2b/M6.2c/M6.2d/M6.2e/M6.2f/M6.3 in-game validation is not yet recorded; do not claim it complete until observations are
   recorded in the milestone checklists.
+
+### 14. M6.3 Minecraft integration smoke checks (server/client/sirens/commands/persistence; manual in-game not done)
+
+1. Enable `weather.hazards`, `weather.warnings` and `weather.verification` (all default off), spawn a storm and tick
+   the server runtime; run `/fw hazards`, `/fw warnings`, `/fw verification`, `/fw status` and `/fw weather status`.
+   Confirm finite observed hazard/warning polygons/radii, verification summary/records, monitor counts in status and
+   no future tornado prediction.
+2. Save/stop/reload a world with active weather; confirm v4 NBT restores synoptic fields/fronts/pressure, moisture,
+   simulation storms/tornadoes and (when grid/microphysics enabled) grid arrays plus hazard/warning/verification
+   snapshots. Confirm a v1/v2/v3 legacy save still loads and a corrupt optional v4 section logs a warning and falls
+   back without crashing.
+3. Activate a siren block while an observed warning reaches its range; confirm the observed-warning chat alert/sound
+   and per-block cooldown. Disable `weather.warnings`; confirm legacy storm siren behavior is unchanged.
+4. Join a client near an active observed warning; confirm the HUD warning banner/list appears independently of
+   barometer pinning or storm activity, debug warning lines render/are available, and banners clear on expiry,
+   dimension change, weather clear or disconnect. Confirm no warning appears when the server sends no data.
+5. Run `./gradlew check`, `weatherReport`, `weatherApp` (legacy smoke + existing presets), `gameTestServer` and
+   sequential `gameTestClientWorld`. No block/entity damage, block grief, crop/soil/hunger/fire gameplay or
+   barometer/siren redesign is part of M6.3. Manual M6.3 in-game validation is **not done** and must not be claimed.

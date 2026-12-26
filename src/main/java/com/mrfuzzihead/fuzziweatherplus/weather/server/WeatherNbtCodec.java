@@ -1,0 +1,1583 @@
+package com.mrfuzzihead.fuzziweatherplus.weather.server;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+
+import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
+import com.mrfuzzihead.fuzziweatherplus.climate.AirMassFrontField;
+import com.mrfuzzihead.fuzziweatherplus.climate.AirMassType;
+import com.mrfuzzihead.fuzziweatherplus.climate.Front;
+import com.mrfuzzihead.fuzziweatherplus.climate.FrontKind;
+import com.mrfuzzihead.fuzziweatherplus.climate.MoistureGrid;
+import com.mrfuzzihead.fuzziweatherplus.climate.PressureKind;
+import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceType;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
+import com.mrfuzzihead.fuzziweatherplus.weather.awareness.HazardLevel;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardSeverity;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardType;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningState;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericSnapshot;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherSnapshot;
+
+/**
+ * Strict NBT codec helpers for the M6.3 runtime state sections. Legacy version 1-3 simulation fields stay in
+ * {@link WeatherSavedData}; this class handles the version 4 nested atmosphere, grid, moisture and M6.2f monitor
+ * sections. All arrays are encoded as compact {@link net.minecraft.nbt.NBTTagIntArray} payloads so Minecraft 1.7.10
+ * (which has no double-array tag) does not allocate one compound per cell.
+ */
+final class WeatherNbtCodec {
+
+    static final int TAG_BYTE = 1;
+    static final int TAG_SHORT = 2;
+    static final int TAG_INT = 3;
+    static final int TAG_LONG = 4;
+    static final int TAG_FLOAT = 5;
+    static final int TAG_DOUBLE = 6;
+    static final int TAG_BYTE_ARRAY = 7;
+    static final int TAG_STRING = 8;
+    static final int TAG_LIST = 9;
+    static final int TAG_COMPOUND = 10;
+    static final int TAG_INT_ARRAY = 11;
+
+    static final int MAX_GRID_SIDE = AtmosphereGridConfig.MAX_CELLS_PER_AXIS;
+    static final int MAX_GRID_COLUMNS = MAX_GRID_SIDE * MAX_GRID_SIDE;
+    static final int MAX_GRID_POINTS = MAX_GRID_COLUMNS * AtmosphereGridConfig.LEVEL_COUNT;
+    static final int MAX_MOISTURE_CELLS = MAX_GRID_POINTS;
+    static final int MAX_AIR_MASSES = 1024;
+    static final int MAX_FRONTS = 1024;
+    static final int MAX_DERIVED_FRONTS = 4096;
+    static final int MAX_PRESSURE_SYSTEMS = 1024;
+    static final int MAX_STORMS = 4096;
+    static final int MAX_COLD_POOLS = 8192;
+    static final int MAX_TORNADOES = 4096;
+    static final int MAX_HAZARDS = 1024;
+    static final int MAX_WARNINGS = 1024;
+    static final int MAX_FORECAST_RECORDS = 8192;
+    static final int MAX_WARNING_RECORDS = 4096;
+    static final int MAX_COOLDOWN_ENTRIES = 8192;
+    static final int MAX_ID_SET_SIZE = 65536;
+    static final int MAX_POLYGON_POINTS = 4096;
+
+    private WeatherNbtCodec() {}
+
+    static final class CorruptDataException extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        CorruptDataException(String message) {
+            super(message);
+        }
+    }
+
+    private static CorruptDataException corrupt(String context, String reason) {
+        return new CorruptDataException(context + ": " + reason);
+    }
+
+    // ---------------------------------------------------------------------
+    // Strict primitive and array helpers
+    // ---------------------------------------------------------------------
+
+    static void requireKeys(NBTTagCompound tag, String context, int type, String... keys) {
+        for (int i = 0; i < keys.length; i++) {
+            if (!tag.hasKey(keys[i], type)) {
+                throw corrupt(context, "missing or invalid tag '" + keys[i] + "' (expected type " + type + ")");
+            }
+        }
+    }
+
+    static double requireDouble(NBTTagCompound tag, String key, String context) {
+        if (!tag.hasKey(key, TAG_DOUBLE)) throw corrupt(context, "missing or invalid double '" + key + "'");
+        return tag.getDouble(key);
+    }
+
+    static double requireFiniteDouble(NBTTagCompound tag, String key, String context) {
+        double value = requireDouble(tag, key, context);
+        if (!Double.isFinite(value)) throw corrupt(context, "non-finite value for '" + key + "'");
+        return value;
+    }
+
+    static double requireDoubleAllowNaN(NBTTagCompound tag, String key, String context) {
+        double value = requireDouble(tag, key, context);
+        if (Double.isInfinite(value)) throw corrupt(context, "infinite value for '" + key + "'");
+        return value;
+    }
+
+    static void requireFiniteDoubles(NBTTagCompound tag, String context, String... keys) {
+        for (int i = 0; i < keys.length; i++) {
+            requireFiniteDouble(tag, keys[i], context);
+        }
+    }
+
+    static long requireLong(NBTTagCompound tag, String key, String context) {
+        if (!tag.hasKey(key, TAG_LONG)) throw corrupt(context, "missing or invalid long '" + key + "'");
+        return tag.getLong(key);
+    }
+
+    static int requireInt(NBTTagCompound tag, String key, String context) {
+        if (!tag.hasKey(key, TAG_INT)) throw corrupt(context, "missing or invalid int '" + key + "'");
+        return tag.getInteger(key);
+    }
+
+    static boolean requireBoolean(NBTTagCompound tag, String key, String context) {
+        if (!tag.hasKey(key, TAG_BYTE)) throw corrupt(context, "missing or invalid boolean '" + key + "'");
+        return tag.getBoolean(key);
+    }
+
+    static String requireString(NBTTagCompound tag, String key, String context) {
+        if (!tag.hasKey(key, TAG_STRING)) throw corrupt(context, "missing or invalid string '" + key + "'");
+        return tag.getString(key);
+    }
+
+    static <E extends Enum<E>> E requireEnum(NBTTagCompound tag, String key, Class<E> enumType, String context) {
+        String name = requireString(tag, key, context);
+        try {
+            return Enum.valueOf(enumType, name);
+        } catch (IllegalArgumentException e) {
+            throw corrupt(context, "invalid enum name '" + name + "' for '" + key + "'");
+        }
+    }
+
+    static NBTTagCompound requireCompound(NBTTagCompound tag, String key, String context) {
+        if (!tag.hasKey(key, TAG_COMPOUND)) {
+            throw corrupt(context, "missing or invalid compound '" + key + "'");
+        }
+        return tag.getCompoundTag(key);
+    }
+
+    static NBTTagList requireCompoundList(NBTTagCompound tag, String key, int maxCount, String context) {
+        if (!tag.hasKey(key, TAG_LIST)) throw corrupt(context, "missing or invalid list '" + key + "'");
+        NBTTagList list = (NBTTagList) tag.getTag(key);
+        int count = list.tagCount();
+        if (count > maxCount) throw corrupt(context, "list '" + key + "' exceeds cap " + maxCount);
+        if (count > 0 && list.func_150303_d() != TAG_COMPOUND) {
+            throw corrupt(context, "list '" + key + "' elements are not compounds");
+        }
+        return list;
+    }
+
+    static void putDoubleArray(NBTTagCompound tag, String key, double[] values) {
+        if (values == null) {
+            tag.setIntArray(key, new int[0]);
+            return;
+        }
+        int[] raw = new int[values.length * 2];
+        for (int i = 0; i < values.length; i++) {
+            long bits = Double.doubleToRawLongBits(values[i]);
+            raw[i * 2] = (int) (bits >>> 32);
+            raw[i * 2 + 1] = (int) bits;
+        }
+        tag.setIntArray(key, raw);
+    }
+
+    static double[] requireDoubleArray(NBTTagCompound tag, String key, int expectedLength, int maxLength,
+        boolean requireFinite, String context) {
+        if (!tag.hasKey(key, TAG_INT_ARRAY)) {
+            throw corrupt(context, "missing or invalid encoded array '" + key + "'");
+        }
+        int[] raw = tag.getIntArray(key);
+        if ((raw.length & 1) != 0) throw corrupt(context, "array '" + key + "' has an odd encoded length");
+        int count = raw.length / 2;
+        if (expectedLength >= 0 && count != expectedLength) {
+            throw corrupt(
+                context,
+                "array '" + key + "' length " + count + " does not match expected " + expectedLength);
+        }
+        if (count > maxLength)
+            throw corrupt(context, "array '" + key + "' length " + count + " exceeds cap " + maxLength);
+        double[] values = new double[count];
+        for (int i = 0; i < count; i++) {
+            long bits = (((long) raw[i * 2]) << 32) | (raw[i * 2 + 1] & 0xFFFFFFFFL);
+            double value = Double.longBitsToDouble(bits);
+            if (requireFinite && !Double.isFinite(value)) {
+                throw corrupt(context, "array '" + key + "' contains a non-finite value");
+            }
+            values[i] = value;
+        }
+        return values;
+    }
+
+    static void putIntArray(NBTTagCompound tag, String key, int[] values) {
+        tag.setIntArray(key, values == null ? new int[0] : values);
+    }
+
+    static int[] requireIntArray(NBTTagCompound tag, String key, int expectedLength, int maxLength, String context) {
+        if (!tag.hasKey(key, TAG_INT_ARRAY)) {
+            throw corrupt(context, "missing or invalid int-array '" + key + "'");
+        }
+        int[] raw = tag.getIntArray(key);
+        if (expectedLength >= 0 && raw.length != expectedLength) {
+            throw corrupt(
+                context,
+                "int-array '" + key + "' length " + raw.length + " does not match expected " + expectedLength);
+        }
+        if (raw.length > maxLength) {
+            throw corrupt(context, "int-array '" + key + "' length " + raw.length + " exceeds cap " + maxLength);
+        }
+        return raw;
+    }
+
+    static void putLongList(NBTTagCompound tag, String key, List<Long> values) {
+        int count = values == null ? 0 : values.size();
+        int[] raw = new int[count * 2];
+        if (values != null) {
+            for (int i = 0; i < count; i++) {
+                Long value = values.get(i);
+                if (value == null) throw new IllegalArgumentException("null value in " + key);
+                long bits = value.longValue();
+                raw[i * 2] = (int) (bits >>> 32);
+                raw[i * 2 + 1] = (int) bits;
+            }
+        }
+        tag.setIntArray(key, raw);
+    }
+
+    static List<Long> requireLongList(NBTTagCompound tag, String key, int maxCount, String context) {
+        if (!tag.hasKey(key, TAG_INT_ARRAY)) {
+            throw corrupt(context, "missing or invalid long-list '" + key + "'");
+        }
+        int[] raw = tag.getIntArray(key);
+        if ((raw.length & 1) != 0) throw corrupt(context, "long-list '" + key + "' has an odd encoded length");
+        int count = raw.length / 2;
+        if (count > maxCount) throw corrupt(context, "long-list '" + key + "' exceeds cap " + maxCount);
+        List<Long> values = new ArrayList<Long>(count);
+        for (int i = 0; i < count; i++) {
+            long bits = (((long) raw[i * 2]) << 32) | (raw[i * 2 + 1] & 0xFFFFFFFFL);
+            values.add(Long.valueOf(bits));
+        }
+        return values;
+    }
+
+    // ---------------------------------------------------------------------
+    // Simulation validation (existing storm codec reads permissively afterward)
+    // ---------------------------------------------------------------------
+
+    static void validateSimulationTopLevel(NBTTagCompound tag, boolean requireBoundary) {
+        String context = "simulation";
+        requireKeys(tag, context, TAG_LONG, "seed", "nextStormId", "spawnRandomState", "nextTornadoId");
+        requireFiniteDoubles(tag, context, "timeSeconds", "secondsUntilSpawn");
+        if (requireBoundary) {
+            requireFiniteDouble(tag, "boundaryCollisionCooldownSeconds", context);
+        } else if (tag.hasKey("boundaryCollisionCooldownSeconds")) {
+            requireFiniteDouble(tag, "boundaryCollisionCooldownSeconds", context);
+        }
+        NBTTagList storms = requireCompoundList(tag, "storms", MAX_STORMS, context);
+        for (int i = 0; i < storms.tagCount(); i++) {
+            validateStorm(storms.getCompoundTagAt(i));
+        }
+        NBTTagList coldPools = requireCompoundList(tag, "coldPools", MAX_COLD_POOLS, context);
+        for (int i = 0; i < coldPools.tagCount(); i++) {
+            validateColdPool(coldPools.getCompoundTagAt(i));
+        }
+        NBTTagList tornadoes = requireCompoundList(tag, "tornadoes", MAX_TORNADOES, context);
+        for (int i = 0; i < tornadoes.tagCount(); i++) {
+            validateTornado(tornadoes.getCompoundTagAt(i));
+        }
+    }
+
+    private static void validateStorm(NBTTagCompound tag) {
+        String context = "storm";
+        requireKeys(tag, context, TAG_LONG, "id", "mergedIntoId");
+        requireFiniteDoubles(
+            tag,
+            context,
+            "x",
+            "z",
+            "vx",
+            "vz",
+            "windX",
+            "windZ",
+            "age",
+            "lifetime",
+            "targetRadius",
+            "peakIntensity",
+            "radius",
+            "intensity",
+            "moisture",
+            "phaseOffset",
+            "lowMoistureSeconds",
+            "offscreenSeconds",
+            "instability",
+            "splitCooldownSeconds",
+            "kinematicsAgeSeconds");
+        requireKeys(tag, context, TAG_INT, "mergeCount", "splitGeneration", "splitsUsed");
+        requireKeys(tag, context, TAG_BYTE, "active", "dryDissipationStarted");
+        requireEnum(tag, "mode", StormMode.class, context);
+        requireEnum(tag, "precipitationType", PrecipitationType.class, context);
+        requireEnum(tag, "stage", LifecycleStage.class, context);
+        requireEnum(tag, "moverHand", MoverHand.class, context);
+
+        // StormSnapshot guarantees non-null evolution and condensate state.
+        requireEnum(tag, "evoMode", StormMode.class, context);
+        requireFiniteDoubles(
+            tag,
+            context,
+            "evoDwell",
+            "evoOrg",
+            "evoBow",
+            "evoRear",
+            "evoSwathLength",
+            "evoSwathPeak",
+            "evoDensityCurrent");
+        requireKeys(tag, context, TAG_INT, "evoTransitions");
+        requireKeys(tag, context, TAG_STRING, "evoReason");
+        requireFiniteDoubles(
+            tag,
+            context,
+            "condensate",
+            "precipFlux",
+            "evapRate",
+            "loading01",
+            "downdraft01",
+            "cumulativeIn",
+            "cumulativeOut");
+
+        if (tag.hasKey("rotation")) {
+            validateRotation(requireCompound(tag, "rotation", context));
+        }
+        if (tag.hasKey("kinematics")) {
+            validateKinematics(requireCompound(tag, "kinematics", context));
+        }
+        validateTornadogenesis(requireCompound(tag, "tornadoGenesis", context));
+    }
+
+    private static void validateRotation(NBTTagCompound tag) {
+        String context = "rotation";
+        requireEnum(tag, "stage", StormRotation.Stage.class, context);
+        requireFiniteDoubles(
+            tag,
+            context,
+            "updraftRotation01",
+            "mesocycloneRadiusMeters",
+            "tiltX",
+            "tiltZ",
+            "occlusion01",
+            "rfdNotch01",
+            "hookEcho01",
+            "wallCloud01",
+            "inflow01",
+            "outflow01",
+            "overshootingTop01",
+            "forcing01",
+            "stageSeconds",
+            "favorableSeconds");
+        requireKeys(tag, context, TAG_INT, "transitionCount");
+    }
+
+    private static void validateKinematics(NBTTagCompound tag) {
+        String context = "kinematics";
+        requireKeys(tag, context, TAG_BYTE, "available");
+        requireFiniteDoubles(
+            tag,
+            context,
+            "profileDepthMeters",
+            "bulkShear0to6Mps",
+            "directionalShearDegrees",
+            "srhRight01",
+            "srhRight03",
+            "srhLeft01",
+            "srhLeft03",
+            "bunkersDeviationD");
+        validateWind(requireCompound(tag, "surfaceWind", context));
+        validateWind(requireCompound(tag, "meanWind0to6", context));
+        validateWind(requireCompound(tag, "shearVector0to6", context));
+        validateWind(requireCompound(tag, "meanLow", context));
+        validateWind(requireCompound(tag, "meanUpper", context));
+        validateWind(requireCompound(tag, "bunkersRightMover", context));
+        validateWind(requireCompound(tag, "bunkersLeftMover", context));
+        requireEnum(tag, "preferredHand", MoverHand.class, context);
+    }
+
+    private static void validateWind(NBTTagCompound tag) {
+        requireFiniteDoubles(tag, "wind", "x", "z");
+    }
+
+    private static void validateTornadogenesis(NBTTagCompound tag) {
+        String context = "tornadoGenesis";
+        requireFiniteDoubles(tag, context, "dwellSeconds", "cooldownSeconds", "configuredCooldownSeconds");
+        requireKeys(tag, context, TAG_INT, "spawnedCount");
+        requireKeys(tag, context, TAG_BYTE, "pendingRequest");
+    }
+
+    private static void validateTornado(NBTTagCompound tag) {
+        String context = "tornado";
+        requireKeys(tag, context, TAG_LONG, "id", "parentStormId");
+        requireFiniteDoubles(
+            tag,
+            context,
+            "x",
+            "z",
+            "vx",
+            "vz",
+            "age",
+            "stageSeconds",
+            "conditionSeconds",
+            "parentLostSeconds",
+            "strength",
+            "radius",
+            "height",
+            "tiltX",
+            "tiltZ",
+            "condensation01",
+            "windMps",
+            "peakWindMps",
+            "forcing01",
+            "pathDistanceMeters",
+            "pathPhase",
+            "offscreenSeconds",
+            "maxLifetimeSeconds");
+        requireKeys(tag, context, TAG_INT, "transitionCount");
+        requireKeys(tag, context, TAG_STRING, "lastReason", "finishReason");
+        requireKeys(tag, context, TAG_BYTE, "finished");
+        requireEnum(tag, "stage", TornadoStage.class, context);
+    }
+
+    private static void validateColdPool(NBTTagCompound tag) {
+        String context = "coldPool";
+        requireKeys(tag, context, TAG_LONG, "stormId");
+        requireFiniteDoubles(
+            tag,
+            context,
+            "x",
+            "z",
+            "radius",
+            "temperature",
+            "humidity",
+            "pressure",
+            "velocityX",
+            "velocityZ",
+            "depth",
+            "buoyancy",
+            "leadingEdge",
+            "precipitation");
+    }
+
+    // ---------------------------------------------------------------------
+    // AtmosphericSnapshot
+    // ---------------------------------------------------------------------
+
+    static NBTTagCompound writeAtmosphericSnapshot(AtmosphericSnapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setDouble("timeSeconds", snapshot.timeSeconds);
+        tag.setLong("worldTimeTicks", snapshot.worldTimeTicks);
+
+        NBTTagList airMasses = new NBTTagList();
+        for (AirMass.Snapshot mass : snapshot.airMasses) airMasses.appendTag(writeAirMass(mass));
+        tag.setTag("airMasses", airMasses);
+
+        NBTTagList fronts = new NBTTagList();
+        for (Front.Snapshot front : snapshot.fronts) fronts.appendTag(writeFront(front));
+        tag.setTag("fronts", fronts);
+
+        NBTTagList derivedFronts = new NBTTagList();
+        for (AirMassFrontField.Snapshot front : snapshot.derivedFronts)
+            derivedFronts.appendTag(writeDerivedFront(front));
+        tag.setTag("derivedFronts", derivedFronts);
+
+        NBTTagList pressureSystems = new NBTTagList();
+        for (PressureSystem.Snapshot system : snapshot.pressureSystems) {
+            pressureSystems.appendTag(writePressureSystem(system));
+        }
+        tag.setTag("pressureSystems", pressureSystems);
+
+        tag.setTag("moisture", writeMoisture(snapshot.moisture));
+
+        NBTTagCompound simulationTag = new NBTTagCompound();
+        WeatherSavedData.writeSimulation(simulationTag, snapshot.simulation, true, true);
+        tag.setTag("simulation", simulationTag);
+
+        if (snapshot.grid != null) tag.setTag("grid", writeGrid(snapshot.grid));
+        return tag;
+    }
+
+    static AtmosphericSnapshot readAtmosphericSnapshot(NBTTagCompound tag) {
+        String context = "atmosphere";
+        double timeSeconds = requireFiniteDouble(tag, "timeSeconds", context);
+        long worldTimeTicks = requireLong(tag, "worldTimeTicks", context);
+
+        NBTTagList airMassList = requireCompoundList(tag, "airMasses", MAX_AIR_MASSES, context);
+        List<AirMass.Snapshot> airMasses = new ArrayList<AirMass.Snapshot>(airMassList.tagCount());
+        for (int i = 0; i < airMassList.tagCount(); i++) {
+            airMasses.add(readAirMass(airMassList.getCompoundTagAt(i)));
+        }
+
+        NBTTagList frontList = requireCompoundList(tag, "fronts", MAX_FRONTS, context);
+        List<Front.Snapshot> fronts = new ArrayList<Front.Snapshot>(frontList.tagCount());
+        for (int i = 0; i < frontList.tagCount(); i++) fronts.add(readFront(frontList.getCompoundTagAt(i)));
+
+        NBTTagList derivedList = requireCompoundList(tag, "derivedFronts", MAX_DERIVED_FRONTS, context);
+        List<AirMassFrontField.Snapshot> derivedFronts = new ArrayList<AirMassFrontField.Snapshot>(
+            derivedList.tagCount());
+        for (int i = 0; i < derivedList.tagCount(); i++) {
+            derivedFronts.add(readDerivedFront(derivedList.getCompoundTagAt(i)));
+        }
+
+        NBTTagList pressureList = requireCompoundList(tag, "pressureSystems", MAX_PRESSURE_SYSTEMS, context);
+        List<PressureSystem.Snapshot> pressureSystems = new ArrayList<PressureSystem.Snapshot>(pressureList.tagCount());
+        for (int i = 0; i < pressureList.tagCount(); i++) {
+            pressureSystems.add(readPressureSystem(pressureList.getCompoundTagAt(i)));
+        }
+
+        MoistureGrid.Snapshot moisture = readMoisture(requireCompound(tag, "moisture", context));
+
+        NBTTagCompound simulationTag = requireCompound(tag, "simulation", context);
+        validateSimulationTopLevel(simulationTag, true);
+        WeatherSnapshot simulation = WeatherSavedData.readSimulation(simulationTag, true);
+
+        AtmosphereGrid.Snapshot grid = null;
+        if (tag.hasKey("grid")) grid = readGrid(requireCompound(tag, "grid", context));
+
+        return new AtmosphericSnapshot(
+            timeSeconds,
+            worldTimeTicks,
+            airMasses,
+            fronts,
+            derivedFronts,
+            pressureSystems,
+            moisture,
+            simulation,
+            grid);
+    }
+
+    private static NBTTagCompound writeAirMass(AirMass.Snapshot mass) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("id", mass.id);
+        tag.setString("type", mass.type == null ? AirMassType.POLAR_CONTINENTAL.name() : mass.type.name());
+        tag.setDouble("x", mass.x);
+        tag.setDouble("z", mass.z);
+        tag.setDouble("radiusMeters", mass.radiusMeters);
+        tag.setDouble("temperatureOffsetCelsius", mass.temperatureOffsetCelsius);
+        tag.setDouble("humidityOffset", mass.humidityOffset);
+        tag.setDouble("pressureOffsetHpa", mass.pressureOffsetHpa);
+        tag.setDouble("velocityXMps", mass.velocityXMps);
+        tag.setDouble("velocityZMps", mass.velocityZMps);
+        return tag;
+    }
+
+    private static AirMass.Snapshot readAirMass(NBTTagCompound tag) {
+        String context = "airMass";
+        long id = requireLong(tag, "id", context);
+        AirMassType type = requireEnum(tag, "type", AirMassType.class, context);
+        return new AirMass.Snapshot(
+            id,
+            type,
+            requireFiniteDouble(tag, "x", context),
+            requireFiniteDouble(tag, "z", context),
+            requireFiniteDouble(tag, "radiusMeters", context),
+            requireFiniteDouble(tag, "temperatureOffsetCelsius", context),
+            requireFiniteDouble(tag, "humidityOffset", context),
+            requireFiniteDouble(tag, "pressureOffsetHpa", context),
+            requireFiniteDouble(tag, "velocityXMps", context),
+            requireFiniteDouble(tag, "velocityZMps", context));
+    }
+
+    private static NBTTagCompound writeFront(Front.Snapshot front) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setDouble("x", front.x);
+        tag.setDouble("z", front.z);
+        tag.setDouble("directionX", front.directionX);
+        tag.setDouble("directionZ", front.directionZ);
+        tag.setDouble("widthMeters", front.widthMeters);
+        tag.setDouble("warmTemperatureOffsetCelsius", front.warmTemperatureOffsetCelsius);
+        tag.setDouble("coldTemperatureOffsetCelsius", front.coldTemperatureOffsetCelsius);
+        tag.setDouble("coldHumidityOffset", front.coldHumidityOffset);
+        tag.setDouble("coldPressureOffsetHpa", front.coldPressureOffsetHpa);
+        tag.setDouble("velocityXMps", front.velocityXMps);
+        tag.setDouble("velocityZMps", front.velocityZMps);
+        tag.setDouble("strength", front.strength);
+        tag.setDouble("decayPerSecond", front.decayPerSecond);
+        tag.setDouble("lifetimeSeconds", front.lifetimeSeconds);
+        tag.setString("kind", front.kind == null ? FrontKind.COLD.name() : front.kind.name());
+        tag.setDouble("halfLengthMeters", front.halfLengthMeters);
+        tag.setDouble("ageSeconds", front.ageSeconds);
+        return tag;
+    }
+
+    private static Front.Snapshot readFront(NBTTagCompound tag) {
+        String context = "front";
+        return new Front.Snapshot(
+            requireFiniteDouble(tag, "x", context),
+            requireFiniteDouble(tag, "z", context),
+            requireFiniteDouble(tag, "directionX", context),
+            requireFiniteDouble(tag, "directionZ", context),
+            requireFiniteDouble(tag, "widthMeters", context),
+            requireFiniteDouble(tag, "warmTemperatureOffsetCelsius", context),
+            requireFiniteDouble(tag, "coldTemperatureOffsetCelsius", context),
+            requireFiniteDouble(tag, "coldHumidityOffset", context),
+            requireFiniteDouble(tag, "coldPressureOffsetHpa", context),
+            requireFiniteDouble(tag, "velocityXMps", context),
+            requireFiniteDouble(tag, "velocityZMps", context),
+            requireFiniteDouble(tag, "strength", context),
+            requireFiniteDouble(tag, "decayPerSecond", context),
+            requireFiniteDouble(tag, "lifetimeSeconds", context),
+            requireEnum(tag, "kind", FrontKind.class, context),
+            requireFiniteDouble(tag, "halfLengthMeters", context),
+            requireFiniteDouble(tag, "ageSeconds", context));
+    }
+
+    private static NBTTagCompound writeDerivedFront(AirMassFrontField.Snapshot front) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("coldId", front.coldId);
+        tag.setLong("warmId", front.warmId);
+        tag.setDouble("x", front.x);
+        tag.setDouble("z", front.z);
+        tag.setDouble("directionX", front.directionX);
+        tag.setDouble("directionZ", front.directionZ);
+        tag.setDouble("strength", front.strength);
+        tag.setDouble("ageSeconds", front.ageSeconds);
+        tag.setDouble("missingSeconds", front.missingSeconds);
+        tag.setDouble("velocityXMps", front.velocityXMps);
+        tag.setDouble("velocityZMps", front.velocityZMps);
+        tag.setString("kind", front.kind == null ? FrontKind.COLD.name() : front.kind.name());
+        tag.setDouble("halfLengthMeters", front.halfLengthMeters);
+        tag.setDouble("warmTemperatureOffsetCelsius", front.warmTemperatureOffsetCelsius);
+        tag.setDouble("coldTemperatureOffsetCelsius", front.coldTemperatureOffsetCelsius);
+        tag.setDouble("coldHumidityOffset", front.coldHumidityOffset);
+        tag.setDouble("coldPressureOffsetHpa", front.coldPressureOffsetHpa);
+        return tag;
+    }
+
+    private static AirMassFrontField.Snapshot readDerivedFront(NBTTagCompound tag) {
+        String context = "derivedFront";
+        return new AirMassFrontField.Snapshot(
+            requireLong(tag, "coldId", context),
+            requireLong(tag, "warmId", context),
+            requireFiniteDouble(tag, "x", context),
+            requireFiniteDouble(tag, "z", context),
+            requireFiniteDouble(tag, "directionX", context),
+            requireFiniteDouble(tag, "directionZ", context),
+            requireFiniteDouble(tag, "strength", context),
+            requireFiniteDouble(tag, "ageSeconds", context),
+            requireFiniteDouble(tag, "missingSeconds", context),
+            requireFiniteDouble(tag, "velocityXMps", context),
+            requireFiniteDouble(tag, "velocityZMps", context),
+            requireEnum(tag, "kind", FrontKind.class, context),
+            requireFiniteDouble(tag, "halfLengthMeters", context),
+            requireFiniteDouble(tag, "warmTemperatureOffsetCelsius", context),
+            requireFiniteDouble(tag, "coldTemperatureOffsetCelsius", context),
+            requireFiniteDouble(tag, "coldHumidityOffset", context),
+            requireFiniteDouble(tag, "coldPressureOffsetHpa", context));
+    }
+
+    private static NBTTagCompound writePressureSystem(PressureSystem.Snapshot system) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("id", system.id);
+        tag.setString("kind", system.kind == null ? PressureKind.HIGH.name() : system.kind.name());
+        tag.setDouble("x", system.x);
+        tag.setDouble("z", system.z);
+        tag.setDouble("radiusMeters", system.radiusMeters);
+        tag.setDouble("peakDeltaHpa", system.peakDeltaHpa);
+        tag.setDouble("velocityXMps", system.velocityXMps);
+        tag.setDouble("velocityZMps", system.velocityZMps);
+        return tag;
+    }
+
+    private static PressureSystem.Snapshot readPressureSystem(NBTTagCompound tag) {
+        String context = "pressureSystem";
+        return new PressureSystem.Snapshot(
+            requireLong(tag, "id", context),
+            requireEnum(tag, "kind", PressureKind.class, context),
+            requireFiniteDouble(tag, "x", context),
+            requireFiniteDouble(tag, "z", context),
+            requireFiniteDouble(tag, "radiusMeters", context),
+            requireFiniteDouble(tag, "peakDeltaHpa", context),
+            requireFiniteDouble(tag, "velocityXMps", context),
+            requireFiniteDouble(tag, "velocityZMps", context));
+    }
+
+    private static NBTTagCompound writeMoisture(MoistureGrid.Snapshot moisture) {
+        if (moisture == null) throw new IllegalArgumentException("moisture");
+        NBTTagCompound tag = new NBTTagCompound();
+        putDoubleArray(tag, "humidity", moisture.humidity);
+        tag.setDouble("timeSeconds", moisture.timeSeconds);
+        return tag;
+    }
+
+    private static MoistureGrid.Snapshot readMoisture(NBTTagCompound tag) {
+        String context = "moisture";
+        double timeSeconds = requireFiniteDouble(tag, "timeSeconds", context);
+        double[] humidity = requireDoubleArray(tag, "humidity", -1, MAX_MOISTURE_CELLS, true, context);
+        if (humidity.length == 0) throw corrupt(context, "humidity grid must not be empty");
+        return new MoistureGrid.Snapshot(humidity, timeSeconds);
+    }
+
+    // ---------------------------------------------------------------------
+    // AtmosphereGrid.Snapshot
+    // ---------------------------------------------------------------------
+
+    private static NBTTagCompound writeGrid(AtmosphereGrid.Snapshot grid) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("widthCells", grid.widthCells);
+        tag.setInteger("heightCells", grid.heightCells);
+        tag.setDouble("cellSizeMeters", grid.cellSizeMeters);
+        tag.setDouble("originX", grid.originX);
+        tag.setDouble("originZ", grid.originZ);
+        tag.setBoolean("initialized", grid.initialized);
+        tag.setDouble("timeSeconds", grid.timeSeconds);
+        tag.setDouble("pendingSeconds", grid.pendingSeconds);
+        tag.setLong("updateCount", grid.updateCount);
+        tag.setInteger("feedbackStormCount", grid.feedbackStormCount);
+        tag.setDouble("feedbackMoistureSink", grid.feedbackMoistureSink);
+        tag.setDouble("feedbackCoolingC", grid.feedbackCoolingC);
+        tag.setDouble("feedbackEvapReturn", grid.feedbackEvapReturn);
+        tag.setDouble("feedbackColdPoolAddedMeters", grid.feedbackColdPoolAddedMeters);
+        tag.setDouble("feedbackWindPeakMps", grid.feedbackWindPeakMps);
+
+        putDoubleArray(tag, "temperatureC", grid.temperatureC);
+        putDoubleArray(tag, "humidity01", grid.humidity01);
+        putDoubleArray(tag, "pressurePerturbHpa", grid.pressurePerturbHpa);
+        putDoubleArray(tag, "windXMps", grid.windXMps);
+        putDoubleArray(tag, "windZMps", grid.windZMps);
+        putDoubleArray(tag, "verticalMps", grid.verticalMps);
+        putDoubleArray(tag, "cloud01", grid.cloud01);
+        putDoubleArray(tag, "basePressureHpa", grid.basePressureHpa);
+        putDoubleArray(tag, "elevationMeters", grid.elevationMeters);
+        putDoubleArray(tag, "normalizedTemperature", grid.normalizedTemperature);
+        putDoubleArray(tag, "pblDepthMeters", grid.pblDepthMeters);
+        putDoubleArray(tag, "coldPoolDepthMeters", grid.coldPoolDepthMeters);
+        putDoubleArray(tag, "coldPoolStrength01", grid.coldPoolStrength01);
+        putDoubleArray(tag, "frontogenesis01", grid.frontogenesis01);
+        putDoubleArray(tag, "jetLift01", grid.jetLift01);
+        putDoubleArray(tag, "frontLift01", grid.frontLift01);
+        putIntArray(tag, "surfaceTypeOrdinal", grid.surfaceTypeOrdinal);
+        putDoubleArray(tag, "vegetation01", grid.vegetation01);
+        putDoubleArray(tag, "terrainSlope01", grid.terrainSlope01);
+        putDoubleArray(tag, "surfaceMoisture01", grid.surfaceMoisture01);
+        putDoubleArray(tag, "rootZoneMoisture01", grid.rootZoneMoisture01);
+        putDoubleArray(tag, "snowDepthMeters", grid.snowDepthMeters);
+        putDoubleArray(tag, "snowAlbedo01", grid.snowAlbedo01);
+        putDoubleArray(tag, "surfaceAlbedo01", grid.surfaceAlbedo01);
+        putDoubleArray(tag, "absorbedSolarWm2", grid.absorbedSolarWm2);
+        putDoubleArray(tag, "longwaveLossWm2", grid.longwaveLossWm2);
+        putDoubleArray(tag, "netRadiationWm2", grid.netRadiationWm2);
+        putDoubleArray(tag, "sensibleHeatFluxWm2", grid.sensibleHeatFluxWm2);
+        putDoubleArray(tag, "latentHeatFluxWm2", grid.latentHeatFluxWm2);
+        putDoubleArray(tag, "orographicLift01", grid.orographicLift01);
+        putDoubleArray(tag, "rainShadow01", grid.rainShadow01);
+        putDoubleArray(tag, "terrainBlocking01", grid.terrainBlocking01);
+        putDoubleArray(tag, "precipitationProxy01", grid.precipitationProxy01);
+        putDoubleArray(tag, "cloudLiquid01", grid.cloudLiquid01);
+        putDoubleArray(tag, "cloudIce01", grid.cloudIce01);
+        putDoubleArray(tag, "rain01", grid.rain01);
+        putDoubleArray(tag, "snow01", grid.snow01);
+        putDoubleArray(tag, "graupel01", grid.graupel01);
+        putDoubleArray(tag, "precipitationFlux01", grid.precipitationFlux01);
+        putDoubleArray(tag, "surfaceRainRate01", grid.surfaceRainRate01);
+        putDoubleArray(tag, "surfaceSnowRate01", grid.surfaceSnowRate01);
+        putDoubleArray(tag, "reflectivityDbz", grid.reflectivityDbz);
+        putDoubleArray(tag, "freezingLevelMeters", grid.freezingLevelMeters);
+        putDoubleArray(tag, "snowLevelMeters", grid.snowLevelMeters);
+        putDoubleArray(tag, "subCloudEvaporation01", grid.subCloudEvaporation01);
+        putDoubleArray(tag, "precipitationEfficiency01", grid.precipitationEfficiency01);
+        return tag;
+    }
+
+    private static AtmosphereGrid.Snapshot readGrid(NBTTagCompound tag) {
+        String context = "grid";
+        int widthCells = requireInt(tag, "widthCells", context);
+        int heightCells = requireInt(tag, "heightCells", context);
+        if (widthCells <= 0 || widthCells > MAX_GRID_SIDE) {
+            throw corrupt(context, "invalid widthCells " + widthCells);
+        }
+        if (heightCells <= 0 || heightCells > MAX_GRID_SIDE) {
+            throw corrupt(context, "invalid heightCells " + heightCells);
+        }
+        int columnCount = widthCells * heightCells;
+        if (columnCount > MAX_GRID_COLUMNS) throw corrupt(context, "grid topology exceeds cell cap");
+        int pointCount = columnCount * AtmosphereGridConfig.LEVEL_COUNT;
+        if (pointCount > MAX_GRID_POINTS) throw corrupt(context, "grid topology exceeds point cap");
+
+        double cellSizeMeters = requireFiniteDouble(tag, "cellSizeMeters", context);
+        if (cellSizeMeters <= 0.0D) throw corrupt(context, "cellSizeMeters must be positive");
+        double originX = requireFiniteDouble(tag, "originX", context);
+        double originZ = requireFiniteDouble(tag, "originZ", context);
+        boolean initialized = requireBoolean(tag, "initialized", context);
+        double timeSeconds = requireFiniteDouble(tag, "timeSeconds", context);
+        double pendingSeconds = requireFiniteDouble(tag, "pendingSeconds", context);
+        if (pendingSeconds < 0.0D) throw corrupt(context, "pendingSeconds must be non-negative");
+        long updateCount = requireLong(tag, "updateCount", context);
+        if (updateCount < 0L) throw corrupt(context, "updateCount must be non-negative");
+        int feedbackStormCount = requireInt(tag, "feedbackStormCount", context);
+        if (feedbackStormCount < 0) throw corrupt(context, "feedbackStormCount must be non-negative");
+        double feedbackMoistureSink = requireFiniteDouble(tag, "feedbackMoistureSink", context);
+        double feedbackCoolingC = requireFiniteDouble(tag, "feedbackCoolingC", context);
+        double feedbackEvapReturn = requireFiniteDouble(tag, "feedbackEvapReturn", context);
+        double feedbackColdPoolAddedMeters = requireFiniteDouble(tag, "feedbackColdPoolAddedMeters", context);
+        double feedbackWindPeakMps = requireFiniteDouble(tag, "feedbackWindPeakMps", context);
+        if (feedbackMoistureSink < 0.0D || feedbackCoolingC < 0.0D
+            || feedbackEvapReturn < 0.0D
+            || feedbackColdPoolAddedMeters < 0.0D
+            || feedbackWindPeakMps < 0.0D) {
+            throw corrupt(context, "feedback counters must be non-negative");
+        }
+
+        double[] temperatureC = requireDoubleArray(tag, "temperatureC", pointCount, MAX_GRID_POINTS, true, context);
+        double[] humidity01 = requireDoubleArray(tag, "humidity01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] pressurePerturbHpa = requireDoubleArray(
+            tag,
+            "pressurePerturbHpa",
+            pointCount,
+            MAX_GRID_POINTS,
+            true,
+            context);
+        double[] windXMps = requireDoubleArray(tag, "windXMps", pointCount, MAX_GRID_POINTS, true, context);
+        double[] windZMps = requireDoubleArray(tag, "windZMps", pointCount, MAX_GRID_POINTS, true, context);
+        double[] verticalMps = requireDoubleArray(tag, "verticalMps", pointCount, MAX_GRID_POINTS, true, context);
+        double[] cloud01 = requireDoubleArray(tag, "cloud01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] basePressureHpa = requireDoubleArray(
+            tag,
+            "basePressureHpa",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] elevationMeters = requireDoubleArray(
+            tag,
+            "elevationMeters",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] normalizedTemperature = requireDoubleArray(
+            tag,
+            "normalizedTemperature",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] pblDepthMeters = requireDoubleArray(
+            tag,
+            "pblDepthMeters",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] coldPoolDepthMeters = requireDoubleArray(
+            tag,
+            "coldPoolDepthMeters",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] coldPoolStrength01 = requireDoubleArray(
+            tag,
+            "coldPoolStrength01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] frontogenesis01 = requireDoubleArray(
+            tag,
+            "frontogenesis01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] jetLift01 = requireDoubleArray(tag, "jetLift01", columnCount, MAX_GRID_COLUMNS, true, context);
+        double[] frontLift01 = requireDoubleArray(tag, "frontLift01", columnCount, MAX_GRID_COLUMNS, true, context);
+        int[] surfaceTypeOrdinal = requireIntArray(tag, "surfaceTypeOrdinal", columnCount, MAX_GRID_COLUMNS, context);
+        SurfaceType[] surfaceTypes = SurfaceType.values();
+        for (int i = 0; i < surfaceTypeOrdinal.length; i++) {
+            int ordinal = surfaceTypeOrdinal[i];
+            if (ordinal < 0 || ordinal >= surfaceTypes.length) {
+                throw corrupt(context, "invalid surfaceTypeOrdinal " + ordinal);
+            }
+        }
+        double[] vegetation01 = requireDoubleArray(tag, "vegetation01", columnCount, MAX_GRID_COLUMNS, true, context);
+        double[] terrainSlope01 = requireDoubleArray(
+            tag,
+            "terrainSlope01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] surfaceMoisture01 = requireDoubleArray(
+            tag,
+            "surfaceMoisture01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] rootZoneMoisture01 = requireDoubleArray(
+            tag,
+            "rootZoneMoisture01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] snowDepthMeters = requireDoubleArray(
+            tag,
+            "snowDepthMeters",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] snowAlbedo01 = requireDoubleArray(tag, "snowAlbedo01", columnCount, MAX_GRID_COLUMNS, true, context);
+        double[] surfaceAlbedo01 = requireDoubleArray(
+            tag,
+            "surfaceAlbedo01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] absorbedSolarWm2 = requireDoubleArray(
+            tag,
+            "absorbedSolarWm2",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] longwaveLossWm2 = requireDoubleArray(
+            tag,
+            "longwaveLossWm2",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] netRadiationWm2 = requireDoubleArray(
+            tag,
+            "netRadiationWm2",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] sensibleHeatFluxWm2 = requireDoubleArray(
+            tag,
+            "sensibleHeatFluxWm2",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] latentHeatFluxWm2 = requireDoubleArray(
+            tag,
+            "latentHeatFluxWm2",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] orographicLift01 = requireDoubleArray(
+            tag,
+            "orographicLift01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] rainShadow01 = requireDoubleArray(tag, "rainShadow01", columnCount, MAX_GRID_COLUMNS, true, context);
+        double[] terrainBlocking01 = requireDoubleArray(
+            tag,
+            "terrainBlocking01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] precipitationProxy01 = requireDoubleArray(
+            tag,
+            "precipitationProxy01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] cloudLiquid01 = requireDoubleArray(tag, "cloudLiquid01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] cloudIce01 = requireDoubleArray(tag, "cloudIce01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] rain01 = requireDoubleArray(tag, "rain01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] snow01 = requireDoubleArray(tag, "snow01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] graupel01 = requireDoubleArray(tag, "graupel01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] precipitationFlux01 = requireDoubleArray(
+            tag,
+            "precipitationFlux01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] surfaceRainRate01 = requireDoubleArray(
+            tag,
+            "surfaceRainRate01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] surfaceSnowRate01 = requireDoubleArray(
+            tag,
+            "surfaceSnowRate01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] reflectivityDbz = requireDoubleArray(
+            tag,
+            "reflectivityDbz",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] freezingLevelMeters = requireDoubleArray(
+            tag,
+            "freezingLevelMeters",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] snowLevelMeters = requireDoubleArray(
+            tag,
+            "snowLevelMeters",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] subCloudEvaporation01 = requireDoubleArray(
+            tag,
+            "subCloudEvaporation01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+        double[] precipitationEfficiency01 = requireDoubleArray(
+            tag,
+            "precipitationEfficiency01",
+            columnCount,
+            MAX_GRID_COLUMNS,
+            true,
+            context);
+
+        return new AtmosphereGrid.Snapshot(
+            widthCells,
+            heightCells,
+            cellSizeMeters,
+            originX,
+            originZ,
+            initialized,
+            timeSeconds,
+            pendingSeconds,
+            updateCount,
+            feedbackStormCount,
+            feedbackMoistureSink,
+            feedbackCoolingC,
+            feedbackEvapReturn,
+            feedbackColdPoolAddedMeters,
+            feedbackWindPeakMps,
+            temperatureC,
+            humidity01,
+            pressurePerturbHpa,
+            windXMps,
+            windZMps,
+            verticalMps,
+            cloud01,
+            basePressureHpa,
+            elevationMeters,
+            normalizedTemperature,
+            pblDepthMeters,
+            coldPoolDepthMeters,
+            coldPoolStrength01,
+            frontogenesis01,
+            jetLift01,
+            frontLift01,
+            surfaceTypeOrdinal,
+            vegetation01,
+            terrainSlope01,
+            surfaceMoisture01,
+            rootZoneMoisture01,
+            snowDepthMeters,
+            snowAlbedo01,
+            surfaceAlbedo01,
+            absorbedSolarWm2,
+            longwaveLossWm2,
+            netRadiationWm2,
+            sensibleHeatFluxWm2,
+            latentHeatFluxWm2,
+            orographicLift01,
+            rainShadow01,
+            terrainBlocking01,
+            precipitationProxy01,
+            cloudLiquid01,
+            cloudIce01,
+            rain01,
+            snow01,
+            graupel01,
+            precipitationFlux01,
+            surfaceRainRate01,
+            surfaceSnowRate01,
+            reflectivityDbz,
+            freezingLevelMeters,
+            snowLevelMeters,
+            subCloudEvaporation01,
+            precipitationEfficiency01);
+    }
+
+    // ---------------------------------------------------------------------
+    // HazardMonitor.Snapshot
+    // ---------------------------------------------------------------------
+
+    static NBTTagCompound writeHazardSnapshot(HazardMonitor.Snapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setDouble("timeSeconds", snapshot.timeSeconds);
+        tag.setLong("nextId", snapshot.nextId);
+        NBTTagList hazards = new NBTTagList();
+        if (snapshot.hazards != null) {
+            for (ObservedHazard hazard : snapshot.hazards) {
+                if (hazard != null) hazards.appendTag(writeObservedHazard(hazard));
+            }
+        }
+        tag.setTag("hazards", hazards);
+        return tag;
+    }
+
+    static HazardMonitor.Snapshot readHazardSnapshot(NBTTagCompound tag) {
+        String context = "hazards";
+        double timeSeconds = requireFiniteDouble(tag, "timeSeconds", context);
+        if (timeSeconds < 0.0D) throw corrupt(context, "timeSeconds must be non-negative");
+        long nextId = requireLong(tag, "nextId", context);
+        if (nextId < 1L) throw corrupt(context, "nextId must be positive");
+        NBTTagList list = requireCompoundList(tag, "hazards", MAX_HAZARDS, context);
+        List<ObservedHazard> hazards = new ArrayList<ObservedHazard>(list.tagCount());
+        for (int i = 0; i < list.tagCount(); i++) hazards.add(readObservedHazard(list.getCompoundTagAt(i)));
+        return new HazardMonitor.Snapshot(timeSeconds, nextId, hazards);
+    }
+
+    private static NBTTagCompound writeObservedHazard(ObservedHazard hazard) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("id", hazard.id);
+        tag.setString("type", hazard.type == null ? HazardType.DOWNBURST_WIND.name() : hazard.type.name());
+        tag.setString("severity", hazard.severity == null ? HazardSeverity.NONE.name() : hazard.severity.name());
+        tag.setDouble("intensity01", hazard.intensity01);
+        tag.setDouble("centerX", hazard.centerX);
+        tag.setDouble("centerZ", hazard.centerZ);
+        tag.setDouble("startX", hazard.startX);
+        tag.setDouble("startZ", hazard.startZ);
+        tag.setDouble("endX", hazard.endX);
+        tag.setDouble("endZ", hazard.endZ);
+        tag.setDouble("radiusMeters", hazard.radiusMeters);
+        tag.setDouble("lengthMeters", hazard.lengthMeters);
+        tag.setDouble("headingDegrees", hazard.headingDegrees);
+        tag.setDouble("observedAtSeconds", hazard.observedAtSeconds);
+        tag.setDouble("lastObservedAtSeconds", hazard.lastObservedAtSeconds);
+        tag.setDouble("expiresAtSeconds", hazard.expiresAtSeconds);
+        tag.setBoolean("active", hazard.active);
+        tag.setLong("sourceStormId", hazard.sourceStormId);
+        tag.setLong("sourceTornadoId", hazard.sourceTornadoId);
+        return tag;
+    }
+
+    private static ObservedHazard readObservedHazard(NBTTagCompound tag) {
+        String context = "observedHazard";
+        long id = requireLong(tag, "id", context);
+        if (id < 0L) throw corrupt(context, "id must be non-negative");
+        HazardType type = requireEnum(tag, "type", HazardType.class, context);
+        HazardSeverity severity = requireEnum(tag, "severity", HazardSeverity.class, context);
+        return new ObservedHazard(
+            id,
+            type,
+            severity,
+            requireFiniteDouble(tag, "intensity01", context),
+            requireFiniteDouble(tag, "centerX", context),
+            requireFiniteDouble(tag, "centerZ", context),
+            requireFiniteDouble(tag, "startX", context),
+            requireFiniteDouble(tag, "startZ", context),
+            requireFiniteDouble(tag, "endX", context),
+            requireFiniteDouble(tag, "endZ", context),
+            requireFiniteDouble(tag, "radiusMeters", context),
+            requireFiniteDouble(tag, "lengthMeters", context),
+            requireFiniteDouble(tag, "headingDegrees", context),
+            requireFiniteDouble(tag, "observedAtSeconds", context),
+            requireFiniteDouble(tag, "lastObservedAtSeconds", context),
+            requireFiniteDouble(tag, "expiresAtSeconds", context),
+            requireBoolean(tag, "active", context),
+            requireLong(tag, "sourceStormId", context),
+            requireLong(tag, "sourceTornadoId", context));
+    }
+
+    // ---------------------------------------------------------------------
+    // WarningMonitor.Snapshot
+    // ---------------------------------------------------------------------
+
+    static NBTTagCompound writeWarningSnapshot(WarningMonitor.Snapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setDouble("timeSeconds", snapshot.timeSeconds);
+        tag.setLong("nextId", snapshot.nextId);
+        tag.setInteger("issueCount", snapshot.issueCount);
+        tag.setInteger("updateCount", snapshot.updateCount);
+        tag.setInteger("expireCount", snapshot.expireCount);
+        NBTTagList warnings = new NBTTagList();
+        if (snapshot.warnings != null) {
+            for (WarningAlert warning : snapshot.warnings) {
+                if (warning != null) warnings.appendTag(writeWarningAlert(warning));
+            }
+        }
+        tag.setTag("warnings", warnings);
+        NBTTagList lastIssueTimes = new NBTTagList();
+        if (snapshot.lastIssueTimes != null) {
+            for (Map.Entry<String, Double> entry : snapshot.lastIssueTimes.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) continue;
+                NBTTagCompound entryTag = new NBTTagCompound();
+                entryTag.setString("key", entry.getKey());
+                entryTag.setDouble(
+                    "value",
+                    entry.getValue()
+                        .doubleValue());
+                lastIssueTimes.appendTag(entryTag);
+            }
+        }
+        tag.setTag("lastIssueTimes", lastIssueTimes);
+        return tag;
+    }
+
+    static WarningMonitor.Snapshot readWarningSnapshot(NBTTagCompound tag) {
+        String context = "warnings";
+        double timeSeconds = requireFiniteDouble(tag, "timeSeconds", context);
+        if (timeSeconds < 0.0D) throw corrupt(context, "timeSeconds must be non-negative");
+        long nextId = requireLong(tag, "nextId", context);
+        if (nextId < 1L) throw corrupt(context, "nextId must be positive");
+        int issueCount = requireInt(tag, "issueCount", context);
+        int updateCount = requireInt(tag, "updateCount", context);
+        int expireCount = requireInt(tag, "expireCount", context);
+        if (issueCount < 0 || updateCount < 0 || expireCount < 0) {
+            throw corrupt(context, "warning counters must be non-negative");
+        }
+        NBTTagList list = requireCompoundList(tag, "warnings", MAX_WARNINGS, context);
+        List<WarningAlert> warnings = new ArrayList<WarningAlert>(list.tagCount());
+        for (int i = 0; i < list.tagCount(); i++) warnings.add(readWarningAlert(list.getCompoundTagAt(i)));
+
+        NBTTagList cooldownList = requireCompoundList(tag, "lastIssueTimes", MAX_COOLDOWN_ENTRIES, context);
+        Map<String, Double> lastIssueTimes = new LinkedHashMap<String, Double>();
+        for (int i = 0; i < cooldownList.tagCount(); i++) {
+            NBTTagCompound entryTag = cooldownList.getCompoundTagAt(i);
+            String key = requireString(entryTag, "key", context + ".lastIssueTimes");
+            double value = requireFiniteDouble(entryTag, "value", context + ".lastIssueTimes");
+            if (value < 0.0D) throw corrupt(context, "cooldown time must be non-negative");
+            lastIssueTimes.put(key, Double.valueOf(value));
+        }
+        return new WarningMonitor.Snapshot(
+            timeSeconds,
+            nextId,
+            issueCount,
+            updateCount,
+            expireCount,
+            warnings,
+            lastIssueTimes);
+    }
+
+    private static NBTTagCompound writeWarningAlert(WarningAlert warning) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("id", warning.id);
+        tag.setString("type", warning.type == null ? HazardType.DOWNBURST_WIND.name() : warning.type.name());
+        tag.setString("severity", warning.severity == null ? HazardSeverity.NONE.name() : warning.severity.name());
+        tag.setString("state", warning.state == null ? WarningState.ISSUED.name() : warning.state.name());
+        tag.setDouble("confidence01", warning.confidence01);
+        tag.setDouble("centerX", warning.centerX);
+        tag.setDouble("centerZ", warning.centerZ);
+        tag.setDouble("radiusMeters", warning.radiusMeters);
+        putDoubleArray(tag, "polygonX", warning.polygonX);
+        putDoubleArray(tag, "polygonZ", warning.polygonZ);
+        tag.setDouble("issuedAtSeconds", warning.issuedAtSeconds);
+        tag.setDouble("updatedAtSeconds", warning.updatedAtSeconds);
+        tag.setDouble("expiresAtSeconds", warning.expiresAtSeconds);
+        tag.setBoolean("active", warning.active);
+        tag.setLong("sourceHazardId", warning.sourceHazardId);
+        tag.setLong("sourceStormId", warning.sourceStormId);
+        tag.setLong("sourceTornadoId", warning.sourceTornadoId);
+        tag.setInteger("transitions", warning.transitions);
+        tag.setString("summary", warning.summary == null ? "" : warning.summary);
+        return tag;
+    }
+
+    private static WarningAlert readWarningAlert(NBTTagCompound tag) {
+        String context = "warningAlert";
+        long id = requireLong(tag, "id", context);
+        if (id < 0L) throw corrupt(context, "id must be non-negative");
+        HazardType type = requireEnum(tag, "type", HazardType.class, context);
+        HazardSeverity severity = requireEnum(tag, "severity", HazardSeverity.class, context);
+        WarningState state = requireEnum(tag, "state", WarningState.class, context);
+        double confidence01 = requireFiniteDouble(tag, "confidence01", context);
+        double centerX = requireFiniteDouble(tag, "centerX", context);
+        double centerZ = requireFiniteDouble(tag, "centerZ", context);
+        double radiusMeters = requireFiniteDouble(tag, "radiusMeters", context);
+        double[] polygonX = requireDoubleArray(tag, "polygonX", -1, MAX_POLYGON_POINTS, true, context);
+        double[] polygonZ = requireDoubleArray(tag, "polygonZ", -1, MAX_POLYGON_POINTS, true, context);
+        if (polygonX.length != polygonZ.length) {
+            throw corrupt(context, "polygonX and polygonZ lengths do not match");
+        }
+        if (polygonX.length < 3) throw corrupt(context, "warning polygon must have at least 3 points");
+        double issuedAtSeconds = requireFiniteDouble(tag, "issuedAtSeconds", context);
+        double updatedAtSeconds = requireFiniteDouble(tag, "updatedAtSeconds", context);
+        double expiresAtSeconds = requireFiniteDouble(tag, "expiresAtSeconds", context);
+        boolean active = requireBoolean(tag, "active", context);
+        long sourceHazardId = requireLong(tag, "sourceHazardId", context);
+        long sourceStormId = requireLong(tag, "sourceStormId", context);
+        long sourceTornadoId = requireLong(tag, "sourceTornadoId", context);
+        int transitions = requireInt(tag, "transitions", context);
+        if (transitions < 0) throw corrupt(context, "transitions must be non-negative");
+        String summary = requireString(tag, "summary", context);
+        return new WarningAlert(
+            id,
+            type,
+            severity,
+            state,
+            confidence01,
+            centerX,
+            centerZ,
+            radiusMeters,
+            polygonX,
+            polygonZ,
+            issuedAtSeconds,
+            updatedAtSeconds,
+            expiresAtSeconds,
+            active,
+            sourceHazardId,
+            sourceStormId,
+            sourceTornadoId,
+            transitions,
+            summary);
+    }
+
+    // ---------------------------------------------------------------------
+    // VerificationMonitor.Snapshot
+    // ---------------------------------------------------------------------
+
+    static NBTTagCompound writeVerificationSnapshot(VerificationMonitor.Snapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setDouble("timeSeconds", snapshot.timeSeconds);
+        tag.setLong("nextId", snapshot.nextId);
+        tag.setInteger("forecastMisses", snapshot.forecastMisses);
+        tag.setInteger("warningMisses", snapshot.warningMisses);
+
+        NBTTagList forecasts = new NBTTagList();
+        if (snapshot.forecasts != null) {
+            for (VerificationMonitor.ForecastRecord record : snapshot.forecasts) {
+                if (record != null) forecasts.appendTag(writeForecastRecord(record));
+            }
+        }
+        tag.setTag("forecasts", forecasts);
+
+        NBTTagList warningRecords = new NBTTagList();
+        if (snapshot.warningRecords != null) {
+            for (VerificationMonitor.WarningRecord record : snapshot.warningRecords) {
+                if (record != null) warningRecords.appendTag(writeWarningRecord(record));
+            }
+        }
+        tag.setTag("warningRecords", warningRecords);
+
+        putLongList(tag, "arrivedStormIds", snapshot.arrivedStormIds);
+        putLongList(tag, "missedHazardIds", snapshot.missedHazardIds);
+        return tag;
+    }
+
+    static VerificationMonitor.Snapshot readVerificationSnapshot(NBTTagCompound tag) {
+        String context = "verification";
+        double timeSeconds = requireFiniteDouble(tag, "timeSeconds", context);
+        if (timeSeconds < 0.0D) throw corrupt(context, "timeSeconds must be non-negative");
+        long nextId = requireLong(tag, "nextId", context);
+        if (nextId < 1L) throw corrupt(context, "nextId must be positive");
+        int forecastMisses = requireInt(tag, "forecastMisses", context);
+        int warningMisses = requireInt(tag, "warningMisses", context);
+        if (forecastMisses < 0 || warningMisses < 0) {
+            throw corrupt(context, "verification misses must be non-negative");
+        }
+
+        NBTTagList forecastList = requireCompoundList(tag, "forecasts", MAX_FORECAST_RECORDS, context);
+        List<VerificationMonitor.ForecastRecord> forecasts = new ArrayList<VerificationMonitor.ForecastRecord>(
+            forecastList.tagCount());
+        for (int i = 0; i < forecastList.tagCount(); i++) {
+            forecasts.add(readForecastRecord(forecastList.getCompoundTagAt(i)));
+        }
+
+        NBTTagList warningList = requireCompoundList(tag, "warningRecords", MAX_WARNING_RECORDS, context);
+        List<VerificationMonitor.WarningRecord> warningRecords = new ArrayList<VerificationMonitor.WarningRecord>(
+            warningList.tagCount());
+        for (int i = 0; i < warningList.tagCount(); i++) {
+            warningRecords.add(readWarningRecord(warningList.getCompoundTagAt(i)));
+        }
+
+        List<Long> arrived = requireLongList(tag, "arrivedStormIds", MAX_ID_SET_SIZE, context);
+        List<Long> missed = requireLongList(tag, "missedHazardIds", MAX_ID_SET_SIZE, context);
+        Set<Long> arrivedSet = new LinkedHashSet<Long>(arrived);
+        Set<Long> missedSet = new LinkedHashSet<Long>(missed);
+        return new VerificationMonitor.Snapshot(
+            timeSeconds,
+            nextId,
+            forecastMisses,
+            warningMisses,
+            forecasts,
+            warningRecords,
+            arrivedSet,
+            missedSet);
+    }
+
+    private static NBTTagCompound writeForecastRecord(VerificationMonitor.ForecastRecord record) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("id", record.id);
+        tag.setLong("stormId", record.stormId);
+        tag.setDouble("issuedAtSeconds", record.issuedAtSeconds);
+        tag.setDouble("observerX", record.observerX);
+        tag.setDouble("observerZ", record.observerZ);
+        tag.setDouble("horizonSeconds", record.horizonSeconds);
+        tag.setString("basis", record.basis == null ? ForecastBasis.UNKNOWN.name() : record.basis.name());
+        tag.setString("hazard", record.hazard == null ? HazardLevel.NONE.name() : record.hazard.name());
+        tag.setDouble("bearingDegrees", record.bearingDegrees);
+        tag.setDouble("rangeBlocks", record.rangeBlocks);
+        tag.setDouble("etaSeconds", record.etaSeconds);
+        tag.setDouble("confidence01", record.confidence01);
+        tag.setBoolean("simulated", record.simulated);
+        tag.setBoolean("resolved", record.resolved);
+        tag.setString("outcome", record.outcome == null ? VerificationMonitor.OUTCOME_PENDING : record.outcome);
+        tag.setDouble("observedArrivalSeconds", record.observedArrivalSeconds);
+        tag.setDouble("resolvedAtSeconds", record.resolvedAtSeconds);
+        tag.setDouble("leadTimeSeconds", record.leadTimeSeconds);
+        tag.setDouble("etaErrorSeconds", record.etaErrorSeconds);
+        tag.setDouble("rangeErrorMeters", record.rangeErrorMeters);
+        tag.setDouble("brierComponent", record.brierComponent);
+        return tag;
+    }
+
+    private static VerificationMonitor.ForecastRecord readForecastRecord(NBTTagCompound tag) {
+        String context = "forecastRecord";
+        long id = requireLong(tag, "id", context);
+        if (id < 0L) throw corrupt(context, "id must be non-negative");
+        long stormId = requireLong(tag, "stormId", context);
+        double issuedAtSeconds = requireFiniteDouble(tag, "issuedAtSeconds", context);
+        double observerX = requireFiniteDouble(tag, "observerX", context);
+        double observerZ = requireFiniteDouble(tag, "observerZ", context);
+        double horizonSeconds = requireFiniteDouble(tag, "horizonSeconds", context);
+        ForecastBasis basis = requireEnum(tag, "basis", ForecastBasis.class, context);
+        HazardLevel hazard = requireEnum(tag, "hazard", HazardLevel.class, context);
+        double bearingDegrees = requireFiniteDouble(tag, "bearingDegrees", context);
+        double rangeBlocks = requireFiniteDouble(tag, "rangeBlocks", context);
+        double etaSeconds = requireDouble(tag, "etaSeconds", context);
+        if (!Double.isFinite(etaSeconds) && etaSeconds != -1.0D) {
+            throw corrupt(context, "etaSeconds must be finite or -1");
+        }
+        double confidence01 = requireFiniteDouble(tag, "confidence01", context);
+        boolean simulated = requireBoolean(tag, "simulated", context);
+        boolean resolved = requireBoolean(tag, "resolved", context);
+        String outcome = requireString(tag, "outcome", context);
+        requireForecastOutcome(outcome, context);
+        double observedArrivalSeconds = requireDoubleAllowNaN(tag, "observedArrivalSeconds", context);
+        double resolvedAtSeconds = requireDoubleAllowNaN(tag, "resolvedAtSeconds", context);
+        double leadTimeSeconds = requireDoubleAllowNaN(tag, "leadTimeSeconds", context);
+        double etaErrorSeconds = requireDoubleAllowNaN(tag, "etaErrorSeconds", context);
+        double rangeErrorMeters = requireDoubleAllowNaN(tag, "rangeErrorMeters", context);
+        double brierComponent = requireDoubleAllowNaN(tag, "brierComponent", context);
+        return new VerificationMonitor.ForecastRecord(
+            id,
+            stormId,
+            issuedAtSeconds,
+            observerX,
+            observerZ,
+            horizonSeconds,
+            basis,
+            hazard,
+            bearingDegrees,
+            rangeBlocks,
+            etaSeconds,
+            confidence01,
+            simulated,
+            resolved,
+            outcome,
+            observedArrivalSeconds,
+            resolvedAtSeconds,
+            leadTimeSeconds,
+            etaErrorSeconds,
+            rangeErrorMeters,
+            brierComponent);
+    }
+
+    private static void requireForecastOutcome(String outcome, String context) {
+        if (VerificationMonitor.OUTCOME_PENDING.equals(outcome) || VerificationMonitor.OUTCOME_HIT.equals(outcome)
+            || VerificationMonitor.OUTCOME_FALSE_ALARM.equals(outcome)
+            || VerificationMonitor.OUTCOME_OUTLOOK.equals(outcome)
+            || VerificationMonitor.OUTCOME_UNKNOWN.equals(outcome)) {
+            return;
+        }
+        throw corrupt(context, "invalid forecast outcome '" + outcome + "'");
+    }
+
+    private static NBTTagCompound writeWarningRecord(VerificationMonitor.WarningRecord record) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("id", record.id);
+        tag.setLong("warningId", record.warningId);
+        tag.setString("type", record.type == null ? HazardType.DOWNBURST_WIND.name() : record.type.name());
+        tag.setString("severity", record.severity == null ? HazardSeverity.NONE.name() : record.severity.name());
+        tag.setDouble("centerX", record.centerX);
+        tag.setDouble("centerZ", record.centerZ);
+        tag.setDouble("radiusMeters", record.radiusMeters);
+        tag.setDouble("confidence01", record.confidence01);
+        tag.setDouble("issuedAtSeconds", record.issuedAtSeconds);
+        tag.setDouble("expiresAtSeconds", record.expiresAtSeconds);
+        tag.setBoolean("resolved", record.resolved);
+        tag.setString("outcome", record.outcome == null ? VerificationMonitor.OUTCOME_PENDING : record.outcome);
+        tag.setDouble("observedAtSeconds", record.observedAtSeconds);
+        tag.setDouble("resolvedAtSeconds", record.resolvedAtSeconds);
+        tag.setDouble("leadTimeSeconds", record.leadTimeSeconds);
+        tag.setDouble("brierComponent", record.brierComponent);
+        return tag;
+    }
+
+    private static VerificationMonitor.WarningRecord readWarningRecord(NBTTagCompound tag) {
+        String context = "warningRecord";
+        long id = requireLong(tag, "id", context);
+        long warningId = requireLong(tag, "warningId", context);
+        if (id < 0L || warningId < 0L) throw corrupt(context, "record ids must be non-negative");
+        HazardType type = requireEnum(tag, "type", HazardType.class, context);
+        HazardSeverity severity = requireEnum(tag, "severity", HazardSeverity.class, context);
+        double centerX = requireFiniteDouble(tag, "centerX", context);
+        double centerZ = requireFiniteDouble(tag, "centerZ", context);
+        double radiusMeters = requireFiniteDouble(tag, "radiusMeters", context);
+        double confidence01 = requireFiniteDouble(tag, "confidence01", context);
+        double issuedAtSeconds = requireFiniteDouble(tag, "issuedAtSeconds", context);
+        double expiresAtSeconds = requireFiniteDouble(tag, "expiresAtSeconds", context);
+        boolean resolved = requireBoolean(tag, "resolved", context);
+        String outcome = requireString(tag, "outcome", context);
+        requireWarningOutcome(outcome, context);
+        double observedAtSeconds = requireDoubleAllowNaN(tag, "observedAtSeconds", context);
+        double resolvedAtSeconds = requireDoubleAllowNaN(tag, "resolvedAtSeconds", context);
+        double leadTimeSeconds = requireDoubleAllowNaN(tag, "leadTimeSeconds", context);
+        double brierComponent = requireDoubleAllowNaN(tag, "brierComponent", context);
+        return new VerificationMonitor.WarningRecord(
+            id,
+            warningId,
+            type,
+            severity,
+            centerX,
+            centerZ,
+            radiusMeters,
+            confidence01,
+            issuedAtSeconds,
+            expiresAtSeconds,
+            resolved,
+            outcome,
+            observedAtSeconds,
+            resolvedAtSeconds,
+            leadTimeSeconds,
+            brierComponent);
+    }
+
+    private static void requireWarningOutcome(String outcome, String context) {
+        if (VerificationMonitor.OUTCOME_PENDING.equals(outcome) || VerificationMonitor.OUTCOME_VERIFIED.equals(outcome)
+            || VerificationMonitor.OUTCOME_FALSE_ALARM.equals(outcome)) {
+            return;
+        }
+        throw corrupt(context, "invalid warning outcome '" + outcome + "'");
+    }
+}

@@ -97,5 +97,6 @@ clamps; malformed arrays are rejected. NBT persistence/client sync remain future
 - Bulk normalized proxies, linear phase partition and first-order rates; no bin/multi-moment distributions, aerosols,
   number concentrations, full ice nucleation, hail size spectrum or operational radar physics.
 - No horizontal hydrometeor advection; fallout is one grid level per update and surface routing is simplified.
-- No lightning/hail damage/gameplay, crop/soil effects or M6.3 warnings/hazards/damage; grid NBT/client sync not
+- No lightning/hail damage/gameplay, crop/soil effects or destructive M6.3 gameplay; M6.3 later adds v4 grid NBT
+  persistence and bounded warning/hazard client sync (full grid cells are not synced);
   wired. Manual in-game validation is not done.
