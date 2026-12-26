@@ -1,5 +1,10 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.ElectrificationState;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningFlashRequest;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningModel;
+
 /**
  * One convective cell with a smooth, moving influence field.
  *
@@ -46,8 +51,7 @@ public final class Storm {
     private volatile double elongation;
     private volatile double orientationRadians;
     private volatile double hailIntensity;
-    private volatile double lightningCooldownSeconds;
-    private volatile boolean lightningPending;
+    private volatile ElectrificationState electrification = ElectrificationState.initial();
     private volatile StormKinematics kinematics = StormKinematics.legacy(WindVector.ZERO);
     private volatile double kinematicsAgeSeconds;
     private volatile StormRotation rotation = new StormRotation();
@@ -90,7 +94,6 @@ public final class Storm {
         this.coreFraction = coreFraction;
         this.precipitationType = precipitationType == null ? PrecipitationType.RAIN : precipitationType;
         this.elongation = elongationFor(profile.mode());
-        this.lightningCooldownSeconds = 8.0D + Math.abs(Math.sin(phaseOffset * 1.7D)) * 18.0D;
         this.stage = LifecycleStage.FORMING;
         updateAppearance();
     }
@@ -101,7 +104,13 @@ public final class Storm {
     }
 
     void tick(double dtSeconds, StormEnvironment environment, SimulationConfig config, double coldPool01) {
+        tick(dtSeconds, environment, config, coldPool01, LightningConfig.defaults());
+    }
+
+    void tick(double dtSeconds, StormEnvironment environment, SimulationConfig config, double coldPool01,
+        LightningConfig lightningConfig) {
         if (!active || dtSeconds <= 0.0D) return;
+        if (lightningConfig == null) lightningConfig = LightningConfig.defaults();
 
         ageSeconds += dtSeconds;
         if (ageSeconds >= lifetimeSeconds) {
@@ -109,6 +118,7 @@ public final class Storm {
             stage = LifecycleStage.DISSIPATING;
             intensity = 0.0D;
             radiusMeters = 0.0D;
+            electrification = ElectrificationState.inactive();
             return;
         }
 
@@ -273,7 +283,7 @@ public final class Storm {
         }
         evolution.recordMotion(dtSeconds, mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS);
         updateAppearance();
-        updateSevereWeather(dtSeconds);
+        updateSevereWeather(dtSeconds, lightningConfig, environment, coldPool01);
     }
 
     private void applyEvolutionMode() {
@@ -467,6 +477,7 @@ public final class Storm {
         }
         if (genesis == null) genesis = new Tornadogenesis();
         genesis.merge(other.genesis);
+        electrification = ElectrificationState.merge(electrification, other.electrification);
         splitGeneration = Math.min(splitGeneration, other.splitGeneration);
         splitsUsed = Math.max(splitsUsed, other.splitsUsed);
         splitCooldownSeconds = Math.max(splitCooldownSeconds, other.splitCooldownSeconds);
@@ -513,20 +524,26 @@ public final class Storm {
         intensity = clamp(intensityBase * moistureFactor * instabilityFactor * loadingFactor);
     }
 
-    private void updateSevereWeather(double dtSeconds) {
+    private void updateSevereWeather(double dtSeconds, LightningConfig lightningConfig, StormEnvironment environment,
+        double coldPool01) {
         double updraft = clamp((intensity - 0.50D) / 0.50D);
         hailIntensity = clamp(
             updraft * (0.45D + 0.55D * instability)
                 * (mode() == StormMode.SQUALL_LINE || mode() == StormMode.BOW_ECHO ? 0.9D : 1.0D));
-        if (stage == LifecycleStage.MATURE && intensity >= 0.35D && moisture > 0.20D) {
-            lightningCooldownSeconds -= dtSeconds;
-            if (lightningCooldownSeconds <= 0.0D) {
-                lightningPending = true;
-                lightningCooldownSeconds = 8.0D + 18.0D * Math.abs(Math.sin(ageSeconds * 0.017D + phaseOffset));
-            }
-        } else if (lightningCooldownSeconds < 4.0D) {
-            lightningCooldownSeconds = 4.0D;
-        }
+        double graupelProxy = environment == null ? 0.0D : environment.graupelProxyAt(x, z, ageSeconds);
+        electrification = LightningModel.update(
+            electrification,
+            new LightningModel.Input(
+                active,
+                stage,
+                intensity,
+                moisture,
+                instability,
+                hailIntensity,
+                graupelProxy,
+                coldPool01),
+            lightningConfig,
+            dtSeconds);
     }
 
     private static double smoothstep(double value) {
@@ -570,7 +587,8 @@ public final class Storm {
             kinematicsAgeSeconds,
             rotation == null ? null : rotation.snapshot(),
             kinematics == null ? null : kinematics.snapshot(),
-            genesis == null ? Tornadogenesis.Snapshot.fresh() : genesis.snapshot());
+            genesis == null ? Tornadogenesis.Snapshot.fresh() : genesis.snapshot(),
+            electrification == null ? ElectrificationState.initial() : electrification);
     }
 
     static Storm fromSnapshot(StormSnapshot snapshot, SimulationConfig config) {
@@ -618,6 +636,8 @@ public final class Storm {
         storm.splitCooldownSeconds = Math.max(0.0D, snapshot.splitCooldownSeconds);
         storm.pendingSplitDecision = null;
         storm.genesis = Tornadogenesis.fromSnapshot(snapshot.genesis);
+        storm.electrification = snapshot.electrification == null ? ElectrificationState.initial()
+            : snapshot.electrification;
         storm.applyEvolutionMode();
         return storm;
     }
@@ -663,6 +683,7 @@ public final class Storm {
         this.radiusMeters = 0.0D;
         this.mergedIntoId = mergedIntoId;
         this.pendingSplitDecision = null;
+        this.electrification = ElectrificationState.inactive();
     }
 
     public long id() {
@@ -713,11 +734,58 @@ public final class Storm {
         return hailIntensity;
     }
 
-    /** Returns and clears a pending lightning strike. The simulation owns the actual strike record. */
+    /** Returns and clears the next pending electrified flash, or null when no flash is due. */
+    public LightningFlashRequest consumeLightningFlash() {
+        ElectrificationState state = electrification;
+        if (state == null || !state.hasPendingFlash()) return null;
+        long sequence = state.pendingFlashSequence;
+        electrification = state.withPendingCleared();
+        double power = clamp(0.35D + 0.65D * Math.max(state.charge01, intensity * 0.85D));
+        return new LightningFlashRequest(id, sequence, state.charge01, power, state.flashRatePerSecond);
+    }
+
+    /** Compatibility helper: returns whether a pending lightning flash was consumed. */
     public boolean consumeLightningStrike() {
-        if (!lightningPending) return false;
-        lightningPending = false;
-        return true;
+        return consumeLightningFlash() != null;
+    }
+
+    /** True while this storm is electrically active and may discharge during its current state. */
+    public boolean isElectrified() {
+        return electrification != null && electrification.electrified && active;
+    }
+
+    public double electrificationCharge01() {
+        ElectrificationState state = electrification;
+        return state == null ? 0.0D : state.charge01;
+    }
+
+    public double positiveCharge01() {
+        ElectrificationState state = electrification;
+        return state == null ? 0.0D : state.positiveCharge01;
+    }
+
+    public double negativeCharge01() {
+        ElectrificationState state = electrification;
+        return state == null ? 0.0D : state.negativeCharge01;
+    }
+
+    public double chargeSeparation01() {
+        ElectrificationState state = electrification;
+        return state == null ? 0.0D : state.separation01;
+    }
+
+    public double lightningFlashRatePerSecond() {
+        ElectrificationState state = electrification;
+        return state == null ? 0.0D : state.flashRatePerSecond;
+    }
+
+    public long lightningFlashSequence() {
+        ElectrificationState state = electrification;
+        return state == null ? 0L : state.flashSequence;
+    }
+
+    public ElectrificationState electrificationState() {
+        return electrification == null ? ElectrificationState.initial() : electrification;
     }
 
     public double distanceTo(double x, double z) {

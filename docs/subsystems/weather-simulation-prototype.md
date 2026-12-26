@@ -294,3 +294,13 @@ hazards|warnings|verification` expose diagnostics, and `MessageWarningSync` feed
 presentation with expiry and cleanup. No block/entity damage, block grief, crop/soil/hunger/fire gameplay, barometer/
 siren redesign or future tornado prediction is added. See `docs/subsystems/minecraft-integration.md` and
 `docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md`; manual in-game validation remains unrecorded.
+
+## M6.3a storm electrification and lightning
+
+M6.3a adds deterministic storm electrification (`LightningModel`) with charge build/decay, onset/shutdown hysteresis,
+updraft/ice-graupel/instability/moisture tuning, IC/CC/CG strike selection, inside-storm spatial targets, bounded
+leader/branch geometry, storm-radius thunder truth for the electrified period, distance-delayed custom thunder, and
+vanilla `EntityLightningBolt` CG gameplay effects under world rules. `StormSnapshot`/`WeatherSnapshot` and NBT
+persistence include electrification state, lightning counters and active strike geometry; WeatherApp adds the
+`lightning` preset/knobs/summary and schema `m6.3a-weather-app-1`. See `docs/subsystems/lightning.md` and
+`docs/M6.3a_LIGHTNING_BACKEND_CHECKLIST.md`. Manual in-game validation remains unrecorded.

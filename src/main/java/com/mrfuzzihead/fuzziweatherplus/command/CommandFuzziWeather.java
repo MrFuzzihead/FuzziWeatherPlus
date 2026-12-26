@@ -70,7 +70,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | hazards [active] | warnings [active] | verification | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE|TORNADO]|clear | exposure status|sample [x y z]|clear | debug rain ...";
+        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | hazards [active] | warnings [active] | verification | lightning | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE|TORNADO]|clear | exposure status|sample [x y z]|clear | debug rain ...";
     }
 
     @Override
@@ -92,6 +92,7 @@ public class CommandFuzziWeather extends CommandBase {
             "hazards",
             "warnings",
             "verification",
+            "lightning",
             "dump",
             "snapshot",
             "weather",
@@ -191,6 +192,11 @@ public class CommandFuzziWeather extends CommandBase {
 
         if (args.length >= 1 && "verification".equalsIgnoreCase(args[0])) {
             processVerification(sender, world, args);
+            return;
+        }
+
+        if (args.length >= 1 && "lightning".equalsIgnoreCase(args[0])) {
+            processLightning(sender, world);
             return;
         }
 
@@ -350,6 +356,76 @@ public class CommandFuzziWeather extends CommandBase {
             storm,
             runtime.simulation()
                 .tornados());
+    }
+
+    private void processLightning(ICommandSender sender, World world) {
+        ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
+        double now = runtime.simulation()
+            .timeSeconds();
+        sender.addChatMessage(
+            new ChatComponentText(
+                "Lightning: total=" + runtime.simulation()
+                    .lightningCount()
+                    + " (IC="
+                    + runtime.simulation()
+                        .intraCloudCount()
+                    + " CC="
+                    + runtime.simulation()
+                        .cloudToCloudCount()
+                    + " CG="
+                    + runtime.simulation()
+                        .cloudToGroundCount()
+                    + ") activeStrikes="
+                    + runtime.simulation()
+                        .lightningStrikes()
+                        .size()
+                    + " gameplayEffects="
+                    + Config.lightningGameplayEffects
+                    + " enabled="
+                    + Config.enableLightning));
+        boolean any = false;
+        for (Storm storm : runtime.simulation()
+            .field()
+            .storms()) {
+            if (!storm.active()) continue;
+            any = true;
+            sender.addChatMessage(
+                new ChatComponentText(
+                    String.format(
+                        java.util.Locale.ROOT,
+                        "  storm[%d] %s %s electrified=%s charge=%.2f positive=%.2f negative=%.2f separation=%.2f flashRate=%.2f/s flashes=%d simulated=%s",
+                        storm.id(),
+                        storm.mode(),
+                        storm.stage(),
+                        storm.isElectrified(),
+                        storm.electrificationCharge01(),
+                        storm.positiveCharge01(),
+                        storm.negativeCharge01(),
+                        storm.chargeSeparation01(),
+                        storm.lightningFlashRatePerSecond(),
+                        storm.lightningFlashSequence(),
+                        storm.simulated())));
+        }
+        if (!any) sender.addChatMessage(new ChatComponentText("  no active storms at t=" + Math.round(now) + "s"));
+        List<com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike> strikes = runtime.simulation()
+            .lightningStrikes();
+        int start = Math.max(0, strikes.size() - 6);
+        for (int i = start; i < strikes.size(); i++) {
+            com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike strike = strikes.get(i);
+            sender.addChatMessage(
+                new ChatComponentText(
+                    String.format(
+                        java.util.Locale.ROOT,
+                        "  strike[%d] %s storm=%d x=%.1f z=%.1f power=%.2f age=%.1fs branches=%d",
+                        strike.id,
+                        strike.type.label(),
+                        strike.stormId,
+                        strike.x,
+                        strike.z,
+                        strike.power,
+                        strike.ageSeconds(now),
+                        strike.branchCount())));
+        }
     }
 
     private void processHazards(ICommandSender sender, World world, String[] args) {
@@ -1194,6 +1270,7 @@ public class CommandFuzziWeather extends CommandBase {
         }
         sender.addChatMessage(new ChatComponentText(supercellStatus(runtime)));
         sender.addChatMessage(new ChatComponentText(tornadoStatus(runtime)));
+        sender.addChatMessage(new ChatComponentText(lightningStatus(runtime)));
         if (sender instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer) sender;
             float local = runtime.intensityAt(player.posX, player.posZ);
@@ -1271,6 +1348,35 @@ public class CommandFuzziWeather extends CommandBase {
                 .label(),
             maxPeakWind,
             tornadoEvents);
+    }
+
+    static String lightningStatus(ServerWeatherRuntime runtime) {
+        if (runtime == null) return "  lightning: n/a";
+        int electrified = 0;
+        double maxCharge = 0.0D;
+        for (Storm storm : runtime.simulation()
+            .field()
+            .storms()) {
+            if (!storm.active()) continue;
+            if (storm.isElectrified()) electrified++;
+            maxCharge = Math.max(maxCharge, storm.electrificationCharge01());
+        }
+        return String.format(
+            java.util.Locale.ROOT,
+            "  lightning: total=%d IC=%d CC=%d CG=%d electrifiedStorms=%d maxCharge=%.2f activeStrikes=%d",
+            runtime.simulation()
+                .lightningCount(),
+            runtime.simulation()
+                .intraCloudCount(),
+            runtime.simulation()
+                .cloudToCloudCount(),
+            runtime.simulation()
+                .cloudToGroundCount(),
+            electrified,
+            maxCharge,
+            runtime.simulation()
+                .lightningStrikes()
+                .size());
     }
 
     static String tornadoDiagnostics(Storm parent, List<Tornado> tornados) {

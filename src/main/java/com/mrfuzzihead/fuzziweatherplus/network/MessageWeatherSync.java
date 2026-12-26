@@ -4,7 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningBranch;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningPoint;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
@@ -24,7 +28,7 @@ public class MessageWeatherSync implements IMessage {
     public static final byte CLEAR = 0;
     public static final byte SNAPSHOT = 1;
     private static final int MAX_STORMS = 64;
-    private static final int MAX_LIGHTNING = 16;
+    public static final int MAX_LIGHTNING = 32;
 
     public byte action;
     public int dimension;
@@ -92,6 +96,10 @@ public class MessageWeatherSync implements IMessage {
             float inflow = buf.readFloat();
             float outflow = buf.readFloat();
             float overshootingTop = buf.readFloat();
+            boolean electrified = buf.readBoolean();
+            float electrificationCharge = buf.readFloat();
+            float chargeSeparation = buf.readFloat();
+            float lightningFlashRate = buf.readFloat();
             storms.add(
                 new SyncedStorm(
                     id,
@@ -127,7 +135,11 @@ public class MessageWeatherSync implements IMessage {
                     wallCloud,
                     inflow,
                     outflow,
-                    overshootingTop));
+                    overshootingTop,
+                    electrified,
+                    electrificationCharge,
+                    chargeSeparation,
+                    lightningFlashRate));
         }
         atmosphere = readAtmosphere(buf);
         int lightningCount = buf.readUnsignedByte();
@@ -136,13 +148,60 @@ public class MessageWeatherSync implements IMessage {
         }
         lightning = new ArrayList<SyncedLightning>(lightningCount);
         for (int i = 0; i < lightningCount; i++) {
+            long stormId = buf.readLong();
+            double x = buf.readDouble();
+            double z = buf.readDouble();
+            double power = buf.readDouble();
+            double timeSeconds = buf.readDouble();
+            long id = buf.readLong();
+            LightningType type = readEnum(buf, LightningType.values());
+            double startX = buf.readDouble();
+            double startZ = buf.readDouble();
+            double startAltitude = buf.readDouble();
+            double endX = buf.readDouble();
+            double endZ = buf.readDouble();
+            double endAltitude = buf.readDouble();
+            int channelCount = buf.readUnsignedByte();
+            if (channelCount > LightningStrike.MAX_CHANNEL_POINTS) {
+                throw new IllegalArgumentException("too many lightning channel points: " + channelCount);
+            }
+            List<LightningPoint> channel = new ArrayList<LightningPoint>(channelCount);
+            for (int p = 0; p < channelCount; p++) {
+                channel.add(new LightningPoint(buf.readDouble(), buf.readDouble(), buf.readDouble()));
+            }
+            int branchCount = buf.readUnsignedByte();
+            if (branchCount > LightningStrike.MAX_BRANCHES) {
+                throw new IllegalArgumentException("too many lightning branches: " + branchCount);
+            }
+            List<LightningBranch> branches = new ArrayList<LightningBranch>(branchCount);
+            for (int b = 0; b < branchCount; b++) {
+                int pointCount = buf.readUnsignedByte();
+                if (pointCount > LightningStrike.MAX_CHANNEL_POINTS) {
+                    throw new IllegalArgumentException("too many lightning branch points: " + pointCount);
+                }
+                List<LightningPoint> points = new ArrayList<LightningPoint>(pointCount);
+                for (int p = 0; p < pointCount; p++) {
+                    points.add(new LightningPoint(buf.readDouble(), buf.readDouble(), buf.readDouble()));
+                }
+                branches.add(new LightningBranch(points));
+            }
             lightning.add(
                 new SyncedLightning(
-                    buf.readLong(),
-                    buf.readDouble(),
-                    buf.readDouble(),
-                    buf.readDouble(),
-                    buf.readDouble()));
+                    id,
+                    stormId,
+                    type,
+                    x,
+                    z,
+                    power,
+                    timeSeconds,
+                    startX,
+                    startZ,
+                    startAltitude,
+                    endX,
+                    endZ,
+                    endAltitude,
+                    channel,
+                    branches));
         }
     }
 
@@ -189,6 +248,10 @@ public class MessageWeatherSync implements IMessage {
             buf.writeFloat(storm.inflow01);
             buf.writeFloat(storm.outflow01);
             buf.writeFloat(storm.overshootingTop01);
+            buf.writeBoolean(storm.electrified);
+            buf.writeFloat(storm.electrificationCharge01);
+            buf.writeFloat(storm.chargeSeparation01);
+            buf.writeFloat(storm.lightningFlashRate);
         }
         writeAtmosphere(buf, atmosphere);
         int lightningCount = Math.min(MAX_LIGHTNING, lightning == null ? 0 : lightning.size());
@@ -200,6 +263,35 @@ public class MessageWeatherSync implements IMessage {
             buf.writeDouble(strike.z);
             buf.writeDouble(strike.power);
             buf.writeDouble(strike.timeSeconds);
+            buf.writeLong(strike.id);
+            buf.writeByte(strike.type.ordinal());
+            buf.writeDouble(strike.startX);
+            buf.writeDouble(strike.startZ);
+            buf.writeDouble(strike.startAltitude01);
+            buf.writeDouble(strike.endX);
+            buf.writeDouble(strike.endZ);
+            buf.writeDouble(strike.endAltitude01);
+            int channelCount = Math.min(LightningStrike.MAX_CHANNEL_POINTS, strike.channel.size());
+            buf.writeByte(channelCount);
+            for (int p = 0; p < channelCount; p++) {
+                LightningPoint point = strike.channel.get(p);
+                buf.writeDouble(point.x);
+                buf.writeDouble(point.z);
+                buf.writeDouble(point.altitude01);
+            }
+            int branchCount = Math.min(LightningStrike.MAX_BRANCHES, strike.branches.size());
+            buf.writeByte(branchCount);
+            for (int b = 0; b < branchCount; b++) {
+                LightningBranch branch = strike.branches.get(b);
+                int pointCount = Math.min(LightningStrike.MAX_CHANNEL_POINTS, branch.points.size());
+                buf.writeByte(pointCount);
+                for (int p = 0; p < pointCount; p++) {
+                    LightningPoint point = branch.points.get(p);
+                    buf.writeDouble(point.x);
+                    buf.writeDouble(point.z);
+                    buf.writeDouble(point.altitude01);
+                }
+            }
         }
     }
 

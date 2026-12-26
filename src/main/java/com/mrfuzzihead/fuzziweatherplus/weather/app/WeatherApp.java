@@ -88,6 +88,7 @@ public final class WeatherApp {
             .surfaceConfig(effective.surfaceConfig())
             .terrainConfig(effective.terrainConfig())
             .microphysicsConfig(effective.microphysicsConfig())
+            .lightningConfig(effective.lightningConfig())
             .surfaceProvider(preset.surfaceProvider())
             .gridOrigin(observerX - gridConfig.extentMetersX() / 2.0D, observerZ - gridConfig.extentMetersZ() / 2.0D)
             .maxStepSeconds(RUNTIME_STEP_SECONDS)
@@ -718,6 +719,30 @@ public final class WeatherApp {
             ? verificationMonitor.warningRecords()
             : Collections.<VerificationMonitor.WarningRecord>emptyList();
 
+        int electrifiedStorms = 0;
+        double maxCharge01 = 0.0D;
+        double maxChargeSeparation01 = 0.0D;
+        double maxFlashRatePerSecond = 0.0D;
+        for (Storm storm : storms) {
+            if (storm.active() && storm.isElectrified()) electrifiedStorms++;
+            maxCharge01 = Math.max(maxCharge01, storm.electrificationCharge01());
+            maxChargeSeparation01 = Math.max(maxChargeSeparation01, storm.chargeSeparation01());
+            maxFlashRatePerSecond = Math.max(maxFlashRatePerSecond, storm.lightningFlashRatePerSecond());
+        }
+        WeatherAppReport.LightningSummary lightningSummary = new WeatherAppReport.LightningSummary(
+            runtime.simulation()
+                .lightningCount(),
+            runtime.simulation()
+                .intraCloudCount(),
+            runtime.simulation()
+                .cloudToCloudCount(),
+            runtime.simulation()
+                .cloudToGroundCount(),
+            electrifiedStorms,
+            maxCharge01,
+            maxChargeSeparation01,
+            maxFlashRatePerSecond);
+
         List<String> notes = new ArrayList<String>();
         notes.add("Preset " + preset.flagName() + ": " + preset.description());
         notes.add(
@@ -739,6 +764,21 @@ public final class WeatherApp {
                         .autoSpawn()
                     + ".");
         }
+        notes.add(
+            "Lightning: " + lightningSummary.totalStrikes
+                + " strike(s) (IC="
+                + lightningSummary.intraCloudStrikes
+                + ", CC="
+                + lightningSummary.cloudToCloudStrikes
+                + ", CG="
+                + lightningSummary.cloudToGroundStrikes
+                + "), electrifiedStorms="
+                + lightningSummary.electrifiedStorms
+                + ", maxCharge="
+                + fmt(lightningSummary.maxCharge01)
+                + ", maxFlashRate="
+                + fmt(lightningSummary.maxFlashRatePerSecond)
+                + "/s; electrification drives thundering across the storm radius for its whole active period.");
         if (!effective.seedSynoptic()) {
             notes.add("Preset synoptic fields were not seeded (weather.seedSynoptic=false).");
         } else {
@@ -882,7 +922,8 @@ public final class WeatherApp {
             uncertaintyRows,
             verificationSummary,
             verificationForecasts,
-            verificationWarnings);
+            verificationWarnings,
+            lightningSummary);
     }
 
     /**

@@ -1,11 +1,16 @@
 package com.mrfuzzihead.fuzziweatherplus.gametest;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
@@ -30,6 +35,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.exposure.server.ExposureEffectAp
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherSavedData;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
@@ -255,6 +261,125 @@ public final class ServerRuntimeGameTests {
             Config.enableSirenBlock = oldEnableSiren;
         }
 
+        double oldLightningBuild = Config.lightningChargeBuildRate;
+        double oldLightningOnset = Config.lightningOnsetCharge01;
+        double oldLightningShutdown = Config.lightningShutdownCharge01;
+        double oldLightningMinInterval = Config.lightningMinFlashIntervalSeconds;
+        double oldLightningMaxInterval = Config.lightningMaxFlashIntervalSeconds;
+        double oldLightningCg = Config.lightningCgChance;
+        double oldLightningIc = Config.lightningIcChance;
+        double oldLightningCc = Config.lightningCcChance;
+        double oldLightningGroundFraction = Config.lightningGroundStrikeRadiusFraction;
+        double oldLightningEntityChance = Config.lightningEntityTargetChance;
+        boolean oldLightningHighGround = Config.lightningPreferHighGround;
+        String oldLightningTokens = Config.lightningConductorBlockTokens;
+        boolean oldLightningGameplay = Config.lightningGameplayEffects;
+        boolean oldFireTick = world.getGameRules()
+            .getGameRuleBooleanValue("doFireTick");
+        try {
+            Config.lightningChargeBuildRate = 2.0D;
+            Config.lightningOnsetCharge01 = 0.05D;
+            Config.lightningShutdownCharge01 = 0.02D;
+            Config.lightningMinFlashIntervalSeconds = 0.25D;
+            Config.lightningMaxFlashIntervalSeconds = 0.50D;
+            Config.lightningCgChance = 1.0D;
+            Config.lightningIcChance = 0.0D;
+            Config.lightningCcChance = 0.0D;
+            Config.lightningGroundStrikeRadiusFraction = 0.05D;
+            Config.lightningEntityTargetChance = 0.0D;
+            Config.lightningPreferHighGround = false;
+            Config.lightningConductorBlockTokens = "";
+            // Keep vanilla gameplay off while the worker thread fast-forwards to a CG strike;
+            // EntityLightningBolt registration must run on the server thread.
+            Config.lightningGameplayEffects = false;
+            world.getGameRules()
+                .setOrCreateGameRule("doFireTick", "false");
+            WeatherSavedData lightningSaved = new WeatherSavedData("m63a-lightning-test");
+            ServerWeatherRuntime lightningRuntime = new ServerWeatherRuntime(world, lightningSaved);
+            double stormX = 64.0D;
+            double stormZ = 64.0D;
+            Storm lightningStorm = lightningRuntime.spawnTestStorm(StormMode.SUPERCELL, stormX, stormZ);
+            lightningRuntime.tick(Collections.singletonList(new WeatherObserver(stormX, stormZ)));
+            lightningRuntime.tick(Collections.singletonList(new WeatherObserver(stormX, stormZ)));
+            check(
+                "M6.3a mature storm electrifies and broadcasts thunder across its radius before any strike",
+                lightningStorm != null && lightningStorm.isElectrified()
+                    && lightningRuntime.thunderStrengthAt(stormX, stormZ) >= 1.0F
+                    && lightningRuntime.thunderStrengthAt(stormX + lightningStorm.radiusMeters() * 0.9D, stormZ)
+                        >= 1.0F,
+                totals);
+            for (int i = 0; i < 20 && lightningRuntime.simulation()
+                .cloudToGroundCount() == 0L; i++) {
+                lightningRuntime.tick(Collections.singletonList(new WeatherObserver(stormX, stormZ)));
+            }
+            check(
+                "M6.3a electrified storm produces cloud-to-ground lightning strikes",
+                lightningRuntime.simulation()
+                    .cloudToGroundCount() > 0L
+                    && lightningRuntime.simulation()
+                        .lightningCount() > 0L,
+                totals);
+            final int[] vanillaBolts = new int[1];
+            final CountDownLatch gameplayDone = new CountDownLatch(1);
+            GameTestMod.runOnServerThread(new Runnable() {
+
+                @Override
+                public void run() {
+                    try {
+                        Config.lightningGameplayEffects = true;
+                        lightningRuntime.tick(Collections.singletonList(new WeatherObserver(stormX, stormZ)));
+                        for (Entity entity : new ArrayList<Entity>(world.weatherEffects)) {
+                            if (entity instanceof EntityLightningBolt) {
+                                vanillaBolts[0]++;
+                                entity.setDead();
+                            }
+                        }
+                    } finally {
+                        Config.lightningGameplayEffects = false;
+                        gameplayDone.countDown();
+                    }
+                }
+            });
+            try {
+                gameplayDone.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread()
+                    .interrupt();
+            }
+            check(
+                "M6.3a gameplay effects spawn vanilla lightning bolt entities",
+                gameplayDone.getCount() == 0L && vanillaBolts[0] > 0,
+                totals);
+            check(
+                "M6.3a server status reports lightning counters",
+                lightningRuntime.status()
+                    .contains("lightning=")
+                    && lightningRuntime.status()
+                        .contains("IC=")
+                    && lightningRuntime.status()
+                        .contains("CC=")
+                    && lightningRuntime.status()
+                        .contains("CG="),
+                totals);
+            lightningRuntime.shutdown();
+        } finally {
+            Config.lightningChargeBuildRate = oldLightningBuild;
+            Config.lightningOnsetCharge01 = oldLightningOnset;
+            Config.lightningShutdownCharge01 = oldLightningShutdown;
+            Config.lightningMinFlashIntervalSeconds = oldLightningMinInterval;
+            Config.lightningMaxFlashIntervalSeconds = oldLightningMaxInterval;
+            Config.lightningCgChance = oldLightningCg;
+            Config.lightningIcChance = oldLightningIc;
+            Config.lightningCcChance = oldLightningCc;
+            Config.lightningGroundStrikeRadiusFraction = oldLightningGroundFraction;
+            Config.lightningEntityTargetChance = oldLightningEntityChance;
+            Config.lightningPreferHighGround = oldLightningHighGround;
+            Config.lightningConductorBlockTokens = oldLightningTokens;
+            Config.lightningGameplayEffects = oldLightningGameplay;
+            world.getGameRules()
+                .setOrCreateGameRule("doFireTick", Boolean.toString(oldFireTick));
+        }
+
         String oldClimateMode = Config.climateMode;
         Config.climateMode = Config.CLIMATE_MODE_SIMPLE;
         try {
@@ -478,7 +603,9 @@ public final class ServerRuntimeGameTests {
                     .executeCommand(server, "fw warnings");
                 server.getCommandManager()
                     .executeCommand(server, "fw verification");
-                check("fw hazards, fw warnings and fw verification execute", true, totals);
+                server.getCommandManager()
+                    .executeCommand(server, "fw lightning");
+                check("fw hazards, fw warnings, fw verification and fw lightning execute", true, totals);
                 server.getCommandManager()
                     .executeCommand(server, "fw weather status");
                 server.getCommandManager()

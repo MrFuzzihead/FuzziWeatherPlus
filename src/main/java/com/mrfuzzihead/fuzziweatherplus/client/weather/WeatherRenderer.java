@@ -16,6 +16,9 @@ import net.minecraftforge.event.world.WorldEvent;
 import org.lwjgl.opengl.GL11;
 
 import com.mrfuzzihead.fuzziweatherplus.Config;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningBranch;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningPoint;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.CloudProxyGeometry;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationShaftGeometry;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
@@ -638,29 +641,62 @@ public final class WeatherRenderer {
             double dx = strike.x - viewX;
             double dz = strike.z - viewZ;
             if (dx * dx + dz * dz > 700.0D * 700.0D) continue;
-            int ground = world.getHeightValue((int) Math.floor(strike.x), (int) Math.floor(strike.z));
             double cloudBase = Config.cloudBaseY;
+            double ground = world.getHeightValue((int) Math.floor(strike.endX), (int) Math.floor(strike.endZ)) + 1.0D;
+            float alpha = Math.min(0.85F, flash * 1.2F);
             tessellator.startDrawing(GL11.GL_LINES);
             tessellator.setTranslation(-viewX, -viewY, -viewZ);
-            tessellator.setColorRGBA_F(0.92F, 0.96F, 1.0F, Math.min(0.85F, flash * 1.2F));
-            double previousX = strike.x;
-            double previousZ = strike.z;
-            for (int segment = 1; segment <= 7; segment++) {
-                double fraction = segment / 7.0D;
-                double y = cloudBase + (ground + 1.0D - cloudBase) * fraction;
-                double wobble = Math.sin(strike.stormId * 0.73D + segment * 1.91D) * (1.0D - fraction) * 5.0D;
-                double nextX = strike.x + wobble;
-                double nextZ = strike.z + Math.cos(strike.stormId * 0.51D + segment * 2.17D) * (1.0D - fraction) * 5.0D;
-                tessellator.addVertex(previousX, y, previousZ);
-                tessellator.addVertex(nextX, y - (ground + 1.0D - cloudBase) / 7.0D, nextZ);
-                previousX = nextX;
-                previousZ = nextZ;
+            if (strike.channel.size() >= 2) {
+                float red = strike.type == LightningType.CLOUD_TO_GROUND ? 0.92F : 0.90F;
+                float green = strike.type == LightningType.CLOUD_TO_GROUND ? 0.96F : 0.94F;
+                tessellator.setColorRGBA_F(red, green, 1.0F, alpha);
+                addLightningPolyline(tessellator, strike, strike.channel, cloudBase, ground);
+                GL11.glLineWidth(1.4F);
+                for (LightningBranch branch : strike.branches) {
+                    addLightningPolyline(tessellator, strike, branch.points, cloudBase, ground);
+                }
+            } else {
+                tessellator.setColorRGBA_F(0.92F, 0.96F, 1.0F, alpha);
+                double previousX = strike.x;
+                double previousZ = strike.z;
+                for (int segment = 1; segment <= 7; segment++) {
+                    double fraction = segment / 7.0D;
+                    double y = cloudBase + (ground - cloudBase) * fraction;
+                    double wobble = Math.sin(strike.stormId * 0.73D + segment * 1.91D) * (1.0D - fraction) * 5.0D;
+                    double nextX = strike.x + wobble;
+                    double nextZ = strike.z
+                        + Math.cos(strike.stormId * 0.51D + segment * 2.17D) * (1.0D - fraction) * 5.0D;
+                    tessellator.addVertex(previousX, y, previousZ);
+                    tessellator.addVertex(nextX, y - (ground - cloudBase) / 7.0D, nextZ);
+                    previousX = nextX;
+                    previousZ = nextZ;
+                }
             }
             tessellator.draw();
+            GL11.glLineWidth(2.5F);
         }
         tessellator.setTranslation(0.0D, 0.0D, 0.0D);
         GL11.glDepthMask(true);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
+    }
+
+    private static void addLightningPolyline(Tessellator tessellator, SyncedLightning strike,
+        List<LightningPoint> points, double cloudBase, double ground) {
+        if (points == null || points.size() < 2) return;
+        for (int i = 1; i < points.size(); i++) {
+            LightningPoint from = points.get(i - 1);
+            LightningPoint to = points.get(i);
+            tessellator.addVertex(from.x, lightningHeight(strike, from, cloudBase, ground), from.z);
+            tessellator.addVertex(to.x, lightningHeight(strike, to, cloudBase, ground), to.z);
+        }
+    }
+
+    private static double lightningHeight(SyncedLightning strike, LightningPoint point, double cloudBase,
+        double ground) {
+        if (strike.type == LightningType.CLOUD_TO_GROUND) {
+            return cloudBase + (ground - cloudBase) * point.altitude01;
+        }
+        return cloudBase + 12.0D + point.altitude01 * 90.0D;
     }
 
     private void renderWindParticles(WorldClient world, double viewX, double viewY, double viewZ) {

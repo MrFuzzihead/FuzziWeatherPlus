@@ -2,9 +2,12 @@ package com.mrfuzzihead.fuzziweatherplus.weather.server;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.WorldServer;
@@ -79,6 +82,7 @@ public final class ServerWeatherRuntime {
     private final WeatherSavedData savedData;
     private final List<WeatherObserver> observerBuffer = new ArrayList<WeatherObserver>();
     private final Map<String, WeatherSnapshot> snapshotCache = new LinkedHashMap<String, WeatherSnapshot>();
+    private final Set<Long> vanillaLightningIds = new LinkedHashSet<Long>();
     private WeatherMonitorRuntime monitors;
     private int ticksSinceSave;
     private int ticksSinceSync;
@@ -104,6 +108,8 @@ public final class ServerWeatherRuntime {
             .surfaceConfig(Config.surfaceConfig())
             .terrainConfig(Config.terrainConfig())
             .microphysicsConfig(Config.microphysicsConfig())
+            .lightningConfig(Config.lightningConfig())
+            .lightningTargetProvider(new WorldLightningTargetProvider(world))
             .surfaceProvider(new WorldSurfaceProvider(world))
             .gridOrigin(
                 world.getWorldInfo()
@@ -228,6 +234,7 @@ public final class ServerWeatherRuntime {
         TruthMode mode = Config.isProjectionAnySystem() ? TruthMode.ANY_ACTIVE_SYSTEM
             : TruthMode.ANY_ACTIVE_NEAR_OBSERVER;
         monitors.tick(atmosphere, observers, Config.forecastHorizonSeconds);
+        processVanillaLightning();
         TruthSnapshot projected = WeatherTruthProjection.project(simulation.field(), observers, mode);
         TruthSnapshot truth = withLightning(projected, observers);
         apply(truth);
@@ -244,19 +251,71 @@ public final class ServerWeatherRuntime {
     private TruthSnapshot withLightning(TruthSnapshot projected, List<WeatherObserver> observers) {
         if (!Config.enableLightning) return projected;
         double strength = 0.0D;
-        for (LightningStrike strike : simulation.lightningStrikes()) {
-            if (!strike.isVisibleAt(simulation.timeSeconds())) continue;
-            for (WeatherObserver observer : observers) {
-                double dx = observer.x - strike.x;
-                double dz = observer.z - strike.z;
-                if (dx * dx + dz * dz <= 768.0D * 768.0D) {
-                    strength = Math.max(strength, strike.power);
-                    break;
+        double now = simulation.timeSeconds();
+        if (observers != null) {
+            for (Storm storm : simulation.field()
+                .storms()) {
+                if (!storm.active() || !storm.simulated() || !storm.isElectrified()) continue;
+                double radius = Math.max(1.0D, storm.radiusMeters());
+                for (WeatherObserver observer : observers) {
+                    double dx = observer.x - storm.x();
+                    double dz = observer.z - storm.z();
+                    if (dx * dx + dz * dz <= radius * radius) {
+                        strength = 1.0D;
+                        break;
+                    }
+                }
+                if (strength >= 1.0D) break;
+            }
+        }
+        if (strength < 1.0D && observers != null) {
+            for (LightningStrike strike : simulation.lightningStrikes()) {
+                if (!strike.isVisibleAt(now)) continue;
+                for (WeatherObserver observer : observers) {
+                    double dx = observer.x - strike.x;
+                    double dz = observer.z - strike.z;
+                    if (dx * dx + dz * dz <= 768.0D * 768.0D) {
+                        strength = Math.max(strength, strike.power);
+                        break;
+                    }
                 }
             }
         }
         if (strength <= 0.0D) return projected;
         return new TruthSnapshot(projected.raining, true, projected.rainStrength, strength, projected.dominantStormId);
+    }
+
+    private void processVanillaLightning() {
+        if (!Config.enableLightning || !Config.lightningGameplayEffects) return;
+        double now = simulation.timeSeconds();
+        Set<Long> current = new LinkedHashSet<Long>();
+        for (LightningStrike strike : simulation.lightningStrikes()) {
+            if (!strike.isVisibleAt(now)) continue;
+            current.add(Long.valueOf(strike.id));
+            if (strike.id <= 0L || vanillaLightningIds.contains(Long.valueOf(strike.id))) continue;
+            if (!strike.isCloudToGround()) continue;
+            if (spawnVanillaLightning(strike)) {
+                vanillaLightningIds.add(Long.valueOf(strike.id));
+            }
+        }
+        vanillaLightningIds.retainAll(current);
+    }
+
+    private boolean spawnVanillaLightning(LightningStrike strike) {
+        if (world == null || world.isRemote || strike == null || !strike.isCloudToGround()) return false;
+        double x = strike.endX;
+        double z = strike.endZ;
+        int blockX = net.minecraft.util.MathHelper.floor_double(x);
+        int blockZ = net.minecraft.util.MathHelper.floor_double(z);
+        if (!world.blockExists(blockX, 0, blockZ)) return false;
+        int y = world.getPrecipitationHeight(blockX, blockZ);
+        try {
+            EntityLightningBolt bolt = new EntityLightningBolt(world, x, y, z);
+            return world.addWeatherEffect(bolt);
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Could not spawn vanilla lightning at {},{};", blockX, blockZ, e);
+            return false;
+        }
     }
 
     private void syncClients() {
@@ -304,7 +363,11 @@ public final class ServerWeatherRuntime {
                     (float) rotation.wallCloud01(),
                     (float) rotation.inflow01(),
                     (float) rotation.outflow01(),
-                    (float) rotation.overshootingTop01()));
+                    (float) rotation.overshootingTop01(),
+                    storm.isElectrified(),
+                    (float) storm.electrificationCharge01(),
+                    (float) storm.chargeSeparation01(),
+                    (float) storm.lightningFlashRatePerSecond()));
         }
         SyncedAtmosphere syncedAtmosphere = buildSyncedAtmosphere();
         List<SyncedTornado> tornados = new ArrayList<SyncedTornado>();
@@ -333,10 +396,13 @@ public final class ServerWeatherRuntime {
         }
         List<SyncedLightning> lightning = new ArrayList<SyncedLightning>();
         if (Config.enableLightning) {
-            for (LightningStrike strike : simulation.lightningStrikes()) {
+            List<LightningStrike> strikes = simulation.lightningStrikes();
+            int start = Math.max(0, strikes.size() - MessageWeatherSync.MAX_LIGHTNING);
+            for (int i = start; i < strikes.size(); i++) {
+                LightningStrike strike = strikes.get(i);
                 if (!strike.isVisibleAt(simulation.timeSeconds())) continue;
-                lightning
-                    .add(new SyncedLightning(strike.stormId, strike.x, strike.z, strike.power, strike.timeSeconds));
+                SyncedLightning synced = SyncedLightning.fromStrike(strike);
+                if (synced != null) lightning.add(synced);
             }
         }
         for (EntityPlayer player : world.playerEntities) {
@@ -349,6 +415,15 @@ public final class ServerWeatherRuntime {
                     visibleStorms.add(storm);
                 }
             }
+            List<SyncedLightning> visibleLightning = new ArrayList<SyncedLightning>();
+            for (SyncedLightning strike : lightning) {
+                if (vanillaLightningIds.contains(Long.valueOf(strike.id))) {
+                    double dx = strike.x - player.posX;
+                    double dz = strike.z - player.posZ;
+                    if (dx * dx + dz * dz <= 512.0D * 512.0D) continue;
+                }
+                visibleLightning.add(strike);
+            }
             MessageWeatherSync message = new MessageWeatherSync(
                 MessageWeatherSync.SNAPSHOT,
                 world.provider.dimensionId,
@@ -356,7 +431,7 @@ public final class ServerWeatherRuntime {
                     .coreFraction(),
                 visibleStorms,
                 syncedAtmosphere,
-                lightning);
+                visibleLightning);
             CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
             List<SyncedTornado> visibleTornados = new ArrayList<SyncedTornado>();
             double tornadoRange = Config.awarenessRangeBlocks;
@@ -591,6 +666,7 @@ public final class ServerWeatherRuntime {
         WeatherSnapshot snapshot = snapshotCache.get(name);
         if (snapshot == null) return "No snapshot named '" + name + "'.";
         atmosphere.restoreSimulation(snapshot);
+        vanillaLightningIds.clear();
         resetMonitors();
         return "Loaded snapshot '" + name + "' at t=" + Math.round(snapshot.timeSeconds) + "s.";
     }
@@ -626,6 +702,15 @@ public final class ServerWeatherRuntime {
     public synchronized boolean hasActiveWeather() {
         return !simulation.field()
             .isEmpty();
+    }
+
+    private int countElectrifiedStorms() {
+        int count = 0;
+        for (Storm storm : simulation.field()
+            .storms()) {
+            if (storm.active() && storm.isElectrified()) count++;
+        }
+        return count;
     }
 
     public synchronized String status() {
@@ -668,6 +753,16 @@ public final class ServerWeatherRuntime {
             .append(
                 monitors.verificationForecasts()
                     .size())
+            .append(" lightning=")
+            .append(simulation.lightningCount())
+            .append("(IC=")
+            .append(simulation.intraCloudCount())
+            .append(",CC=")
+            .append(simulation.cloudToCloudCount())
+            .append(",CG=")
+            .append(simulation.cloudToGroundCount())
+            .append(") electrified=")
+            .append(countElectrifiedStorms())
             .append(" s/tick last=")
             .append(lastTickNanos / 1_000_000.0D)
             .append("ms");
@@ -763,6 +858,14 @@ public final class ServerWeatherRuntime {
 
     public synchronized float thunderStrengthAt(double x, double z) {
         if (!Config.enableLightning) return 0.0F;
+        for (Storm storm : simulation.field()
+            .storms()) {
+            if (!storm.active() || !storm.simulated() || !storm.isElectrified()) continue;
+            double dx = storm.x() - x;
+            double dz = storm.z() - z;
+            double radius = Math.max(1.0D, storm.radiusMeters());
+            if (dx * dx + dz * dz <= radius * radius) return 1.0F;
+        }
         float max = 0.0F;
         for (LightningStrike strike : simulation.lightningStrikes()) {
             if (!strike.isVisibleAt(simulation.timeSeconds())) continue;
@@ -781,6 +884,7 @@ public final class ServerWeatherRuntime {
     public synchronized void clearWeather() {
         atmosphere.simulation()
             .clear();
+        vanillaLightningIds.clear();
         resetMonitors();
         clearClients();
         apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
@@ -801,6 +905,7 @@ public final class ServerWeatherRuntime {
         save();
         clearClients();
         simulation.clear();
+        vanillaLightningIds.clear();
         resetMonitors();
         apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
     }

@@ -288,3 +288,29 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 5. Run `./gradlew check`, `weatherReport`, `weatherApp` (legacy smoke + existing presets), `gameTestServer` and
    sequential `gameTestClientWorld`. No block/entity damage, block grief, crop/soil/hunger/fire gameplay or
    barometer/siren redesign is part of M6.3. Manual M6.3 in-game validation is **not done** and must not be claimed.
+
+### 15. M6.3a lightning backend & gameplay smoke checks (headless/server/client; manual in-game not done)
+
+1. Start a disposable world/server (creative flat world recommended) with `Enable Lightning=true` and
+   `weather.lightning.Enable Lightning Gameplay Effects=true`; run `/fw weather spawn SUPERCELL` near spawn and stay in
+   its radius. Confirm `/fw lightning` shows charge rising, `electrified=true`, charge/separation/flash rate/flash
+   sequence; `/fw weather status` shows lightning counters; `/fw hazards` and `/fw warnings` show the lightning-risk
+   footprint over the storm (thunder/risk remains across the storm radius between flashes).
+2. Observe IC/CC cloud-altitude flashes/channels with branches and CG ground strikes inside the storm radius; confirm
+   custom thunder sound is delayed by distance (~1 s per 343 blocks). Confirm thunder truth remains positive across the
+   storm footprint while electrified, stops on dissipation/pause/clear, and no strikes occur while paused/offscreen.
+3. With gameplay effects enabled, confirm CG strikes spawn vanilla lightning bolts and vanilla-like effects according to
+   world difficulty and `doFireTick` (test with `doFireTick=false` and passive difficulty first; use a separate
+   disposable world when testing fire/damage/entity strikes). Confirm IC/CC do not cause ground fire/damage. Set
+   `Enable Lightning Gameplay Effects=false` and confirm CG visuals/sound remain but no vanilla bolt/fire/damage appears.
+4. In a disposable test world set `Entity Target Chance=1` near a grounded mob to exercise entity targeting; test
+   `Prefer High Ground` on elevated blocks; test a modded/renamed block containing a configured `Conductor Block
+   Tokens` value (vanilla 1.7.10 has no lightning rod block) to confirm conductor targeting. Confirm targets stay
+   inside the storm footprint.
+5. Test `/fw lightning` and `/fw weather status` diagnostics, save/reload with active electrified storm/strikes and
+   confirm charge/counters/recent strikes restore; confirm legacy saves without M6.3a lightning keys load defaults.
+6. Run `./gradlew weatherApp --args="--preset=lightning --format=all"`; confirm `lightning` summary/notes, IC/CC/CG
+   counters, deterministic repeated output, 15 files and schema `m6.3a-weather-app-1`; test
+   `--set lightning.enabled=false` (zero strikes) and pause window (zero fabricated strikes/electrified storms).
+7. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + `lightning`, `gameTestServer`, sequential
+   `gameTestClientWorld`). Manual M6.3a in-game validation is **not done** and must not be claimed until recorded.

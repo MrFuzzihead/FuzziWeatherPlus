@@ -134,6 +134,16 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     }
 
     @Override
+    public double graupelProxyAt(double x, double z, double timeSeconds) {
+        if (!gridActive(x, z)) return 0.0D;
+        try {
+            return grid.sampleColumn(x, z).graupel01;
+        } catch (RuntimeException ignored) {
+            return 0.0D;
+        }
+    }
+
+    @Override
     public boolean hasVerticalWindProfile() {
         return mode != ClimateMode.SIMPLE;
     }

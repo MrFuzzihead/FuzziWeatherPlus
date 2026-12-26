@@ -1,5 +1,8 @@
 package com.mrfuzzihead.fuzziweatherplus.gametest;
 
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
 import net.minecraft.block.Block;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
@@ -57,6 +60,7 @@ public class GameTestMod {
     private static final String ENABLE_PROPERTY = "fuzziweatherplus.gameTest";
     private static final String WORLD_PROPERTY = "fuzziweatherplus.gameTest.world";
     private static final int CLIENT_WARMUP_TICKS = 20;
+    private static final Queue<Runnable> SERVER_THREAD_TASKS = new ConcurrentLinkedQueue<Runnable>();
 
     private boolean serverRan;
     private boolean clientRan;
@@ -134,9 +138,22 @@ public class GameTestMod {
         worker.start();
     }
 
+    /** Queues a task to run on the server thread during the next tick boundary. */
+    static void runOnServerThread(Runnable task) {
+        if (task != null) SERVER_THREAD_TASKS.add(task);
+    }
+
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
+            Runnable task;
+            while ((task = SERVER_THREAD_TASKS.poll()) != null) {
+                try {
+                    task.run();
+                } catch (Throwable t) {
+                    t.printStackTrace();
+                }
+            }
             PerfProbe.onTickStart();
         } else {
             PerfProbe.onTickEnd();

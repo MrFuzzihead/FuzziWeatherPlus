@@ -16,6 +16,7 @@ import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningState;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningAudioDelay;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
@@ -48,6 +49,8 @@ public final class ClientWeatherState {
     private static final Map<Long, SyncedStorm> TARGET = new LinkedHashMap<Long, SyncedStorm>();
     private static final List<SyncedLightning> LIGHTNING = new ArrayList<SyncedLightning>();
     private static final Set<String> SEEN_LIGHTNING = new HashSet<String>();
+    private static final List<PendingThunder> THUNDER_QUEUE = new ArrayList<PendingThunder>();
+    private static long clientTickCount;
     private static SyncedAtmosphere atmosphere = SyncedAtmosphere.empty();
     private static SyncedAtmosphere targetAtmosphere = SyncedAtmosphere.empty();
     private static float flashStrength;
@@ -86,10 +89,10 @@ public final class ClientWeatherState {
         LIGHTNING.clear();
         LIGHTNING.addAll(message.lightning);
         for (SyncedLightning strike : message.lightning) {
-            String key = strike.stormId + ":" + strike.timeSeconds;
+            String key = strike.id > 0L ? "id:" + strike.id : strike.stormId + ":" + strike.timeSeconds;
             if (SEEN_LIGHTNING.add(key)) {
                 flashStrength = Math.max(flashStrength, (float) strike.power);
-                playThunder(strike);
+                scheduleThunder(strike);
             }
         }
 
@@ -121,9 +124,11 @@ public final class ClientWeatherState {
         interpolationTicks = 0;
     }
 
-    /** Advances interpolation. Called from the client tick; exposed for deterministic tests. */
-    static void tick() {
+    /** Advances interpolation. Called from the client tick; public for deterministic tests/game-test hooks. */
+    public static void tick() {
         advanceWarningClock();
+        clientTickCount++;
+        playDueThunder();
         if (!hasSnapshot) return;
         flashStrength *= 0.82F;
         if (flashStrength < 0.01F) flashStrength = 0.0F;
@@ -167,6 +172,8 @@ public final class ClientWeatherState {
         FIELD.clear();
         LIGHTNING.clear();
         SEEN_LIGHTNING.clear();
+        THUNDER_QUEUE.clear();
+        clientTickCount = 0L;
         atmosphere = SyncedAtmosphere.empty();
         targetAtmosphere = SyncedAtmosphere.empty();
         flashStrength = 0.0F;
@@ -379,8 +386,38 @@ public final class ClientWeatherState {
     }
 
     public static float thunderStrengthAt(int dimensionId) {
-        if (!isActive(dimensionId)) return 0.0F;
-        return Math.max(flashStrength, LIGHTNING.isEmpty() ? 0.0F : 1.0F);
+        if (dimension != dimensionId) return 0.0F;
+        for (SyncedStorm storm : FIELD.storms()) {
+            if (storm.simulated && storm.electrified) return 1.0F;
+        }
+        return LIGHTNING.isEmpty() && flashStrength <= 0.0F ? 0.0F : 1.0F;
+    }
+
+    public static float thunderStrengthAt(int dimensionId, double x, double z) {
+        if (dimension != dimensionId) return 0.0F;
+        for (SyncedStorm storm : FIELD.storms()) {
+            if (!storm.simulated || !storm.electrified) continue;
+            double dx = storm.x - x;
+            double dz = storm.z - z;
+            if (dx * dx + dz * dz <= storm.radius * storm.radius) return 1.0F;
+        }
+        float strength = 0.0F;
+        for (SyncedLightning strike : LIGHTNING) {
+            double dx = strike.x - x;
+            double dz = strike.z - z;
+            if (dx * dx + dz * dz <= 768.0D * 768.0D) {
+                strength = Math.max(strength, (float) strike.power);
+            }
+        }
+        return strength;
+    }
+
+    public static int thunderDelayTicks(double distanceMeters) {
+        return LightningAudioDelay.delayTicks(distanceMeters);
+    }
+
+    public static int pendingThunderCount() {
+        return THUNDER_QUEUE.size();
     }
 
     public static SyncedStorm nearestStorm(double x, double z, double maxDistance) {
@@ -413,6 +450,34 @@ public final class ClientWeatherState {
         return nearest;
     }
 
+    private static void scheduleThunder(SyncedLightning strike) {
+        if (strike == null) return;
+        double distance = 0.0D;
+        try {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc != null && mc.thePlayer != null) {
+                distance = Math.hypot(strike.x - mc.thePlayer.posX, strike.z - mc.thePlayer.posZ);
+            }
+        } catch (Throwable ignored) {
+            distance = 0.0D;
+        }
+        int delay = LightningAudioDelay.delayTicks(distance);
+        if (delay <= 0) {
+            playThunder(strike);
+        } else {
+            THUNDER_QUEUE.add(new PendingThunder(clientTickCount + delay, strike));
+        }
+    }
+
+    private static void playDueThunder() {
+        for (int i = THUNDER_QUEUE.size() - 1; i >= 0; i--) {
+            PendingThunder pending = THUNDER_QUEUE.get(i);
+            if (pending.dueTick > clientTickCount) continue;
+            THUNDER_QUEUE.remove(i);
+            playThunder(pending.strike);
+        }
+    }
+
     private static void playThunder(SyncedLightning strike) {
         try {
             Minecraft mc = Minecraft.getMinecraft();
@@ -427,6 +492,17 @@ public final class ClientWeatherState {
                 false);
         } catch (Throwable ignored) {
             // Headless unit tests and a client that is still loading do not have an audio device yet.
+        }
+    }
+
+    private static final class PendingThunder {
+
+        final long dueTick;
+        final SyncedLightning strike;
+
+        PendingThunder(long dueTick, SyncedLightning strike) {
+            this.dueTick = dueTick;
+            this.strike = strike;
         }
     }
 
@@ -475,7 +551,11 @@ public final class ClientWeatherState {
             target.wallCloud01,
             target.inflow01,
             target.outflow01,
-            target.overshootingTop01);
+            target.overshootingTop01,
+            target.electrified,
+            target.electrificationCharge01,
+            target.chargeSeparation01,
+            target.lightningFlashRate);
     }
 
     private static SyncedStorm fadingOut(SyncedStorm old, float faded) {
@@ -513,7 +593,11 @@ public final class ClientWeatherState {
             old.wallCloud01,
             old.inflow01,
             old.outflow01,
-            old.overshootingTop01);
+            old.overshootingTop01,
+            old.electrified,
+            old.electrificationCharge01,
+            old.chargeSeparation01,
+            old.lightningFlashRate);
     }
 
     private static SyncedStorm lerp(SyncedStorm from, SyncedStorm to, double alpha) {
@@ -553,7 +637,11 @@ public final class ClientWeatherState {
             (float) (from.wallCloud01 + (to.wallCloud01 - from.wallCloud01) * t),
             (float) (from.inflow01 + (to.inflow01 - from.inflow01) * t),
             (float) (from.outflow01 + (to.outflow01 - from.outflow01) * t),
-            (float) (from.overshootingTop01 + (to.overshootingTop01 - from.overshootingTop01) * t));
+            (float) (from.overshootingTop01 + (to.overshootingTop01 - from.overshootingTop01) * t),
+            to.electrified,
+            (float) (from.electrificationCharge01 + (to.electrificationCharge01 - from.electrificationCharge01) * t),
+            (float) (from.chargeSeparation01 + (to.chargeSeparation01 - from.chargeSeparation01) * t),
+            (float) (from.lightningFlashRate + (to.lightningFlashRate - from.lightningFlashRate) * t));
     }
 
     private static double interpolateAngle(float from, float to, double t) {

@@ -733,6 +733,40 @@ points, 256-byte summary); see `docs/subsystems/minecraft-integration.md` and
 | `Uncertainty Radius Fraction` | `0.15` | fraction | 0..0.8 | Radius perturbation fraction for uncertainty members. |
 | `Max Uncertainty Meters` | `4096` | m | 100..20000 | Hard cap on uncertainty lateral spread. |
 
+### 5.9 Storm electrification and lightning/lightning-gameplay knobs (`weather.lightning`)
+
+M6.3a adds deterministic storm electrification/lightning tuning. The existing `weather.severe.Enable Lightning`
+(default `true`) remains the master switch; `Config.lightningConfig()` follows it. Pure defaults/clamps live in
+`LightningConfig`. Gameplay effects reuse vanilla `EntityLightningBolt` when enabled; fires/damage follow world
+`doFireTick`, difficulty and vanilla/Forge rules. See `docs/subsystems/lightning.md`.
+
+| Forge key | Default | Unit | Range | What it does |
+|---|---:|---|---|---|
+| `Enable Lightning Gameplay Effects` | `true` | bool | boolean | Spawn vanilla lightning bolts for cloud-to-ground strikes (vanilla visual/sound/fire/entity effects under world rules); false keeps presentation only. |
+| `Charge Build Rate` | `0.12` | 1/s | 0..2 | Electrification charge build multiplier. |
+| `Charge Decay Rate` | `0.08` | 1/s | 0..2 | Charge decay rate per second when not producing. |
+| `Onset Charge` | `0.30` | fraction | 0.05..0.95 | Charge threshold at which lightning begins striking. |
+| `Shutdown Charge` | `0.15` | fraction | 0..0.94 | Charge threshold below which an electrified storm stops discharging (clamped below onset). |
+| `Min Intensity` | `0.35` | fraction | 0..1 | Minimum storm intensity for charge production. |
+| `Min Moisture` | `0.20` | fraction | 0..1 | Minimum storm moisture for charge production. |
+| `Updraft Weight` | `0.45` | factor | 0..1 | Updraft weight in charge production. |
+| `Ice Weight` | `0.35` | factor | 0..1 | Hail/grid-graupel ice weight in charge production. |
+| `Instability Weight` | `0.20` | factor | 0..1 | Instability weight in charge production. |
+| `IC Chance` | `0.65` | weight | 0..1 | Relative intra-cloud strike weight (normalized with CC/CG). |
+| `CC Chance` | `0.20` | weight | 0..1 | Relative cloud-to-cloud strike weight. |
+| `CG Chance` | `0.15` | weight | 0..1 | Relative cloud-to-ground strike weight. |
+| `Min Flash Interval Seconds` | `1.5` | s | 0.25..60 | Fastest storm flash interval. |
+| `Max Flash Interval Seconds` | `8.0` | s | 0.25..120 | Slowest storm flash interval (clamped >= min). |
+| `Ground Strike Radius Fraction` | `0.85` | fraction | 0.05..1 | CG target sampling radius inside storm footprint. |
+| `Cloud Strike Spread Factor` | `0.65` | factor | 0.05..1.5 | CC reach factor between nearby storm centers. |
+| `Leader Segments` | `8` | count | 3..32 | Deterministic leader segments per strike. |
+| `Max Branches` | `4` | count | 0..12 | Maximum deterministic branches per strike. |
+| `Branch Length Fraction` | `0.35` | fraction | 0.05..1 | Branch reach as fraction of storm radius. |
+| `Max Resident Strikes` | `64` | count | 8..256 | Maximum retained active lightning events. |
+| `Entity Target Chance` | `0.12` | fraction | 0..1 | Chance a CG target redirects to a grounded living entity inside the storm footprint. |
+| `Prefer High Ground` | `true` | bool | boolean | Bias CG targeting toward highest loaded terrain candidate inside the storm. |
+| `Conductor Block Tokens` | `lightning_rod,lightningrod` | tokens | comma list | Lowercase block-name/class tokens treated as conductor/lightning-rod targets (vanilla 1.7.10 has no rod block). |
+
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.
@@ -796,6 +830,7 @@ weather
   hazards                   opt-in observed/current hazard footprints/swaths: tornado, downburst wind, hail, flood index and lightning risk durations/factors/caps
   warnings                  opt-in observed-hazard warning lifecycle: issue/update cooldowns, duration, intensity/confidence thresholds, polygon padding and confidence weights
   verification              opt-in storm-only uncertainty windows and forecast/warning verification intervals/caps/tolerances/perturbations
+  lightning                 storm electrification/charge hysteresis, IC/CC/CG weights, flash intervals, in-storm targets, leader/branch geometry, vanilla gameplay/entity/high-ground/conductor targeting
   (M6.3 wires these existing categories into server runtime, v4 world persistence, sirens, /fw commands and client warning/hazard sync; no new M6.3 keys)
 
 debug
@@ -890,7 +925,7 @@ M6.2b adds a Minecraft-agnostic console that drives the same `AtmosphericRuntime
 ./gradlew weatherApp --args="--list-presets"
 ```
 
-Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke|grid|capped|front|feedback|terrain|landsea|snow|radiation|warmrain|snowice|graupel|evaporation`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
+Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke|grid|capped|front|feedback|terrain|landsea|snow|radiation|warmrain|snowice|graupel|evaporation|hazards|verify|lightning`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
 `--duration`, `--step`, `--horizon`, `--timeline=hourly|daily|none`, `--slot-seconds`, `--pause-at`, `--resume-at`,
 `--format=text|json|csv|all`, `--output`, repeatable `--set key=value` (bare `key=value` also accepted), `--help` and
 `--list-presets`. Pause timestamps are whole seconds: `0 <= pauseAt < resumeAt <= duration` (resume equal to duration
@@ -938,11 +973,13 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
 Precedence is default → preset → CLI override. Unknown keys, malformed values or out-of-range overrides fail with
 exit code `2`; successful runs print `FUZZIWEATHERPLUS_WEATHER_APP_OK <output>` and write `report.txt`,
 `weather-report.txt` (shared `WeatherReportFormatter` view), `report.json`, `effective-config.csv`, `timeline.csv`,
-`wind-profile.csv` and `tracks.csv` according to `--format`. M6.2f bumps the JSON schema version to
-`m6.2f-weather-app-1`: `hazards`, `warnings`, `uncertainty` and `verification` sections are added, with observed
-footprints/swaths, warning lifecycle polygon/radius geometry, bounded storm-only uncertainty windows and verification
-summaries/records. M6.2e fields (`microphysics` summary, hydrometeor/precipitation/reflectivity/freezing/snow-level/
-evaporation/efficiency) remain in grid/microphysics/profile/timeline output. New M6.2f presets `hazards` and `verify`
+`wind-profile.csv` and `tracks.csv` according to `--format`. M6.3a bumps the JSON schema version to
+`m6.3a-weather-app-1`: M6.2f `hazards`, `warnings`, `uncertainty` and `verification` sections remain, and a
+`lightning` summary section/notes add total/IC/CC/CG strike counters, electrified storm count, max charge/separation
+and max flash rate; observed lightning risk warnings come from active electrification/current footprints. M6.3a adds
+the `lightning` preset (full grid/surface/terrain/microphysics + hazards/warnings/verification, 15 files with
+`--format=all`) and `lightning.*` overrides. M6.2e fields (`microphysics` summary, hydrometeor/precipitation/reflectivity/freezing/snow-level/
+evaporation/efficiency) remain in grid/microphysics/profile/timeline output. M6.2f presets `hazards` and `verify`
 demonstrate observed hazard footprints, warning issue/update/expire, storm-only uncertainty windows and
 verification/hindcast metrics. Each M6.2f CSV is conditional on its matching backend: `hazards.csv` with `hazard.enabled`, `warnings.csv` with
 `warning.enabled` and `verification.csv` with `verification.enabled`. New `hazards`/`verify` presets enable all three

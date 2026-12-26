@@ -18,6 +18,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
 
@@ -65,6 +66,7 @@ public class Config {
     public static final String CATEGORY_WEATHER_HAZARDS = "weather.hazards";
     public static final String CATEGORY_WEATHER_WARNINGS = "weather.warnings";
     public static final String CATEGORY_WEATHER_VERIFICATION = "weather.verification";
+    public static final String CATEGORY_WEATHER_LIGHTNING = "weather.lightning";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -83,6 +85,31 @@ public class Config {
     public static boolean debug = false;
     public static boolean debugStormOutlines = false;
     public static boolean enableLightning = true;
+    // M6.3a lightning electrification/targeting/gameplay tuning (weather.lightning category).
+    public static double lightningChargeBuildRate = 0.12D;
+    public static double lightningChargeDecayRate = 0.08D;
+    public static double lightningOnsetCharge01 = 0.30D;
+    public static double lightningShutdownCharge01 = 0.15D;
+    public static double lightningMinIntensity01 = 0.35D;
+    public static double lightningMinMoisture01 = 0.20D;
+    public static double lightningUpdraftWeight = 0.45D;
+    public static double lightningIceWeight = 0.35D;
+    public static double lightningInstabilityWeight = 0.20D;
+    public static double lightningIcChance = 0.65D;
+    public static double lightningCcChance = 0.20D;
+    public static double lightningCgChance = 0.15D;
+    public static double lightningMinFlashIntervalSeconds = 1.5D;
+    public static double lightningMaxFlashIntervalSeconds = 8.0D;
+    public static double lightningGroundStrikeRadiusFraction = 0.85D;
+    public static double lightningCloudStrikeSpreadFactor = 0.65D;
+    public static int lightningLeaderSegments = 8;
+    public static int lightningMaxBranches = 4;
+    public static double lightningBranchLengthFraction = 0.35D;
+    public static int lightningMaxResidentStrikes = 64;
+    public static boolean lightningGameplayEffects = true;
+    public static double lightningEntityTargetChance = 0.12D;
+    public static boolean lightningPreferHighGround = true;
+    public static String lightningConductorBlockTokens = "lightning_rod,lightningrod";
     public static boolean enableHail = true;
     public static boolean enableCloudProxies = true;
     public static double cloudBaseY = 192.0D;
@@ -629,8 +656,8 @@ public class Config {
             "Enable Lightning",
             CATEGORY_WEATHER_SEVERE,
             enableLightning,
-            "Server-authoritative lightning flashes and thunder. Disable for a calmer presentation; lightning does not "
-                + "start fires or create vanilla lightning damage by default.");
+            "Master switch for storm electrification, lightning strikes, thunder truth and presentation. Disable "
+                + "for no simulated lightning at all.");
 
         enableHail = configuration.getBoolean(
             "Enable Hail",
@@ -734,6 +761,7 @@ public class Config {
         loadHazardConfig(configuration);
         loadWarningConfig(configuration);
         loadVerificationConfig(configuration);
+        loadLightningConfig(configuration);
     }
 
     private static void loadSupercellConfig(Configuration configuration) {
@@ -2064,6 +2092,171 @@ public class Config {
             "Cloud loading scale in precipitation-efficiency denominator (0.001..10).");
     }
 
+    private static void loadLightningConfig(Configuration configuration) {
+        lightningChargeBuildRate = configuration.getFloat(
+            "Charge Build Rate",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningChargeBuildRate,
+            0.0F,
+            2.0F,
+            "Electrification charge build rate multiplier (0..2).");
+        lightningChargeDecayRate = configuration.getFloat(
+            "Charge Decay Rate",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningChargeDecayRate,
+            0.0F,
+            2.0F,
+            "Electrification charge decay rate per second (0..2).");
+        lightningOnsetCharge01 = configuration.getFloat(
+            "Onset Charge",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningOnsetCharge01,
+            0.05F,
+            0.95F,
+            "Charge threshold at which lightning begins striking (0.05..0.95).");
+        lightningShutdownCharge01 = configuration.getFloat(
+            "Shutdown Charge",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningShutdownCharge01,
+            0.0F,
+            0.94F,
+            "Charge threshold below which electrified storms stop discharging (0..0.94; clamped below onset).");
+        lightningMinIntensity01 = configuration.getFloat(
+            "Min Intensity",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningMinIntensity01,
+            0.0F,
+            1.0F,
+            "Minimum storm intensity for charge production (0..1).");
+        lightningMinMoisture01 = configuration.getFloat(
+            "Min Moisture",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningMinMoisture01,
+            0.0F,
+            1.0F,
+            "Minimum storm moisture for charge production (0..1).");
+        lightningUpdraftWeight = configuration.getFloat(
+            "Updraft Weight",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningUpdraftWeight,
+            0.0F,
+            1.0F,
+            "Weight of updraft proxy in charge production (0..1).");
+        lightningIceWeight = configuration.getFloat(
+            "Ice Weight",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningIceWeight,
+            0.0F,
+            1.0F,
+            "Weight of hail/graupel ice proxy in charge production (0..1).");
+        lightningInstabilityWeight = configuration.getFloat(
+            "Instability Weight",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningInstabilityWeight,
+            0.0F,
+            1.0F,
+            "Weight of instability in charge production (0..1).");
+        lightningIcChance = configuration.getFloat(
+            "IC Chance",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningIcChance,
+            0.0F,
+            1.0F,
+            "Relative weight of intra-cloud lightning flashes (0..1).");
+        lightningCcChance = configuration.getFloat(
+            "CC Chance",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningCcChance,
+            0.0F,
+            1.0F,
+            "Relative weight of cloud-to-cloud lightning flashes (0..1).");
+        lightningCgChance = configuration.getFloat(
+            "CG Chance",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningCgChance,
+            0.0F,
+            1.0F,
+            "Relative weight of cloud-to-ground lightning flashes (0..1).");
+        lightningMinFlashIntervalSeconds = configuration.getFloat(
+            "Min Flash Interval Seconds",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningMinFlashIntervalSeconds,
+            0.25F,
+            60.0F,
+            "Fastest storm flash interval in seconds (0.25..60).");
+        lightningMaxFlashIntervalSeconds = configuration.getFloat(
+            "Max Flash Interval Seconds",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningMaxFlashIntervalSeconds,
+            0.25F,
+            120.0F,
+            "Slowest storm flash interval in seconds (0.25..120).");
+        lightningGroundStrikeRadiusFraction = configuration.getFloat(
+            "Ground Strike Radius Fraction",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningGroundStrikeRadiusFraction,
+            0.05F,
+            1.0F,
+            "Fraction of storm radius used for inside-storm cloud-to-ground targets (0.05..1).");
+        lightningCloudStrikeSpreadFactor = configuration.getFloat(
+            "Cloud Strike Spread Factor",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningCloudStrikeSpreadFactor,
+            0.05F,
+            1.5F,
+            "Cloud-to-cloud reach factor for nearby storm centers (0.05..1.5).");
+        lightningLeaderSegments = configuration.getInt(
+            "Leader Segments",
+            CATEGORY_WEATHER_LIGHTNING,
+            lightningLeaderSegments,
+            3,
+            32,
+            "Number of deterministic leader segments per strike (3..32).");
+        lightningMaxBranches = configuration.getInt(
+            "Max Branches",
+            CATEGORY_WEATHER_LIGHTNING,
+            lightningMaxBranches,
+            0,
+            12,
+            "Maximum deterministic branches per strike (0..12).");
+        lightningBranchLengthFraction = configuration.getFloat(
+            "Branch Length Fraction",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningBranchLengthFraction,
+            0.05F,
+            1.0F,
+            "Branch reach as a fraction of storm radius (0.05..1).");
+        lightningMaxResidentStrikes = configuration.getInt(
+            "Max Resident Strikes",
+            CATEGORY_WEATHER_LIGHTNING,
+            lightningMaxResidentStrikes,
+            8,
+            256,
+            "Maximum retained active lightning events (8..256).");
+        lightningGameplayEffects = configuration.getBoolean(
+            "Enable Lightning Gameplay Effects",
+            CATEGORY_WEATHER_LIGHTNING,
+            lightningGameplayEffects,
+            "Spawns vanilla Minecraft lightning bolts for cloud-to-ground strikes, preserving vanilla visuals, sound, fire and entity effects governed by world rules/difficulty; false keeps lightning presentation-only.");
+        lightningEntityTargetChance = configuration.getFloat(
+            "Entity Target Chance",
+            CATEGORY_WEATHER_LIGHTNING,
+            (float) lightningEntityTargetChance,
+            0.0F,
+            1.0F,
+            "Deterministic chance that a ground strike targets a nearby living entity inside the storm footprint (0..1).");
+        lightningPreferHighGround = configuration.getBoolean(
+            "Prefer High Ground",
+            CATEGORY_WEATHER_LIGHTNING,
+            lightningPreferHighGround,
+            "Bias cloud-to-ground targeting toward the highest loaded terrain candidate inside the storm footprint.");
+        lightningConductorBlockTokens = configuration.getString(
+            "Conductor Block Tokens",
+            CATEGORY_WEATHER_LIGHTNING,
+            lightningConductorBlockTokens,
+            "Comma-separated lowercase block-name/class tokens treated as lightning conductors/rods during target weighting; vanilla 1.7.10 has no lightning rod block.");
+    }
+
     private static void loadHazardConfig(Configuration configuration) {
         hazardsEnabled = configuration.getBoolean(
             "Enable Hazard Observations",
@@ -2644,6 +2837,38 @@ public class Config {
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid microphysics config; using defaults", e);
             return MicrophysicsConfig.defaults();
+        }
+    }
+
+    /** Builds storm-electrification and lightning-strike tuning; enabled follows the master Enable Lightning switch. */
+    public static LightningConfig lightningConfig() {
+        try {
+            return LightningConfig.builder()
+                .enabled(enableLightning)
+                .chargeBuildRate(lightningChargeBuildRate)
+                .chargeDecayRate(lightningChargeDecayRate)
+                .onsetCharge01(lightningOnsetCharge01)
+                .shutdownCharge01(lightningShutdownCharge01)
+                .minIntensity01(lightningMinIntensity01)
+                .minMoisture01(lightningMinMoisture01)
+                .updraftWeight(lightningUpdraftWeight)
+                .iceWeight(lightningIceWeight)
+                .instabilityWeight(lightningInstabilityWeight)
+                .icChance(lightningIcChance)
+                .ccChance(lightningCcChance)
+                .cgChance(lightningCgChance)
+                .minFlashIntervalSeconds(lightningMinFlashIntervalSeconds)
+                .maxFlashIntervalSeconds(lightningMaxFlashIntervalSeconds)
+                .groundStrikeRadiusFraction(lightningGroundStrikeRadiusFraction)
+                .cloudStrikeSpreadFactor(lightningCloudStrikeSpreadFactor)
+                .leaderSegments(lightningLeaderSegments)
+                .maxBranches(lightningMaxBranches)
+                .branchLengthFraction(lightningBranchLengthFraction)
+                .maxResidentStrikes(lightningMaxResidentStrikes)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid lightning config; using defaults", e);
+            return LightningConfig.defaults();
         }
     }
 
