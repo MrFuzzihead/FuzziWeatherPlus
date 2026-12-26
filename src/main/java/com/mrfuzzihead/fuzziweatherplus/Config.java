@@ -15,6 +15,9 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
 
@@ -59,6 +62,9 @@ public class Config {
     public static final String CATEGORY_WEATHER_SURFACE = "weather.surface";
     public static final String CATEGORY_WEATHER_TERRAIN = "weather.terrain";
     public static final String CATEGORY_WEATHER_MICROPHYSICS = "weather.microphysics";
+    public static final String CATEGORY_WEATHER_HAZARDS = "weather.hazards";
+    public static final String CATEGORY_WEATHER_WARNINGS = "weather.warnings";
+    public static final String CATEGORY_WEATHER_VERIFICATION = "weather.verification";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -323,6 +329,52 @@ public class Config {
     public static double microphysicsMaxHydrometeor01 = 1.0D;
     public static double microphysicsStormSeedFractionPerSecond = 0.05D;
     public static double microphysicsPrecipitationEfficiencyCloudScale = 0.1D;
+
+    // M6.2f observed hazards, warning lifecycle and forecast/warning verification. Disabled by default.
+    public static boolean hazardsEnabled = false;
+    public static int hazardMaxHazards = 64;
+    public static double hazardTornadoDurationSeconds = 180.0D;
+    public static double hazardDownburstDurationSeconds = 120.0D;
+    public static double hazardHailDurationSeconds = 150.0D;
+    public static double hazardFloodDurationSeconds = 300.0D;
+    public static double hazardLightningDurationSeconds = 90.0D;
+    public static double hazardDownburstMinDowndraft01 = 0.35D;
+    public static double hazardDownburstMinWindMps = 15.0D;
+    public static double hazardDownburstLengthFactor = 2.5D;
+    public static double hazardDownburstWidthFactor = 0.8D;
+    public static double hazardHailMinIntensity01 = 0.15D;
+    public static double hazardHailLengthFactor = 2.0D;
+    public static double hazardHailWidthFactor = 0.6D;
+    public static double hazardFloodMinRainRate01 = 0.45D;
+    public static double hazardFloodRadiusFactor = 1.0D;
+    public static double hazardLightningRadiusMeters = 300.0D;
+    public static double hazardTornadoRadiusScale = 1.0D;
+    public static double hazardTornadoMinPeakWindMps = 18.0D;
+    public static double hazardMaxRadiusMeters = 4096.0D;
+    public static double hazardMaxLengthMeters = 16384.0D;
+    public static boolean warningsEnabled = false;
+    public static int warningMaxWarnings = 64;
+    public static double warningIssueCooldownSeconds = 30.0D;
+    public static double warningUpdateCooldownSeconds = 10.0D;
+    public static double warningDurationSeconds = 180.0D;
+    public static double warningMinIntensity01 = 0.3D;
+    public static double warningMinConfidence01 = 0.45D;
+    public static double warningPolygonPaddingMeters = 25.0D;
+    public static double warningBaseConfidence = 0.4D;
+    public static double warningIntensityConfidenceWeight = 0.4D;
+    public static double warningSeverityConfidenceWeight = 0.2D;
+    public static boolean verificationEnabled = false;
+    public static double verificationForecastRecordIntervalSeconds = 15.0D;
+    public static int verificationMaxForecastRecords = 256;
+    public static int verificationMaxWarningRecords = 128;
+    public static double verificationArrivalToleranceSeconds = 60.0D;
+    public static double verificationEtaToleranceSeconds = 120.0D;
+    public static double verificationRangeToleranceMeters = 150.0D;
+    public static double verificationUncertaintyHeadingSpreadDegrees = 15.0D;
+    public static double verificationUncertaintySpeedFraction = 0.2D;
+    public static double verificationUncertaintyLateralMeters = 150.0D;
+    public static double verificationUncertaintyRadiusFraction = 0.15D;
+    public static double verificationMaxUncertaintyMeters = 4096.0D;
 
     public static void synchronizeConfiguration(File configFile) {
         Configuration configuration = new Configuration(configFile);
@@ -679,6 +731,9 @@ public class Config {
         loadSurfaceConfig(configuration);
         loadTerrainConfig(configuration);
         loadMicrophysicsConfig(configuration);
+        loadHazardConfig(configuration);
+        loadWarningConfig(configuration);
+        loadVerificationConfig(configuration);
     }
 
     private static void loadSupercellConfig(Configuration configuration) {
@@ -2009,6 +2064,317 @@ public class Config {
             "Cloud loading scale in precipitation-efficiency denominator (0.001..10).");
     }
 
+    private static void loadHazardConfig(Configuration configuration) {
+        hazardsEnabled = configuration.getBoolean(
+            "Enable Hazard Observations",
+            CATEGORY_WEATHER_HAZARDS,
+            hazardsEnabled,
+            "Enables M6.2f observed/current hazard footprints and swaths; false preserves legacy behavior/report outputs. Restart required.");
+        hazardMaxHazards = configuration.getInt(
+            "Max Hazards",
+            CATEGORY_WEATHER_HAZARDS,
+            hazardMaxHazards,
+            8,
+            256,
+            "Maximum retained observed hazard rows (8..256).");
+        hazardTornadoDurationSeconds = configuration.getFloat(
+            "Tornado Duration Seconds",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardTornadoDurationSeconds,
+            10.0F,
+            3600.0F,
+            "Observed tornado hazard swath retention seconds (10..3600).");
+        hazardDownburstDurationSeconds = configuration.getFloat(
+            "Downburst Duration Seconds",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardDownburstDurationSeconds,
+            10.0F,
+            3600.0F,
+            "Observed downburst wind swath retention seconds (10..3600).");
+        hazardHailDurationSeconds = configuration.getFloat(
+            "Hail Duration Seconds",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardHailDurationSeconds,
+            10.0F,
+            3600.0F,
+            "Observed hail swath retention seconds (10..3600).");
+        hazardFloodDurationSeconds = configuration.getFloat(
+            "Flood Duration Seconds",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardFloodDurationSeconds,
+            10.0F,
+            3600.0F,
+            "Observed heavy-rain/flood area retention seconds (10..3600).");
+        hazardLightningDurationSeconds = configuration.getFloat(
+            "Lightning Duration Seconds",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardLightningDurationSeconds,
+            10.0F,
+            3600.0F,
+            "Observed lightning-risk area retention seconds (10..3600).");
+        hazardDownburstMinDowndraft01 = configuration.getFloat(
+            "Downburst Min Downdraft",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardDownburstMinDowndraft01,
+            0.0F,
+            1.0F,
+            "Minimum storm downdraft proxy for downburst hazard observation (0..1).");
+        hazardDownburstMinWindMps = configuration.getFloat(
+            "Downburst Min Wind Mps",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardDownburstMinWindMps,
+            0.0F,
+            100.0F,
+            "Minimum downburst wind proxy in m/s (0..100).");
+        hazardDownburstLengthFactor = configuration.getFloat(
+            "Downburst Length Factor",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardDownburstLengthFactor,
+            0.5F,
+            8.0F,
+            "Downburst swath length as a multiple of storm radius (0.5..8).");
+        hazardDownburstWidthFactor = configuration.getFloat(
+            "Downburst Width Factor",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardDownburstWidthFactor,
+            0.2F,
+            4.0F,
+            "Downburst swath half-width as a multiple of storm radius (0.2..4).");
+        hazardHailMinIntensity01 = configuration.getFloat(
+            "Hail Min Intensity",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardHailMinIntensity01,
+            0.0F,
+            1.0F,
+            "Minimum storm hail proxy for hail swath observation (0..1).");
+        hazardHailLengthFactor = configuration.getFloat(
+            "Hail Length Factor",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardHailLengthFactor,
+            0.5F,
+            8.0F,
+            "Hail swath length as a multiple of storm radius (0.5..8).");
+        hazardHailWidthFactor = configuration.getFloat(
+            "Hail Width Factor",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardHailWidthFactor,
+            0.2F,
+            4.0F,
+            "Hail swath half-width as a multiple of storm radius (0.2..4).");
+        hazardFloodMinRainRate01 = configuration.getFloat(
+            "Flood Min Rain Rate",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardFloodMinRainRate01,
+            0.0F,
+            1.0F,
+            "Minimum rain-rate proxy for heavy-rain/flash-flood observation (0..1).");
+        hazardFloodRadiusFactor = configuration.getFloat(
+            "Flood Radius Factor",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardFloodRadiusFactor,
+            0.2F,
+            4.0F,
+            "Flood area radius as a multiple of storm radius (0.2..4).");
+        hazardLightningRadiusMeters = configuration.getFloat(
+            "Lightning Radius Meters",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardLightningRadiusMeters,
+            50.0F,
+            2000.0F,
+            "Lightning-risk radius around observed strikes in meters (50..2000).");
+        hazardTornadoRadiusScale = configuration.getFloat(
+            "Tornado Radius Scale",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardTornadoRadiusScale,
+            0.1F,
+            4.0F,
+            "Tornado hazard footprint radius scale (0.1..4).");
+        hazardTornadoMinPeakWindMps = configuration.getFloat(
+            "Tornado Min Peak Wind Mps",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardTornadoMinPeakWindMps,
+            0.0F,
+            100.0F,
+            "Minimum observed tornado peak wind proxy for hazard recording in m/s (0..100).");
+        hazardMaxRadiusMeters = configuration.getFloat(
+            "Max Hazard Radius Meters",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardMaxRadiusMeters,
+            100.0F,
+            20000.0F,
+            "Hard cap on hazard radius in meters (100..20000).");
+        hazardMaxLengthMeters = configuration.getFloat(
+            "Max Hazard Length Meters",
+            CATEGORY_WEATHER_HAZARDS,
+            (float) hazardMaxLengthMeters,
+            100.0F,
+            50000.0F,
+            "Hard cap on hazard swath length in meters (100..50000).");
+    }
+
+    private static void loadWarningConfig(Configuration configuration) {
+        warningsEnabled = configuration.getBoolean(
+            "Enable Warning Alerts",
+            CATEGORY_WEATHER_WARNINGS,
+            warningsEnabled,
+            "Enables M6.2f observed-hazard warning/alert lifecycle; false preserves legacy behavior/report outputs. Restart required.");
+        warningMaxWarnings = configuration.getInt(
+            "Max Warnings",
+            CATEGORY_WEATHER_WARNINGS,
+            warningMaxWarnings,
+            8,
+            256,
+            "Maximum retained warning rows (8..256).");
+        warningIssueCooldownSeconds = configuration.getFloat(
+            "Issue Cooldown Seconds",
+            CATEGORY_WEATHER_WARNINGS,
+            (float) warningIssueCooldownSeconds,
+            0.0F,
+            3600.0F,
+            "Minimum seconds between new warnings for one source/type (0..3600).");
+        warningUpdateCooldownSeconds = configuration.getFloat(
+            "Update Cooldown Seconds",
+            CATEGORY_WEATHER_WARNINGS,
+            (float) warningUpdateCooldownSeconds,
+            0.0F,
+            3600.0F,
+            "Minimum seconds between warning updates for one source/type (0..3600).");
+        warningDurationSeconds = configuration.getFloat(
+            "Warning Duration Seconds",
+            CATEGORY_WEATHER_WARNINGS,
+            (float) warningDurationSeconds,
+            10.0F,
+            3600.0F,
+            "Warning/alert validity duration seconds (10..3600).");
+        warningMinIntensity01 = configuration.getFloat(
+            "Warning Min Intensity",
+            CATEGORY_WEATHER_WARNINGS,
+            (float) warningMinIntensity01,
+            0.0F,
+            1.0F,
+            "Minimum observed hazard intensity for warning issuance (0..1).");
+        warningMinConfidence01 = configuration.getFloat(
+            "Warning Min Confidence",
+            CATEGORY_WEATHER_WARNINGS,
+            (float) warningMinConfidence01,
+            0.0F,
+            1.0F,
+            "Minimum warning confidence for issuance/update (0..1).");
+        warningPolygonPaddingMeters = configuration.getFloat(
+            "Polygon Padding Meters",
+            CATEGORY_WEATHER_WARNINGS,
+            (float) warningPolygonPaddingMeters,
+            0.0F,
+            500.0F,
+            "Padding added around observed hazard geometry for warning polygon/radius (0..500).");
+        warningBaseConfidence = configuration.getFloat(
+            "Base Confidence",
+            CATEGORY_WEATHER_WARNINGS,
+            (float) warningBaseConfidence,
+            0.0F,
+            1.0F,
+            "Base warning confidence offset (0..1).");
+        warningIntensityConfidenceWeight = configuration.getFloat(
+            "Intensity Confidence Weight",
+            CATEGORY_WEATHER_WARNINGS,
+            (float) warningIntensityConfidenceWeight,
+            0.0F,
+            1.0F,
+            "Hazard intensity weight in warning confidence (0..1).");
+        warningSeverityConfidenceWeight = configuration.getFloat(
+            "Severity Confidence Weight",
+            CATEGORY_WEATHER_WARNINGS,
+            (float) warningSeverityConfidenceWeight,
+            0.0F,
+            1.0F,
+            "Hazard severity weight in warning confidence (0..1).");
+    }
+
+    private static void loadVerificationConfig(Configuration configuration) {
+        verificationEnabled = configuration.getBoolean(
+            "Enable Verification",
+            CATEGORY_WEATHER_VERIFICATION,
+            verificationEnabled,
+            "Enables M6.2f forecast uncertainty windows and forecast/warning verification; false preserves legacy outputs. Restart required.");
+        verificationForecastRecordIntervalSeconds = configuration.getFloat(
+            "Forecast Record Interval Seconds",
+            CATEGORY_WEATHER_VERIFICATION,
+            (float) verificationForecastRecordIntervalSeconds,
+            1.0F,
+            3600.0F,
+            "Seconds between recorded storm forecasts for verification (1..3600).");
+        verificationMaxForecastRecords = configuration.getInt(
+            "Max Forecast Records",
+            CATEGORY_WEATHER_VERIFICATION,
+            verificationMaxForecastRecords,
+            16,
+            2048,
+            "Maximum retained forecast verification records (16..2048).");
+        verificationMaxWarningRecords = configuration.getInt(
+            "Max Warning Records",
+            CATEGORY_WEATHER_VERIFICATION,
+            verificationMaxWarningRecords,
+            16,
+            1024,
+            "Maximum retained warning verification records (16..1024).");
+        verificationArrivalToleranceSeconds = configuration.getFloat(
+            "Arrival Tolerance Seconds",
+            CATEGORY_WEATHER_VERIFICATION,
+            (float) verificationArrivalToleranceSeconds,
+            0.0F,
+            3600.0F,
+            "Tolerance for arrival/expiry resolution seconds (0..3600).");
+        verificationEtaToleranceSeconds = configuration.getFloat(
+            "Eta Tolerance Seconds",
+            CATEGORY_WEATHER_VERIFICATION,
+            (float) verificationEtaToleranceSeconds,
+            0.0F,
+            7200.0F,
+            "ETA verification tolerance seconds (0..7200).");
+        verificationRangeToleranceMeters = configuration.getFloat(
+            "Range Tolerance Meters",
+            CATEGORY_WEATHER_VERIFICATION,
+            (float) verificationRangeToleranceMeters,
+            0.0F,
+            8192.0F,
+            "Range verification tolerance meters (0..8192).");
+        verificationUncertaintyHeadingSpreadDegrees = configuration.getFloat(
+            "Uncertainty Heading Spread Degrees",
+            CATEGORY_WEATHER_VERIFICATION,
+            (float) verificationUncertaintyHeadingSpreadDegrees,
+            0.0F,
+            60.0F,
+            "Heading spread for storm-only uncertainty cone/window (0..60).");
+        verificationUncertaintySpeedFraction = configuration.getFloat(
+            "Uncertainty Speed Fraction",
+            CATEGORY_WEATHER_VERIFICATION,
+            (float) verificationUncertaintySpeedFraction,
+            0.0F,
+            0.8F,
+            "Velocity perturbation fraction for uncertainty windows (0..0.8).");
+        verificationUncertaintyLateralMeters = configuration.getFloat(
+            "Uncertainty Lateral Meters",
+            CATEGORY_WEATHER_VERIFICATION,
+            (float) verificationUncertaintyLateralMeters,
+            0.0F,
+            4096.0F,
+            "Lateral position perturbation meters for uncertainty windows (0..4096).");
+        verificationUncertaintyRadiusFraction = configuration.getFloat(
+            "Uncertainty Radius Fraction",
+            CATEGORY_WEATHER_VERIFICATION,
+            (float) verificationUncertaintyRadiusFraction,
+            0.0F,
+            0.8F,
+            "Radius perturbation fraction for uncertainty windows (0..0.8).");
+        verificationMaxUncertaintyMeters = configuration.getFloat(
+            "Max Uncertainty Meters",
+            CATEGORY_WEATHER_VERIFICATION,
+            (float) verificationMaxUncertaintyMeters,
+            100.0F,
+            20000.0F,
+            "Hard cap on uncertainty lateral spread meters (100..20000).");
+    }
+
     private static void loadSingleCellProfile(Configuration configuration) {
         singleMinLifetimeSeconds = configuration.getFloat(
             "Min Lifetime Seconds",
@@ -2278,6 +2644,83 @@ public class Config {
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid microphysics config; using defaults", e);
             return MicrophysicsConfig.defaults();
+        }
+    }
+
+    /** Builds observed-hazard tuning; defaults disabled/legacy-compatible. */
+    public static HazardConfig hazardConfig() {
+        try {
+            return HazardConfig.builder()
+                .enabled(hazardsEnabled)
+                .maxHazards(hazardMaxHazards)
+                .tornadoDurationSeconds(hazardTornadoDurationSeconds)
+                .downburstDurationSeconds(hazardDownburstDurationSeconds)
+                .hailDurationSeconds(hazardHailDurationSeconds)
+                .floodDurationSeconds(hazardFloodDurationSeconds)
+                .lightningDurationSeconds(hazardLightningDurationSeconds)
+                .downburstMinDowndraft01(hazardDownburstMinDowndraft01)
+                .downburstMinWindMps(hazardDownburstMinWindMps)
+                .downburstLengthFactor(hazardDownburstLengthFactor)
+                .downburstWidthFactor(hazardDownburstWidthFactor)
+                .hailMinIntensity01(hazardHailMinIntensity01)
+                .hailLengthFactor(hazardHailLengthFactor)
+                .hailWidthFactor(hazardHailWidthFactor)
+                .floodMinRainRate01(hazardFloodMinRainRate01)
+                .floodRadiusFactor(hazardFloodRadiusFactor)
+                .lightningRadiusMeters(hazardLightningRadiusMeters)
+                .tornadoRadiusScale(hazardTornadoRadiusScale)
+                .tornadoMinPeakWindMps(hazardTornadoMinPeakWindMps)
+                .maxRadiusMeters(hazardMaxRadiusMeters)
+                .maxLengthMeters(hazardMaxLengthMeters)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid hazard config; using defaults", e);
+            return HazardConfig.defaults();
+        }
+    }
+
+    /** Builds warning/alert lifecycle tuning; defaults disabled/legacy-compatible. */
+    public static WarningConfig warningConfig() {
+        try {
+            return WarningConfig.builder()
+                .enabled(warningsEnabled)
+                .maxWarnings(warningMaxWarnings)
+                .issueCooldownSeconds(warningIssueCooldownSeconds)
+                .updateCooldownSeconds(warningUpdateCooldownSeconds)
+                .warningDurationSeconds(warningDurationSeconds)
+                .minIntensity01(warningMinIntensity01)
+                .minConfidence01(warningMinConfidence01)
+                .polygonPaddingMeters(warningPolygonPaddingMeters)
+                .baseConfidence(warningBaseConfidence)
+                .intensityConfidenceWeight(warningIntensityConfidenceWeight)
+                .severityConfidenceWeight(warningSeverityConfidenceWeight)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid warning config; using defaults", e);
+            return WarningConfig.defaults();
+        }
+    }
+
+    /** Builds forecast uncertainty/verification tuning; defaults disabled/legacy-compatible. */
+    public static VerificationConfig verificationConfig() {
+        try {
+            return VerificationConfig.builder()
+                .enabled(verificationEnabled)
+                .forecastRecordIntervalSeconds(verificationForecastRecordIntervalSeconds)
+                .maxForecastRecords(verificationMaxForecastRecords)
+                .maxWarningRecords(verificationMaxWarningRecords)
+                .arrivalToleranceSeconds(verificationArrivalToleranceSeconds)
+                .etaToleranceSeconds(verificationEtaToleranceSeconds)
+                .rangeToleranceMeters(verificationRangeToleranceMeters)
+                .uncertaintyHeadingSpreadDegrees(verificationUncertaintyHeadingSpreadDegrees)
+                .uncertaintySpeedFraction(verificationUncertaintySpeedFraction)
+                .uncertaintyLateralMeters(verificationUncertaintyLateralMeters)
+                .uncertaintyRadiusFraction(verificationUncertaintyRadiusFraction)
+                .maxUncertaintyMeters(verificationMaxUncertaintyMeters)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid verification config; using defaults", e);
+            return VerificationConfig.defaults();
         }
     }
 

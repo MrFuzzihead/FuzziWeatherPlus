@@ -24,6 +24,9 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceType;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
@@ -1002,6 +1005,172 @@ public enum WeatherAppPreset {
             .evaporationRhThreshold(0.85D)
             .evaporationCoolingCPerFraction(8.0D)
             .evaporationMoisteningGain(1.0D)
+            .build()),
+
+    HAZARDS("hazards", 300L,
+        "Severe supercell with observed tornado/wind/hail/flood/lightning footprints, warning issue/update/expire lifecycle and verification metrics.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(62.0D)
+            .widthMeters(2800.0D)
+            .wavelengthMeters(9500.0D)
+            .waveAmplitude(0.30D)
+            .phaseSpeedMps(30.0D)
+            .meanderAmplitudeMeters(1500.0D)
+            .meanderWavelengthMeters(14000.0D)
+            .lowPressureCoupling(1.1D)
+            .lowPressureScaleHpa(15.0D)
+            .seasonalAmplitude(0.10D)
+            .intensityScale(1.30D)
+            .verticalCoupling(0.90D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.75D)
+            .crossFlowFraction(0.16D)
+            .build(),
+        new ClimateConfig(
+            0.0D,
+            45.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            4.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1004.0D,
+            0.08D,
+            false),
+        0.84D, 0.88D, 64.0D, 0.68D, 0.45D, tornadoSimulation(),
+        new AirMassSpec[] { new AirMassSpec(AirMassType.TROPICAL_MARITIME, -2200.0D, 120.0D, 8500.0D, -18.0D, 0.0D),
+            new AirMassSpec(AirMassType.TROPICAL_CONTINENTAL, -1800.0D, -1700.0D, 6000.0D, -12.0D, 0.0D) },
+        new PressureSpec[] { new PressureSpec(PressureKind.LOW, 3500.0D, 0.0D, 5000.0D, -14.0D, 0.04D, 0.0D),
+            new PressureSpec(PressureKind.HIGH, -4500.0D, -3500.0D, 2600.0D, 9.0D, 0.01D, 0.0D) },
+        new FrontSpec[] { new FrontSpec(
+            -60.0D,
+            95.0D,
+            1.0D,
+            0.0D,
+            2800.0D,
+            3.0D,
+            -5.0D,
+            0.12D,
+            4.0D,
+            -8.0D,
+            -0.5D,
+            0.92D,
+            0.0D,
+            FrontKind.COLD,
+            36000.0D) },
+        new StormPlan[] { new StormPlan(StormMode.SUPERCELL, 45.0D, 25.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .build(),
+        TerrainConfig.builder()
+            .enabled(true)
+            .build(),
+        new FlatLandSurfaceProvider(), MicrophysicsConfig.builder()
+            .enabled(true)
+            .build(),
+        HazardConfig.builder()
+            .enabled(true)
+            .tornadoDurationSeconds(90.0D)
+            .downburstDurationSeconds(45.0D)
+            .hailDurationSeconds(45.0D)
+            .floodDurationSeconds(60.0D)
+            .lightningDurationSeconds(20.0D)
+            .downburstMinDowndraft01(0.20D)
+            .downburstMinWindMps(8.0D)
+            .hailMinIntensity01(0.10D)
+            .floodMinRainRate01(0.25D)
+            .lightningRadiusMeters(350.0D)
+            .build(),
+        WarningConfig.builder()
+            .enabled(true)
+            .issueCooldownSeconds(25.0D)
+            .updateCooldownSeconds(5.0D)
+            .warningDurationSeconds(30.0D)
+            .minIntensity01(0.25D)
+            .minConfidence01(0.35D)
+            .build(),
+        VerificationConfig.builder()
+            .enabled(true)
+            .forecastRecordIntervalSeconds(10.0D)
+            .arrivalToleranceSeconds(60.0D)
+            .build()),
+
+    VERIFY("verify", 360L,
+        "Approaching mature supercell hindcast with storm-only uncertainty windows, forecast/warning verification and honest no-ETA handling.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(56.0D)
+            .widthMeters(3000.0D)
+            .wavelengthMeters(10000.0D)
+            .waveAmplitude(0.25D)
+            .phaseSpeedMps(26.0D)
+            .meanderAmplitudeMeters(1400.0D)
+            .meanderWavelengthMeters(15000.0D)
+            .lowPressureCoupling(0.8D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.10D)
+            .intensityScale(1.15D)
+            .verticalCoupling(0.75D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(5000.0D)
+            .frontLiftCoupling(0.65D)
+            .crossFlowFraction(0.12D)
+            .build(),
+        new ClimateConfig(
+            0.0D,
+            45.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            4.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1008.0D,
+            0.06D,
+            false),
+        0.80D, 0.84D, 64.0D, 0.62D, 0.35D, supercellSimulation(),
+        new AirMassSpec[] { new AirMassSpec(AirMassType.TROPICAL_MARITIME, -1800.0D, 100.0D, 8000.0D, -16.0D, 0.0D) },
+        new PressureSpec[] { new PressureSpec(PressureKind.LOW, 3000.0D, 0.0D, 4500.0D, -10.0D, 0.03D, 0.0D) },
+        new FrontSpec[] { new FrontSpec(
+            -100.0D,
+            90.0D,
+            1.0D,
+            0.0D,
+            3000.0D,
+            3.0D,
+            -5.0D,
+            0.12D,
+            4.0D,
+            -8.0D,
+            -0.4D,
+            0.85D,
+            0.0D,
+            FrontKind.COLD,
+            32000.0D) },
+        new StormPlan[] { new StormPlan(StormMode.SUPERCELL, 450.0D, 20.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .build(),
+        TerrainConfig.builder()
+            .enabled(true)
+            .build(),
+        new FlatLandSurfaceProvider(), MicrophysicsConfig.builder()
+            .enabled(true)
+            .build(),
+        HazardConfig.builder()
+            .enabled(true)
+            .build(),
+        WarningConfig.builder()
+            .enabled(true)
+            .build(),
+        VerificationConfig.builder()
+            .enabled(true)
+            .forecastRecordIntervalSeconds(15.0D)
             .build());
 
     private final String flagName;
@@ -1025,6 +1194,9 @@ public enum WeatherAppPreset {
     private final TerrainConfig terrainConfig;
     private final GridSurfaceProvider surfaceProvider;
     private final MicrophysicsConfig microphysicsConfig;
+    private final HazardConfig hazardConfig;
+    private final WarningConfig warningConfig;
+    private final VerificationConfig verificationConfig;
 
     WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
         ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
@@ -1119,6 +1291,41 @@ public enum WeatherAppPreset {
         StormPlan[] stormPlans, AtmosphereGridConfig gridConfig, BoundaryLayerConfig boundaryConfig,
         SurfaceConfig surfaceConfig, TerrainConfig terrainConfig, GridSurfaceProvider surfaceProvider,
         MicrophysicsConfig microphysicsConfig) {
+        this(
+            flagName,
+            defaultDurationSeconds,
+            description,
+            jetConfig,
+            climateConfig,
+            sourceNormalizedTemperature,
+            sourceRelativeHumidity,
+            sourceElevationMeters,
+            initialMoisture,
+            moistureFrontGain,
+            simulationConfig,
+            airMasses,
+            pressures,
+            fronts,
+            stormPlans,
+            gridConfig,
+            boundaryConfig,
+            surfaceConfig,
+            terrainConfig,
+            surfaceProvider,
+            microphysicsConfig,
+            HazardConfig.defaults(),
+            WarningConfig.defaults(),
+            VerificationConfig.defaults());
+    }
+
+    WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
+        ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
+        double sourceElevationMeters, double initialMoisture, double moistureFrontGain,
+        SimulationConfig simulationConfig, AirMassSpec[] airMasses, PressureSpec[] pressures, FrontSpec[] fronts,
+        StormPlan[] stormPlans, AtmosphereGridConfig gridConfig, BoundaryLayerConfig boundaryConfig,
+        SurfaceConfig surfaceConfig, TerrainConfig terrainConfig, GridSurfaceProvider surfaceProvider,
+        MicrophysicsConfig microphysicsConfig, HazardConfig hazardConfig, WarningConfig warningConfig,
+        VerificationConfig verificationConfig) {
         this.flagName = flagName;
         this.defaultDurationSeconds = defaultDurationSeconds;
         this.description = description;
@@ -1140,6 +1347,9 @@ public enum WeatherAppPreset {
         this.terrainConfig = terrainConfig == null ? TerrainConfig.defaults() : terrainConfig;
         this.surfaceProvider = surfaceProvider;
         this.microphysicsConfig = microphysicsConfig == null ? MicrophysicsConfig.defaults() : microphysicsConfig;
+        this.hazardConfig = hazardConfig == null ? HazardConfig.defaults() : hazardConfig;
+        this.warningConfig = warningConfig == null ? WarningConfig.defaults() : warningConfig;
+        this.verificationConfig = verificationConfig == null ? VerificationConfig.defaults() : verificationConfig;
     }
 
     public String flagName() {
@@ -1222,6 +1432,18 @@ public enum WeatherAppPreset {
 
     public MicrophysicsConfig microphysicsConfig() {
         return microphysicsConfig;
+    }
+
+    public HazardConfig hazardConfig() {
+        return hazardConfig;
+    }
+
+    public WarningConfig warningConfig() {
+        return warningConfig;
+    }
+
+    public VerificationConfig verificationConfig() {
+        return verificationConfig;
     }
 
     /** Parses a case-insensitive preset flag name. */

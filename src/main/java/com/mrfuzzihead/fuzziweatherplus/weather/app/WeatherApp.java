@@ -24,7 +24,16 @@ import com.mrfuzzihead.fuzziweatherplus.weather.awareness.TornadoTrack;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.TornadoTrackFactory;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReport;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ForecastUncertainty;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ForecastUncertaintyEngine;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
@@ -116,6 +125,10 @@ public final class WeatherApp {
         WeatherObserver observer = new WeatherObserver(observerX, observerZ);
         List<WeatherObserver> presentObservers = Collections.singletonList(observer);
         List<WeatherObserver> absentObservers = Collections.<WeatherObserver>emptyList();
+        HazardMonitor hazardMonitor = new HazardMonitor(effective.hazardConfig());
+        WarningMonitor warningMonitor = new WarningMonitor(effective.warningConfig());
+        VerificationMonitor verificationMonitor = new VerificationMonitor(effective.verificationConfig());
+        double nextForecastRecordTime = 0.0D;
 
         for (long second = 0L; second < durationSeconds; second++) {
             boolean paused = options.hasPause() && second >= options.pauseAtSeconds()
@@ -123,6 +136,55 @@ public final class WeatherApp {
                 && second < options.resumeAtSeconds()
                     .longValue();
             runtime.advance(RUNTIME_STEP_SECONDS, paused ? absentObservers : presentObservers);
+            double monitorTime = runtime.timeSeconds();
+            List<Storm> observedStorms = new ArrayList<Storm>(
+                runtime.simulation()
+                    .field()
+                    .storms());
+            List<Tornado> observedTornados = new ArrayList<Tornado>(
+                runtime.simulation()
+                    .tornados());
+            List<LightningStrike> observedStrikes = paused ? Collections.<LightningStrike>emptyList()
+                : runtime.simulation()
+                    .lightningStrikes();
+            double gridReflectivityDbz = 0.0D;
+            double gridRainRate01 = 0.0D;
+            double gridHailProxy01 = 0.0D;
+            AtmosphereGrid monitorGrid = runtime.grid();
+            if (!paused && monitorGrid != null && monitorGrid.isInitialized()) {
+                GridColumnSample monitorColumn = monitorGrid.sampleColumn(observerX, observerZ);
+                gridReflectivityDbz = finiteOrZero(monitorColumn.reflectivityDbz);
+                gridRainRate01 = finiteOrZero(monitorColumn.surfaceRainRate01);
+                gridHailProxy01 = finiteOrZero(monitorColumn.graupel01);
+            }
+            hazardMonitor.update(
+                monitorTime,
+                observedStorms,
+                observedTornados,
+                observedStrikes,
+                gridReflectivityDbz,
+                gridRainRate01,
+                gridHailProxy01);
+            List<ObservedHazard> activeHazards = hazardMonitor.activeHazards(monitorTime);
+            warningMonitor.update(monitorTime, activeHazards);
+            if (effective.verificationConfig().enabled) {
+                for (WarningAlert warning : warningMonitor.activeWarnings(monitorTime)) {
+                    verificationMonitor.recordWarning(warning, monitorTime);
+                }
+                if (monitorTime >= nextForecastRecordTime) {
+                    for (Storm storm : observedStorms) {
+                        if (storm == null) continue;
+                        StormTrack track = StormTrackFactory.fromStorm(storm);
+                        verificationMonitor
+                            .recordForecast(track, observerX, observerZ, monitorTime, options.horizonSeconds());
+                    }
+                    nextForecastRecordTime = monitorTime
+                        + Math.max(1.0D, effective.verificationConfig().forecastRecordIntervalSeconds);
+                }
+                List<ObservedHazard> verificationHazards = effective.warningConfig().enabled ? activeHazards
+                    : Collections.<ObservedHazard>emptyList();
+                verificationMonitor.observe(monitorTime, observerX, observerZ, observedStorms, verificationHazards);
+            }
             if (timelineMode != WeatherAppOptions.Timeline.NONE && !paused) {
                 int slotIndex = (int) (second / slotSeconds);
                 if (slotIndex >= 0 && slotIndex < slots.size()) {
@@ -562,6 +624,100 @@ public final class WeatherApp {
             boundarySummary = WeatherAppReport.BoundarySummary.disabled(boundaryConfig);
         }
 
+        List<WeatherAppReport.HazardRow> hazardRows = new ArrayList<WeatherAppReport.HazardRow>();
+        for (ObservedHazard hazard : hazardMonitor.hazards()) {
+            hazardRows.add(
+                new WeatherAppReport.HazardRow(
+                    hazard.id,
+                    hazard.type == null ? "DOWNBURST_WIND" : hazard.type.name(),
+                    hazard.severity == null ? "NONE" : hazard.severity.name(),
+                    hazard.isActiveAt(finalTime),
+                    finiteOrZero(hazard.intensity01),
+                    finiteOrZero(hazard.centerX),
+                    finiteOrZero(hazard.centerZ),
+                    finiteOrZero(hazard.startX),
+                    finiteOrZero(hazard.startZ),
+                    finiteOrZero(hazard.endX),
+                    finiteOrZero(hazard.endZ),
+                    finiteOrZero(hazard.radiusMeters),
+                    finiteOrZero(hazard.lengthMeters),
+                    finiteOrZero(hazard.radiusMeters * 2.0D),
+                    finiteOrZero(hazard.headingDegrees),
+                    finiteOrZero(hazard.observedAtSeconds),
+                    finiteOrZero(hazard.lastObservedAtSeconds),
+                    finiteOrZero(hazard.expiresAtSeconds),
+                    hazard.sourceStormId,
+                    hazard.sourceTornadoId));
+        }
+        List<WeatherAppReport.WarningRow> warningRows = new ArrayList<WeatherAppReport.WarningRow>();
+        for (WarningAlert warning : warningMonitor.warnings()) {
+            List<Double> polygonX = new ArrayList<Double>();
+            List<Double> polygonZ = new ArrayList<Double>();
+            for (int i = 0; i < warning.polygonX.length; i++) polygonX.add(Double.valueOf(warning.polygonX[i]));
+            for (int i = 0; i < warning.polygonZ.length; i++) polygonZ.add(Double.valueOf(warning.polygonZ[i]));
+            warningRows.add(
+                new WeatherAppReport.WarningRow(
+                    warning.id,
+                    warning.type == null ? "DOWNBURST_WIND" : warning.type.name(),
+                    warning.severity == null ? "NONE" : warning.severity.name(),
+                    warning.state == null ? "ISSUED" : warning.state.name(),
+                    warning.active,
+                    finiteOrZero(warning.confidence01),
+                    finiteOrZero(warning.centerX),
+                    finiteOrZero(warning.centerZ),
+                    finiteOrZero(warning.radiusMeters),
+                    finiteOrZero(warning.issuedAtSeconds),
+                    finiteOrZero(warning.updatedAtSeconds),
+                    finiteOrZero(warning.expiresAtSeconds),
+                    warning.sourceHazardId,
+                    warning.sourceStormId,
+                    warning.sourceTornadoId,
+                    warning.transitions,
+                    polygonX,
+                    polygonZ,
+                    warning.summary));
+        }
+        List<WeatherAppReport.UncertaintyRow> uncertaintyRows = new ArrayList<WeatherAppReport.UncertaintyRow>();
+        if (effective.verificationConfig().enabled) {
+            for (Storm storm : storms) {
+                StormTrack track = StormTrackFactory.fromStorm(storm);
+                if (track == null) continue;
+                ForecastUncertainty window = ForecastUncertaintyEngine.window(
+                    track,
+                    observerX,
+                    observerZ,
+                    finalTime,
+                    options.horizonSeconds(),
+                    effective.verificationConfig());
+                uncertaintyRows.add(
+                    new WeatherAppReport.UncertaintyRow(
+                        window.stormId,
+                        window.nominalBasis == null ? "UNKNOWN" : window.nominalBasis.name(),
+                        window.nominalHazard == null ? "NONE" : window.nominalHazard.name(),
+                        window.simulated,
+                        finiteOrZero(window.minRangeBlocks),
+                        finiteOrZero(window.nominalRangeBlocks),
+                        finiteOrZero(window.maxRangeBlocks),
+                        finiteOrZero(window.minEtaSeconds),
+                        finiteOrZero(window.nominalEtaSeconds),
+                        finiteOrZero(window.maxEtaSeconds),
+                        finiteOrZero(window.minBearingDegrees),
+                        finiteOrZero(window.maxBearingDegrees),
+                        finiteOrZero(window.confidence01),
+                        window.memberCount,
+                        window.hasEtaWindow(),
+                        window.summary));
+            }
+        }
+        VerificationSummary verificationSummary = effective.verificationConfig().enabled ? verificationMonitor.summary()
+            : VerificationSummary.empty();
+        List<VerificationMonitor.ForecastRecord> verificationForecasts = effective.verificationConfig().enabled
+            ? verificationMonitor.forecastRecords()
+            : Collections.<VerificationMonitor.ForecastRecord>emptyList();
+        List<VerificationMonitor.WarningRecord> verificationWarnings = effective.verificationConfig().enabled
+            ? verificationMonitor.warningRecords()
+            : Collections.<VerificationMonitor.WarningRecord>emptyList();
+
         List<String> notes = new ArrayList<String>();
         notes.add("Preset " + preset.flagName() + ": " + preset.description());
         notes.add(
@@ -679,6 +835,26 @@ public final class WeatherApp {
                 "Cloud/moisture microphysics configured but the atmosphere grid is not active; legacy analytic atmosphere path was sampled.");
         }
 
+        if (effective.hazardConfig().enabled) {
+            notes.add(
+                "Observed hazard backend enabled: tornado, downburst/straight-line wind, hail, heavy-rain/flash-flood and lightning-risk footprints are derived only from current simulated storm/tornado/strike state and expire deterministically; no gameplay hazards are created.");
+        } else {
+            notes.add("Observed hazard backend disabled: legacy behavior preserved and no hazards.csv is emitted.");
+        }
+        if (effective.warningConfig().enabled) {
+            notes.add(
+                "Warning/alert lifecycle enabled: warnings issue/update/expire only from active observed hazards with per-source cooldowns; paused/offscreen data never generates invented warnings.");
+        } else {
+            notes.add("Warning/alert lifecycle disabled: legacy behavior preserved and no warnings.csv is emitted.");
+        }
+        if (effective.verificationConfig().enabled) {
+            notes.add(
+                "Forecast uncertainty and verification enabled: storm-only arrival/range/ETA uncertainty windows and deterministic verification/hindcast metrics compare prior forecasts/warnings with observed outcomes; future tornado genesis/path/EF/ETA are never forecast.");
+        } else {
+            notes.add(
+                "Forecast uncertainty/verification disabled: legacy behavior preserved and no verification.csv is emitted.");
+        }
+
         WeatherReport sharedReport = buildSharedWeatherReport(seed, finalTime, storms, runtime, eventRows, notes);
 
         return new WeatherAppReport(
@@ -700,7 +876,13 @@ public final class WeatherApp {
             gridSummary,
             boundarySummary,
             gridProfileRows,
-            stormFeedbackRows);
+            stormFeedbackRows,
+            hazardRows,
+            warningRows,
+            uncertaintyRows,
+            verificationSummary,
+            verificationForecasts,
+            verificationWarnings);
     }
 
     /**
@@ -831,6 +1013,10 @@ public final class WeatherApp {
 
     private static double finiteOrNaN(double value) {
         return Double.isFinite(value) ? value : Double.NaN;
+    }
+
+    private static double finiteOrZero(double value) {
+        return Double.isFinite(value) ? value : 0.0D;
     }
 
     private static String fmt(double value) {

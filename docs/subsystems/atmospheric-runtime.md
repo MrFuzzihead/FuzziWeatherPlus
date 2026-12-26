@@ -21,6 +21,7 @@ This file documents the pure-core assembly and the M3 adapter boundary. Client r
 | Jet/profile coupling | `JetStreamConfig`, `JetAwareAtmosphericProfileFactory`, `JetCoupledFrontSource` | Bounded jet tuning, optional coupled vertical sounding and jet-streak frontal lift; legacy defaults preserve M2 behavior. |
 | Multi-level grid (M6.2c) | `AtmosphereGrid`, `AtmosphereGridConfig`, `BoundaryLayerConfig`, `GridStormInput` | Opt-in bounded 32x32x8 grid (max 64x64x8) with temperature/humidity/pressure/wind/cloud/cold-pool state, boundary layer/CIN, frontogenesis/jet lift/thermal wind, pressure steering and storm feedback; disabled by default. |
 | Surface/terrain (M6.2d) | `SurfaceConfig`, `TerrainConfig`, `GridSurfaceProvider`, `GridSurfaceProperties`, `SurfaceType` | Opt-in radiation/energy balance, land/water/ice heat capacity, evapotranspiration, snow/albedo and terrain elevation/slope/orographic lift/rain shadow/blocking; disabled by default. `WorldSurfaceProvider` supplies read-only Minecraft terrain/land-cover data. |
+| Hazards/warnings/verification (M6.2f) | `weather.hazard.*`, `Config.hazardConfig()`/`warningConfig()`/`verificationConfig()` | Opt-in pure-core observed hazard footprints/swaths, observed-hazard-only warning lifecycle, storm-only uncertainty windows and forecast/warning verification/hindcast; monitors consume existing runtime state without duplicate physics; disabled by default and no Minecraft sirens/damage/gameplay. |
 | Microphysics (M6.2e) | `MicrophysicsConfig`, `AtmosphereGrid.applyMicrophysics` | Opt-in bounded cloud liquid/ice, rain/snow/graupel proxies, autoconversion/accretion/riming/melting/freezing, sub-cloud evaporation, fallout/surface routing, reflectivity and freezing/snow-level proxies; disabled by default. |
 | Moisture | `MoistureGrid` | Semi-Lagrangian humidity transport with a front-aware source target and storm sink. |
 | Cold pools | `ColdPoolField` | Shared by climate and storm simulation; outflow edges extend beyond the precipitation radius by default (1.25x). |
@@ -142,6 +143,10 @@ covers the local simulation area while keeping the adapter tick cost bounded.
 - `SurfaceRadiationTest`, `TerrainEffectsTest`, `SurfaceTerrainRuntimeTest` and `ConfigSurfaceTerrainMappingTest`
   cover M6.2d radiation/heat capacity/snow/moisture, terrain/orography/blocking, runtime config/provider/snapshots
   and config mapping.
+- `HazardMonitorTest`, `WarningMonitorTest`, `ForecastUncertaintyEngineTest`, `VerificationMonitorTest`,
+  `HazardVerificationPerformanceTest`, `ConfigHazardVerificationMappingTest` and `WeatherAppHazardVerificationTest`
+  cover M6.2f observed hazards/swaths/expiry, warning lifecycle/honesty/cooldowns, uncertainty ordering,
+  verification metrics/replay/snapshots, config mapping, app presets/formats and bounded performance.
 - `MicrophysicsTest`, `MicrophysicsRuntimeTest` and `ConfigMicrophysicsMappingTest` cover M6.2e hydrometeor phases,
   processes, evaporation, surface routing, reflectivity/freezing levels, snapshots, runtime and config mapping.
 - `JetStreamRuntimeCouplingTest` covers enhanced profile shear/kinematics, pressure coupling, front lift/advection,

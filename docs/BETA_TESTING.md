@@ -223,6 +223,24 @@ Manual M6.2d validation is **not done**.
    only; no new warnings, hazards, damage, crop/soil or block/entity gameplay and grid NBT/client sync are not wired.
 
 Manual M6.2e validation is **not done**; M6.3 warnings/sirens/hazards/damage/gameplay are deferred.
+
+### 13. M6.2f observed hazards, warnings and verification smoke checks (headless; manual in-game not done)
+
+1. Run `./gradlew weatherApp --args="--preset=hazards --format=all --output=build/reports/weather-app/hazards"`;
+   confirm observed hazard rows/swaths, warning issue/update/expire states with polygon vertices and cooldowns,
+   bounded uncertainty windows, verification summaries/records and 15 files including `hazards.csv`, `warnings.csv`
+   and `verification.csv`; confirm schema `m6.2f-weather-app-1` and no NaN/Infinity.
+2. Run `./gradlew weatherApp --args="--preset=hazards --duration=3 --timeline=none"`; confirm an `ISSUED` warning
+   before update cooldown. Run `--preset=verify --format=all`; confirm deterministic forecast verification records,
+   ordered uncertainty windows (`min<=nominal<=max`) and populated verification/hindcast metrics across repeated runs.
+3. Run `./gradlew weatherApp --args="--preset=hazards --pause-at=0 --resume-at=60 --format=all"`; confirm zero
+   observed hazards/warnings, `simulated=false`, `hasEtaWindow=false`/unknown ETA, no hits/false alarms, no invented
+   warnings and no NaN/Infinity.
+4. Override `hazard.enabled=false`, `warning.enabled=false`, `verification.enabled=false` on `hazards`; confirm 12
+   files and no new CSVs. Confirm legacy smoke writes 7, M6.2c grid 10, M6.2d surface/terrain 11 and M6.2e
+   microphysics 12. Confirm invalid out-of-range `hazard.*`/`warning.*`/`verification.*` overrides exit 2.
+5. Confirm no Minecraft sirens/damage/block/entity hazards/gameplay were added and no future tornado
+   genesis/path/EF/ETA is predicted; manual M6.2f in-game validation is **not done** and not claimed.
 Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
 Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
 Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD and final art are out of scope.
@@ -246,5 +264,5 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
   out of scope. Grid NBT persistence/client sync are not wired yet.
 - Supercell forecast/report output is diagnostic only: `ForecastEngine` does not forecast splitting or occlusion and
   paused/offscreen storms never produce an ETA.
-- Manual M6.1/M6.2a/M6.2b/M6.2c/M6.2d/M6.2e in-game validation is not yet recorded; do not claim it complete until observations are
+- Manual M6.1/M6.2a/M6.2b/M6.2c/M6.2d/M6.2e/M6.2f in-game validation is not yet recorded; do not claim it complete until observations are
   recorded in the milestone checklists.
