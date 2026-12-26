@@ -128,7 +128,8 @@ It does now ask the environment for a preferred storm mode, and a `ConvectiveSto
 `SQUALL_LINE` uses an anisotropic field footprint and orients across the wind. In `SIMPLE` climate mode it always
 falls back to `SINGLE_CELL`. M6.1 adds supercell rotation, Bunkers motion, morphology proxies and splitting under
 `weather.supercell`; supercell visuals are still placeholder boxes. M6.2a adds a bounded deterministic tornado
-core under `weather.tornado`; tornado warnings/hazards/damage/gameplay remain deferred to M6.3. M6.2b adds the
+core under `weather.tornado`; M6.3 later adds non-destructive observed hazard/warning/siren/command/client sync
+integration while tornado damage/gameplay remains deferred. M6.2b adds the
 bounded jet-stream/synoptic backend and headless weather app (see §5.2 and §9).
 
 ---
@@ -345,8 +346,9 @@ M6.2a adds a bounded, deterministic tornado core: a pure tornado lifecycle/kinem
 deterministic surrogate, not a 3D vortex solver or calibrated climatology. The EF value is a wind-speed proxy,
 not a damage survey; no block or entity damage is modeled. There is no future tornadogenesis, path, ETA or EF
 prediction, and paused/offscreen tornados or paused parents report `simulated=false`. M6.2b adds the bounded
-jet-stream/synoptic backend and headless weather app; M6.3 warnings/sirens/hazards/damage/gameplay are deferred. Barometer/siren redesign,
-crop/soil, hunger/damage/fire/block grief, full 3D CFD/cloud solver and final art are out of scope.
+jet-stream/synoptic backend and headless weather app; M6.3 integrates non-destructive observed hazards/warnings,
+sirens/commands/client sync (later section). Barometer/siren redesign, block/entity damage, block grief, crop/soil,
+hunger/fire gameplay, full 3D CFD/cloud solver and final art are out of scope.
 
 Exact defaults and Forge ranges from `Config.java`:
 
@@ -379,8 +381,8 @@ Exact defaults and Forge ranges from `Config.java`:
   not a damage survey and never applies block or entity damage.
 - Paused/offscreen tornados and tornados whose parent is paused report `simulated=false`; forecasts never invent
   an ETA or hazard for them and `ForecastEngine` storm math is unchanged.
-- Out of scope/deferred: M6.3 warnings/sirens/hazards/damage/gameplay, barometer/siren redesign, crop/soil,
-  hunger/damage/fire/block grief, full 3D CFD and final art. M6.2b jet-stream/synoptic backend and weather app
+- Out of scope/deferred: destructive M6.3+ gameplay/damage, barometer/siren redesign, crop/soil, hunger/fire/block
+  grief, full 3D CFD and final art; M6.3 adds non-destructive hazard/warning integration. M6.2b jet-stream/synoptic backend and weather app
   are documented in §5.2 and §9.
 
 #### M6.2a verification and commands
@@ -664,6 +666,14 @@ forecast uncertainty windows and forecast/warning verification. Pure defaults/cl
 behavior. Config mapping catches invalid values and falls back to defaults with a warning; private builders clamp to
 finite ranges/hard caps. See `docs/subsystems/hazards-warnings-verification.md`.
 
+M6.3 wires these categories into the Minecraft server runtime, world saves, sirens, `/fw` commands and client
+warning/hazard sync without adding new Forge keys: hazards and warnings are observed on server ticks (enabled flags),
+`WeatherSavedData` version-4 NBT stores the full atmosphere/grid/monitor state, `SirenWarningService` uses active
+observed warnings when `weather.warnings` is enabled (legacy storm sirens otherwise), and clients receive bounded
+versioned warning/hazard snapshots for the HUD/debug view. Network caps are fixed (32 warnings, 32 hazards, 16 polygon
+points, 256-byte summary); see `docs/subsystems/minecraft-integration.md` and
+`docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md`.
+
 **`weather.hazards` (`Enable Hazard Observations` default `false`)**
 
 | Forge key | Default | Unit | Range | What it does |
@@ -786,6 +796,7 @@ weather
   hazards                   opt-in observed/current hazard footprints/swaths: tornado, downburst wind, hail, flood index and lightning risk durations/factors/caps
   warnings                  opt-in observed-hazard warning lifecycle: issue/update cooldowns, duration, intensity/confidence thresholds, polygon padding and confidence weights
   verification              opt-in storm-only uncertainty windows and forecast/warning verification intervals/caps/tolerances/perturbations
+  (M6.3 wires these existing categories into server runtime, v4 world persistence, sirens, /fw commands and client warning/hazard sync; no new M6.3 keys)
 
 debug
   logging, diagnostics, weather lab, seed controls
@@ -946,3 +957,8 @@ outlooks never forecast future tornado genesis/path/EF/ETA. See
 `docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md` for M6.2d surface/terrain/radiation presets and manual steps,
 `docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md` for the M6.2c knob provenance/presets/manual steps and
 `docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` for the base app CLI/outputs.
+
+M6.3 does not change the headless app schema, presets, CSV counts or overrides. Its Minecraft integration surface
+uses the same `weather.hazards`/`weather.warnings`/`weather.verification` knobs and existing siren/awareness settings;
+see `docs/subsystems/minecraft-integration.md`, `docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md` and
+`docs/BETA_TESTING.md` for server/client/siren/persistence checks.

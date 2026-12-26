@@ -19,6 +19,7 @@ import com.mrfuzzihead.fuzziweatherplus.client.weather.WeatherRenderer;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageExposureSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageTornadoSync;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWarningSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
@@ -159,6 +160,19 @@ public class ClientProxy extends CommonProxy {
             @Override
             public void run() {
                 ClientExposureState.handle(message);
+            }
+        });
+    }
+
+    @Override
+    public void handleWarningSync(final MessageWarningSync message) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) return;
+        mc.func_152344_a(new Runnable() {
+
+            @Override
+            public void run() {
+                ClientWeatherState.handle(message);
             }
         });
     }

@@ -9,6 +9,10 @@ import net.minecraft.world.WorldSavedData;
 
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.CondensateBudget;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
@@ -27,11 +31,16 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.WindVector;
 /** NBT-backed persistence for one dimension's prototype weather runtime. */
 public final class WeatherSavedData extends WorldSavedData {
 
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
     private static final int TORNADO_LESS_VERSION = 2;
-    private static final int LEGACY_VERSION = 1;
+    private static final int LEGACY_VERSION = 3;
+    private static final int OLDEST_LEGACY_VERSION = 1;
 
     private WeatherSnapshot snapshot;
+    private AtmosphericSnapshot atmosphere;
+    private HazardMonitor.Snapshot hazards;
+    private WarningMonitor.Snapshot warnings;
+    private VerificationMonitor.Snapshot verification;
 
     public WeatherSavedData(String name) {
         super(name);
@@ -50,67 +59,179 @@ public final class WeatherSavedData extends WorldSavedData {
         markDirty();
     }
 
+    public AtmosphericSnapshot atmosphericSnapshot() {
+        return atmosphere;
+    }
+
+    public HazardMonitor.Snapshot hazardSnapshot() {
+        return hazards;
+    }
+
+    public WarningMonitor.Snapshot warningSnapshot() {
+        return warnings;
+    }
+
+    public VerificationMonitor.Snapshot verificationSnapshot() {
+        return verification;
+    }
+
+    public void setRuntimeState(AtmosphericSnapshot atmosphere, HazardMonitor.Snapshot hazards,
+        WarningMonitor.Snapshot warnings, VerificationMonitor.Snapshot verification) {
+        this.atmosphere = atmosphere;
+        this.hazards = hazards;
+        this.warnings = warnings;
+        this.verification = verification;
+        if (atmosphere != null) this.snapshot = atmosphere.simulation;
+        markDirty();
+    }
+
     @Override
     public void readFromNBT(NBTTagCompound tag) {
+        snapshot = null;
+        atmosphere = null;
+        hazards = null;
+        warnings = null;
+        verification = null;
         try {
             int version = tag.getInteger("version");
-            if (version != VERSION && version != TORNADO_LESS_VERSION && version != LEGACY_VERSION) {
-                FuzziWeatherPlus.LOG.warn("Unknown weather save version {}; starting dry", version);
-                snapshot = null;
+            if (version == VERSION) {
+                readRuntime(tag);
                 return;
             }
-            long seed = tag.getLong("seed");
-            double timeSeconds = tag.getDouble("timeSeconds");
-            long nextStormId = tag.getLong("nextStormId");
-            double secondsUntilSpawn = tag.getDouble("secondsUntilSpawn");
-            long spawnRandomState = tag.getLong("spawnRandomState");
-            NBTTagList stormTags = tag.getTagList("storms", 10);
-            List<StormSnapshot> storms = new ArrayList<StormSnapshot>();
-            for (int i = 0; i < stormTags.tagCount(); i++) {
-                storms.add(readStorm(stormTags.getCompoundTagAt(i)));
+            if (version != LEGACY_VERSION && version != TORNADO_LESS_VERSION && version != OLDEST_LEGACY_VERSION) {
+                FuzziWeatherPlus.LOG.warn("Unknown weather save version {}; starting dry", version);
+                return;
             }
-            List<ColdPool.Snapshot> pools = new ArrayList<ColdPool.Snapshot>();
-            if (tag.hasKey("coldPools")) {
-                NBTTagList poolTags = tag.getTagList("coldPools", 10);
-                for (int i = 0; i < poolTags.tagCount(); i++) pools.add(readColdPool(poolTags.getCompoundTagAt(i)));
-            }
-            long nextTornadoId = tag.hasKey("nextTornadoId") ? tag.getLong("nextTornadoId") : 1L;
-            List<Tornado.Snapshot> tornados = new ArrayList<Tornado.Snapshot>();
-            if (tag.hasKey("tornadoes")) {
-                NBTTagList tornadoTags = tag.getTagList("tornadoes", 10);
-                for (int i = 0; i < tornadoTags.tagCount(); i++) {
-                    tornados.add(readTornado(tornadoTags.getCompoundTagAt(i)));
-                }
-            }
-            snapshot = new WeatherSnapshot(
-                seed,
-                timeSeconds,
-                nextStormId,
-                secondsUntilSpawn,
-                spawnRandomState,
-                0.0D,
-                storms,
-                pools,
-                nextTornadoId,
-                tornados);
+            snapshot = readSimulation(tag, false);
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Could not read weather save; starting dry", e);
             snapshot = null;
+            atmosphere = null;
+            hazards = null;
+            warnings = null;
+            verification = null;
         }
+    }
+
+    private void readRuntime(NBTTagCompound tag) {
+        WeatherSnapshot legacySnapshot = null;
+        if (hasTopLevelSimulation(tag)) {
+            try {
+                WeatherNbtCodec.validateSimulationTopLevel(tag, false);
+                legacySnapshot = readSimulation(tag, true);
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn(
+                    "Could not read top-level legacy simulation in version 4 save; preserving independent v4 sections",
+                    e);
+                legacySnapshot = null;
+            }
+        }
+        this.snapshot = legacySnapshot;
+
+        if (tag.hasKey("atmosphere")) {
+            try {
+                this.atmosphere = WeatherNbtCodec
+                    .readAtmosphericSnapshot(WeatherNbtCodec.requireCompound(tag, "atmosphere", "version 4 save"));
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn("Could not read atmosphere section; restoring it as null", e);
+                this.atmosphere = null;
+            }
+        } else {
+            FuzziWeatherPlus.LOG.warn("Weather save version 4 is missing atmosphere; restoring it as null");
+        }
+
+        if (tag.hasKey("hazards")) {
+            try {
+                this.hazards = WeatherNbtCodec
+                    .readHazardSnapshot(WeatherNbtCodec.requireCompound(tag, "hazards", "version 4 save"));
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn("Could not read hazards section; restoring it as null", e);
+                this.hazards = null;
+            }
+        } else {
+            FuzziWeatherPlus.LOG.warn("Weather save version 4 is missing hazards; restoring it as null");
+        }
+
+        if (tag.hasKey("warnings")) {
+            try {
+                this.warnings = WeatherNbtCodec
+                    .readWarningSnapshot(WeatherNbtCodec.requireCompound(tag, "warnings", "version 4 save"));
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn("Could not read warnings section; restoring it as null", e);
+                this.warnings = null;
+            }
+        } else {
+            FuzziWeatherPlus.LOG.warn("Weather save version 4 is missing warnings; restoring it as null");
+        }
+
+        if (tag.hasKey("verification")) {
+            try {
+                this.verification = WeatherNbtCodec
+                    .readVerificationSnapshot(WeatherNbtCodec.requireCompound(tag, "verification", "version 4 save"));
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn("Could not read verification section; restoring it as null", e);
+                this.verification = null;
+            }
+        } else {
+            FuzziWeatherPlus.LOG.warn("Weather save version 4 is missing verification; restoring it as null");
+        }
+
+        if (this.atmosphere != null) this.snapshot = this.atmosphere.simulation;
+    }
+
+    private static boolean hasTopLevelSimulation(NBTTagCompound tag) {
+        return tag.hasKey("seed") || tag.hasKey("timeSeconds")
+            || tag.hasKey("nextStormId")
+            || tag.hasKey("secondsUntilSpawn")
+            || tag.hasKey("spawnRandomState")
+            || tag.hasKey("boundaryCollisionCooldownSeconds")
+            || tag.hasKey("storms")
+            || tag.hasKey("coldPools")
+            || tag.hasKey("nextTornadoId")
+            || tag.hasKey("tornadoes");
     }
 
     @Override
     public void writeToNBT(NBTTagCompound tag) {
-        if (snapshot == null) return;
+        boolean legacyOnly = atmosphere == null && hazards == null && warnings == null && verification == null;
+        if (legacyOnly) {
+            if (snapshot == null) return;
+            tag.setInteger("version", LEGACY_VERSION);
+            writeSimulation(tag, snapshot, false);
+            return;
+        }
         tag.setInteger("version", VERSION);
+        if (snapshot != null) writeSimulation(tag, snapshot, true);
+        if (atmosphere != null) tag.setTag("atmosphere", WeatherNbtCodec.writeAtmosphericSnapshot(atmosphere));
+        if (hazards != null) tag.setTag("hazards", WeatherNbtCodec.writeHazardSnapshot(hazards));
+        if (warnings != null) tag.setTag("warnings", WeatherNbtCodec.writeWarningSnapshot(warnings));
+        if (verification != null) {
+            tag.setTag("verification", WeatherNbtCodec.writeVerificationSnapshot(verification));
+        }
+    }
+
+    static void writeSimulation(NBTTagCompound tag, WeatherSnapshot snapshot, boolean includeBoundaryCooldown) {
+        writeSimulation(tag, snapshot, includeBoundaryCooldown, false);
+    }
+
+    static void writeSimulation(NBTTagCompound tag, WeatherSnapshot snapshot, boolean includeBoundaryCooldown,
+        boolean includeRotationNullMarker) {
+        if (snapshot == null) throw new IllegalArgumentException("snapshot");
         tag.setLong("seed", snapshot.seed);
         tag.setDouble("timeSeconds", snapshot.timeSeconds);
         tag.setLong("nextStormId", snapshot.nextStormId);
         tag.setDouble("secondsUntilSpawn", snapshot.secondsUntilSpawn);
         tag.setLong("spawnRandomState", snapshot.spawnRandomState);
+        if (includeBoundaryCooldown) {
+            tag.setDouble("boundaryCollisionCooldownSeconds", snapshot.boundaryCollisionCooldownSeconds);
+        }
         NBTTagList storms = new NBTTagList();
         for (StormSnapshot storm : snapshot.storms) {
-            storms.appendTag(writeStorm(storm));
+            NBTTagCompound stormTag = writeStorm(storm);
+            if (includeRotationNullMarker) {
+                stormTag.setBoolean("rotationNull", storm.rotation == null);
+            }
+            storms.appendTag(stormTag);
         }
         tag.setTag("storms", storms);
         NBTTagList pools = new NBTTagList();
@@ -120,6 +241,52 @@ public final class WeatherSavedData extends WorldSavedData {
         NBTTagList tornadoes = new NBTTagList();
         for (Tornado.Snapshot tornado : snapshot.tornados) tornadoes.appendTag(writeTornado(tornado));
         tag.setTag("tornadoes", tornadoes);
+    }
+
+    static WeatherSnapshot readSimulation(NBTTagCompound tag, boolean includeBoundaryCooldown) {
+        long seed = tag.getLong("seed");
+        double timeSeconds = tag.getDouble("timeSeconds");
+        long nextStormId = tag.getLong("nextStormId");
+        double secondsUntilSpawn = tag.getDouble("secondsUntilSpawn");
+        long spawnRandomState = tag.getLong("spawnRandomState");
+        double boundaryCooldown = includeBoundaryCooldown && tag.hasKey("boundaryCollisionCooldownSeconds")
+            ? tag.getDouble("boundaryCollisionCooldownSeconds")
+            : 0.0D;
+        NBTTagList stormTags = tag.getTagList("storms", 10);
+        List<StormSnapshot> storms = new ArrayList<StormSnapshot>();
+        for (int i = 0; i < stormTags.tagCount(); i++) {
+            NBTTagCompound stormTag = stormTags.getCompoundTagAt(i);
+            StormSnapshot storm = readStorm(stormTag);
+            if (includeBoundaryCooldown && stormTag.hasKey("rotationNull", WeatherNbtCodec.TAG_BYTE)
+                && stormTag.getBoolean("rotationNull")) {
+                storm.rotation = null;
+            }
+            storms.add(storm);
+        }
+        List<ColdPool.Snapshot> pools = new ArrayList<ColdPool.Snapshot>();
+        if (tag.hasKey("coldPools")) {
+            NBTTagList poolTags = tag.getTagList("coldPools", 10);
+            for (int i = 0; i < poolTags.tagCount(); i++) pools.add(readColdPool(poolTags.getCompoundTagAt(i)));
+        }
+        long nextTornadoId = tag.hasKey("nextTornadoId") ? tag.getLong("nextTornadoId") : 1L;
+        List<Tornado.Snapshot> tornados = new ArrayList<Tornado.Snapshot>();
+        if (tag.hasKey("tornadoes")) {
+            NBTTagList tornadoTags = tag.getTagList("tornadoes", 10);
+            for (int i = 0; i < tornadoTags.tagCount(); i++) {
+                tornados.add(readTornado(tornadoTags.getCompoundTagAt(i)));
+            }
+        }
+        return new WeatherSnapshot(
+            seed,
+            timeSeconds,
+            nextStormId,
+            secondsUntilSpawn,
+            spawnRandomState,
+            boundaryCooldown,
+            storms,
+            pools,
+            nextTornadoId,
+            tornados);
     }
 
     private static Tornadogenesis.Snapshot readTornadogenesis(NBTTagCompound tag) {

@@ -2,8 +2,10 @@
 
 M6.2f is a pure-core, Minecraft-agnostic preparation layer for M6.3. It adds deterministic observed/current hazard
 footprints, an honest observed-hazard warning/alert lifecycle, storm-only forecast uncertainty windows and a
-forecast/warning verification and hindcast recorder. It does **not** add Minecraft sirens, damage, block/entity
-gameplay or future tornado prediction.
+forecast/warning verification and hindcast recorder. M6.2f itself did not add Minecraft sirens, damage, block/entity
+gameplay or future tornado prediction; M6.3 subsequently wires these monitors into the Minecraft server runtime,
+versioned world saves, observed-warning sirens, `/fw` commands and client warning/hazard sync/HUD (see the M6.3 section
+below), still without damage/block/entity gameplay or future tornado prediction.
 
 All new tunables default to disabled (`enabled=false`) so legacy/M2–M6.2e runtime behavior, report counts and tests are
 preserved unless explicitly enabled in Forge config, a weatherApp preset or a CLI override.
@@ -164,11 +166,22 @@ lead time, hit/false-alarm/miss counts).
   storm-only `ForecastEngine`, not an ensemble Kalman filter or operational probabilistic forecast.
 - `Simplified` — verification metrics are simple deterministic event/MAE/Brier summaries over retained records; no
   calibrated statistical significance or ROC skill scores.
-- **Deferred / out of scope:** M6.3 Minecraft warnings/sirens/hazards/damage/block/entity gameplay, crop/soil,
-  hunger/fire/block grief, barometer/siren redesign, final GUI/web frontend/art, full 3D CFD/full bin
-  microphysics/cloud-resolving solver, calibrated NWP/operational radar, future tornado genesis/path/ETA/EF
-  prediction, more tornado/supercell depth unless required for compatibility.
+- **Deferred / out of scope:** block/entity damage, block grief, crop/soil, hunger/fire/block grief, barometer/siren
+  redesign, final GUI/web frontend/art, full 3D CFD/full bin microphysics/cloud-resolving solver, calibrated
+  NWP/operational radar, future tornado genesis/path/ETA/EF prediction, more tornado/supercell depth unless required
+  for compatibility. M6.3 adds only non-destructive Minecraft integration (see below).
 - **Manual in-game validation** remains unrecorded and is not claimed complete.
+
+## M6.3 Minecraft integration
+
+M6.3 wires these monitors into Minecraft via `WeatherMonitorRuntime`/`ServerWeatherRuntime`, persists their snapshots
+(plus full atmosphere/grid state) in `WeatherSavedData` version 4, drives observed-warning siren alerts when
+`weather.warnings` is enabled while preserving legacy sirens when disabled, exposes `/fw hazards|warnings|verification`
+and status output, and syncs bounded active warnings/hazards through `MessageWarningSync` to `ClientWeatherState` with
+expiry/dimension/clear cleanup and `WeatherHudRenderer` warning banners/debug lines. No block/entity damage, block
+grief, crop/soil/hunger/fire gameplay, barometer/siren redesign or future tornado prediction is added; manual in-game
+validation remains unrecorded. See [`docs/subsystems/minecraft-integration.md`](minecraft-integration.md) and
+[`docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md`](../M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md).
 
 ## Tests
 
