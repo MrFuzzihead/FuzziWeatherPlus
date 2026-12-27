@@ -4,7 +4,7 @@ display_name: Worker (local)
 tools: read, bash, edit, write, grep, find, ls
 isolated: true
 prompt_mode: replace
-model: Strata/glimmer-ud-q4_k_xl
+model: Strata/glimmer-gsq-rco-iq3_s
 thinking: high
 max_turns: 40
 ---

@@ -4,7 +4,7 @@ display_name: Reviewer (local)
 tools: read, bash, grep, find, ls
 isolated: true
 prompt_mode: replace
-model: Strata/glimmer-ud-q4_k_xl
+model: Strata/glimmer-gsq-rco-iq3_s
 thinking: xhigh
 max_turns: 25
 ---
