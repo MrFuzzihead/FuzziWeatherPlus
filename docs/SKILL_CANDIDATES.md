@@ -23,7 +23,7 @@ increment the table and append a dated hit-log row with evidence.
 | SK-11 | New opt-in preset/domain geometry matters for approaching-storm forecasts | 1 | M6.3e `ensemble` preset at `+450` produced `impactProbability=0`; flipping to `-450` produced predictive warnings | For forecast/warning WeatherApp presets verify storm is approaching observer (position/wind sign) and set horizon/thresholds together; assert nonzero impact/probability. |
 | SK-12 | Current vector caps must be enforced on magnitude, not separately per component | 1 | M6.3d Reviewer finding in `AtmosphereGrid.applyOceanMemory`; fixed with `hypot` normalization + test | Whenever two components share `max*Mps`, clamp `hypot` after component clamps and test saturation case. |
 | SK-13 | Config knob key names must match effective-config extraction/builder keys | 1 | M6.3e `calibration.recordIntervalSeconds` vs `calibration.calibrationRecordIntervalSeconds` caused unhandled key failure | Generate knob registry, `extractPresetValue`, builder and CSV column names from one shared spec; run effective-config tests for every new key. |
-| SK-14 | Docs/checklist need manual-validation "not done" and PR/CI evidence | 4 | M6.3b/c/d checklists; M6.3e in progress | Keep manual validation explicitly not done; record final test/app/game counts and PR/CI run numbers in checklist; don't claim in-game validation. |
+| SK-14 | Docs/checklist need manual-validation "not done" and PR/CI evidence | 5 | M6.3b/c/d checklists; M6.3e in progress | Keep manual validation explicitly not done; record final test/app/game counts and PR/CI run numbers in checklist; don't claim in-game validation. |
 
 ## Hit-count tracking convention (start now)
 
@@ -65,6 +65,7 @@ increment the table and append a dated hit-log row with evidence.
 | 2026-12-27 | SK-09 | M6.3e | Reviewer find: verifier NBT cap 512 < maxSamples 5000; unused ensemble knobs; legacy NBT test not invoking readFromNBT (3 findings) |
 | 2026-12-27 | SK-08 | M6.3e | Optional m63e NBT verifier record cap mismatch caused valid >512-record saves to be discarded; fixed + 600-record test |
 | 2026-12-27 | SK-14 | M6.3e | New M6.3e checklist created with manual-validation NOT DONE and gate evidence |
+| 2026-12-27 | SK-14 | M6.3e | Checklist updated with PR #23 and CI passing run numbers 52150218305/52150218665 |
 
 Counts in the candidate table are initialized from these observed log families; future additions must increment the
 table and add a dated log row.
