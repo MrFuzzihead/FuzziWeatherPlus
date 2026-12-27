@@ -52,6 +52,7 @@ public final class WeatherAppReport {
     private final M63dSummary m63d;
     private final M63eSummary m63e;
     private final M63fSummary m63f;
+    private final List<SpatialTimelineRow> spatialTimeline;
 
     public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
         CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
@@ -402,6 +403,52 @@ public final class WeatherAppReport {
         List<VerificationMonitor.ForecastRecord> verificationForecasts,
         List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b,
         M63cSummary m63c, M63dSummary m63d, M63eSummary m63e, M63fSummary m63f) {
+        this(
+            scenario,
+            effectiveConfig,
+            current,
+            jet,
+            windProfile,
+            shear,
+            pressureSystems,
+            fronts,
+            storms,
+            tornadoes,
+            events,
+            timeline,
+            outlook,
+            notes,
+            weatherReport,
+            grid,
+            boundary,
+            gridProfile,
+            stormFeedback,
+            hazards,
+            warnings,
+            uncertainty,
+            verification,
+            verificationForecasts,
+            verificationWarnings,
+            lightning,
+            m63b,
+            m63c,
+            m63d,
+            m63e,
+            m63f,
+            Collections.<SpatialTimelineRow>emptyList());
+    }
+
+    public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
+        CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
+        List<PressureRow> pressureSystems, List<FrontRow> fronts, List<StormRow> storms, List<TornadoRow> tornadoes,
+        List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
+        WeatherReport weatherReport, GridSummary grid, BoundarySummary boundary, List<GridLevelRow> gridProfile,
+        List<StormFeedbackRow> stormFeedback, List<HazardRow> hazards, List<WarningRow> warnings,
+        List<UncertaintyRow> uncertainty, VerificationSummary verification,
+        List<VerificationMonitor.ForecastRecord> verificationForecasts,
+        List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b,
+        M63cSummary m63c, M63dSummary m63d, M63eSummary m63e, M63fSummary m63f,
+        List<SpatialTimelineRow> spatialTimeline) {
         if (scenario == null) throw new IllegalArgumentException("scenario");
         if (current == null) throw new IllegalArgumentException("current");
         if (jet == null) throw new IllegalArgumentException("jet");
@@ -443,6 +490,7 @@ public final class WeatherAppReport {
         this.m63d = m63d == null ? M63dSummary.disabled() : m63d;
         this.m63e = m63e == null ? M63eSummary.disabled() : m63e;
         this.m63f = m63f == null ? M63fSummary.disabled() : m63f;
+        this.spatialTimeline = copy(spatialTimeline, "spatialTimeline");
     }
 
     private static <T> List<T> copy(List<T> source, String name) {
@@ -578,6 +626,11 @@ public final class WeatherAppReport {
 
     public M63fSummary m63f() {
         return m63f;
+    }
+
+    /** Opt-in per-slot 5x5 spatial field rows; empty unless {@code --spatial-snapshots} was requested. */
+    public List<SpatialTimelineRow> spatialTimeline() {
+        return spatialTimeline;
     }
 
     /** Aggregate multi-level atmosphere-grid diagnostics plus effective grid and boundary settings. */
@@ -2793,6 +2846,62 @@ public final class WeatherAppReport {
                 0,
                 0L,
                 0L);
+        }
+    }
+
+    /** One sampled spatial cell at the end of a timeline slot (opt-in observability output). */
+    public static final class SpatialTimelineRow {
+
+        public final int slotIndex;
+        public final double startSeconds;
+        public final double endSeconds;
+        public final int sampleX;
+        public final int sampleZ;
+        public final double x;
+        public final double z;
+        public final double temperatureC;
+        public final double pressureHpa;
+        public final double humidity;
+        public final double cloud01;
+        public final double windXMps;
+        public final double windZMps;
+        public final double capeJPerKg;
+        public final double surfaceMoisture01;
+        public final double rootZoneMoisture01;
+        public final double snowDepthMeters;
+        public final double surfaceRainRate01;
+        public final double reflectivityDbz;
+        public final boolean surfaceEnabled;
+        public final boolean terrainEnabled;
+        public final boolean microphysicsEnabled;
+
+        public SpatialTimelineRow(int slotIndex, double startSeconds, double endSeconds, int sampleX, int sampleZ,
+            double x, double z, double temperatureC, double pressureHpa, double humidity, double cloud01,
+            double windXMps, double windZMps, double capeJPerKg, double surfaceMoisture01, double rootZoneMoisture01,
+            double snowDepthMeters, double surfaceRainRate01, double reflectivityDbz, boolean surfaceEnabled,
+            boolean terrainEnabled, boolean microphysicsEnabled) {
+            this.slotIndex = slotIndex;
+            this.startSeconds = startSeconds;
+            this.endSeconds = endSeconds;
+            this.sampleX = sampleX;
+            this.sampleZ = sampleZ;
+            this.x = x;
+            this.z = z;
+            this.temperatureC = temperatureC;
+            this.pressureHpa = pressureHpa;
+            this.humidity = humidity;
+            this.cloud01 = cloud01;
+            this.windXMps = windXMps;
+            this.windZMps = windZMps;
+            this.capeJPerKg = capeJPerKg;
+            this.surfaceMoisture01 = surfaceMoisture01;
+            this.rootZoneMoisture01 = rootZoneMoisture01;
+            this.snowDepthMeters = snowDepthMeters;
+            this.surfaceRainRate01 = surfaceRainRate01;
+            this.reflectivityDbz = reflectivityDbz;
+            this.surfaceEnabled = surfaceEnabled;
+            this.terrainEnabled = terrainEnabled;
+            this.microphysicsEnabled = microphysicsEnabled;
         }
     }
 }

@@ -61,8 +61,8 @@ public class WeatherAppLightningTest {
 
         String text = FORMATTER.toText(report);
         String json = FORMATTER.toJson(report);
-        assertTrue(text.contains("schemaVersion: m6.3f-weather-app-1"));
-        assertTrue(json.contains("\"schemaVersion\": \"m6.3f-weather-app-1\""));
+        assertTrue(text.contains("schemaVersion: m6.3g-weather-app-1"));
+        assertTrue(json.contains("\"schemaVersion\": \"m6.3g-weather-app-1\""));
         assertTrue(text.contains("lightning (total="));
         assertTrue(text.contains("ic="));
         assertTrue(text.contains("cc="));

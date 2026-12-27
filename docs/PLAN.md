@@ -1957,6 +1957,10 @@ legacy/M6.3d outputs.
 
 M6.3f is implemented/experimental on branch `feature-M6.3f-integration-scale-gaps` (cut from main `e81f0f3`; subagent config commit `c351436` included). It adds opt-in bounded full grid-cell client sync (ROI/throttled FULL/SPARSE/DELTA, hard caps, client per-dimension cache/cleanup), chunk-aware multi-dimension climate domains (lazy regions, bounded blending, analytic edge fallback, chunk/border/budget guards, server adapter) and 64x64 grid NBT persistence scale validation with optional sparse v4-compatible encoding and telemetry. Disabled defaults preserve legacy/M6.3e behavior and preset counts. Deferred: full renderer/UI redesign, destructive gameplay, CFD/PDE/NWP solver, unbounded cell sync every tick. Manual in-game validation not done. See checklist/subsystem docs.
 
+### M6.3g — Testing Gaps, Long-Horizon Stress and Spatial Observability
+
+M6.3g is implemented/experimental on branch `feature-M6.3g-testing-gaps`. It adds seed-corpus/property-fuzz sweeps, conservation-ledger invariants, multi-day regime/climatology/return-period tests, a 3-Minecraft-day all-systems coupled run with repeated full v4 NBT save/load cycles, HUD presentation goldens and opt-in per-slot 5x5 spatial snapshots (`--spatial-snapshots`, `spatial_timeline.csv`, schema `m6.3g-weather-app-1`). It fixed unbounded `Front` lifetime NBT persistence exposed by long-horizon cycles. Deferred/non-claims: real-observation/reanalysis/NWP calibration, global conserving CFD/PDE, pixel/visual assertions, manual in-game validation (not done). See `docs/M6.3g_TESTING_GAPS_CHECKLIST.md`.
+
 ---
 
 ## 12. Test and performance plan

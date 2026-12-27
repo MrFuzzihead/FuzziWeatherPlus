@@ -67,8 +67,8 @@ public class WeatherAppM63bTest {
             WeatherAppOptions.parse(new String[] { "--preset=baroclinic", "--duration=12", "--format=all" }));
         String text = FORMATTER.toText(first);
         String json = FORMATTER.toJson(first);
-        assertTrue(text.contains("schemaVersion: m6.3f-weather-app-1"));
-        assertTrue(json.contains("\"schemaVersion\": \"m6.3f-weather-app-1\""));
+        assertTrue(text.contains("schemaVersion: m6.3g-weather-app-1"));
+        assertTrue(json.contains("\"schemaVersion\": \"m6.3g-weather-app-1\""));
         assertTrue(text.contains("M6.3b coupled dynamics"));
         assertTrue(text.contains("resolvedConvection:"));
         assertTrue(json.contains("\"m63b\""));

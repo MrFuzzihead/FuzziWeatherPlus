@@ -101,6 +101,7 @@ public final class WeatherAppRunner {
         out.append("  --horizon=SECONDS      forecast horizon (default 1800)\n");
         out.append("  --timeline=MODE        hourly|daily|none (default hourly)\n");
         out.append("  --slot-seconds=SECONDS optional slot length (hourly 3600, daily 86400)\n");
+        out.append("  --spatial-snapshots    opt-in 5x5 per-slot spatial rows (requires grid.enabled=true)\n");
         out.append("  --pause-at=SECONDS     whole seconds; must be < --resume-at and < duration\n");
         out.append(
             "  --resume-at=SECONDS    whole seconds; must be <= duration; absent while pauseAt <= t < resumeAt\n");

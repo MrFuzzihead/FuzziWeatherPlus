@@ -54,8 +54,8 @@ public class WeatherAppM63fTest {
                     "--set", "domains.enabled=true" }));
         String text = FORMATTER.toText(report);
         String json = FORMATTER.toJson(report);
-        assertTrue(text.contains("schemaVersion: m6.3f-weather-app-1"));
-        assertTrue(json.contains("\"schemaVersion\": \"m6.3f-weather-app-1\""));
+        assertTrue(text.contains("schemaVersion: m6.3g-weather-app-1"));
+        assertTrue(json.contains("\"schemaVersion\": \"m6.3g-weather-app-1\""));
         assertTrue(text.contains("M6.3f world-scale/grid sync"));
         assertTrue(text.contains("gridPersistence:"));
         assertTrue(json.contains("\"m63f\""));

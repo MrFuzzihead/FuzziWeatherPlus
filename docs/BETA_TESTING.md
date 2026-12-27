@@ -407,3 +407,22 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 3. Enable `weather.domains.Enable Climate Domains=true`; verify status `domains=on` summary, lazy activation/blending/edge fallback with loaded chunks/world border/budget and legacy fixed-grid behavior with it off.
 4. Save/reload large grids; verify `gridPersist=` byte/timing telemetry bounded, dense v4 saves remain readable and sparse round-trips have no data loss.
 5. Run WeatherApp with `--set gridsync.enabled=true --set domains.enabled=true`; verify schema `m6.3f-weather-app-1`, `m63f` summary/notes, `world_scale.csv` and preserved legacy preset counts. Run all gates. Manual M6.3f in-game validation is **not done**.
+
+### 21. M6.3g testing gaps, long-horizon stress and spatial snapshots (headless/server; manual in-game not done)
+
+1. Defaults: confirm legacy WeatherApp commands/preset file counts and schema-independent behaviors are unchanged except
+   the documented `m6.3g-weather-app-1` schema; confirm `--spatial-snapshots` without `grid.enabled=true` or with
+   `--timeline=none` fails fast.
+2. Run `./gradlew weatherApp --args="--preset=regimes --duration=7200 --slot-seconds=1200 --spatial-snapshots --format=all"`;
+   inspect `spatial_timeline.csv` for 5x5 per-slot finite rows and evolving fields; repeat to confirm deterministic
+   output. Also run an all-systems 180s command with `--set grid.enabled=true --set surface.enabled=true --set
+   terrain.enabled=true --set microphysics.enabled=true --set regimes.enabled=true --set ocean.enabled=true --set
+   hydrology.enabled=true --set hazard.enabled=true --set warning.enabled=true --set verification.enabled=true --set
+   ensemble.enabled=true --set calibration.enabled=true --set predictive.enabled=true --set synoptic.enabled=true --set
+   conservation.enabled=true --set resolved.enabled=true --spatial-snapshots` and confirm all conditional diagnostics.
+3. Save/reload a world with seeded/baroclinic fronts over repeated cycles; verify atmosphere/grid/monitor state restores
+   (including unbounded-lifetime fronts now encoded with the finite sentinel) and conservation ledger closure remains
+   within tolerance.
+4. Automated coverage: run `check` (includes M6.3g seed/fuzz/conservation/climatology/long-horizon/HUD/all-systems tests),
+   `weatherReport`, WeatherApp legacy/ensemble/gridsync+domains/spatial runs, `gameTestServer` and sequential
+   `gameTestClientWorld`. Manual M6.3g in-game validation remains **not done** and must not be claimed until recorded.
