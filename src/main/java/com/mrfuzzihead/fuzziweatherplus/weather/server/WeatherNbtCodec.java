@@ -23,6 +23,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridBudgetLedger;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceType;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.HazardLevel;
@@ -875,7 +876,105 @@ final class WeatherNbtCodec {
     // AtmosphereGrid.Snapshot
     // ---------------------------------------------------------------------
 
+    private static boolean gridSparseEncodingEnabled = true;
+
+    static void setGridSparseEncodingEnabledForTests(boolean enabled) {
+        gridSparseEncodingEnabled = enabled;
+    }
+
+    private static void putGridDoubleArray(NBTTagCompound tag, String key, double[] values, long[] stats) {
+        if (values == null) return;
+        stats[0]++;
+        long denseBytes = (long) values.length * 8L;
+        putDoubleArray(tag, key, values);
+        stats[2] += denseBytes;
+        if (!gridSparseEncodingEnabled || values.length < 16) return;
+        int nonzero = 0;
+        for (double v : values) {
+            if (!Double.isFinite(v)) return;
+            if (v != 0.0D) nonzero++;
+        }
+        if (nonzero * 2 >= values.length) return;
+        int[] indices = new int[nonzero];
+        double[] sparseValues = new double[nonzero];
+        int pos = 0;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] != 0.0D) {
+                indices[pos] = i;
+                sparseValues[pos] = values[i];
+                pos++;
+            }
+        }
+        NBTTagCompound sidecar = tag.hasKey("m63fSparse", TAG_COMPOUND) ? tag.getCompoundTag("m63fSparse")
+            : new NBTTagCompound();
+        NBTTagCompound sparse = new NBTTagCompound();
+        sparse.setIntArray("indices", indices);
+        putDoubleArray(sparse, "values", sparseValues);
+        sidecar.setTag(key, sparse);
+        tag.setTag("m63fSparse", sidecar);
+        stats[1]++;
+        stats[2] += (long) nonzero * 12L + 16L;
+    }
+
+    private static double[] readGridDoubleArray(NBTTagCompound tag, String key, int expected, int max, boolean required,
+        String context) {
+        if (tag.hasKey(key, TAG_INT_ARRAY) && tag.hasKey("m63fSparse", TAG_COMPOUND)) {
+            NBTTagCompound sidecar = tag.getCompoundTag("m63fSparse");
+            if (sidecar.hasKey(key, TAG_COMPOUND)) {
+                double[] dense = requireDoubleArray(tag, key, expected, max, required, context);
+                validateSparseSidecar(sidecar.getCompoundTag(key), key, dense, expected, max, context);
+                return dense;
+            }
+        }
+        if (tag.hasKey(key, TAG_COMPOUND)) {
+            NBTTagCompound sparse = tag.getCompoundTag(key);
+            int[] indices = sparse.getIntArray("indices");
+            if (indices == null || indices.length > expected) {
+                throw corrupt(context, "sparse array '" + key + "' has invalid indices length");
+            }
+            double[] values = requireDoubleArray(sparse, "values", indices.length, max, true, context);
+            double[] dense = new double[expected];
+            for (int i = 0; i < indices.length; i++) {
+                int index = indices[i];
+                if (index < 0 || index >= expected)
+                    throw corrupt(context, "sparse array '" + key + "' index out of range");
+                if (i > 0 && index <= indices[i - 1])
+                    throw corrupt(context, "sparse array '" + key + "' indices not ascending");
+                dense[index] = values[i];
+            }
+            return dense;
+        }
+        return requireDoubleArray(tag, key, expected, max, required, context);
+    }
+
+    private static void validateSparseSidecar(NBTTagCompound sparse, String key, double[] dense, int expected, int max,
+        String context) {
+        int[] indices = sparse.getIntArray("indices");
+        if (indices == null || indices.length > expected) {
+            throw corrupt(context, "sparse sidecar '" + key + "' has invalid indices length");
+        }
+        double[] values = requireDoubleArray(sparse, "values", indices.length, max, true, context);
+        boolean[] seen = new boolean[expected];
+        for (int i = 0; i < indices.length; i++) {
+            int index = indices[i];
+            if (index < 0 || index >= expected || seen[index]) {
+                throw corrupt(context, "sparse sidecar '" + key + "' has invalid index");
+            }
+            seen[index] = true;
+            if (dense[index] != values[i]) {
+                throw corrupt(context, "sparse sidecar '" + key + "' disagrees with dense v4 values");
+            }
+        }
+        for (int i = 0; i < expected; i++) {
+            if (!seen[i] && dense[i] != 0.0D) {
+                throw corrupt(context, "sparse sidecar '" + key + "' omitted a non-zero dense value");
+            }
+        }
+    }
+
     private static NBTTagCompound writeGrid(AtmosphereGrid.Snapshot grid) {
+        long startNanos = System.nanoTime();
+        long[] stats = new long[3];
         NBTTagCompound tag = new NBTTagCompound();
         tag.setInteger("widthCells", grid.widthCells);
         tag.setInteger("heightCells", grid.heightCells);
@@ -893,82 +992,89 @@ final class WeatherNbtCodec {
         tag.setDouble("feedbackColdPoolAddedMeters", grid.feedbackColdPoolAddedMeters);
         tag.setDouble("feedbackWindPeakMps", grid.feedbackWindPeakMps);
 
-        putDoubleArray(tag, "temperatureC", grid.temperatureC);
-        putDoubleArray(tag, "humidity01", grid.humidity01);
-        putDoubleArray(tag, "pressurePerturbHpa", grid.pressurePerturbHpa);
-        putDoubleArray(tag, "windXMps", grid.windXMps);
-        putDoubleArray(tag, "windZMps", grid.windZMps);
-        putDoubleArray(tag, "verticalMps", grid.verticalMps);
-        putDoubleArray(tag, "cloud01", grid.cloud01);
-        putDoubleArray(tag, "basePressureHpa", grid.basePressureHpa);
-        putDoubleArray(tag, "elevationMeters", grid.elevationMeters);
-        putDoubleArray(tag, "normalizedTemperature", grid.normalizedTemperature);
-        putDoubleArray(tag, "pblDepthMeters", grid.pblDepthMeters);
-        putDoubleArray(tag, "coldPoolDepthMeters", grid.coldPoolDepthMeters);
-        putDoubleArray(tag, "coldPoolStrength01", grid.coldPoolStrength01);
-        putDoubleArray(tag, "frontogenesis01", grid.frontogenesis01);
-        putDoubleArray(tag, "jetLift01", grid.jetLift01);
-        putDoubleArray(tag, "frontLift01", grid.frontLift01);
+        putGridDoubleArray(tag, "temperatureC", grid.temperatureC, stats);
+        putGridDoubleArray(tag, "humidity01", grid.humidity01, stats);
+        putGridDoubleArray(tag, "pressurePerturbHpa", grid.pressurePerturbHpa, stats);
+        putGridDoubleArray(tag, "windXMps", grid.windXMps, stats);
+        putGridDoubleArray(tag, "windZMps", grid.windZMps, stats);
+        putGridDoubleArray(tag, "verticalMps", grid.verticalMps, stats);
+        putGridDoubleArray(tag, "cloud01", grid.cloud01, stats);
+        putGridDoubleArray(tag, "basePressureHpa", grid.basePressureHpa, stats);
+        putGridDoubleArray(tag, "elevationMeters", grid.elevationMeters, stats);
+        putGridDoubleArray(tag, "normalizedTemperature", grid.normalizedTemperature, stats);
+        putGridDoubleArray(tag, "pblDepthMeters", grid.pblDepthMeters, stats);
+        putGridDoubleArray(tag, "coldPoolDepthMeters", grid.coldPoolDepthMeters, stats);
+        putGridDoubleArray(tag, "coldPoolStrength01", grid.coldPoolStrength01, stats);
+        putGridDoubleArray(tag, "frontogenesis01", grid.frontogenesis01, stats);
+        putGridDoubleArray(tag, "jetLift01", grid.jetLift01, stats);
+        putGridDoubleArray(tag, "frontLift01", grid.frontLift01, stats);
         putIntArray(tag, "surfaceTypeOrdinal", grid.surfaceTypeOrdinal);
-        putDoubleArray(tag, "vegetation01", grid.vegetation01);
-        putDoubleArray(tag, "terrainSlope01", grid.terrainSlope01);
-        putDoubleArray(tag, "surfaceMoisture01", grid.surfaceMoisture01);
-        putDoubleArray(tag, "rootZoneMoisture01", grid.rootZoneMoisture01);
-        putDoubleArray(tag, "snowDepthMeters", grid.snowDepthMeters);
-        putDoubleArray(tag, "snowAlbedo01", grid.snowAlbedo01);
-        putDoubleArray(tag, "surfaceAlbedo01", grid.surfaceAlbedo01);
-        putDoubleArray(tag, "absorbedSolarWm2", grid.absorbedSolarWm2);
-        putDoubleArray(tag, "longwaveLossWm2", grid.longwaveLossWm2);
-        putDoubleArray(tag, "netRadiationWm2", grid.netRadiationWm2);
-        putDoubleArray(tag, "sensibleHeatFluxWm2", grid.sensibleHeatFluxWm2);
-        putDoubleArray(tag, "latentHeatFluxWm2", grid.latentHeatFluxWm2);
-        putDoubleArray(tag, "orographicLift01", grid.orographicLift01);
-        putDoubleArray(tag, "rainShadow01", grid.rainShadow01);
-        putDoubleArray(tag, "terrainBlocking01", grid.terrainBlocking01);
-        putDoubleArray(tag, "precipitationProxy01", grid.precipitationProxy01);
-        putDoubleArray(tag, "cloudLiquid01", grid.cloudLiquid01);
-        putDoubleArray(tag, "cloudIce01", grid.cloudIce01);
-        putDoubleArray(tag, "rain01", grid.rain01);
-        putDoubleArray(tag, "snow01", grid.snow01);
-        putDoubleArray(tag, "graupel01", grid.graupel01);
-        putDoubleArray(tag, "precipitationFlux01", grid.precipitationFlux01);
-        putDoubleArray(tag, "surfaceRainRate01", grid.surfaceRainRate01);
-        putDoubleArray(tag, "surfaceSnowRate01", grid.surfaceSnowRate01);
-        putDoubleArray(tag, "reflectivityDbz", grid.reflectivityDbz);
-        putDoubleArray(tag, "freezingLevelMeters", grid.freezingLevelMeters);
-        putDoubleArray(tag, "snowLevelMeters", grid.snowLevelMeters);
-        putDoubleArray(tag, "subCloudEvaporation01", grid.subCloudEvaporation01);
-        putDoubleArray(tag, "precipitationEfficiency01", grid.precipitationEfficiency01);
-        putDoubleArray(tag, "airMass", grid.airMass);
-        putDoubleArray(tag, "hailMass01", grid.hailMass01);
-        putDoubleArray(tag, "hailNumber01", grid.hailNumber01);
-        putDoubleArray(tag, "hailMeanDiameterMm", grid.hailMeanDiameterMm);
-        putDoubleArray(tag, "hailMaxDiameterMm", grid.hailMaxDiameterMm);
-        putDoubleArray(tag, "anvilIce01", grid.anvilIce01);
-        putDoubleArray(tag, "outflow01", grid.outflow01);
-        putDoubleArray(tag, "resolvedConvectionCooldownUntil", grid.resolvedConvectionCooldownUntil);
+        putGridDoubleArray(tag, "vegetation01", grid.vegetation01, stats);
+        putGridDoubleArray(tag, "terrainSlope01", grid.terrainSlope01, stats);
+        putGridDoubleArray(tag, "surfaceMoisture01", grid.surfaceMoisture01, stats);
+        putGridDoubleArray(tag, "rootZoneMoisture01", grid.rootZoneMoisture01, stats);
+        putGridDoubleArray(tag, "snowDepthMeters", grid.snowDepthMeters, stats);
+        putGridDoubleArray(tag, "snowAlbedo01", grid.snowAlbedo01, stats);
+        putGridDoubleArray(tag, "surfaceAlbedo01", grid.surfaceAlbedo01, stats);
+        putGridDoubleArray(tag, "absorbedSolarWm2", grid.absorbedSolarWm2, stats);
+        putGridDoubleArray(tag, "longwaveLossWm2", grid.longwaveLossWm2, stats);
+        putGridDoubleArray(tag, "netRadiationWm2", grid.netRadiationWm2, stats);
+        putGridDoubleArray(tag, "sensibleHeatFluxWm2", grid.sensibleHeatFluxWm2, stats);
+        putGridDoubleArray(tag, "latentHeatFluxWm2", grid.latentHeatFluxWm2, stats);
+        putGridDoubleArray(tag, "orographicLift01", grid.orographicLift01, stats);
+        putGridDoubleArray(tag, "rainShadow01", grid.rainShadow01, stats);
+        putGridDoubleArray(tag, "terrainBlocking01", grid.terrainBlocking01, stats);
+        putGridDoubleArray(tag, "precipitationProxy01", grid.precipitationProxy01, stats);
+        putGridDoubleArray(tag, "cloudLiquid01", grid.cloudLiquid01, stats);
+        putGridDoubleArray(tag, "cloudIce01", grid.cloudIce01, stats);
+        putGridDoubleArray(tag, "rain01", grid.rain01, stats);
+        putGridDoubleArray(tag, "snow01", grid.snow01, stats);
+        putGridDoubleArray(tag, "graupel01", grid.graupel01, stats);
+        putGridDoubleArray(tag, "precipitationFlux01", grid.precipitationFlux01, stats);
+        putGridDoubleArray(tag, "surfaceRainRate01", grid.surfaceRainRate01, stats);
+        putGridDoubleArray(tag, "surfaceSnowRate01", grid.surfaceSnowRate01, stats);
+        putGridDoubleArray(tag, "reflectivityDbz", grid.reflectivityDbz, stats);
+        putGridDoubleArray(tag, "freezingLevelMeters", grid.freezingLevelMeters, stats);
+        putGridDoubleArray(tag, "snowLevelMeters", grid.snowLevelMeters, stats);
+        putGridDoubleArray(tag, "subCloudEvaporation01", grid.subCloudEvaporation01, stats);
+        putGridDoubleArray(tag, "precipitationEfficiency01", grid.precipitationEfficiency01, stats);
+        putGridDoubleArray(tag, "airMass", grid.airMass, stats);
+        putGridDoubleArray(tag, "hailMass01", grid.hailMass01, stats);
+        putGridDoubleArray(tag, "hailNumber01", grid.hailNumber01, stats);
+        putGridDoubleArray(tag, "hailMeanDiameterMm", grid.hailMeanDiameterMm, stats);
+        putGridDoubleArray(tag, "hailMaxDiameterMm", grid.hailMaxDiameterMm, stats);
+        putGridDoubleArray(tag, "anvilIce01", grid.anvilIce01, stats);
+        putGridDoubleArray(tag, "outflow01", grid.outflow01, stats);
+        putGridDoubleArray(tag, "resolvedConvectionCooldownUntil", grid.resolvedConvectionCooldownUntil, stats);
         tag.setInteger("resolvedConvectionCandidateCount", grid.resolvedConvectionCandidateCount);
         tag.setInteger("resolvedConvectionTriggerCount", grid.resolvedConvectionTriggerCount);
         tag.setDouble("resolvedConvectionConsumedMoisture", grid.resolvedConvectionConsumedMoisture);
         tag.setDouble("resolvedConvectionConsumedEnergyC", grid.resolvedConvectionConsumedEnergyC);
         if (grid.budgetLedger != null) tag.setTag("budgetLedger", writeBudgetLedger(grid.budgetLedger));
-        if (grid.m63d != null) tag.setTag("m63d", writeGridM63d(grid.m63d));
+        if (grid.m63d != null) tag.setTag("m63d", writeGridM63d(grid.m63d, stats));
+        GridPersistenceTelemetry.recordGridWrite(
+            System.nanoTime() - startNanos,
+            grid.widthCells * grid.heightCells,
+            grid.temperatureC == null ? 0 : grid.temperatureC.length,
+            (int) stats[0],
+            (int) stats[1],
+            stats[2]);
         return tag;
     }
 
-    private static NBTTagCompound writeGridM63d(AtmosphereGrid.Snapshot.M63dState m) {
+    private static NBTTagCompound writeGridM63d(AtmosphereGrid.Snapshot.M63dState m, long[] stats) {
         NBTTagCompound tag = new NBTTagCompound();
-        putDoubleArray(tag, "oceanSstAnomalyC", m.oceanSstAnomalyC);
-        putDoubleArray(tag, "oceanCurrentXMps", m.oceanCurrentXMps);
-        putDoubleArray(tag, "oceanCurrentZMps", m.oceanCurrentZMps);
-        putDoubleArray(tag, "oceanHeatTransport01", m.oceanHeatTransport01);
-        putDoubleArray(tag, "landOceanRecycling01", m.landOceanRecycling01);
-        putDoubleArray(tag, "runoff01", m.runoff01);
-        putDoubleArray(tag, "riverFlow01", m.riverFlow01);
-        putDoubleArray(tag, "floodStorage01", m.floodStorage01);
-        putDoubleArray(tag, "wetSpellSeconds", m.wetSpellSeconds);
-        putDoubleArray(tag, "drySpellSeconds", m.drySpellSeconds);
-        putDoubleArray(tag, "wetDryMemory01", m.wetDryMemory01);
+        putGridDoubleArray(tag, "oceanSstAnomalyC", m.oceanSstAnomalyC, stats);
+        putGridDoubleArray(tag, "oceanCurrentXMps", m.oceanCurrentXMps, stats);
+        putGridDoubleArray(tag, "oceanCurrentZMps", m.oceanCurrentZMps, stats);
+        putGridDoubleArray(tag, "oceanHeatTransport01", m.oceanHeatTransport01, stats);
+        putGridDoubleArray(tag, "landOceanRecycling01", m.landOceanRecycling01, stats);
+        putGridDoubleArray(tag, "runoff01", m.runoff01, stats);
+        putGridDoubleArray(tag, "riverFlow01", m.riverFlow01, stats);
+        putGridDoubleArray(tag, "floodStorage01", m.floodStorage01, stats);
+        putGridDoubleArray(tag, "wetSpellSeconds", m.wetSpellSeconds, stats);
+        putGridDoubleArray(tag, "drySpellSeconds", m.drySpellSeconds, stats);
+        putGridDoubleArray(tag, "wetDryMemory01", m.wetDryMemory01, stats);
         tag.setDouble("oceanRecycledMoistureTotal01", m.oceanRecycledMoistureTotal01);
         tag.setDouble("hydrologyRoutedTotal01", m.hydrologyRoutedTotal01);
         tag.setDouble("hydrologyLateralTotal01", m.hydrologyLateralTotal01);
@@ -1022,7 +1128,7 @@ final class WeatherNbtCodec {
 
     private static double[] readOptionalColumnArray(NBTTagCompound tag, String key, int columnCount, String context) {
         if (!tag.hasKey(key)) return new double[columnCount];
-        return requireDoubleArray(tag, key, columnCount, MAX_GRID_COLUMNS, true, context);
+        return readGridDoubleArray(tag, key, columnCount, MAX_GRID_COLUMNS, true, context);
     }
 
     private static double nonNegative(double value) {
@@ -1249,6 +1355,7 @@ final class WeatherNbtCodec {
     }
 
     private static AtmosphereGrid.Snapshot readGrid(NBTTagCompound tag) {
+        long startNanos = System.nanoTime();
         String context = "grid";
         int widthCells = requireInt(tag, "widthCells", context);
         int heightCells = requireInt(tag, "heightCells", context);
@@ -1287,70 +1394,70 @@ final class WeatherNbtCodec {
             throw corrupt(context, "feedback counters must be non-negative");
         }
 
-        double[] temperatureC = requireDoubleArray(tag, "temperatureC", pointCount, MAX_GRID_POINTS, true, context);
-        double[] humidity01 = requireDoubleArray(tag, "humidity01", pointCount, MAX_GRID_POINTS, true, context);
-        double[] pressurePerturbHpa = requireDoubleArray(
+        double[] temperatureC = readGridDoubleArray(tag, "temperatureC", pointCount, MAX_GRID_POINTS, true, context);
+        double[] humidity01 = readGridDoubleArray(tag, "humidity01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] pressurePerturbHpa = readGridDoubleArray(
             tag,
             "pressurePerturbHpa",
             pointCount,
             MAX_GRID_POINTS,
             true,
             context);
-        double[] windXMps = requireDoubleArray(tag, "windXMps", pointCount, MAX_GRID_POINTS, true, context);
-        double[] windZMps = requireDoubleArray(tag, "windZMps", pointCount, MAX_GRID_POINTS, true, context);
-        double[] verticalMps = requireDoubleArray(tag, "verticalMps", pointCount, MAX_GRID_POINTS, true, context);
-        double[] cloud01 = requireDoubleArray(tag, "cloud01", pointCount, MAX_GRID_POINTS, true, context);
-        double[] basePressureHpa = requireDoubleArray(
+        double[] windXMps = readGridDoubleArray(tag, "windXMps", pointCount, MAX_GRID_POINTS, true, context);
+        double[] windZMps = readGridDoubleArray(tag, "windZMps", pointCount, MAX_GRID_POINTS, true, context);
+        double[] verticalMps = readGridDoubleArray(tag, "verticalMps", pointCount, MAX_GRID_POINTS, true, context);
+        double[] cloud01 = readGridDoubleArray(tag, "cloud01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] basePressureHpa = readGridDoubleArray(
             tag,
             "basePressureHpa",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] elevationMeters = requireDoubleArray(
+        double[] elevationMeters = readGridDoubleArray(
             tag,
             "elevationMeters",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] normalizedTemperature = requireDoubleArray(
+        double[] normalizedTemperature = readGridDoubleArray(
             tag,
             "normalizedTemperature",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] pblDepthMeters = requireDoubleArray(
+        double[] pblDepthMeters = readGridDoubleArray(
             tag,
             "pblDepthMeters",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] coldPoolDepthMeters = requireDoubleArray(
+        double[] coldPoolDepthMeters = readGridDoubleArray(
             tag,
             "coldPoolDepthMeters",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] coldPoolStrength01 = requireDoubleArray(
+        double[] coldPoolStrength01 = readGridDoubleArray(
             tag,
             "coldPoolStrength01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] frontogenesis01 = requireDoubleArray(
+        double[] frontogenesis01 = readGridDoubleArray(
             tag,
             "frontogenesis01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] jetLift01 = requireDoubleArray(tag, "jetLift01", columnCount, MAX_GRID_COLUMNS, true, context);
-        double[] frontLift01 = requireDoubleArray(tag, "frontLift01", columnCount, MAX_GRID_COLUMNS, true, context);
+        double[] jetLift01 = readGridDoubleArray(tag, "jetLift01", columnCount, MAX_GRID_COLUMNS, true, context);
+        double[] frontLift01 = readGridDoubleArray(tag, "frontLift01", columnCount, MAX_GRID_COLUMNS, true, context);
         int[] surfaceTypeOrdinal = requireIntArray(tag, "surfaceTypeOrdinal", columnCount, MAX_GRID_COLUMNS, context);
         SurfaceType[] surfaceTypes = SurfaceType.values();
         for (int i = 0; i < surfaceTypeOrdinal.length; i++) {
@@ -1359,155 +1466,155 @@ final class WeatherNbtCodec {
                 throw corrupt(context, "invalid surfaceTypeOrdinal " + ordinal);
             }
         }
-        double[] vegetation01 = requireDoubleArray(tag, "vegetation01", columnCount, MAX_GRID_COLUMNS, true, context);
-        double[] terrainSlope01 = requireDoubleArray(
+        double[] vegetation01 = readGridDoubleArray(tag, "vegetation01", columnCount, MAX_GRID_COLUMNS, true, context);
+        double[] terrainSlope01 = readGridDoubleArray(
             tag,
             "terrainSlope01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] surfaceMoisture01 = requireDoubleArray(
+        double[] surfaceMoisture01 = readGridDoubleArray(
             tag,
             "surfaceMoisture01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] rootZoneMoisture01 = requireDoubleArray(
+        double[] rootZoneMoisture01 = readGridDoubleArray(
             tag,
             "rootZoneMoisture01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] snowDepthMeters = requireDoubleArray(
+        double[] snowDepthMeters = readGridDoubleArray(
             tag,
             "snowDepthMeters",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] snowAlbedo01 = requireDoubleArray(tag, "snowAlbedo01", columnCount, MAX_GRID_COLUMNS, true, context);
-        double[] surfaceAlbedo01 = requireDoubleArray(
+        double[] snowAlbedo01 = readGridDoubleArray(tag, "snowAlbedo01", columnCount, MAX_GRID_COLUMNS, true, context);
+        double[] surfaceAlbedo01 = readGridDoubleArray(
             tag,
             "surfaceAlbedo01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] absorbedSolarWm2 = requireDoubleArray(
+        double[] absorbedSolarWm2 = readGridDoubleArray(
             tag,
             "absorbedSolarWm2",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] longwaveLossWm2 = requireDoubleArray(
+        double[] longwaveLossWm2 = readGridDoubleArray(
             tag,
             "longwaveLossWm2",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] netRadiationWm2 = requireDoubleArray(
+        double[] netRadiationWm2 = readGridDoubleArray(
             tag,
             "netRadiationWm2",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] sensibleHeatFluxWm2 = requireDoubleArray(
+        double[] sensibleHeatFluxWm2 = readGridDoubleArray(
             tag,
             "sensibleHeatFluxWm2",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] latentHeatFluxWm2 = requireDoubleArray(
+        double[] latentHeatFluxWm2 = readGridDoubleArray(
             tag,
             "latentHeatFluxWm2",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] orographicLift01 = requireDoubleArray(
+        double[] orographicLift01 = readGridDoubleArray(
             tag,
             "orographicLift01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] rainShadow01 = requireDoubleArray(tag, "rainShadow01", columnCount, MAX_GRID_COLUMNS, true, context);
-        double[] terrainBlocking01 = requireDoubleArray(
+        double[] rainShadow01 = readGridDoubleArray(tag, "rainShadow01", columnCount, MAX_GRID_COLUMNS, true, context);
+        double[] terrainBlocking01 = readGridDoubleArray(
             tag,
             "terrainBlocking01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] precipitationProxy01 = requireDoubleArray(
+        double[] precipitationProxy01 = readGridDoubleArray(
             tag,
             "precipitationProxy01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] cloudLiquid01 = requireDoubleArray(tag, "cloudLiquid01", pointCount, MAX_GRID_POINTS, true, context);
-        double[] cloudIce01 = requireDoubleArray(tag, "cloudIce01", pointCount, MAX_GRID_POINTS, true, context);
-        double[] rain01 = requireDoubleArray(tag, "rain01", pointCount, MAX_GRID_POINTS, true, context);
-        double[] snow01 = requireDoubleArray(tag, "snow01", pointCount, MAX_GRID_POINTS, true, context);
-        double[] graupel01 = requireDoubleArray(tag, "graupel01", pointCount, MAX_GRID_POINTS, true, context);
-        double[] precipitationFlux01 = requireDoubleArray(
+        double[] cloudLiquid01 = readGridDoubleArray(tag, "cloudLiquid01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] cloudIce01 = readGridDoubleArray(tag, "cloudIce01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] rain01 = readGridDoubleArray(tag, "rain01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] snow01 = readGridDoubleArray(tag, "snow01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] graupel01 = readGridDoubleArray(tag, "graupel01", pointCount, MAX_GRID_POINTS, true, context);
+        double[] precipitationFlux01 = readGridDoubleArray(
             tag,
             "precipitationFlux01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] surfaceRainRate01 = requireDoubleArray(
+        double[] surfaceRainRate01 = readGridDoubleArray(
             tag,
             "surfaceRainRate01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] surfaceSnowRate01 = requireDoubleArray(
+        double[] surfaceSnowRate01 = readGridDoubleArray(
             tag,
             "surfaceSnowRate01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] reflectivityDbz = requireDoubleArray(
+        double[] reflectivityDbz = readGridDoubleArray(
             tag,
             "reflectivityDbz",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] freezingLevelMeters = requireDoubleArray(
+        double[] freezingLevelMeters = readGridDoubleArray(
             tag,
             "freezingLevelMeters",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] snowLevelMeters = requireDoubleArray(
+        double[] snowLevelMeters = readGridDoubleArray(
             tag,
             "snowLevelMeters",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] subCloudEvaporation01 = requireDoubleArray(
+        double[] subCloudEvaporation01 = readGridDoubleArray(
             tag,
             "subCloudEvaporation01",
             columnCount,
             MAX_GRID_COLUMNS,
             true,
             context);
-        double[] precipitationEfficiency01 = requireDoubleArray(
+        double[] precipitationEfficiency01 = readGridDoubleArray(
             tag,
             "precipitationEfficiency01",
             columnCount,
@@ -1517,19 +1624,19 @@ final class WeatherNbtCodec {
 
         double[] airMass = null;
         if (tag.hasKey("airMass")) {
-            airMass = requireDoubleArray(tag, "airMass", pointCount, MAX_GRID_POINTS, true, context);
+            airMass = readGridDoubleArray(tag, "airMass", pointCount, MAX_GRID_POINTS, true, context);
         }
         double[] hailMass01 = null;
         if (tag.hasKey("hailMass01")) {
-            hailMass01 = requireDoubleArray(tag, "hailMass01", pointCount, MAX_GRID_POINTS, true, context);
+            hailMass01 = readGridDoubleArray(tag, "hailMass01", pointCount, MAX_GRID_POINTS, true, context);
         }
         double[] hailNumber01 = null;
         if (tag.hasKey("hailNumber01")) {
-            hailNumber01 = requireDoubleArray(tag, "hailNumber01", pointCount, MAX_GRID_POINTS, true, context);
+            hailNumber01 = readGridDoubleArray(tag, "hailNumber01", pointCount, MAX_GRID_POINTS, true, context);
         }
         double[] hailMeanDiameterMm = null;
         if (tag.hasKey("hailMeanDiameterMm")) {
-            hailMeanDiameterMm = requireDoubleArray(
+            hailMeanDiameterMm = readGridDoubleArray(
                 tag,
                 "hailMeanDiameterMm",
                 columnCount,
@@ -1539,7 +1646,7 @@ final class WeatherNbtCodec {
         }
         double[] hailMaxDiameterMm = null;
         if (tag.hasKey("hailMaxDiameterMm")) {
-            hailMaxDiameterMm = requireDoubleArray(
+            hailMaxDiameterMm = readGridDoubleArray(
                 tag,
                 "hailMaxDiameterMm",
                 columnCount,
@@ -1549,15 +1656,15 @@ final class WeatherNbtCodec {
         }
         double[] anvilIce01 = null;
         if (tag.hasKey("anvilIce01")) {
-            anvilIce01 = requireDoubleArray(tag, "anvilIce01", columnCount, MAX_GRID_COLUMNS, true, context);
+            anvilIce01 = readGridDoubleArray(tag, "anvilIce01", columnCount, MAX_GRID_COLUMNS, true, context);
         }
         double[] outflow01 = null;
         if (tag.hasKey("outflow01")) {
-            outflow01 = requireDoubleArray(tag, "outflow01", columnCount, MAX_GRID_COLUMNS, true, context);
+            outflow01 = readGridDoubleArray(tag, "outflow01", columnCount, MAX_GRID_COLUMNS, true, context);
         }
         double[] resolvedConvectionCooldownUntil = null;
         if (tag.hasKey("resolvedConvectionCooldownUntil")) {
-            resolvedConvectionCooldownUntil = requireDoubleArray(
+            resolvedConvectionCooldownUntil = readGridDoubleArray(
                 tag,
                 "resolvedConvectionCooldownUntil",
                 columnCount,
@@ -1591,6 +1698,7 @@ final class WeatherNbtCodec {
         if (tag.hasKey("m63d")) {
             m63dState = readGridM63d(requireCompound(tag, "m63d", context), columnCount);
         }
+        GridPersistenceTelemetry.recordGridRead(System.nanoTime() - startNanos, columnCount, pointCount);
         return new AtmosphereGrid.Snapshot(
             widthCells,
             heightCells,

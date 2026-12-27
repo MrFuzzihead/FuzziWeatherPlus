@@ -1228,6 +1228,8 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
   assimilation weight/innovation/covariance/interval, self-climatology sample/return-period/reliability and predictive
   warning probability/confidence/cooldown/duration/lead/cap knobs matching `weather.ensemble`/`weather.assimilation`/
   `weather.calibration`/`weather.predictive`.
+- `gridsync.*`, `domains.*` — M6.3f full grid-cell sync ROI/caps/sparse/delta and chunk-aware climate-domain caps
+  matching `weather.gridsync`/`weather.domains`.
 - `weather.*` — `weather.mode`, climate fields (`minTemperatureCelsius`, `maxTemperatureCelsius`,
   `referenceElevationMeters`, `lapseRate`, `diurnalAmplitudeCelsius`, `seasonAmplitudeCelsius`, `daysPerSeason`,
   `seasonHumidityAmplitude`, `southernHemisphere`, `seaLevelPressureHpa`, `temperatureUnit`), `initialMoisture`,
@@ -1296,7 +1298,40 @@ real-world calibration and no future tornado prediction. See
 `docs/M6.3e_FORECAST_VERIFICATION_ASSIMILATION_CHECKLIST.md` and
 `docs/subsystems/forecast-verification-assimilation.md`.
 
+M6.3f bumps the JSON schema to `m6.3f-weather-app-1`, adding `m63f` text/JSON summary/notes for grid-sync/domain knobs
+and grid persistence scale telemetry plus conditional `world_scale.csv` when `gridsync.enabled` or `domains.enabled`.
+Legacy smoke (7), regimes (15), climatology (14), baroclinic (14), lightning (15), ensemble (15) counts preserved when
+new switches stay off. See `docs/M6.3f_INTEGRATION_SCALE_GAPS_CHECKLIST.md` and
+`docs/subsystems/world-scale-grid-sync.md`.
+
 M6.3 does not change the headless app schema, presets, CSV counts or overrides. Its Minecraft integration surface
 uses the same `weather.hazards`/`weather.warnings`/`weather.verification` knobs and existing siren/awareness settings;
 see `docs/subsystems/minecraft-integration.md`, `docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md` and
 `docs/BETA_TESTING.md` for server/client/siren/persistence checks.
+
+
+### 5.22 Grid-cell sync knobs (`weather.gridsync`)
+
+M6.3f adds opt-in bounded versioned ROI/throttled FULL/SPARSE/DELTA full grid-cell client sync. Disabled by default
+preserves legacy summary-only sync. See `docs/subsystems/world-scale-grid-sync.md`.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Grid Sync` | `false` | boolean | Opt in to bounded grid-cell client sync (restart required). |
+| `Interval Ticks` | `20` | 10..1200 | Sync throttle interval ticks. |
+| `Range Blocks` | `512` | 64..8192 | ROI range from observer blocks. |
+| `Max Columns` | `256` | 1..1024 | Hard cell/column cap per payload. |
+| `Max Payload Bytes` | `32768` | 1024..65536 | Payload byte budget cap. |
+| `Sparse Enabled` / `Delta Enabled` | `true` | boolean | Enable sparse initial/full and delta updates. |
+
+### 5.23 Chunk-aware climate domain knobs (`weather.domains`)
+
+M6.3f adds opt-in bounded multi-dimension/chunk-aware climate domains with lazy regions, blending, analytic edge
+fallback and chunk/border/budget guards; disabled preserves legacy local fixed-grid behavior.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Climate Domains` | `false` | boolean | Opt in to chunk-aware multi-dimension domains (restart required). |
+| `Max Domains` / `Max Active Regions` | `8 / 16` | 1..64 / 1..128 | Bounded lazy domain/active-region caps. |
+| `Blend Distance Meters` | `256` | 0..4096 | Bounded blending distance outside region radii. |
+| `Max Chunk Samples Per Step` | `64` | 1..1024 | Bounded chunk-aware sampling budget per step. |

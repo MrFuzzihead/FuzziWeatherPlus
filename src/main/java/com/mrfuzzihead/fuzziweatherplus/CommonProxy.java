@@ -8,6 +8,7 @@ import com.mrfuzzihead.fuzziweatherplus.api.WindSample;
 import com.mrfuzzihead.fuzziweatherplus.command.CommandFuzziWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageDebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageExposureSync;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageGridSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageTornadoSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWarningSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
@@ -45,6 +46,7 @@ public class CommonProxy {
         NETWORK.registerMessage(MessageExposureSync.Handler.class, MessageExposureSync.class, 2, Side.CLIENT);
         NETWORK.registerMessage(MessageTornadoSync.Handler.class, MessageTornadoSync.class, 3, Side.CLIENT);
         NETWORK.registerMessage(MessageWarningSync.Handler.class, MessageWarningSync.class, 4, Side.CLIENT);
+        NETWORK.registerMessage(MessageGridSync.Handler.class, MessageGridSync.class, 5, Side.CLIENT);
 
         FuzziWeatherPlus.LOG.info(
             "FuzziWeatherPlus {} — localized={} runtime={} ownership={} projection={} writer={}",
@@ -112,6 +114,8 @@ public class CommonProxy {
 
     /** Client-only observed warning/hazard snapshot application. */
     public void handleWarningSync(MessageWarningSync message) {}
+
+    public void handleGridSync(MessageGridSync message) {}
 
     public WindSample getSimulatedWeatherWindAt(World world, double x, double z) {
         return WindSample.zero(false);

@@ -1054,6 +1054,47 @@ public final class WeatherApp {
             effective.assimilationConfig().enabled && m63eRuntime.observationProvider()
                 .synthetic());
 
+        com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSyncConfig gridSyncCfg = effective.gridSyncConfig();
+        com.mrfuzzihead.fuzziweatherplus.climate.domain.ClimateDomainConfig domainCfg = effective.climateDomainConfig();
+        boolean worldScaleTelemetry = gridSyncCfg.enabled || domainCfg.enabled;
+        WeatherAppReport.M63fSummary m63fSummary = new WeatherAppReport.M63fSummary(
+            gridSyncCfg.enabled,
+            gridSyncCfg.intervalTicks,
+            gridSyncCfg.rangeBlocks,
+            gridSyncCfg.maxColumns,
+            gridSyncCfg.maxPayloadBytes,
+            gridSyncCfg.sparseEnabled,
+            gridSyncCfg.deltaEnabled,
+            domainCfg.enabled,
+            domainCfg.maxDomains,
+            domainCfg.maxActiveRegions,
+            domainCfg.blendDistanceMeters,
+            domainCfg.maxChunkSamplesPerStep,
+            worldScaleTelemetry
+                ? com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastWriteNanos()
+                : 0L,
+            worldScaleTelemetry ? com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastReadNanos()
+                : 0L,
+            worldScaleTelemetry
+                ? com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastEncodedBytes()
+                : 0L,
+            worldScaleTelemetry
+                ? com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.maxEncodedBytes()
+                : 0L,
+            worldScaleTelemetry ? com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastArrays()
+                : 0,
+            worldScaleTelemetry
+                ? com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastSparseArrays()
+                : 0,
+            worldScaleTelemetry ? com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastColumns()
+                : 0,
+            worldScaleTelemetry ? com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastPoints()
+                : 0,
+            worldScaleTelemetry ? com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.totalWrites()
+                : 0L,
+            worldScaleTelemetry ? com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.totalReads()
+                : 0L);
+
         List<String> notes = new ArrayList<String>();
         notes.add("Preset " + preset.flagName() + ": " + preset.description());
         notes.add(
@@ -1337,6 +1378,55 @@ public final class WeatherApp {
                 + ", minConfidence="
                 + fmt(m63eSummary.predictiveMinConfidence01)
                 + "; forecast-derived probabilistic warning lifecycle separate from observed-hazard warnings; pure backend only and no future tornado prediction.");
+        notes.add(
+            "M6.3f world-scale/grid sync: gridSync=" + (m63fSummary.gridSyncEnabled ? "on" : "off")
+                + ", interval="
+                + m63fSummary.gridSyncIntervalTicks
+                + "t"
+                + ", range="
+                + fmt(m63fSummary.gridSyncRangeBlocks)
+                + "m"
+                + ", maxColumns="
+                + m63fSummary.gridSyncMaxColumns
+                + ", maxPayloadBytes="
+                + m63fSummary.gridSyncMaxPayloadBytes
+                + ", sparse="
+                + m63fSummary.gridSyncSparseEnabled
+                + ", delta="
+                + m63fSummary.gridSyncDeltaEnabled
+                + ", domains="
+                + (m63fSummary.domainsEnabled ? "on" : "off")
+                + ", maxDomains="
+                + m63fSummary.domainMaxDomains
+                + ", maxActiveRegions="
+                + m63fSummary.domainMaxActiveRegions
+                + ", blend="
+                + fmt(m63fSummary.domainBlendDistanceMeters)
+                + "m"
+                + ", chunkBudget="
+                + m63fSummary.domainMaxChunkSamplesPerStep
+                + "; bounded ROI/caps and chunk-aware blending/edge fallback only, never unbounded cell sync.");
+        notes.add(
+            "M6.3f grid persistence scale: lastWrite=" + fmt(m63fSummary.gridPersistLastWriteNanos / 1_000_000.0D)
+                + "ms, lastRead="
+                + fmt(m63fSummary.gridPersistLastReadNanos / 1_000_000.0D)
+                + "ms, lastEncodedBytes="
+                + m63fSummary.gridPersistLastEncodedBytes
+                + ", maxEncodedBytes="
+                + m63fSummary.gridPersistMaxEncodedBytes
+                + ", arrays="
+                + m63fSummary.gridPersistLastArrays
+                + ", sparseArrays="
+                + m63fSummary.gridPersistLastSparseArrays
+                + ", columns="
+                + m63fSummary.gridPersistColumns
+                + ", points="
+                + m63fSummary.gridPersistPoints
+                + ", writes="
+                + m63fSummary.gridPersistWrites
+                + ", reads="
+                + m63fSummary.gridPersistReads
+                + "; bounded optional sparse v4-compatible encoding and scale telemetry.");
         if (!effective.seedSynoptic()) {
             notes.add("Preset synoptic fields were not seeded (weather.seedSynoptic=false).");
         } else {
@@ -1485,7 +1575,8 @@ public final class WeatherApp {
             m63bSummary,
             m63cSummary,
             m63dSummary,
-            m63eSummary);
+            m63eSummary,
+            m63fSummary);
     }
 
     private static int countNonSupercellActive(List<Storm> storms) {

@@ -84,6 +84,8 @@ public class Config {
     public static final String CATEGORY_WEATHER_ASSIMILATION = "weather.assimilation";
     public static final String CATEGORY_WEATHER_CALIBRATION = "weather.calibration";
     public static final String CATEGORY_WEATHER_PREDICTIVE = "weather.predictive";
+    public static final String CATEGORY_WEATHER_GRIDSYNC = "weather.gridsync";
+    public static final String CATEGORY_WEATHER_DOMAINS = "weather.domains";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -572,6 +574,20 @@ public class Config {
     public static double predictiveWarningMaxLeadSeconds = 1800.0D;
     public static int predictiveWarningMaxWarnings = 32;
 
+    // M6.3f opt-in bounded full grid-cell client sync and chunk-aware multi-dimension climate domains.
+    public static boolean gridSyncEnabled = false;
+    public static int gridSyncIntervalTicks = 20;
+    public static double gridSyncRangeBlocks = 512.0D;
+    public static int gridSyncMaxColumns = 256;
+    public static int gridSyncMaxPayloadBytes = 32768;
+    public static boolean gridSyncSparseEnabled = true;
+    public static boolean gridSyncDeltaEnabled = true;
+    public static boolean climateDomainsEnabled = false;
+    public static int climateDomainMaxDomains = 8;
+    public static int climateDomainMaxActiveRegions = 16;
+    public static double climateDomainBlendDistanceMeters = 256.0D;
+    public static int climateDomainMaxChunkSamplesPerStep = 64;
+
     // M6.2f observed hazards, warning lifecycle and forecast/warning verification. Disabled by default.
     public static boolean hazardsEnabled = false;
     public static int hazardMaxHazards = 64;
@@ -985,6 +1001,8 @@ public class Config {
         loadAssimilationConfig(configuration);
         loadSelfCalibrationConfig(configuration);
         loadPredictiveWarningConfig(configuration);
+        loadGridSyncConfig(configuration);
+        loadClimateDomainsConfig(configuration);
         loadHazardConfig(configuration);
         loadWarningConfig(configuration);
         loadVerificationConfig(configuration);
@@ -3731,6 +3749,88 @@ public class Config {
             "Hard cap on retained predictive warnings (1..128).");
     }
 
+    private static void loadGridSyncConfig(Configuration configuration) {
+        gridSyncEnabled = configuration.getBoolean(
+            "Enable Grid Sync",
+            CATEGORY_WEATHER_GRIDSYNC,
+            gridSyncEnabled,
+            "Enables opt-in bounded versioned full grid-cell client sync; false preserves legacy summary-only sync. Restart required.");
+        gridSyncIntervalTicks = configuration.getInt(
+            "Interval Ticks",
+            CATEGORY_WEATHER_GRIDSYNC,
+            gridSyncIntervalTicks,
+            10,
+            1200,
+            "Grid sync interval ticks (10..1200).");
+        gridSyncRangeBlocks = configuration.getFloat(
+            "Range Blocks",
+            CATEGORY_WEATHER_GRIDSYNC,
+            (float) gridSyncRangeBlocks,
+            64.0F,
+            8192.0F,
+            "Grid sync ROI range from observer blocks (64..8192).");
+        gridSyncMaxColumns = configuration.getInt(
+            "Max Columns",
+            CATEGORY_WEATHER_GRIDSYNC,
+            gridSyncMaxColumns,
+            1,
+            1024,
+            "Hard cap on synced grid columns per payload (1..1024).");
+        gridSyncMaxPayloadBytes = configuration.getInt(
+            "Max Payload Bytes",
+            CATEGORY_WEATHER_GRIDSYNC,
+            gridSyncMaxPayloadBytes,
+            1024,
+            65536,
+            "Bounded grid sync payload byte budget (1024..65536).");
+        gridSyncSparseEnabled = configuration.getBoolean(
+            "Sparse Enabled",
+            CATEGORY_WEATHER_GRIDSYNC,
+            gridSyncSparseEnabled,
+            "Allow sparse initial/full grid payload encoding.");
+        gridSyncDeltaEnabled = configuration.getBoolean(
+            "Delta Enabled",
+            CATEGORY_WEATHER_GRIDSYNC,
+            gridSyncDeltaEnabled,
+            "Allow delta grid updates relative to the previous per-player payload.");
+    }
+
+    private static void loadClimateDomainsConfig(Configuration configuration) {
+        climateDomainsEnabled = configuration.getBoolean(
+            "Enable Climate Domains",
+            CATEGORY_WEATHER_DOMAINS,
+            climateDomainsEnabled,
+            "Enables opt-in chunk-aware multi-dimension climate domains with bounded blending/budget; false preserves legacy local fixed-grid behavior. Restart required.");
+        climateDomainMaxDomains = configuration.getInt(
+            "Max Domains",
+            CATEGORY_WEATHER_DOMAINS,
+            climateDomainMaxDomains,
+            1,
+            64,
+            "Hard cap on lazily loaded climate domains (1..64).");
+        climateDomainMaxActiveRegions = configuration.getInt(
+            "Max Active Regions",
+            CATEGORY_WEATHER_DOMAINS,
+            climateDomainMaxActiveRegions,
+            1,
+            128,
+            "Hard cap on active regions per domain (1..128).");
+        climateDomainBlendDistanceMeters = configuration.getFloat(
+            "Blend Distance Meters",
+            CATEGORY_WEATHER_DOMAINS,
+            (float) climateDomainBlendDistanceMeters,
+            0.0F,
+            4096.0F,
+            "Bounded blending distance outside region radii meters (0..4096).");
+        climateDomainMaxChunkSamplesPerStep = configuration.getInt(
+            "Max Chunk Samples Per Step",
+            CATEGORY_WEATHER_DOMAINS,
+            climateDomainMaxChunkSamplesPerStep,
+            1,
+            1024,
+            "Bounded chunk-aware sampling budget per step (1..1024).");
+    }
+
     private static void loadHazardConfig(Configuration configuration) {
         hazardsEnabled = configuration.getBoolean(
             "Enable Hazard Observations",
@@ -4620,6 +4720,40 @@ public class Config {
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid predictive warning config; using defaults", e);
             return com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig.defaults();
+        }
+    }
+
+    /** Builds M6.3f opt-in bounded full grid-cell sync config; disabled by default. */
+    public static com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSyncConfig gridSyncConfig() {
+        try {
+            return com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSyncConfig.builder()
+                .enabled(gridSyncEnabled)
+                .intervalTicks(gridSyncIntervalTicks)
+                .rangeBlocks(gridSyncRangeBlocks)
+                .maxColumns(gridSyncMaxColumns)
+                .maxPayloadBytes(gridSyncMaxPayloadBytes)
+                .sparseEnabled(gridSyncSparseEnabled)
+                .deltaEnabled(gridSyncDeltaEnabled)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid grid sync config; using defaults", e);
+            return com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSyncConfig.defaults();
+        }
+    }
+
+    /** Builds M6.3f opt-in chunk-aware climate domain config; disabled by default. */
+    public static com.mrfuzzihead.fuzziweatherplus.climate.domain.ClimateDomainConfig climateDomainConfig() {
+        try {
+            return com.mrfuzzihead.fuzziweatherplus.climate.domain.ClimateDomainConfig.builder()
+                .enabled(climateDomainsEnabled)
+                .maxDomains(climateDomainMaxDomains)
+                .maxActiveRegions(climateDomainMaxActiveRegions)
+                .blendDistanceMeters(climateDomainBlendDistanceMeters)
+                .maxChunkSamplesPerStep(climateDomainMaxChunkSamplesPerStep)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid climate domain config; using defaults", e);
+            return com.mrfuzzihead.fuzziweatherplus.climate.domain.ClimateDomainConfig.defaults();
         }
     }
 

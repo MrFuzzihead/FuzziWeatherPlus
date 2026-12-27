@@ -1953,6 +1953,10 @@ legacy/M6.3d outputs.
   PR/CI. See [`docs/M6.3e_FORECAST_VERIFICATION_ASSIMILATION_CHECKLIST.md`](M6.3e_FORECAST_VERIFICATION_ASSIMILATION_CHECKLIST.md)
   and [`docs/subsystems/forecast-verification-assimilation.md`](subsystems/forecast-verification-assimilation.md).
 
+### M6.3f — Integration/Scale Gaps around the Weather Itself
+
+M6.3f is implemented/experimental on branch `feature-M6.3f-integration-scale-gaps` (cut from main `e81f0f3`; subagent config commit `c351436` included). It adds opt-in bounded full grid-cell client sync (ROI/throttled FULL/SPARSE/DELTA, hard caps, client per-dimension cache/cleanup), chunk-aware multi-dimension climate domains (lazy regions, bounded blending, analytic edge fallback, chunk/border/budget guards, server adapter) and 64x64 grid NBT persistence scale validation with optional sparse v4-compatible encoding and telemetry. Disabled defaults preserve legacy/M6.3e behavior and preset counts. Deferred: full renderer/UI redesign, destructive gameplay, CFD/PDE/NWP solver, unbounded cell sync every tick. Manual in-game validation not done. See checklist/subsystem docs.
+
 ---
 
 ## 12. Test and performance plan

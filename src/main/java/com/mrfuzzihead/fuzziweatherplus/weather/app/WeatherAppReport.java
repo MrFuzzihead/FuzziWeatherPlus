@@ -51,6 +51,7 @@ public final class WeatherAppReport {
     private final M63cSummary m63c;
     private final M63dSummary m63d;
     private final M63eSummary m63e;
+    private final M63fSummary m63f;
 
     public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
         CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
@@ -357,6 +358,50 @@ public final class WeatherAppReport {
         List<VerificationMonitor.ForecastRecord> verificationForecasts,
         List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b,
         M63cSummary m63c, M63dSummary m63d, M63eSummary m63e) {
+        this(
+            scenario,
+            effectiveConfig,
+            current,
+            jet,
+            windProfile,
+            shear,
+            pressureSystems,
+            fronts,
+            storms,
+            tornadoes,
+            events,
+            timeline,
+            outlook,
+            notes,
+            weatherReport,
+            grid,
+            boundary,
+            gridProfile,
+            stormFeedback,
+            hazards,
+            warnings,
+            uncertainty,
+            verification,
+            verificationForecasts,
+            verificationWarnings,
+            lightning,
+            m63b,
+            m63c,
+            m63d,
+            m63e,
+            M63fSummary.disabled());
+    }
+
+    public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
+        CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
+        List<PressureRow> pressureSystems, List<FrontRow> fronts, List<StormRow> storms, List<TornadoRow> tornadoes,
+        List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
+        WeatherReport weatherReport, GridSummary grid, BoundarySummary boundary, List<GridLevelRow> gridProfile,
+        List<StormFeedbackRow> stormFeedback, List<HazardRow> hazards, List<WarningRow> warnings,
+        List<UncertaintyRow> uncertainty, VerificationSummary verification,
+        List<VerificationMonitor.ForecastRecord> verificationForecasts,
+        List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b,
+        M63cSummary m63c, M63dSummary m63d, M63eSummary m63e, M63fSummary m63f) {
         if (scenario == null) throw new IllegalArgumentException("scenario");
         if (current == null) throw new IllegalArgumentException("current");
         if (jet == null) throw new IllegalArgumentException("jet");
@@ -397,6 +442,7 @@ public final class WeatherAppReport {
         this.m63c = m63c;
         this.m63d = m63d == null ? M63dSummary.disabled() : m63d;
         this.m63e = m63e == null ? M63eSummary.disabled() : m63e;
+        this.m63f = m63f == null ? M63fSummary.disabled() : m63f;
     }
 
     private static <T> List<T> copy(List<T> source, String name) {
@@ -528,6 +574,10 @@ public final class WeatherAppReport {
 
     public M63eSummary m63e() {
         return m63e;
+    }
+
+    public M63fSummary m63f() {
+        return m63f;
     }
 
     /** Aggregate multi-level atmosphere-grid diagnostics plus effective grid and boundary settings. */
@@ -2659,6 +2709,90 @@ public final class WeatherAppReport {
                 0.0D,
                 "none",
                 false);
+        }
+    }
+
+    /** M6.3f bounded grid-cell sync, climate-domain and grid-persistence scale diagnostics. */
+    public static final class M63fSummary {
+
+        public final boolean gridSyncEnabled;
+        public final int gridSyncIntervalTicks;
+        public final double gridSyncRangeBlocks;
+        public final int gridSyncMaxColumns;
+        public final int gridSyncMaxPayloadBytes;
+        public final boolean gridSyncSparseEnabled;
+        public final boolean gridSyncDeltaEnabled;
+        public final boolean domainsEnabled;
+        public final int domainMaxDomains;
+        public final int domainMaxActiveRegions;
+        public final double domainBlendDistanceMeters;
+        public final int domainMaxChunkSamplesPerStep;
+        public final long gridPersistLastWriteNanos;
+        public final long gridPersistLastReadNanos;
+        public final long gridPersistLastEncodedBytes;
+        public final long gridPersistMaxEncodedBytes;
+        public final int gridPersistLastArrays;
+        public final int gridPersistLastSparseArrays;
+        public final int gridPersistColumns;
+        public final int gridPersistPoints;
+        public final long gridPersistWrites;
+        public final long gridPersistReads;
+
+        public M63fSummary(boolean gridSyncEnabled, int gridSyncIntervalTicks, double gridSyncRangeBlocks,
+            int gridSyncMaxColumns, int gridSyncMaxPayloadBytes, boolean gridSyncSparseEnabled,
+            boolean gridSyncDeltaEnabled, boolean domainsEnabled, int domainMaxDomains, int domainMaxActiveRegions,
+            double domainBlendDistanceMeters, int domainMaxChunkSamplesPerStep, long gridPersistLastWriteNanos,
+            long gridPersistLastReadNanos, long gridPersistLastEncodedBytes, long gridPersistMaxEncodedBytes,
+            int gridPersistLastArrays, int gridPersistLastSparseArrays, int gridPersistColumns, int gridPersistPoints,
+            long gridPersistWrites, long gridPersistReads) {
+            this.gridSyncEnabled = gridSyncEnabled;
+            this.gridSyncIntervalTicks = gridSyncIntervalTicks;
+            this.gridSyncRangeBlocks = gridSyncRangeBlocks;
+            this.gridSyncMaxColumns = gridSyncMaxColumns;
+            this.gridSyncMaxPayloadBytes = gridSyncMaxPayloadBytes;
+            this.gridSyncSparseEnabled = gridSyncSparseEnabled;
+            this.gridSyncDeltaEnabled = gridSyncDeltaEnabled;
+            this.domainsEnabled = domainsEnabled;
+            this.domainMaxDomains = domainMaxDomains;
+            this.domainMaxActiveRegions = domainMaxActiveRegions;
+            this.domainBlendDistanceMeters = domainBlendDistanceMeters;
+            this.domainMaxChunkSamplesPerStep = domainMaxChunkSamplesPerStep;
+            this.gridPersistLastWriteNanos = gridPersistLastWriteNanos;
+            this.gridPersistLastReadNanos = gridPersistLastReadNanos;
+            this.gridPersistLastEncodedBytes = gridPersistLastEncodedBytes;
+            this.gridPersistMaxEncodedBytes = gridPersistMaxEncodedBytes;
+            this.gridPersistLastArrays = gridPersistLastArrays;
+            this.gridPersistLastSparseArrays = gridPersistLastSparseArrays;
+            this.gridPersistColumns = gridPersistColumns;
+            this.gridPersistPoints = gridPersistPoints;
+            this.gridPersistWrites = gridPersistWrites;
+            this.gridPersistReads = gridPersistReads;
+        }
+
+        public static M63fSummary disabled() {
+            return new M63fSummary(
+                false,
+                20,
+                512.0D,
+                256,
+                32768,
+                true,
+                true,
+                false,
+                8,
+                16,
+                256.0D,
+                64,
+                0L,
+                0L,
+                0L,
+                0L,
+                0,
+                0,
+                0,
+                0,
+                0L,
+                0L);
         }
     }
 }

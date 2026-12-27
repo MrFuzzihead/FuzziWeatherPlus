@@ -23,7 +23,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.3e-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.3f-weather-app-1";
 
     private static final String NA = "n/a";
 
@@ -69,6 +69,7 @@ public final class WeatherAppFormatter {
         + "transitions,polygon_vertices,summary";
     public static final String VERIFICATION_HEADER = "record_type,id,source_id,basis_or_type,outcome,issued_at_seconds,"
         + "resolved_at_seconds,lead_seconds,eta_error_seconds,range_error_meters,brier_component,confidence01,metric,value";
+    public static final String WORLD_SCALE_HEADER = "grid_sync_enabled,grid_sync_interval_ticks,grid_sync_range_blocks,grid_sync_max_columns,grid_sync_max_payload_bytes,grid_sync_sparse_enabled,grid_sync_delta_enabled,domains_enabled,domain_max_domains,domain_max_active_regions,domain_blend_distance_meters,domain_max_chunk_samples_per_step,grid_persist_last_write_nanos,grid_persist_last_read_nanos,grid_persist_last_encoded_bytes,grid_persist_max_encoded_bytes,grid_persist_last_arrays,grid_persist_last_sparse_arrays,grid_persist_columns,grid_persist_points,grid_persist_writes,grid_persist_reads";
     public static final String ENSEMBLE_HEADER = "enabled,member_count,forecast_count,position_spread_meters,spread_01,cov_xx_m2,cov_xz_m2,cov_zz_m2,arrival_probability_01,hazard_probability_01,impact_probability_01,severe_probability_01,mean_severity_01";
     public static final String ASSIMILATION_HEADER = "enabled,updates,accepted,rejected,covariance_01,spread_01,gain_01,innovation_meters,innovation_mps,environment_innovation,analyzed_temperature_anomaly_c,analyzed_moisture_anomaly_01,analyzed_pressure_anomaly_hpa,observation_source,observation_synthetic";
     public static final String CALIBRATION_HEADER = "enabled,climatology_sample_count,climatology_total_samples,climatology_mean_01,climatology_std_01,return_level_2y_01,return_level_10y_01,return_level_100y_01,verification_records,verification_resolved,brier_score,crps_score,calibration_error,probabilistic_hit_rate,probabilistic_false_alarm_rate";
@@ -1039,6 +1040,7 @@ public final class WeatherAppFormatter {
         appendM63cText(out, report);
         appendM63dText(out, report);
         appendM63eText(out, report);
+        appendM63fText(out, report);
 
         out.append("events (")
             .append(
@@ -2815,6 +2817,55 @@ public final class WeatherAppFormatter {
             .value(e63.observationSynthetic);
         json.endObject();
 
+        WeatherAppReport.M63fSummary w63 = report.m63f();
+        json.name("m63f")
+            .beginObject();
+        json.name("gridSyncEnabled")
+            .value(w63.gridSyncEnabled);
+        json.name("gridSyncIntervalTicks")
+            .value(w63.gridSyncIntervalTicks);
+        json.name("gridSyncRangeBlocks")
+            .value(w63.gridSyncRangeBlocks);
+        json.name("gridSyncMaxColumns")
+            .value(w63.gridSyncMaxColumns);
+        json.name("gridSyncMaxPayloadBytes")
+            .value(w63.gridSyncMaxPayloadBytes);
+        json.name("gridSyncSparseEnabled")
+            .value(w63.gridSyncSparseEnabled);
+        json.name("gridSyncDeltaEnabled")
+            .value(w63.gridSyncDeltaEnabled);
+        json.name("domainsEnabled")
+            .value(w63.domainsEnabled);
+        json.name("domainMaxDomains")
+            .value(w63.domainMaxDomains);
+        json.name("domainMaxActiveRegions")
+            .value(w63.domainMaxActiveRegions);
+        json.name("domainBlendDistanceMeters")
+            .value(w63.domainBlendDistanceMeters);
+        json.name("domainMaxChunkSamplesPerStep")
+            .value(w63.domainMaxChunkSamplesPerStep);
+        json.name("gridPersistLastWriteNanos")
+            .value(w63.gridPersistLastWriteNanos);
+        json.name("gridPersistLastReadNanos")
+            .value(w63.gridPersistLastReadNanos);
+        json.name("gridPersistLastEncodedBytes")
+            .value(w63.gridPersistLastEncodedBytes);
+        json.name("gridPersistMaxEncodedBytes")
+            .value(w63.gridPersistMaxEncodedBytes);
+        json.name("gridPersistLastArrays")
+            .value(w63.gridPersistLastArrays);
+        json.name("gridPersistLastSparseArrays")
+            .value(w63.gridPersistLastSparseArrays);
+        json.name("gridPersistColumns")
+            .value(w63.gridPersistColumns);
+        json.name("gridPersistPoints")
+            .value(w63.gridPersistPoints);
+        json.name("gridPersistWrites")
+            .value(w63.gridPersistWrites);
+        json.name("gridPersistReads")
+            .value(w63.gridPersistReads);
+        json.endObject();
+
         json.endObject();
         return json.finish();
     }
@@ -3216,6 +3267,56 @@ public final class WeatherAppFormatter {
             .append(number(e.predictiveMinConfidence01))
             .append(
                 "; forecast-derived probabilistic lifecycle separate from observed-hazard warnings, pure backend only, no future tornado prediction.\n");
+    }
+
+    private void appendM63fText(StringBuilder out, WeatherAppReport report) {
+        WeatherAppReport.M63fSummary w = report.m63f();
+        out.append("M6.3f world-scale/grid sync (gridSync=")
+            .append(w.gridSyncEnabled ? "on" : "off")
+            .append(", intervalTicks=")
+            .append(w.gridSyncIntervalTicks)
+            .append(", rangeBlocks=")
+            .append(number(w.gridSyncRangeBlocks))
+            .append(", maxColumns=")
+            .append(w.gridSyncMaxColumns)
+            .append(", maxPayloadBytes=")
+            .append(w.gridSyncMaxPayloadBytes)
+            .append(", sparse=")
+            .append(w.gridSyncSparseEnabled)
+            .append(", delta=")
+            .append(w.gridSyncDeltaEnabled)
+            .append(", domains=")
+            .append(w.domainsEnabled ? "on" : "off")
+            .append(", maxDomains=")
+            .append(w.domainMaxDomains)
+            .append(", maxActiveRegions=")
+            .append(w.domainMaxActiveRegions)
+            .append(", blendMeters=")
+            .append(number(w.domainBlendDistanceMeters))
+            .append(", chunkBudget=")
+            .append(w.domainMaxChunkSamplesPerStep)
+            .append("):\n");
+        out.append("  gridPersistence: lastWriteMs=")
+            .append(number(w.gridPersistLastWriteNanos / 1_000_000.0D))
+            .append(" lastReadMs=")
+            .append(number(w.gridPersistLastReadNanos / 1_000_000.0D))
+            .append(" lastEncodedBytes=")
+            .append(w.gridPersistLastEncodedBytes)
+            .append(" maxEncodedBytes=")
+            .append(w.gridPersistMaxEncodedBytes)
+            .append(" arrays=")
+            .append(w.gridPersistLastArrays)
+            .append(" sparseArrays=")
+            .append(w.gridPersistLastSparseArrays)
+            .append(" columns=")
+            .append(w.gridPersistColumns)
+            .append(" points=")
+            .append(w.gridPersistPoints)
+            .append(" writes=")
+            .append(w.gridPersistWrites)
+            .append(" reads=")
+            .append(w.gridPersistReads)
+            .append("; bounded v4-compatible sparse encoding/telemetry only.\n");
     }
 
     private void appendHazardsText(StringBuilder out, WeatherAppReport report) {
@@ -4680,6 +4781,60 @@ public final class WeatherAppFormatter {
         return out.toString();
     }
 
+    /** Renders M6.3f grid-sync/domain/grid persistence scale diagnostics as CSV. */
+    public String toWorldScaleCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63fSummary w = report.m63f();
+        StringBuilder out = new StringBuilder();
+        out.append(WORLD_SCALE_HEADER)
+            .append('\n');
+        out.append(w.gridSyncEnabled)
+            .append(',')
+            .append(w.gridSyncIntervalTicks)
+            .append(',')
+            .append(number(w.gridSyncRangeBlocks))
+            .append(',')
+            .append(w.gridSyncMaxColumns)
+            .append(',')
+            .append(w.gridSyncMaxPayloadBytes)
+            .append(',')
+            .append(w.gridSyncSparseEnabled)
+            .append(',')
+            .append(w.gridSyncDeltaEnabled)
+            .append(',')
+            .append(w.domainsEnabled)
+            .append(',')
+            .append(w.domainMaxDomains)
+            .append(',')
+            .append(w.domainMaxActiveRegions)
+            .append(',')
+            .append(number(w.domainBlendDistanceMeters))
+            .append(',')
+            .append(w.domainMaxChunkSamplesPerStep)
+            .append(',')
+            .append(w.gridPersistLastWriteNanos)
+            .append(',')
+            .append(w.gridPersistLastReadNanos)
+            .append(',')
+            .append(w.gridPersistLastEncodedBytes)
+            .append(',')
+            .append(w.gridPersistMaxEncodedBytes)
+            .append(',')
+            .append(w.gridPersistLastArrays)
+            .append(',')
+            .append(w.gridPersistLastSparseArrays)
+            .append(',')
+            .append(w.gridPersistColumns)
+            .append(',')
+            .append(w.gridPersistPoints)
+            .append(',')
+            .append(w.gridPersistWrites)
+            .append(',')
+            .append(w.gridPersistReads)
+            .append('\n');
+        return out.toString();
+    }
+
     /**
      * Writes the selected output files into {@code outputDir}, creating directories as needed. File order is fixed:
      * report.txt, weather-report.txt (shared WeatherReport text), report.json, effective-config.csv, timeline.csv,
@@ -4802,6 +4957,11 @@ public final class WeatherAppFormatter {
             if (cfgBool(report, "predictive.enabled")) {
                 path = directory.resolve("predictive_warnings.csv");
                 writeUtf8(path, toPredictiveWarningsCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "gridsync.enabled") || cfgBool(report, "domains.enabled")) {
+                path = directory.resolve("world_scale.csv");
+                writeUtf8(path, toWorldScaleCsv(report));
                 written.add(path);
             }
             if (cfgBool(report, "synoptic.enabled")) {
