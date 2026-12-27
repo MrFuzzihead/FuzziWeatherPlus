@@ -22,7 +22,11 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.OceanMemoryConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
@@ -113,6 +117,10 @@ public final class WeatherAppEffectiveConfig {
     private final HazardConfig hazardConfig;
     private final WarningConfig warningConfig;
     private final VerificationConfig verificationConfig;
+    private final EnsembleForecastConfig ensembleForecastConfig;
+    private final AssimilationConfig assimilationConfig;
+    private final ReturnPeriodConfig returnPeriodConfig;
+    private final PredictiveWarningConfig predictiveWarningConfig;
     private final LightningConfig lightningConfig;
     private final SynopticDynamicsConfig synopticDynamicsConfig;
     private final ConservationConfig conservationConfig;
@@ -611,6 +619,51 @@ public final class WeatherAppEffectiveConfig {
                 .dryThreshold01(d(values, "hydrology.dryThreshold01"))
                 .maxSpellSeconds(d(values, "hydrology.maxSpellSeconds"))
                 .build();
+            this.ensembleForecastConfig = EnsembleForecastConfig.builder()
+                .enabled(b(values, "ensemble.enabled"))
+                .memberCount(i(values, "ensemble.memberCount"))
+                .horizonSeconds(d(values, "ensemble.horizonSeconds"))
+                .perturbationScale01(d(values, "ensemble.perturbationScale01"))
+                .speedPerturbationFraction(d(values, "ensemble.speedPerturbationFraction"))
+                .radiusPerturbationFraction(d(values, "ensemble.radiusPerturbationFraction"))
+                .headingSpreadDegrees(d(values, "ensemble.headingSpreadDegrees"))
+                .spreadInflation(d(values, "ensemble.spreadInflation"))
+                .maxSpreadMeters(d(values, "ensemble.maxSpreadMeters"))
+                .covarianceRelaxPerSecond(d(values, "ensemble.covarianceRelaxPerSecond"))
+                .hazardProbabilityThreshold01(d(values, "ensemble.hazardProbabilityThreshold01"))
+                .forecastRecordIntervalSeconds(d(values, "ensemble.forecastRecordIntervalSeconds"))
+                .build();
+            this.assimilationConfig = AssimilationConfig.builder()
+                .enabled(b(values, "assimilation.enabled"))
+                .observationWeight(d(values, "assimilation.observationWeight"))
+                .maxInnovationMeters(d(values, "assimilation.maxInnovationMeters"))
+                .maxVelocityInnovationMps(d(values, "assimilation.maxVelocityInnovationMps"))
+                .maxEnvironmentInnovation(d(values, "assimilation.maxEnvironmentInnovation"))
+                .initialCovariance01(d(values, "assimilation.initialCovariance01"))
+                .covarianceFloor01(d(values, "assimilation.covarianceFloor01"))
+                .covarianceCeiling01(d(values, "assimilation.covarianceCeiling01"))
+                .covarianceGrowthPerSecond(d(values, "assimilation.covarianceGrowthPerSecond"))
+                .assimilationIntervalSeconds(d(values, "assimilation.assimilationIntervalSeconds"))
+                .build();
+            this.returnPeriodConfig = ReturnPeriodConfig.builder()
+                .enabled(b(values, "calibration.enabled"))
+                .minSamples(i(values, "calibration.minSamples"))
+                .maxSamples(i(values, "calibration.maxSamples"))
+                .minReturnPeriodYears(d(values, "calibration.minReturnPeriodYears"))
+                .maxReturnPeriodYears(d(values, "calibration.maxReturnPeriodYears"))
+                .calibrationRecordIntervalSeconds(d(values, "calibration.recordIntervalSeconds"))
+                .reliabilityBins(i(values, "calibration.reliabilityBins"))
+                .build();
+            this.predictiveWarningConfig = PredictiveWarningConfig.builder()
+                .enabled(b(values, "predictive.enabled"))
+                .minProbability01(d(values, "predictive.minProbability01"))
+                .minConfidence01(d(values, "predictive.minConfidence01"))
+                .issueCooldownSeconds(d(values, "predictive.issueCooldownSeconds"))
+                .updateCooldownSeconds(d(values, "predictive.updateCooldownSeconds"))
+                .warningDurationSeconds(d(values, "predictive.warningDurationSeconds"))
+                .maxLeadSeconds(d(values, "predictive.maxLeadSeconds"))
+                .maxWarnings(i(values, "predictive.maxWarnings"))
+                .build();
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
                 "Invalid effective configuration for preset '" + preset.flagName() + "': " + error.getMessage(),
@@ -676,6 +729,22 @@ public final class WeatherAppEffectiveConfig {
 
     public VerificationConfig verificationConfig() {
         return verificationConfig;
+    }
+
+    public EnsembleForecastConfig ensembleForecastConfig() {
+        return ensembleForecastConfig;
+    }
+
+    public AssimilationConfig assimilationConfig() {
+        return assimilationConfig;
+    }
+
+    public ReturnPeriodConfig returnPeriodConfig() {
+        return returnPeriodConfig;
+    }
+
+    public PredictiveWarningConfig predictiveWarningConfig() {
+        return predictiveWarningConfig;
     }
 
     public LightningConfig lightningConfig() {
@@ -1206,6 +1275,52 @@ public final class WeatherAppEffectiveConfig {
         if ("hydrology.wetThreshold01".equals(key)) return num(hl.wetThreshold01);
         if ("hydrology.dryThreshold01".equals(key)) return num(hl.dryThreshold01);
         if ("hydrology.maxSpellSeconds".equals(key)) return num(hl.maxSpellSeconds);
+
+        EnsembleForecastConfig ef = preset.ensembleForecastConfig();
+        if (ef == null) ef = EnsembleForecastConfig.defaults();
+        if ("ensemble.enabled".equals(key)) return Boolean.toString(ef.enabled);
+        if ("ensemble.memberCount".equals(key)) return Integer.toString(ef.memberCount);
+        if ("ensemble.horizonSeconds".equals(key)) return num(ef.horizonSeconds);
+        if ("ensemble.perturbationScale01".equals(key)) return num(ef.perturbationScale01);
+        if ("ensemble.speedPerturbationFraction".equals(key)) return num(ef.speedPerturbationFraction);
+        if ("ensemble.radiusPerturbationFraction".equals(key)) return num(ef.radiusPerturbationFraction);
+        if ("ensemble.headingSpreadDegrees".equals(key)) return num(ef.headingSpreadDegrees);
+        if ("ensemble.spreadInflation".equals(key)) return num(ef.spreadInflation);
+        if ("ensemble.maxSpreadMeters".equals(key)) return num(ef.maxSpreadMeters);
+        if ("ensemble.covarianceRelaxPerSecond".equals(key)) return num(ef.covarianceRelaxPerSecond);
+        if ("ensemble.hazardProbabilityThreshold01".equals(key)) return num(ef.hazardProbabilityThreshold01);
+        if ("ensemble.forecastRecordIntervalSeconds".equals(key)) return num(ef.forecastRecordIntervalSeconds);
+        AssimilationConfig as = preset.assimilationConfig();
+        if (as == null) as = AssimilationConfig.defaults();
+        if ("assimilation.enabled".equals(key)) return Boolean.toString(as.enabled);
+        if ("assimilation.observationWeight".equals(key)) return num(as.observationWeight);
+        if ("assimilation.maxInnovationMeters".equals(key)) return num(as.maxInnovationMeters);
+        if ("assimilation.maxVelocityInnovationMps".equals(key)) return num(as.maxVelocityInnovationMps);
+        if ("assimilation.maxEnvironmentInnovation".equals(key)) return num(as.maxEnvironmentInnovation);
+        if ("assimilation.initialCovariance01".equals(key)) return num(as.initialCovariance01);
+        if ("assimilation.covarianceFloor01".equals(key)) return num(as.covarianceFloor01);
+        if ("assimilation.covarianceCeiling01".equals(key)) return num(as.covarianceCeiling01);
+        if ("assimilation.covarianceGrowthPerSecond".equals(key)) return num(as.covarianceGrowthPerSecond);
+        if ("assimilation.assimilationIntervalSeconds".equals(key)) return num(as.assimilationIntervalSeconds);
+        ReturnPeriodConfig rp = preset.returnPeriodConfig();
+        if (rp == null) rp = ReturnPeriodConfig.defaults();
+        if ("calibration.enabled".equals(key)) return Boolean.toString(rp.enabled);
+        if ("calibration.minSamples".equals(key)) return Integer.toString(rp.minSamples);
+        if ("calibration.maxSamples".equals(key)) return Integer.toString(rp.maxSamples);
+        if ("calibration.minReturnPeriodYears".equals(key)) return num(rp.minReturnPeriodYears);
+        if ("calibration.maxReturnPeriodYears".equals(key)) return num(rp.maxReturnPeriodYears);
+        if ("calibration.recordIntervalSeconds".equals(key)) return num(rp.calibrationRecordIntervalSeconds);
+        if ("calibration.reliabilityBins".equals(key)) return Integer.toString(rp.reliabilityBins);
+        PredictiveWarningConfig pw = preset.predictiveWarningConfig();
+        if (pw == null) pw = PredictiveWarningConfig.defaults();
+        if ("predictive.enabled".equals(key)) return Boolean.toString(pw.enabled);
+        if ("predictive.minProbability01".equals(key)) return num(pw.minProbability01);
+        if ("predictive.minConfidence01".equals(key)) return num(pw.minConfidence01);
+        if ("predictive.issueCooldownSeconds".equals(key)) return num(pw.issueCooldownSeconds);
+        if ("predictive.updateCooldownSeconds".equals(key)) return num(pw.updateCooldownSeconds);
+        if ("predictive.warningDurationSeconds".equals(key)) return num(pw.warningDurationSeconds);
+        if ("predictive.maxLeadSeconds".equals(key)) return num(pw.maxLeadSeconds);
+        if ("predictive.maxWarnings".equals(key)) return Integer.toString(pw.maxWarnings);
 
         throw new IllegalArgumentException("Unhandled override key '" + key + "'");
     }

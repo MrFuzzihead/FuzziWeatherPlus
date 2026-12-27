@@ -8,9 +8,14 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridColumnSample;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrack;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ForecastAssimilationRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
@@ -36,14 +41,42 @@ public final class WeatherMonitorRuntime {
     private HazardMonitor hazardMonitor;
     private WarningMonitor warningMonitor;
     private VerificationMonitor verificationMonitor;
+    private final EnsembleForecastConfig ensembleForecastConfig;
+    private final AssimilationConfig assimilationConfig;
+    private final ReturnPeriodConfig returnPeriodConfig;
+    private final PredictiveWarningConfig predictiveWarningConfig;
+    private final long m63eSeed;
+    private ForecastAssimilationRuntime m63eRuntime;
     private double nextForecastRecordTime;
     private double timeSeconds;
 
     public WeatherMonitorRuntime(HazardConfig hazardConfig, WarningConfig warningConfig,
         VerificationConfig verificationConfig) {
+        this(
+            hazardConfig,
+            warningConfig,
+            verificationConfig,
+            EnsembleForecastConfig.defaults(),
+            AssimilationConfig.defaults(),
+            ReturnPeriodConfig.defaults(),
+            PredictiveWarningConfig.defaults(),
+            0L);
+    }
+
+    public WeatherMonitorRuntime(HazardConfig hazardConfig, WarningConfig warningConfig,
+        VerificationConfig verificationConfig, EnsembleForecastConfig ensembleForecastConfig,
+        AssimilationConfig assimilationConfig, ReturnPeriodConfig returnPeriodConfig,
+        PredictiveWarningConfig predictiveWarningConfig, long m63eSeed) {
         this.hazardConfig = hazardConfig;
         this.warningConfig = warningConfig;
         this.verificationConfig = verificationConfig;
+        this.ensembleForecastConfig = ensembleForecastConfig == null ? EnsembleForecastConfig.defaults()
+            : ensembleForecastConfig;
+        this.assimilationConfig = assimilationConfig == null ? AssimilationConfig.defaults() : assimilationConfig;
+        this.returnPeriodConfig = returnPeriodConfig == null ? ReturnPeriodConfig.defaults() : returnPeriodConfig;
+        this.predictiveWarningConfig = predictiveWarningConfig == null ? PredictiveWarningConfig.defaults()
+            : predictiveWarningConfig;
+        this.m63eSeed = m63eSeed;
         reset();
     }
 
@@ -51,6 +84,12 @@ public final class WeatherMonitorRuntime {
         this.hazardMonitor = new HazardMonitor(hazardConfig);
         this.warningMonitor = new WarningMonitor(warningConfig);
         this.verificationMonitor = new VerificationMonitor(verificationConfig);
+        this.m63eRuntime = new ForecastAssimilationRuntime(
+            ensembleForecastConfig,
+            assimilationConfig,
+            returnPeriodConfig,
+            predictiveWarningConfig,
+            m63eSeed);
         this.nextForecastRecordTime = 0.0D;
     }
 
@@ -64,6 +103,25 @@ public final class WeatherMonitorRuntime {
 
     public boolean verificationEnabled() {
         return verificationMonitor.config().enabled;
+    }
+
+    public boolean m63eEnabled() {
+        return ensembleForecastConfig.enabled || assimilationConfig.enabled
+            || returnPeriodConfig.enabled
+            || predictiveWarningConfig.enabled;
+    }
+
+    public ForecastAssimilationRuntime m63eRuntime() {
+        return m63eRuntime;
+    }
+
+    public ForecastAssimilationRuntime.Snapshot m63eSnapshot() {
+        return m63eRuntime.snapshot();
+    }
+
+    public void restoreM63e(ForecastAssimilationRuntime.Snapshot snapshot) {
+        this.m63eRuntime.restore(snapshot);
+        if (snapshot != null) timeSeconds = Math.max(timeSeconds, snapshot.timeSeconds);
     }
 
     public double timeSeconds() {
@@ -162,6 +220,13 @@ public final class WeatherMonitorRuntime {
             double observerZ = hasObserver ? observers.get(0).z : 0.0D;
             verificationMonitor
                 .observe(now, observerX, observerZ, currentStorms, activeHazards, warningMonitor.config().enabled);
+        }
+        if (m63eEnabled() && hasObserver) {
+            List<StormTrack> tracks = new ArrayList<StormTrack>();
+            for (Storm storm : currentStorms) {
+                if (storm != null && storm.simulated()) tracks.add(StormTrackFactory.fromStorm(storm));
+            }
+            m63eRuntime.tick(now, tracks);
         }
     }
 

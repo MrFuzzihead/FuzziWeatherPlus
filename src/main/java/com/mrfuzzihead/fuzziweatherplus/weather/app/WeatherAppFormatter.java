@@ -23,7 +23,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.3d-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.3e-weather-app-1";
 
     private static final String NA = "n/a";
 
@@ -69,6 +69,10 @@ public final class WeatherAppFormatter {
         + "transitions,polygon_vertices,summary";
     public static final String VERIFICATION_HEADER = "record_type,id,source_id,basis_or_type,outcome,issued_at_seconds,"
         + "resolved_at_seconds,lead_seconds,eta_error_seconds,range_error_meters,brier_component,confidence01,metric,value";
+    public static final String ENSEMBLE_HEADER = "enabled,member_count,forecast_count,position_spread_meters,spread_01,cov_xx_m2,cov_xz_m2,cov_zz_m2,arrival_probability_01,hazard_probability_01,impact_probability_01,severe_probability_01,mean_severity_01";
+    public static final String ASSIMILATION_HEADER = "enabled,updates,accepted,rejected,covariance_01,spread_01,gain_01,innovation_meters,innovation_mps,environment_innovation,analyzed_temperature_anomaly_c,analyzed_moisture_anomaly_01,analyzed_pressure_anomaly_hpa,observation_source,observation_synthetic";
+    public static final String CALIBRATION_HEADER = "enabled,climatology_sample_count,climatology_total_samples,climatology_mean_01,climatology_std_01,return_level_2y_01,return_level_10y_01,return_level_100y_01,verification_records,verification_resolved,brier_score,crps_score,calibration_error,probabilistic_hit_rate,probabilistic_false_alarm_rate";
+    public static final String PREDICTIVE_HEADER = "enabled,issued,updated,expired,active,min_probability_01,min_confidence_01,observation_source,observation_synthetic";
     public static final String REGIMES_HEADER = "enabled,season_name,season_index,season_progress_01,year_index,hemisphere,enso_index,nao_index,monsoon_index,blocking_01,jet_regime_index,jet_speed_factor,storm_track_shift_x,storm_track_shift_z,storm_frequency_multiplier,wet_dry_index,temperature_anomaly_c,moisture_anomaly_01,wet_spell_seconds,dry_spell_seconds";
     public static final String OCEAN_HEADER = "enabled,mean_sst_anomaly_c,max_abs_sst_anomaly_c,mean_ocean_heat_transport_01,max_ocean_current_mps,mean_land_ocean_recycling_01,max_land_ocean_recycling_01,ocean_recycled_moisture_total_01";
     public static final String HYDROLOGY_HEADER = "enabled,mean_runoff_01,max_runoff_01,mean_river_flow_01,max_river_flow_01,mean_flood_storage_01,max_flood_storage_01,max_wet_spell_seconds,max_dry_spell_seconds,mean_wet_dry_memory_01,hydrology_routed_total_01,hydrology_lateral_total_01,hydrology_flood_spill_total_01";
@@ -1034,6 +1038,7 @@ public final class WeatherAppFormatter {
         appendM63bText(out, report);
         appendM63cText(out, report);
         appendM63dText(out, report);
+        appendM63eText(out, report);
 
         out.append("events (")
             .append(
@@ -2705,6 +2710,111 @@ public final class WeatherAppFormatter {
             .value(d63.hydrologyFloodSpillTotal01);
         json.endObject();
 
+        WeatherAppReport.M63eSummary e63 = report.m63e();
+        json.name("m63e")
+            .beginObject();
+        json.name("ensembleEnabled")
+            .value(e63.ensembleEnabled);
+        json.name("memberCount")
+            .value(e63.memberCount);
+        json.name("forecastCount")
+            .value(e63.forecastCount);
+        json.name("positionSpreadMeters")
+            .value(e63.positionSpreadMeters);
+        json.name("spread01")
+            .value(e63.spread01);
+        json.name("covarianceXXMeters2")
+            .value(e63.covarianceXXMeters2);
+        json.name("covarianceXZMeters2")
+            .value(e63.covarianceXZMeters2);
+        json.name("covarianceZZMeters2")
+            .value(e63.covarianceZZMeters2);
+        json.name("arrivalProbability01")
+            .value(e63.arrivalProbability01);
+        json.name("hazardProbability01")
+            .value(e63.hazardProbability01);
+        json.name("impactProbability01")
+            .value(e63.impactProbability01);
+        json.name("severeProbability01")
+            .value(e63.severeProbability01);
+        json.name("meanSeverity01")
+            .value(e63.meanSeverity01);
+        json.name("assimilationEnabled")
+            .value(e63.assimilationEnabled);
+        json.name("assimilationUpdates")
+            .value(e63.assimilationUpdates);
+        json.name("assimilationAccepted")
+            .value(e63.assimilationAccepted);
+        json.name("assimilationRejected")
+            .value(e63.assimilationRejected);
+        json.name("assimilationCovariance01")
+            .value(e63.assimilationCovariance01);
+        json.name("assimilationSpread01")
+            .value(e63.assimilationSpread01);
+        json.name("assimilationGain01")
+            .value(e63.assimilationGain01);
+        json.name("assimilationInnovationMeters")
+            .value(e63.assimilationInnovationMeters);
+        json.name("assimilationInnovationMps")
+            .value(e63.assimilationInnovationMps);
+        json.name("environmentInnovation")
+            .value(e63.environmentInnovation);
+        json.name("analyzedTemperatureAnomalyC")
+            .value(e63.analyzedTemperatureAnomalyC);
+        json.name("analyzedMoistureAnomaly01")
+            .value(e63.analyzedMoistureAnomaly01);
+        json.name("analyzedPressureAnomalyHpa")
+            .value(e63.analyzedPressureAnomalyHpa);
+        json.name("calibrationEnabled")
+            .value(e63.calibrationEnabled);
+        json.name("climatologySampleCount")
+            .value(e63.climatologySampleCount);
+        json.name("climatologyTotalSamples")
+            .value(e63.climatologyTotalSamples);
+        json.name("climatologyMean01")
+            .value(e63.climatologyMean01);
+        json.name("climatologyStd01")
+            .value(e63.climatologyStd01);
+        json.name("returnLevel2y01")
+            .value(e63.returnLevel2y01);
+        json.name("returnLevel10y01")
+            .value(e63.returnLevel10y01);
+        json.name("returnLevel100y01")
+            .value(e63.returnLevel100y01);
+        json.name("verificationRecordCount")
+            .value(e63.verificationRecordCount);
+        json.name("verificationResolvedCount")
+            .value(e63.verificationResolvedCount);
+        json.name("brierScore")
+            .value(e63.brierScore);
+        json.name("crpsScore")
+            .value(e63.crpsScore);
+        json.name("calibrationError")
+            .value(e63.calibrationError);
+        json.name("probabilisticHitRate")
+            .value(e63.probabilisticHitRate);
+        json.name("probabilisticFalseAlarmRate")
+            .value(e63.probabilisticFalseAlarmRate);
+        json.name("predictiveWarningsEnabled")
+            .value(e63.predictiveWarningsEnabled);
+        json.name("predictiveIssueCount")
+            .value(e63.predictiveIssueCount);
+        json.name("predictiveUpdateCount")
+            .value(e63.predictiveUpdateCount);
+        json.name("predictiveExpireCount")
+            .value(e63.predictiveExpireCount);
+        json.name("predictiveActiveCount")
+            .value(e63.predictiveActiveCount);
+        json.name("predictiveMinProbability01")
+            .value(e63.predictiveMinProbability01);
+        json.name("predictiveMinConfidence01")
+            .value(e63.predictiveMinConfidence01);
+        json.name("observationSource")
+            .value(e63.observationSource == null ? null : e63.observationSource);
+        json.name("observationSynthetic")
+            .value(e63.observationSynthetic);
+        json.endObject();
+
         json.endObject();
         return json.finish();
     }
@@ -2996,6 +3106,116 @@ public final class WeatherAppFormatter {
             .append(" floodSpillTotal=")
             .append(number(d.hydrologyFloodSpillTotal01))
             .append("; bounded proxy only, no Minecraft block/fluid/damage/crop/soil gameplay.\n");
+    }
+
+    private void appendM63eText(StringBuilder out, WeatherAppReport report) {
+        WeatherAppReport.M63eSummary e = report.m63e();
+        out.append("M6.3e ensemble/assimilation/verification (ensemble=")
+            .append(e.ensembleEnabled ? "on" : "off")
+            .append(", members=")
+            .append(e.memberCount)
+            .append(", forecastCount=")
+            .append(e.forecastCount)
+            .append(", spreadMeters=")
+            .append(number(e.positionSpreadMeters))
+            .append(", spread01=")
+            .append(number(e.spread01))
+            .append(", cov(Pxx/Pxz/Pzz)=")
+            .append(number(e.covarianceXXMeters2))
+            .append('/')
+            .append(number(e.covarianceXZMeters2))
+            .append('/')
+            .append(number(e.covarianceZZMeters2))
+            .append(", arrivalProb=")
+            .append(number(e.arrivalProbability01))
+            .append(", hazardProb=")
+            .append(number(e.hazardProbability01))
+            .append(", impactProb=")
+            .append(number(e.impactProbability01))
+            .append(", severeProb=")
+            .append(number(e.severeProbability01))
+            .append(", meanSeverity=")
+            .append(number(e.meanSeverity01))
+            .append("; bounded storm-only ensemble proxy, not NWP/PDE, no future tornado prediction.\n");
+        out.append("  assimilation: enabled=")
+            .append(e.assimilationEnabled ? "on" : "off")
+            .append(" updates=")
+            .append(e.assimilationUpdates)
+            .append(" accepted=")
+            .append(e.assimilationAccepted)
+            .append(" rejected=")
+            .append(e.assimilationRejected)
+            .append(" covariance=")
+            .append(number(e.assimilationCovariance01))
+            .append(" spread=")
+            .append(number(e.assimilationSpread01))
+            .append(" gain=")
+            .append(number(e.assimilationGain01))
+            .append(" innovationMeters=")
+            .append(number(e.assimilationInnovationMeters))
+            .append(" innovationMps=")
+            .append(number(e.assimilationInnovationMps))
+            .append(" envInnovation=")
+            .append(number(e.environmentInnovation))
+            .append(" analyzedTemp/Moist/Pressure=")
+            .append(number(e.analyzedTemperatureAnomalyC))
+            .append('/')
+            .append(number(e.analyzedMoistureAnomaly01))
+            .append('/')
+            .append(number(e.analyzedPressureAnomalyHpa))
+            .append(" provider=")
+            .append(oneLine(e.observationSource))
+            .append(" synthetic=")
+            .append(e.observationSynthetic)
+            .append("; bounded EK-like proxy with observation-provider seam, no real data/NWP bundled.\n");
+        out.append("  selfClimatology/verification: enabled=")
+            .append(e.calibrationEnabled ? "on" : "off")
+            .append(" samples=")
+            .append(e.climatologySampleCount)
+            .append(" totalSamples=")
+            .append(e.climatologyTotalSamples)
+            .append(" mean=")
+            .append(number(e.climatologyMean01))
+            .append(" std=")
+            .append(number(e.climatologyStd01))
+            .append(" return2y/10y/100y=")
+            .append(number(e.returnLevel2y01))
+            .append('/')
+            .append(number(e.returnLevel10y01))
+            .append('/')
+            .append(number(e.returnLevel100y01))
+            .append(" verificationRecords=")
+            .append(e.verificationRecordCount)
+            .append(" resolved=")
+            .append(e.verificationResolvedCount)
+            .append(" brier=")
+            .append(number(e.brierScore))
+            .append(" crps=")
+            .append(number(e.crpsScore))
+            .append(" calibrationError=")
+            .append(number(e.calibrationError))
+            .append(" hitRate=")
+            .append(number(e.probabilisticHitRate))
+            .append(" falseAlarmRate=")
+            .append(number(e.probabilisticFalseAlarmRate))
+            .append(
+                "; model-output self-climatology only, not real-world calibrated; self-consistency unless an observation provider is supplied.\n");
+        out.append("  predictiveWarnings: enabled=")
+            .append(e.predictiveWarningsEnabled ? "on" : "off")
+            .append(" issued=")
+            .append(e.predictiveIssueCount)
+            .append(" updated=")
+            .append(e.predictiveUpdateCount)
+            .append(" expired=")
+            .append(e.predictiveExpireCount)
+            .append(" active=")
+            .append(e.predictiveActiveCount)
+            .append(" minProbability=")
+            .append(number(e.predictiveMinProbability01))
+            .append(" minConfidence=")
+            .append(number(e.predictiveMinConfidence01))
+            .append(
+                "; forecast-derived probabilistic lifecycle separate from observed-hazard warnings, pure backend only, no future tornado prediction.\n");
     }
 
     private void appendHazardsText(StringBuilder out, WeatherAppReport report) {
@@ -4316,6 +4536,150 @@ public final class WeatherAppFormatter {
         return out.toString();
     }
 
+    /** Renders M6.3e ensemble forecast diagnostics as CSV. */
+    public String toEnsembleCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63eSummary e = report.m63e();
+        StringBuilder out = new StringBuilder();
+        out.append(ENSEMBLE_HEADER)
+            .append('\n');
+        out.append(e.ensembleEnabled)
+            .append(',')
+            .append(e.memberCount)
+            .append(',')
+            .append(e.forecastCount)
+            .append(',')
+            .append(number(e.positionSpreadMeters))
+            .append(',')
+            .append(number(e.spread01))
+            .append(',')
+            .append(number(e.covarianceXXMeters2))
+            .append(',')
+            .append(number(e.covarianceXZMeters2))
+            .append(',')
+            .append(number(e.covarianceZZMeters2))
+            .append(',')
+            .append(number(e.arrivalProbability01))
+            .append(',')
+            .append(number(e.hazardProbability01))
+            .append(',')
+            .append(number(e.impactProbability01))
+            .append(',')
+            .append(number(e.severeProbability01))
+            .append(',')
+            .append(number(e.meanSeverity01))
+            .append('\n');
+        return out.toString();
+    }
+
+    /** Renders M6.3e assimilation diagnostics as CSV. */
+    public String toAssimilationCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63eSummary e = report.m63e();
+        StringBuilder out = new StringBuilder();
+        out.append(ASSIMILATION_HEADER)
+            .append('\n');
+        out.append(e.assimilationEnabled)
+            .append(',')
+            .append(e.assimilationUpdates)
+            .append(',')
+            .append(e.assimilationAccepted)
+            .append(',')
+            .append(e.assimilationRejected)
+            .append(',')
+            .append(number(e.assimilationCovariance01))
+            .append(',')
+            .append(number(e.assimilationSpread01))
+            .append(',')
+            .append(number(e.assimilationGain01))
+            .append(',')
+            .append(number(e.assimilationInnovationMeters))
+            .append(',')
+            .append(number(e.assimilationInnovationMps))
+            .append(',')
+            .append(number(e.environmentInnovation))
+            .append(',')
+            .append(number(e.analyzedTemperatureAnomalyC))
+            .append(',')
+            .append(number(e.analyzedMoistureAnomaly01))
+            .append(',')
+            .append(number(e.analyzedPressureAnomalyHpa))
+            .append(',')
+            .append(oneLine(e.observationSource))
+            .append(',')
+            .append(e.observationSynthetic)
+            .append('\n');
+        return out.toString();
+    }
+
+    /** Renders M6.3e self-climatology/probabilistic verification diagnostics as CSV. */
+    public String toCalibrationCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63eSummary e = report.m63e();
+        StringBuilder out = new StringBuilder();
+        out.append(CALIBRATION_HEADER)
+            .append('\n');
+        out.append(e.calibrationEnabled)
+            .append(',')
+            .append(e.climatologySampleCount)
+            .append(',')
+            .append(e.climatologyTotalSamples)
+            .append(',')
+            .append(number(e.climatologyMean01))
+            .append(',')
+            .append(number(e.climatologyStd01))
+            .append(',')
+            .append(number(e.returnLevel2y01))
+            .append(',')
+            .append(number(e.returnLevel10y01))
+            .append(',')
+            .append(number(e.returnLevel100y01))
+            .append(',')
+            .append(e.verificationRecordCount)
+            .append(',')
+            .append(e.verificationResolvedCount)
+            .append(',')
+            .append(number(e.brierScore))
+            .append(',')
+            .append(number(e.crpsScore))
+            .append(',')
+            .append(number(e.calibrationError))
+            .append(',')
+            .append(number(e.probabilisticHitRate))
+            .append(',')
+            .append(number(e.probabilisticFalseAlarmRate))
+            .append('\n');
+        return out.toString();
+    }
+
+    /** Renders M6.3e predictive warning lifecycle diagnostics as CSV. */
+    public String toPredictiveWarningsCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63eSummary e = report.m63e();
+        StringBuilder out = new StringBuilder();
+        out.append(PREDICTIVE_HEADER)
+            .append('\n');
+        out.append(e.predictiveWarningsEnabled)
+            .append(',')
+            .append(e.predictiveIssueCount)
+            .append(',')
+            .append(e.predictiveUpdateCount)
+            .append(',')
+            .append(e.predictiveExpireCount)
+            .append(',')
+            .append(e.predictiveActiveCount)
+            .append(',')
+            .append(number(e.predictiveMinProbability01))
+            .append(',')
+            .append(number(e.predictiveMinConfidence01))
+            .append(',')
+            .append(oneLine(e.observationSource))
+            .append(',')
+            .append(e.observationSynthetic)
+            .append('\n');
+        return out.toString();
+    }
+
     /**
      * Writes the selected output files into {@code outputDir}, creating directories as needed. File order is fixed:
      * report.txt, weather-report.txt (shared WeatherReport text), report.json, effective-config.csv, timeline.csv,
@@ -4418,6 +4782,26 @@ public final class WeatherAppFormatter {
             if (cfgBool(report, "hydrology.enabled")) {
                 path = directory.resolve("hydrology.csv");
                 writeUtf8(path, toHydrologyCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "ensemble.enabled")) {
+                path = directory.resolve("ensemble.csv");
+                writeUtf8(path, toEnsembleCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "assimilation.enabled")) {
+                path = directory.resolve("assimilation.csv");
+                writeUtf8(path, toAssimilationCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "calibration.enabled")) {
+                path = directory.resolve("calibration.csv");
+                writeUtf8(path, toCalibrationCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "predictive.enabled")) {
+                path = directory.resolve("predictive_warnings.csv");
+                writeUtf8(path, toPredictiveWarningsCsv(report));
                 written.add(path);
             }
             if (cfgBool(report, "synoptic.enabled")) {

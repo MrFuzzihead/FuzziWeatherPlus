@@ -223,3 +223,11 @@ the conservation and resolved-convection configs; resolved candidates flow throu
 grid `m63d` compound. When enabled, regime forcing updates grid tendencies and `WeatherSimulation` storm-frequency/
 motion coupling; disabled defaults preserve legacy behavior. See
 [`docs/subsystems/climate-regimes-ocean-hydrology.md`](climate-regimes-ocean-hydrology.md).
+
+## M6.3e ensemble/assimilation/predictive monitoring
+
+`ServerWeatherRuntime`/`WeatherMonitorRuntime` own an opt-in `ForecastAssimilationRuntime` constructed from
+`weather.ensemble`, `weather.assimilation`, `weather.calibration` and `weather.predictive` configs, tick it with
+simulated storm tracks when an observer is present, persist optional `m63e` NBT snapshots via `WeatherSavedData`, and
+report bounded ensemble/assimilation/calibration/predictive diagnostics in `/fw weather status`. Pure backend only. See
+`docs/subsystems/forecast-verification-assimilation.md`.

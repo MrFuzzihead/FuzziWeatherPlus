@@ -26,10 +26,17 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridBudgetLedger;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceType;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.HazardLevel;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationCycle;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastModel;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ForecastAssimilationRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardSeverity;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardType;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarning;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ProbabilisticForecastVerifier;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodClimatology;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningMonitor;
@@ -1660,6 +1667,348 @@ final class WeatherNbtCodec {
             anvilIce01,
             outflow01,
             m63dState);
+    }
+
+    // ---------------------------------------------------------------------
+    // M6.3e ForecastAssimilationRuntime.Snapshot
+    // ---------------------------------------------------------------------
+
+    static NBTTagCompound writeM63eSnapshot(ForecastAssimilationRuntime.Snapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("m63e snapshot");
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setDouble("timeSeconds", snapshot.timeSeconds);
+        tag.setDouble("nextEnsembleForecastTime", snapshot.nextEnsembleForecastTime);
+        tag.setDouble("nextAssimilationTime", snapshot.nextAssimilationTime);
+        tag.setDouble("nextVerificationRecordTime", snapshot.nextVerificationRecordTime);
+        tag.setLong("tickCount", snapshot.tickCount);
+        tag.setTag("ensemble", writeEnsembleSnapshot(snapshot.ensemble));
+        tag.setTag("assimilation", writeAssimilationSnapshot(snapshot.assimilation));
+        tag.setTag("climatology", writeClimatologySnapshot(snapshot.climatology));
+        tag.setTag("verifier", writeVerifierSnapshot(snapshot.verifier));
+        tag.setTag("predictive", writePredictiveSnapshot(snapshot.predictive));
+        return tag;
+    }
+
+    private static NBTTagCompound writeEnsembleSnapshot(EnsembleForecastModel.Snapshot s) {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (s == null) return tag;
+        tag.setBoolean("enabled", s.enabled);
+        tag.setLong("seed", s.seed);
+        tag.setLong("generationCount", s.generationCount);
+        tag.setLong("lastStormId", s.lastStormId);
+        tag.setDouble("lastIssuedAtSeconds", s.lastIssuedAtSeconds);
+        tag.setInteger("memberCount", s.memberCount);
+        tag.setDouble("positionSpreadMeters", s.positionSpreadMeters);
+        tag.setDouble("covarianceXXMeters2", s.covarianceXXMeters2);
+        tag.setDouble("covarianceXZMeters2", s.covarianceXZMeters2);
+        tag.setDouble("covarianceZZMeters2", s.covarianceZZMeters2);
+        tag.setDouble("arrivalProbability01", s.arrivalProbability01);
+        tag.setDouble("hazardProbability01", s.hazardProbability01);
+        tag.setDouble("impactProbability01", s.impactProbability01);
+        tag.setDouble("severeProbability01", s.severeProbability01);
+        tag.setDouble("meanSeverity01", s.meanSeverity01);
+        tag.setDouble("maxSeverity01", s.maxSeverity01);
+        tag.setDouble("meanConfidence01", s.meanConfidence01);
+        tag.setDouble("meanXAtHorizon", s.meanXAtHorizon);
+        tag.setDouble("meanZAtHorizon", s.meanZAtHorizon);
+        tag.setDouble("meanEtaSeconds", s.meanEtaSeconds);
+        tag.setDouble("minEtaSeconds", s.minEtaSeconds);
+        tag.setDouble("maxEtaSeconds", s.maxEtaSeconds);
+        tag.setDouble("etaStdSeconds", s.etaStdSeconds);
+        tag.setDouble("etaSpread01", s.etaSpread01);
+        return tag;
+    }
+
+    private static EnsembleForecastModel.Snapshot readEnsembleSnapshot(NBTTagCompound tag) {
+        if (tag == null || !tag.hasKey("generationCount")) return null;
+        String ctx = "m63e.ensemble";
+        return new EnsembleForecastModel.Snapshot(
+            tag.getBoolean("enabled"),
+            tag.getLong("seed"),
+            tag.getLong("generationCount"),
+            tag.getLong("lastStormId"),
+            optionalFiniteDouble(tag, "lastIssuedAtSeconds", 0.0D, ctx),
+            tag.getInteger("memberCount"),
+            optionalFiniteDouble(tag, "positionSpreadMeters", 0.0D, ctx),
+            optionalFiniteDouble(tag, "covarianceXXMeters2", 0.0D, ctx),
+            optionalFiniteDouble(tag, "covarianceXZMeters2", 0.0D, ctx),
+            optionalFiniteDouble(tag, "covarianceZZMeters2", 0.0D, ctx),
+            optionalFiniteDouble(tag, "arrivalProbability01", 0.0D, ctx),
+            optionalFiniteDouble(tag, "hazardProbability01", 0.0D, ctx),
+            optionalFiniteDouble(tag, "impactProbability01", 0.0D, ctx),
+            optionalFiniteDouble(tag, "severeProbability01", 0.0D, ctx),
+            optionalFiniteDouble(tag, "meanSeverity01", 0.0D, ctx),
+            optionalFiniteDouble(tag, "maxSeverity01", 0.0D, ctx),
+            optionalFiniteDouble(tag, "meanConfidence01", 0.0D, ctx),
+            optionalFiniteDouble(tag, "meanXAtHorizon", 0.0D, ctx),
+            optionalFiniteDouble(tag, "meanZAtHorizon", 0.0D, ctx),
+            optionalFiniteDouble(tag, "meanEtaSeconds", -1.0D, ctx),
+            optionalFiniteDouble(tag, "minEtaSeconds", -1.0D, ctx),
+            optionalFiniteDouble(tag, "maxEtaSeconds", -1.0D, ctx),
+            optionalFiniteDouble(tag, "etaStdSeconds", 0.0D, ctx),
+            optionalFiniteDouble(tag, "etaSpread01", 0.0D, ctx));
+    }
+
+    private static NBTTagCompound writeAssimilationSnapshot(AssimilationCycle.Snapshot s) {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (s == null) return tag;
+        tag.setBoolean("enabled", s.enabled);
+        tag.setDouble("timeSeconds", s.timeSeconds);
+        tag.setDouble("covariance01", s.covariance01);
+        tag.setDouble("analyzedX", s.analyzedX);
+        tag.setDouble("analyzedZ", s.analyzedZ);
+        tag.setDouble("analyzedVelocityXMps", s.analyzedVelocityXMps);
+        tag.setDouble("analyzedVelocityZMps", s.analyzedVelocityZMps);
+        tag.setDouble("analyzedRadiusMeters", s.analyzedRadiusMeters);
+        tag.setFloat("analyzedIntensity01", s.analyzedIntensity01);
+        tag.setDouble("analyzedTemperatureAnomalyC", s.analyzedTemperatureAnomalyC);
+        tag.setDouble("analyzedMoistureAnomaly01", s.analyzedMoistureAnomaly01);
+        tag.setDouble("analyzedPressureAnomalyHpa", s.analyzedPressureAnomalyHpa);
+        tag.setDouble("lastInnovationMeters", s.lastInnovationMeters);
+        tag.setDouble("lastInnovationMps", s.lastInnovationMps);
+        tag.setDouble("lastEnvironmentInnovation", s.lastEnvironmentInnovation);
+        tag.setDouble("lastGain01", s.lastGain01);
+        tag.setBoolean("lastAccepted", s.lastAccepted);
+        tag.setBoolean("lastRejected", s.lastRejected);
+        tag.setLong("updateCount", s.updateCount);
+        tag.setLong("acceptedCount", s.acceptedCount);
+        tag.setLong("rejectedCount", s.rejectedCount);
+        tag.setDouble("innovationAbsSumMeters", s.innovationAbsSumMeters);
+        tag.setLong("innovationSamples", s.innovationSamples);
+        tag.setBoolean("hasAnalysis", s.hasAnalysis);
+        tag.setDouble("lastObservationTime", Double.isFinite(s.lastObservationTime) ? s.lastObservationTime : -1.0D);
+        return tag;
+    }
+
+    private static AssimilationCycle.Snapshot readAssimilationSnapshot(NBTTagCompound tag) {
+        if (tag == null || !tag.hasKey("updateCount")) return null;
+        String ctx = "m63e.assimilation";
+        double obsTime = optionalFiniteDouble(tag, "lastObservationTime", -1.0D, ctx);
+        return new AssimilationCycle.Snapshot(
+            tag.getBoolean("enabled"),
+            optionalFiniteDouble(tag, "timeSeconds", 0.0D, ctx),
+            optionalFiniteDouble(tag, "covariance01", 0.6D, ctx),
+            optionalFiniteDouble(tag, "analyzedX", 0.0D, ctx),
+            optionalFiniteDouble(tag, "analyzedZ", 0.0D, ctx),
+            optionalFiniteDouble(tag, "analyzedVelocityXMps", 0.0D, ctx),
+            optionalFiniteDouble(tag, "analyzedVelocityZMps", 0.0D, ctx),
+            optionalFiniteDouble(tag, "analyzedRadiusMeters", 0.0D, ctx),
+            tag.getFloat("analyzedIntensity01"),
+            optionalFiniteDouble(tag, "analyzedTemperatureAnomalyC", 0.0D, ctx),
+            optionalFiniteDouble(tag, "analyzedMoistureAnomaly01", 0.0D, ctx),
+            optionalFiniteDouble(tag, "analyzedPressureAnomalyHpa", 0.0D, ctx),
+            optionalFiniteDouble(tag, "lastInnovationMeters", 0.0D, ctx),
+            optionalFiniteDouble(tag, "lastInnovationMps", 0.0D, ctx),
+            optionalFiniteDouble(tag, "lastEnvironmentInnovation", 0.0D, ctx),
+            optionalFiniteDouble(tag, "lastGain01", 0.0D, ctx),
+            tag.getBoolean("lastAccepted"),
+            tag.getBoolean("lastRejected"),
+            tag.getLong("updateCount"),
+            tag.getLong("acceptedCount"),
+            tag.getLong("rejectedCount"),
+            optionalFiniteDouble(tag, "innovationAbsSumMeters", 0.0D, ctx),
+            tag.getLong("innovationSamples"),
+            tag.getBoolean("hasAnalysis"),
+            obsTime >= 0.0D ? obsTime : Double.NaN);
+    }
+
+    private static NBTTagCompound writeClimatologySnapshot(ReturnPeriodClimatology.Snapshot s) {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (s == null) return tag;
+        tag.setBoolean("enabled", s.enabled);
+        tag.setDouble("timeSeconds", s.timeSeconds);
+        tag.setLong("totalSamples", s.totalSamples);
+        double[] samples = new double[s.samples.size()];
+        for (int i = 0; i < samples.length; i++) samples[i] = s.samples.get(i)
+            .doubleValue();
+        putDoubleArray(tag, "samples", samples);
+        return tag;
+    }
+
+    private static ReturnPeriodClimatology.Snapshot readClimatologySnapshot(NBTTagCompound tag) {
+        if (tag == null || !tag.hasKey("samples")) return null;
+        String ctx = "m63e.climatology";
+        double[] samples = requireDoubleArray(tag, "samples", -1, 5000, true, ctx);
+        List<Double> list = new ArrayList<Double>(samples.length);
+        for (double v : samples) list.add(Double.valueOf(v));
+        return new ReturnPeriodClimatology.Snapshot(
+            tag.getBoolean("enabled"),
+            optionalFiniteDouble(tag, "timeSeconds", 0.0D, ctx),
+            tag.getLong("totalSamples"),
+            list);
+    }
+
+    private static NBTTagCompound writeVerifierSnapshot(ProbabilisticForecastVerifier.Snapshot s) {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (s == null) return tag;
+        tag.setBoolean("enabled", s.enabled);
+        tag.setDouble("timeSeconds", s.timeSeconds);
+        tag.setLong("nextId", s.nextId);
+        NBTTagList records = new NBTTagList();
+        for (ProbabilisticForecastVerifier.Record r : s.records) {
+            if (r == null) continue;
+            NBTTagCompound rt = new NBTTagCompound();
+            rt.setLong("id", r.id);
+            rt.setLong("sourceId", r.sourceId);
+            rt.setDouble("issuedAtSeconds", r.issuedAtSeconds);
+            rt.setDouble("probability01", r.probability01);
+            putDoubleArray(rt, "ensembleSamples", r.ensembleSamples);
+            rt.setDouble("resolutionSeconds", r.resolutionSeconds);
+            rt.setBoolean("resolved", r.resolved);
+            rt.setBoolean("observedOutcome", r.observedOutcome);
+            rt.setDouble("brierComponent", Double.isFinite(r.brierComponent) ? r.brierComponent : -1.0D);
+            rt.setDouble("crpsComponent", Double.isFinite(r.crpsComponent) ? r.crpsComponent : -1.0D);
+            rt.setDouble(
+                "calibrationErrorComponent",
+                Double.isFinite(r.calibrationErrorComponent) ? r.calibrationErrorComponent : -1.0D);
+            records.appendTag(rt);
+        }
+        tag.setTag("records", records);
+        return tag;
+    }
+
+    private static ProbabilisticForecastVerifier.Snapshot readVerifierSnapshot(NBTTagCompound tag) {
+        if (tag == null || !tag.hasKey("records")) return null;
+        String ctx = "m63e.verifier";
+        NBTTagList list = requireCompoundList(tag, "records", 5000, ctx);
+        List<ProbabilisticForecastVerifier.Record> records = new ArrayList<ProbabilisticForecastVerifier.Record>();
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound rt = list.getCompoundTagAt(i);
+            double[] samples = rt.hasKey("ensembleSamples")
+                ? requireDoubleArray(rt, "ensembleSamples", -1, 64, true, ctx)
+                : new double[0];
+            double brier = optionalFiniteDouble(rt, "brierComponent", -1.0D, ctx);
+            double crps = optionalFiniteDouble(rt, "crpsComponent", -1.0D, ctx);
+            double cal = optionalFiniteDouble(rt, "calibrationErrorComponent", -1.0D, ctx);
+            records.add(
+                new ProbabilisticForecastVerifier.Record(
+                    rt.getLong("id"),
+                    rt.getLong("sourceId"),
+                    optionalFiniteDouble(rt, "issuedAtSeconds", 0.0D, ctx),
+                    optionalFiniteDouble(rt, "probability01", 0.0D, ctx),
+                    samples,
+                    optionalFiniteDouble(rt, "resolutionSeconds", 0.0D, ctx),
+                    rt.getBoolean("resolved"),
+                    rt.getBoolean("observedOutcome"),
+                    brier >= 0.0D ? brier : Double.NaN,
+                    crps >= 0.0D ? crps : Double.NaN,
+                    cal >= 0.0D ? cal : Double.NaN));
+        }
+        return new ProbabilisticForecastVerifier.Snapshot(
+            tag.getBoolean("enabled"),
+            optionalFiniteDouble(tag, "timeSeconds", 0.0D, ctx),
+            tag.getLong("nextId"),
+            records);
+    }
+
+    private static NBTTagCompound writePredictiveSnapshot(PredictiveWarningMonitor.Snapshot s) {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (s == null) return tag;
+        tag.setBoolean("enabled", s.enabled);
+        tag.setDouble("timeSeconds", s.timeSeconds);
+        tag.setLong("nextId", s.nextId);
+        tag.setInteger("issueCount", s.issueCount);
+        tag.setInteger("updateCount", s.updateCount);
+        tag.setInteger("expireCount", s.expireCount);
+        NBTTagList warnings = new NBTTagList();
+        for (PredictiveWarning w : s.warnings) {
+            if (w == null) continue;
+            NBTTagCompound wt = new NBTTagCompound();
+            wt.setLong("id", w.id);
+            wt.setLong("sourceStormId", w.sourceStormId);
+            wt.setString("type", w.type == null ? HazardType.DOWNBURST_WIND.name() : w.type.name());
+            wt.setString("state", w.state == null ? WarningState.ISSUED.name() : w.state.name());
+            wt.setDouble("probability01", w.probability01);
+            wt.setDouble("confidence01", w.confidence01);
+            wt.setDouble("centerX", w.centerX);
+            wt.setDouble("centerZ", w.centerZ);
+            wt.setDouble("radiusMeters", w.radiusMeters);
+            wt.setDouble("issuedAtSeconds", w.issuedAtSeconds);
+            wt.setDouble("updatedAtSeconds", w.updatedAtSeconds);
+            wt.setDouble("expiresAtSeconds", w.expiresAtSeconds);
+            wt.setDouble("leadTimeSeconds", w.leadTimeSeconds);
+            wt.setBoolean("active", w.active);
+            wt.setInteger("transitions", w.transitions);
+            wt.setString("summary", w.summary == null ? "" : w.summary);
+            warnings.appendTag(wt);
+        }
+        tag.setTag("warnings", warnings);
+        NBTTagList cooldowns = new NBTTagList();
+        for (Map.Entry<String, Double> entry : s.lastIssueTimes.entrySet()) {
+            NBTTagCompound ct = new NBTTagCompound();
+            ct.setString("key", entry.getKey());
+            ct.setDouble(
+                "time",
+                entry.getValue() == null ? 0.0D
+                    : entry.getValue()
+                        .doubleValue());
+            cooldowns.appendTag(ct);
+        }
+        tag.setTag("cooldowns", cooldowns);
+        return tag;
+    }
+
+    private static PredictiveWarningMonitor.Snapshot readPredictiveSnapshot(NBTTagCompound tag) {
+        if (tag == null || !tag.hasKey("warnings")) return null;
+        String ctx = "m63e.predictive";
+        NBTTagList list = requireCompoundList(tag, "warnings", 128, ctx);
+        List<PredictiveWarning> warnings = new ArrayList<PredictiveWarning>();
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound wt = list.getCompoundTagAt(i);
+            HazardType type = parseEnum(HazardType.class, wt.getString("type"), HazardType.DOWNBURST_WIND);
+            WarningState state = parseEnum(WarningState.class, wt.getString("state"), WarningState.ISSUED);
+            warnings.add(
+                new PredictiveWarning(
+                    wt.getLong("id"),
+                    wt.getLong("sourceStormId"),
+                    type,
+                    state,
+                    optionalFiniteDouble(wt, "probability01", 0.0D, ctx),
+                    optionalFiniteDouble(wt, "confidence01", 0.0D, ctx),
+                    optionalFiniteDouble(wt, "centerX", 0.0D, ctx),
+                    optionalFiniteDouble(wt, "centerZ", 0.0D, ctx),
+                    optionalFiniteDouble(wt, "radiusMeters", 0.0D, ctx),
+                    optionalFiniteDouble(wt, "issuedAtSeconds", 0.0D, ctx),
+                    optionalFiniteDouble(wt, "updatedAtSeconds", 0.0D, ctx),
+                    optionalFiniteDouble(wt, "expiresAtSeconds", 0.0D, ctx),
+                    optionalFiniteDouble(wt, "leadTimeSeconds", 0.0D, ctx),
+                    wt.getBoolean("active"),
+                    wt.getInteger("transitions"),
+                    wt.getString("summary")));
+        }
+        Map<String, Double> cooldowns = new LinkedHashMap<String, Double>();
+        if (tag.hasKey("cooldowns", TAG_LIST)) {
+            NBTTagList cooldownList = tag.getTagList("cooldowns", TAG_COMPOUND);
+            for (int i = 0; i < cooldownList.tagCount(); i++) {
+                NBTTagCompound ct = cooldownList.getCompoundTagAt(i);
+                cooldowns.put(ct.getString("key"), Double.valueOf(optionalFiniteDouble(ct, "time", 0.0D, ctx)));
+            }
+        }
+        return new PredictiveWarningMonitor.Snapshot(
+            tag.getBoolean("enabled"),
+            optionalFiniteDouble(tag, "timeSeconds", 0.0D, ctx),
+            tag.getLong("nextId"),
+            tag.getInteger("issueCount"),
+            tag.getInteger("updateCount"),
+            tag.getInteger("expireCount"),
+            warnings,
+            cooldowns);
+    }
+
+    static ForecastAssimilationRuntime.Snapshot readM63eSnapshot(NBTTagCompound tag) {
+        if (tag == null || tag.hasNoTags()) return null;
+        String ctx = "m63e";
+        return new ForecastAssimilationRuntime.Snapshot(
+            optionalFiniteDouble(tag, "timeSeconds", 0.0D, ctx),
+            optionalFiniteDouble(tag, "nextEnsembleForecastTime", 0.0D, ctx),
+            optionalFiniteDouble(tag, "nextAssimilationTime", 0.0D, ctx),
+            optionalFiniteDouble(tag, "nextVerificationRecordTime", 0.0D, ctx),
+            tag.getLong("tickCount"),
+            readEnsembleSnapshot(requireCompound(tag, "ensemble", ctx)),
+            readAssimilationSnapshot(requireCompound(tag, "assimilation", ctx)),
+            readClimatologySnapshot(requireCompound(tag, "climatology", ctx)),
+            readVerifierSnapshot(requireCompound(tag, "verifier", ctx)),
+            readPredictiveSnapshot(requireCompound(tag, "predictive", ctx)));
     }
 
     // ---------------------------------------------------------------------

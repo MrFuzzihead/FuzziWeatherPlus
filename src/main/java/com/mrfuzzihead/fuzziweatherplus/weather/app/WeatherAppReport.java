@@ -50,6 +50,7 @@ public final class WeatherAppReport {
     private final M63bSummary m63b;
     private final M63cSummary m63c;
     private final M63dSummary m63d;
+    private final M63eSummary m63e;
 
     public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
         CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
@@ -313,6 +314,49 @@ public final class WeatherAppReport {
         List<VerificationMonitor.ForecastRecord> verificationForecasts,
         List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b,
         M63cSummary m63c, M63dSummary m63d) {
+        this(
+            scenario,
+            effectiveConfig,
+            current,
+            jet,
+            windProfile,
+            shear,
+            pressureSystems,
+            fronts,
+            storms,
+            tornadoes,
+            events,
+            timeline,
+            outlook,
+            notes,
+            weatherReport,
+            grid,
+            boundary,
+            gridProfile,
+            stormFeedback,
+            hazards,
+            warnings,
+            uncertainty,
+            verification,
+            verificationForecasts,
+            verificationWarnings,
+            lightning,
+            m63b,
+            m63c,
+            m63d,
+            M63eSummary.disabled());
+    }
+
+    public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
+        CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
+        List<PressureRow> pressureSystems, List<FrontRow> fronts, List<StormRow> storms, List<TornadoRow> tornadoes,
+        List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
+        WeatherReport weatherReport, GridSummary grid, BoundarySummary boundary, List<GridLevelRow> gridProfile,
+        List<StormFeedbackRow> stormFeedback, List<HazardRow> hazards, List<WarningRow> warnings,
+        List<UncertaintyRow> uncertainty, VerificationSummary verification,
+        List<VerificationMonitor.ForecastRecord> verificationForecasts,
+        List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b,
+        M63cSummary m63c, M63dSummary m63d, M63eSummary m63e) {
         if (scenario == null) throw new IllegalArgumentException("scenario");
         if (current == null) throw new IllegalArgumentException("current");
         if (jet == null) throw new IllegalArgumentException("jet");
@@ -352,6 +396,7 @@ public final class WeatherAppReport {
         if (m63c == null) throw new IllegalArgumentException("m63c");
         this.m63c = m63c;
         this.m63d = m63d == null ? M63dSummary.disabled() : m63d;
+        this.m63e = m63e == null ? M63eSummary.disabled() : m63e;
     }
 
     private static <T> List<T> copy(List<T> source, String name) {
@@ -479,6 +524,10 @@ public final class WeatherAppReport {
 
     public M63dSummary m63d() {
         return m63d;
+    }
+
+    public M63eSummary m63e() {
+        return m63e;
     }
 
     /** Aggregate multi-level atmosphere-grid diagnostics plus effective grid and boundary settings. */
@@ -2434,6 +2483,182 @@ public final class WeatherAppReport {
                 0.0D,
                 0.0D,
                 0.0D);
+        }
+    }
+
+    /** M6.3e bounded ensemble/assimilation/self-calibration/predictive warning diagnostics. */
+    public static final class M63eSummary {
+
+        public final boolean ensembleEnabled;
+        public final int memberCount;
+        public final int forecastCount;
+        public final double positionSpreadMeters;
+        public final double spread01;
+        public final double covarianceXXMeters2;
+        public final double covarianceXZMeters2;
+        public final double covarianceZZMeters2;
+        public final double arrivalProbability01;
+        public final double hazardProbability01;
+        public final double impactProbability01;
+        public final double severeProbability01;
+        public final double meanSeverity01;
+        public final boolean assimilationEnabled;
+        public final long assimilationUpdates;
+        public final long assimilationAccepted;
+        public final long assimilationRejected;
+        public final double assimilationCovariance01;
+        public final double assimilationSpread01;
+        public final double assimilationGain01;
+        public final double assimilationInnovationMeters;
+        public final double assimilationInnovationMps;
+        public final double environmentInnovation;
+        public final double analyzedTemperatureAnomalyC;
+        public final double analyzedMoistureAnomaly01;
+        public final double analyzedPressureAnomalyHpa;
+        public final boolean calibrationEnabled;
+        public final int climatologySampleCount;
+        public final long climatologyTotalSamples;
+        public final double climatologyMean01;
+        public final double climatologyStd01;
+        public final double returnLevel2y01;
+        public final double returnLevel10y01;
+        public final double returnLevel100y01;
+        public final int verificationRecordCount;
+        public final int verificationResolvedCount;
+        public final double brierScore;
+        public final double crpsScore;
+        public final double calibrationError;
+        public final double probabilisticHitRate;
+        public final double probabilisticFalseAlarmRate;
+        public final boolean predictiveWarningsEnabled;
+        public final int predictiveIssueCount;
+        public final int predictiveUpdateCount;
+        public final int predictiveExpireCount;
+        public final int predictiveActiveCount;
+        public final double predictiveMinProbability01;
+        public final double predictiveMinConfidence01;
+        public final String observationSource;
+        public final boolean observationSynthetic;
+
+        public M63eSummary(boolean ensembleEnabled, int memberCount, int forecastCount, double positionSpreadMeters,
+            double spread01, double covarianceXXMeters2, double covarianceXZMeters2, double covarianceZZMeters2,
+            double arrivalProbability01, double hazardProbability01, double impactProbability01,
+            double severeProbability01, double meanSeverity01, boolean assimilationEnabled, long assimilationUpdates,
+            long assimilationAccepted, long assimilationRejected, double assimilationCovariance01,
+            double assimilationSpread01, double assimilationGain01, double assimilationInnovationMeters,
+            double assimilationInnovationMps, double environmentInnovation, double analyzedTemperatureAnomalyC,
+            double analyzedMoistureAnomaly01, double analyzedPressureAnomalyHpa, boolean calibrationEnabled,
+            int climatologySampleCount, long climatologyTotalSamples, double climatologyMean01, double climatologyStd01,
+            double returnLevel2y01, double returnLevel10y01, double returnLevel100y01, int verificationRecordCount,
+            int verificationResolvedCount, double brierScore, double crpsScore, double calibrationError,
+            double probabilisticHitRate, double probabilisticFalseAlarmRate, boolean predictiveWarningsEnabled,
+            int predictiveIssueCount, int predictiveUpdateCount, int predictiveExpireCount, int predictiveActiveCount,
+            double predictiveMinProbability01, double predictiveMinConfidence01, String observationSource,
+            boolean observationSynthetic) {
+            this.ensembleEnabled = ensembleEnabled;
+            this.memberCount = memberCount;
+            this.forecastCount = forecastCount;
+            this.positionSpreadMeters = positionSpreadMeters;
+            this.spread01 = spread01;
+            this.covarianceXXMeters2 = covarianceXXMeters2;
+            this.covarianceXZMeters2 = covarianceXZMeters2;
+            this.covarianceZZMeters2 = covarianceZZMeters2;
+            this.arrivalProbability01 = arrivalProbability01;
+            this.hazardProbability01 = hazardProbability01;
+            this.impactProbability01 = impactProbability01;
+            this.severeProbability01 = severeProbability01;
+            this.meanSeverity01 = meanSeverity01;
+            this.assimilationEnabled = assimilationEnabled;
+            this.assimilationUpdates = assimilationUpdates;
+            this.assimilationAccepted = assimilationAccepted;
+            this.assimilationRejected = assimilationRejected;
+            this.assimilationCovariance01 = assimilationCovariance01;
+            this.assimilationSpread01 = assimilationSpread01;
+            this.assimilationGain01 = assimilationGain01;
+            this.assimilationInnovationMeters = assimilationInnovationMeters;
+            this.assimilationInnovationMps = assimilationInnovationMps;
+            this.environmentInnovation = environmentInnovation;
+            this.analyzedTemperatureAnomalyC = analyzedTemperatureAnomalyC;
+            this.analyzedMoistureAnomaly01 = analyzedMoistureAnomaly01;
+            this.analyzedPressureAnomalyHpa = analyzedPressureAnomalyHpa;
+            this.calibrationEnabled = calibrationEnabled;
+            this.climatologySampleCount = climatologySampleCount;
+            this.climatologyTotalSamples = climatologyTotalSamples;
+            this.climatologyMean01 = climatologyMean01;
+            this.climatologyStd01 = climatologyStd01;
+            this.returnLevel2y01 = returnLevel2y01;
+            this.returnLevel10y01 = returnLevel10y01;
+            this.returnLevel100y01 = returnLevel100y01;
+            this.verificationRecordCount = verificationRecordCount;
+            this.verificationResolvedCount = verificationResolvedCount;
+            this.brierScore = brierScore;
+            this.crpsScore = crpsScore;
+            this.calibrationError = calibrationError;
+            this.probabilisticHitRate = probabilisticHitRate;
+            this.probabilisticFalseAlarmRate = probabilisticFalseAlarmRate;
+            this.predictiveWarningsEnabled = predictiveWarningsEnabled;
+            this.predictiveIssueCount = predictiveIssueCount;
+            this.predictiveUpdateCount = predictiveUpdateCount;
+            this.predictiveExpireCount = predictiveExpireCount;
+            this.predictiveActiveCount = predictiveActiveCount;
+            this.predictiveMinProbability01 = predictiveMinProbability01;
+            this.predictiveMinConfidence01 = predictiveMinConfidence01;
+            this.observationSource = observationSource == null ? "none" : observationSource;
+            this.observationSynthetic = observationSynthetic;
+        }
+
+        public static M63eSummary disabled() {
+            return new M63eSummary(
+                false,
+                0,
+                0,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                false,
+                0L,
+                0L,
+                0L,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                false,
+                0,
+                0L,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0,
+                0,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                false,
+                0,
+                0,
+                0,
+                0,
+                0.0D,
+                0.0D,
+                "none",
+                false);
         }
     }
 }

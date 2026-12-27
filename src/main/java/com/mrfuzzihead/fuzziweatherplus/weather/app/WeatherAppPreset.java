@@ -30,7 +30,11 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceType;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
@@ -1556,6 +1560,58 @@ public enum WeatherAppPreset {
             .runoffFraction(0.40D)
             .lateralTransportPerHour(0.20D)
             .riverRoutingGain(0.50D)
+            .build()),
+
+    ENSEMBLE("ensemble", 300L,
+        "Bounded evolving ensemble forecasts, synthetic observation assimilation cycle, model-output self-climatology/calibration verification and predictive probabilistic warnings.",
+        JetStreamConfig.defaults(),
+        new ClimateConfig(
+            0.0D,
+            45.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            4.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1008.0D,
+            0.06D,
+            false),
+        0.80D, 0.84D, 64.0D, 0.62D, 0.35D, supercellSimulation(), new AirMassSpec[0], new PressureSpec[0],
+        new FrontSpec[0], new StormPlan[] { new StormPlan(StormMode.SUPERCELL, -450.0D, 20.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.defaults(), TerrainConfig.defaults(),
+        new FlatLandSurfaceProvider(), MicrophysicsConfig.defaults(), HazardConfig.defaults(), WarningConfig.defaults(),
+        VerificationConfig.builder()
+            .enabled(true)
+            .forecastRecordIntervalSeconds(15.0D)
+            .build(),
+        LightningConfig.defaults(), SynopticDynamicsConfig.defaults(), ConservationConfig.defaults(),
+        ResolvedConvectionConfig.defaults(), StormFidelityConfig.defaults(), StormClimatologyConfig.defaults(),
+        ClimateRegimeConfig.defaults(), OceanMemoryConfig.defaults(), HydrologyConfig.defaults(),
+        EnsembleForecastConfig.builder()
+            .enabled(true)
+            .memberCount(12)
+            .horizonSeconds(900.0D)
+            .spreadInflation(0.08D)
+            .build(),
+        AssimilationConfig.builder()
+            .enabled(true)
+            .observationWeight(0.40D)
+            .assimilationIntervalSeconds(5.0D)
+            .build(),
+        ReturnPeriodConfig.builder()
+            .enabled(true)
+            .minSamples(6)
+            .calibrationRecordIntervalSeconds(5.0D)
+            .reliabilityBins(5)
+            .build(),
+        PredictiveWarningConfig.builder()
+            .enabled(true)
+            .minProbability01(0.30D)
+            .minConfidence01(0.30D)
+            .warningDurationSeconds(120.0D)
+            .issueCooldownSeconds(15.0D)
+            .updateCooldownSeconds(5.0D)
             .build());
 
     private final String flagName;
@@ -1591,6 +1647,10 @@ public enum WeatherAppPreset {
     private final ClimateRegimeConfig climateRegimeConfig;
     private final OceanMemoryConfig oceanMemoryConfig;
     private final HydrologyConfig hydrologyConfig;
+    private final EnsembleForecastConfig ensembleForecastConfig;
+    private final AssimilationConfig assimilationConfig;
+    private final ReturnPeriodConfig returnPeriodConfig;
+    private final PredictiveWarningConfig predictiveWarningConfig;
 
     WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
         ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
@@ -1889,6 +1949,60 @@ public enum WeatherAppPreset {
         ResolvedConvectionConfig resolvedConvectionConfig, StormFidelityConfig stormFidelityConfig,
         StormClimatologyConfig stormClimatologyConfig, ClimateRegimeConfig climateRegimeConfig,
         OceanMemoryConfig oceanMemoryConfig, HydrologyConfig hydrologyConfig) {
+        this(
+            flagName,
+            defaultDurationSeconds,
+            description,
+            jetConfig,
+            climateConfig,
+            sourceNormalizedTemperature,
+            sourceRelativeHumidity,
+            sourceElevationMeters,
+            initialMoisture,
+            moistureFrontGain,
+            simulationConfig,
+            airMasses,
+            pressures,
+            fronts,
+            stormPlans,
+            gridConfig,
+            boundaryConfig,
+            surfaceConfig,
+            terrainConfig,
+            surfaceProvider,
+            microphysicsConfig,
+            hazardConfig,
+            warningConfig,
+            verificationConfig,
+            lightningConfig,
+            synopticDynamicsConfig,
+            conservationConfig,
+            resolvedConvectionConfig,
+            stormFidelityConfig,
+            stormClimatologyConfig,
+            climateRegimeConfig,
+            oceanMemoryConfig,
+            hydrologyConfig,
+            EnsembleForecastConfig.defaults(),
+            AssimilationConfig.defaults(),
+            ReturnPeriodConfig.defaults(),
+            PredictiveWarningConfig.defaults());
+    }
+
+    WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
+        ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
+        double sourceElevationMeters, double initialMoisture, double moistureFrontGain,
+        SimulationConfig simulationConfig, AirMassSpec[] airMasses, PressureSpec[] pressures, FrontSpec[] fronts,
+        StormPlan[] stormPlans, AtmosphereGridConfig gridConfig, BoundaryLayerConfig boundaryConfig,
+        SurfaceConfig surfaceConfig, TerrainConfig terrainConfig, GridSurfaceProvider surfaceProvider,
+        MicrophysicsConfig microphysicsConfig, HazardConfig hazardConfig, WarningConfig warningConfig,
+        VerificationConfig verificationConfig, LightningConfig lightningConfig,
+        SynopticDynamicsConfig synopticDynamicsConfig, ConservationConfig conservationConfig,
+        ResolvedConvectionConfig resolvedConvectionConfig, StormFidelityConfig stormFidelityConfig,
+        StormClimatologyConfig stormClimatologyConfig, ClimateRegimeConfig climateRegimeConfig,
+        OceanMemoryConfig oceanMemoryConfig, HydrologyConfig hydrologyConfig,
+        EnsembleForecastConfig ensembleForecastConfig, AssimilationConfig assimilationConfig,
+        ReturnPeriodConfig returnPeriodConfig, PredictiveWarningConfig predictiveWarningConfig) {
         this.flagName = flagName;
         this.defaultDurationSeconds = defaultDurationSeconds;
         this.description = description;
@@ -1925,6 +2039,12 @@ public enum WeatherAppPreset {
         this.climateRegimeConfig = climateRegimeConfig == null ? ClimateRegimeConfig.defaults() : climateRegimeConfig;
         this.oceanMemoryConfig = oceanMemoryConfig == null ? OceanMemoryConfig.defaults() : oceanMemoryConfig;
         this.hydrologyConfig = hydrologyConfig == null ? HydrologyConfig.defaults() : hydrologyConfig;
+        this.ensembleForecastConfig = ensembleForecastConfig == null ? EnsembleForecastConfig.defaults()
+            : ensembleForecastConfig;
+        this.assimilationConfig = assimilationConfig == null ? AssimilationConfig.defaults() : assimilationConfig;
+        this.returnPeriodConfig = returnPeriodConfig == null ? ReturnPeriodConfig.defaults() : returnPeriodConfig;
+        this.predictiveWarningConfig = predictiveWarningConfig == null ? PredictiveWarningConfig.defaults()
+            : predictiveWarningConfig;
     }
 
     public String flagName() {
@@ -2055,6 +2175,22 @@ public enum WeatherAppPreset {
 
     public HydrologyConfig hydrologyConfig() {
         return hydrologyConfig;
+    }
+
+    public EnsembleForecastConfig ensembleForecastConfig() {
+        return ensembleForecastConfig;
+    }
+
+    public AssimilationConfig assimilationConfig() {
+        return assimilationConfig;
+    }
+
+    public ReturnPeriodConfig returnPeriodConfig() {
+        return returnPeriodConfig;
+    }
+
+    public PredictiveWarningConfig predictiveWarningConfig() {
+        return predictiveWarningConfig;
     }
 
     /** Parses a case-insensitive preset flag name. */

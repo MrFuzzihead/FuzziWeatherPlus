@@ -479,6 +479,56 @@ public final class ServerRuntimeGameTests {
                 Config.oceanMemoryEnabled = oldOcean;
                 Config.hydrologyEnabled = oldHydrology;
             }
+            boolean oldEnsemble = Config.ensembleForecastEnabled;
+            boolean oldAssimilation = Config.assimilationEnabled;
+            boolean oldSelfCal = Config.selfCalibrationEnabled;
+            boolean oldPredictive = Config.predictiveWarningsEnabled;
+            boolean oldVerification = Config.verificationEnabled;
+            ServerWeatherRuntime m63eRuntime = null;
+            try {
+                Config.ensembleForecastEnabled = true;
+                Config.assimilationEnabled = true;
+                Config.selfCalibrationEnabled = true;
+                Config.predictiveWarningsEnabled = true;
+                Config.verificationEnabled = true;
+                m63eRuntime = new ServerWeatherRuntime(world);
+                m63eRuntime.spawnTestStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+                m63eRuntime.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+                m63eRuntime.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+                String m63eStatus = m63eRuntime.status();
+                check(
+                    "M6.3e opt-in ensemble/assimilation/calibration/predictive runtime exposes bounded status diagnostics",
+                    m63eStatus.contains("ensemble=on") && m63eStatus.contains("assimilation=on")
+                        && m63eStatus.contains("/updates=")
+                        && m63eStatus.contains("calibration=on")
+                        && m63eStatus.contains("/brier=")
+                        && m63eStatus.contains("predictive=on")
+                        && m63eStatus.contains("/issued=")
+                        && m63eRuntime.monitorRuntime()
+                            .m63eRuntime()
+                            .ensembleModel()
+                            .generationCount() > 0L
+                        && m63eRuntime.monitorRuntime()
+                            .m63eRuntime()
+                            .assimilationCycle()
+                            .updateCount() > 0L
+                        && m63eRuntime.monitorRuntime()
+                            .m63eRuntime()
+                            .climatology()
+                            .summary().sampleCount > 0
+                        && m63eRuntime.monitorRuntime()
+                            .m63eRuntime()
+                            .verifier()
+                            .summary().recordCount > 0,
+                    totals);
+            } finally {
+                if (m63eRuntime != null) m63eRuntime.shutdown();
+                Config.ensembleForecastEnabled = oldEnsemble;
+                Config.assimilationEnabled = oldAssimilation;
+                Config.selfCalibrationEnabled = oldSelfCal;
+                Config.predictiveWarningsEnabled = oldPredictive;
+                Config.verificationEnabled = oldVerification;
+            }
         } finally {
             Config.lightningChargeBuildRate = oldLightningBuild;
             Config.lightningOnsetCharge01 = oldLightningOnset;

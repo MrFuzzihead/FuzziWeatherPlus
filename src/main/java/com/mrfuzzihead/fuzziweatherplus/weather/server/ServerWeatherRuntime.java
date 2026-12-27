@@ -141,7 +141,12 @@ public final class ServerWeatherRuntime {
         this.monitors = new WeatherMonitorRuntime(
             Config.hazardConfig(),
             Config.warningConfig(),
-            Config.verificationConfig());
+            Config.verificationConfig(),
+            Config.ensembleForecastConfig(),
+            Config.assimilationConfig(),
+            Config.returnPeriodConfig(),
+            Config.predictiveWarningConfig(),
+            world.getSeed());
     }
 
     private void restoreSavedState(WeatherSavedData data) {
@@ -196,6 +201,16 @@ public final class ServerWeatherRuntime {
             } catch (RuntimeException e) {
                 FuzziWeatherPlus.LOG.warn(
                     "Could not restore verification snapshot for dimension {}; starting with empty verification",
+                    world.provider.dimensionId,
+                    e);
+            }
+        }
+        if (data.m63eSnapshot() != null) {
+            try {
+                monitors.restoreM63e(data.m63eSnapshot());
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn(
+                    "Could not restore M6.3e forecast/assimilation snapshot for dimension {}; starting neutral",
                     world.provider.dimensionId,
                     e);
             }
@@ -626,6 +641,10 @@ public final class ServerWeatherRuntime {
         }
     }
 
+    public synchronized WeatherMonitorRuntime monitorRuntime() {
+        return monitors;
+    }
+
     public synchronized List<ObservedHazard> activeHazards() {
         return monitors.activeHazards();
     }
@@ -813,6 +832,77 @@ public final class ServerWeatherRuntime {
                 atmosphere.grid() == null ? 0
                     : atmosphere.grid()
                         .resolvedConvectionTriggerCount())
+            .append(" ensemble=")
+            .append(
+                monitors.m63eRuntime()
+                    .ensembleConfig().enabled ? "on" : "off")
+            .append("/spread=")
+            .append(
+                monitors.m63eRuntime()
+                    .ensembleModel()
+                    .lastForecast() == null ? 0.0D
+                        : Math.round(
+                            monitors.m63eRuntime()
+                                .ensembleModel()
+                                .lastForecast().positionSpreadMeters * 100.0D)
+                            / 100.0D)
+            .append(" assimilation=")
+            .append(
+                monitors.m63eRuntime()
+                    .assimilationConfig().enabled ? "on" : "off")
+            .append("/updates=")
+            .append(
+                monitors.m63eRuntime()
+                    .assimilationCycle()
+                    .updateCount())
+            .append("/acc=")
+            .append(
+                monitors.m63eRuntime()
+                    .assimilationCycle()
+                    .acceptedCount())
+            .append("/cov=")
+            .append(
+                Math.round(
+                    monitors.m63eRuntime()
+                        .assimilationCycle()
+                        .covariance01() * 1000.0D)
+                    / 1000.0D)
+            .append(" calibration=")
+            .append(
+                monitors.m63eRuntime()
+                    .calibrationConfig().enabled ? "on" : "off")
+            .append("/samples=")
+            .append(
+                monitors.m63eRuntime()
+                    .climatology()
+                    .summary().sampleCount)
+            .append("/brier=")
+            .append(
+                Double.isFinite(
+                    monitors.m63eRuntime()
+                        .verifier()
+                        .summary().brierScore) ? Math.round(
+                            monitors.m63eRuntime()
+                                .verifier()
+                                .summary().brierScore * 1000.0D)
+                            / 1000.0D : 0.0D)
+            .append(" predictive=")
+            .append(
+                monitors.m63eRuntime()
+                    .predictiveConfig().enabled ? "on" : "off")
+            .append("/issued=")
+            .append(
+                monitors.m63eRuntime()
+                    .predictiveMonitor()
+                    .issueCount())
+            .append("/active=")
+            .append(
+                monitors.m63eRuntime()
+                    .predictiveMonitor()
+                    .activeWarnings(
+                        atmosphere.simulation()
+                            .timeSeconds())
+                    .size())
             .append(" fidelity=")
             .append(simulation.fidelityConfig().enabled ? "on" : "off")
             .append(" climatology=")
@@ -1048,7 +1138,8 @@ public final class ServerWeatherRuntime {
                 atmosphere.snapshot(),
                 monitors.hazardSnapshot(),
                 monitors.warningSnapshot(),
-                monitors.verificationSnapshot());
+                monitors.verificationSnapshot(),
+                monitors.m63eSnapshot());
         }
     }
 

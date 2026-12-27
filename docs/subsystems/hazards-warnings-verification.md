@@ -203,3 +203,11 @@ observed/current-hazard-only and never pre-strike predict or forecast tornadoes.
 `WeatherAppHazardVerificationTest` cover bounded footprints/swaths/expiry, warning lifecycle/honesty/cooldowns,
 uncertainty ordering and no-tornado/no-ETA honesty, verification hits/false alarms/misses/metrics/replay/snapshots,
 config mapping/clamps, app presets/overrides/formats/determinism/file counts and bounded performance budgets.
+
+## M6.3e self-climatology/assimilation/predictive extensions
+
+M6.3e adds bounded ensemble forecasting, observation-provider assimilation, model-output return-period/self-climatology
+and probabilistic Brier/CRPS/reliability verification, plus a separate forecast-derived predictive warning lifecycle in
+`weather.hazard`. Existing observed-hazard warnings/verification remain the default legacy path; predictive warnings
+never emit tornado predictions and are not wired to Minecraft sirens/HUD/commands. See
+`docs/subsystems/forecast-verification-assimilation.md`.
