@@ -14,6 +14,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMassFrontField;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMassType;
 import com.mrfuzzihead.fuzziweatherplus.climate.BaroclinicModel;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeModel;
 import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.FrontKind;
 import com.mrfuzzihead.fuzziweatherplus.climate.MoistureGrid;
@@ -575,6 +576,9 @@ final class WeatherNbtCodec {
 
         if (snapshot.grid != null) tag.setTag("grid", writeGrid(snapshot.grid));
         if (snapshot.baroclinic != null) tag.setTag("baroclinic", writeBaroclinic(snapshot.baroclinic));
+        if (snapshot.climateRegime != null) {
+            tag.setTag("climateRegime", writeClimateRegime(snapshot.climateRegime));
+        }
         return tag;
     }
 
@@ -616,6 +620,10 @@ final class WeatherNbtCodec {
         if (tag.hasKey("grid")) grid = readGrid(requireCompound(tag, "grid", context));
         BaroclinicModel.Snapshot baroclinic = null;
         if (tag.hasKey("baroclinic")) baroclinic = readBaroclinic(requireCompound(tag, "baroclinic", context));
+        ClimateRegimeModel.Snapshot climateRegime = null;
+        if (tag.hasKey("climateRegime")) {
+            climateRegime = readClimateRegime(requireCompound(tag, "climateRegime", context));
+        }
 
         return new AtmosphericSnapshot(
             timeSeconds,
@@ -627,7 +635,71 @@ final class WeatherNbtCodec {
             moisture,
             simulation,
             grid,
-            baroclinic);
+            baroclinic,
+            climateRegime);
+    }
+
+    private static NBTTagCompound writeClimateRegime(ClimateRegimeModel.Snapshot snapshot) {
+        if (snapshot == null) throw new IllegalArgumentException("climateRegime");
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setBoolean("enabled", snapshot.enabled);
+        tag.setLong("seed", snapshot.seed);
+        tag.setLong("advanceCount", snapshot.advanceCount);
+        tag.setBoolean("initialized", snapshot.initialized);
+        ClimateRegimeModel.Envelope e = snapshot.envelope == null ? ClimateRegimeModel.DISABLED : snapshot.envelope;
+        tag.setDouble("timeSeconds", e.timeSeconds);
+        tag.setDouble("season01", e.season01);
+        tag.setInteger("seasonIndex", e.seasonIndex);
+        tag.setString("seasonName", e.seasonName == null ? "Fall" : e.seasonName);
+        tag.setDouble("ensoIndex", e.ensoIndex);
+        tag.setDouble("naoIndex", e.naoIndex);
+        tag.setDouble("monsoonIndex", e.monsoonIndex);
+        tag.setDouble("blocking01", e.blocking01);
+        tag.setDouble("jetRegimeIndex", e.jetRegimeIndex);
+        tag.setDouble("jetSpeedFactor", e.jetSpeedFactor);
+        tag.setDouble("stormTrackShiftX", e.stormTrackShiftX);
+        tag.setDouble("stormTrackShiftZ", e.stormTrackShiftZ);
+        tag.setDouble("stormFrequencyMultiplier", e.stormFrequencyMultiplier);
+        tag.setDouble("wetDryIndex", e.wetDryIndex);
+        tag.setDouble("temperatureAnomalyC", e.temperatureAnomalyC);
+        tag.setDouble("moistureAnomaly01", e.moistureAnomaly01);
+        tag.setDouble("wetSpellSeconds", e.wetSpellSeconds);
+        tag.setDouble("drySpellSeconds", e.drySpellSeconds);
+        tag.setDouble("memoryTauSeconds", e.memoryTauSeconds);
+        return tag;
+    }
+
+    private static ClimateRegimeModel.Snapshot readClimateRegime(NBTTagCompound tag) {
+        String context = "climateRegime";
+        boolean enabled = requireBoolean(tag, "enabled", context);
+        long seed = requireLong(tag, "seed", context);
+        long advanceCount = requireLong(tag, "advanceCount", context);
+        if (advanceCount < 0L) throw corrupt(context, "advanceCount must be non-negative");
+        boolean initialized = requireBoolean(tag, "initialized", context);
+        int seasonIndex = requireInt(tag, "seasonIndex", context);
+        if (seasonIndex < 0 || seasonIndex > 3) throw corrupt(context, "seasonIndex out of range");
+        String seasonName = tag.hasKey("seasonName", TAG_STRING) ? tag.getString("seasonName") : "Fall";
+        ClimateRegimeModel.Envelope envelope = new ClimateRegimeModel.Envelope(
+            nonNegative(requireFiniteDouble(tag, "timeSeconds", context)),
+            clamp01(requireFiniteDouble(tag, "season01", context)),
+            seasonIndex,
+            seasonName,
+            clampSigned(requireFiniteDouble(tag, "ensoIndex", context)),
+            clampSigned(requireFiniteDouble(tag, "naoIndex", context)),
+            clamp01(requireFiniteDouble(tag, "monsoonIndex", context)),
+            clamp01(requireFiniteDouble(tag, "blocking01", context)),
+            clampSigned(requireFiniteDouble(tag, "jetRegimeIndex", context)),
+            clamp(requireFiniteDouble(tag, "jetSpeedFactor", context), 0.45D, 1.60D),
+            clampSigned(requireFiniteDouble(tag, "stormTrackShiftX", context)),
+            clampSigned(requireFiniteDouble(tag, "stormTrackShiftZ", context)),
+            clamp(requireFiniteDouble(tag, "stormFrequencyMultiplier", context), 0.25D, 2.0D),
+            clampSigned(requireFiniteDouble(tag, "wetDryIndex", context)),
+            clamp(requireFiniteDouble(tag, "temperatureAnomalyC", context), -8.0D, 8.0D),
+            clamp(requireFiniteDouble(tag, "moistureAnomaly01", context), -1.0D, 1.0D),
+            nonNegative(requireFiniteDouble(tag, "wetSpellSeconds", context)),
+            nonNegative(requireFiniteDouble(tag, "drySpellSeconds", context)),
+            Math.max(1.0D, requireFiniteDouble(tag, "memoryTauSeconds", context)));
+        return new ClimateRegimeModel.Snapshot(enabled, seed, envelope, advanceCount, initialized);
     }
 
     private static NBTTagCompound writeAirMass(AirMass.Snapshot mass) {
@@ -873,7 +945,85 @@ final class WeatherNbtCodec {
         tag.setDouble("resolvedConvectionConsumedMoisture", grid.resolvedConvectionConsumedMoisture);
         tag.setDouble("resolvedConvectionConsumedEnergyC", grid.resolvedConvectionConsumedEnergyC);
         if (grid.budgetLedger != null) tag.setTag("budgetLedger", writeBudgetLedger(grid.budgetLedger));
+        if (grid.m63d != null) tag.setTag("m63d", writeGridM63d(grid.m63d));
         return tag;
+    }
+
+    private static NBTTagCompound writeGridM63d(AtmosphereGrid.Snapshot.M63dState m) {
+        NBTTagCompound tag = new NBTTagCompound();
+        putDoubleArray(tag, "oceanSstAnomalyC", m.oceanSstAnomalyC);
+        putDoubleArray(tag, "oceanCurrentXMps", m.oceanCurrentXMps);
+        putDoubleArray(tag, "oceanCurrentZMps", m.oceanCurrentZMps);
+        putDoubleArray(tag, "oceanHeatTransport01", m.oceanHeatTransport01);
+        putDoubleArray(tag, "landOceanRecycling01", m.landOceanRecycling01);
+        putDoubleArray(tag, "runoff01", m.runoff01);
+        putDoubleArray(tag, "riverFlow01", m.riverFlow01);
+        putDoubleArray(tag, "floodStorage01", m.floodStorage01);
+        putDoubleArray(tag, "wetSpellSeconds", m.wetSpellSeconds);
+        putDoubleArray(tag, "drySpellSeconds", m.drySpellSeconds);
+        putDoubleArray(tag, "wetDryMemory01", m.wetDryMemory01);
+        tag.setDouble("oceanRecycledMoistureTotal01", m.oceanRecycledMoistureTotal01);
+        tag.setDouble("hydrologyRoutedTotal01", m.hydrologyRoutedTotal01);
+        tag.setDouble("hydrologyLateralTotal01", m.hydrologyLateralTotal01);
+        tag.setDouble("hydrologyFloodSpillTotal01", m.hydrologyFloodSpillTotal01);
+        tag.setDouble("lastRegimeEnsoIndex", m.lastRegimeEnsoIndex);
+        tag.setDouble("lastRegimeNaoIndex", m.lastRegimeNaoIndex);
+        tag.setDouble("lastRegimeMonsoonIndex", m.lastRegimeMonsoonIndex);
+        tag.setDouble("lastRegimeBlocking01", m.lastRegimeBlocking01);
+        tag.setDouble("lastRegimeJetRegimeIndex", m.lastRegimeJetRegimeIndex);
+        tag.setDouble("lastRegimeJetSpeedFactor", m.lastRegimeJetSpeedFactor);
+        tag.setDouble("lastRegimeStormTrackShiftX", m.lastRegimeStormTrackShiftX);
+        tag.setDouble("lastRegimeStormTrackShiftZ", m.lastRegimeStormTrackShiftZ);
+        tag.setDouble("lastRegimeWetDryIndex", m.lastRegimeWetDryIndex);
+        tag.setDouble("lastRegimeTemperatureAnomalyC", m.lastRegimeTemperatureAnomalyC);
+        tag.setDouble("lastRegimeMoistureAnomaly01", m.lastRegimeMoistureAnomaly01);
+        tag.setDouble("lastRegimeStormFrequencyMultiplier", m.lastRegimeStormFrequencyMultiplier);
+        return tag;
+    }
+
+    private static AtmosphereGrid.Snapshot.M63dState readGridM63d(NBTTagCompound tag, int columnCount) {
+        String context = "grid.m63d";
+        return new AtmosphereGrid.Snapshot.M63dState(
+            readOptionalColumnArray(tag, "oceanSstAnomalyC", columnCount, context),
+            readOptionalColumnArray(tag, "oceanCurrentXMps", columnCount, context),
+            readOptionalColumnArray(tag, "oceanCurrentZMps", columnCount, context),
+            readOptionalColumnArray(tag, "oceanHeatTransport01", columnCount, context),
+            readOptionalColumnArray(tag, "landOceanRecycling01", columnCount, context),
+            readOptionalColumnArray(tag, "runoff01", columnCount, context),
+            readOptionalColumnArray(tag, "riverFlow01", columnCount, context),
+            readOptionalColumnArray(tag, "floodStorage01", columnCount, context),
+            readOptionalColumnArray(tag, "wetSpellSeconds", columnCount, context),
+            readOptionalColumnArray(tag, "drySpellSeconds", columnCount, context),
+            readOptionalColumnArray(tag, "wetDryMemory01", columnCount, context),
+            nonNegative(optionalFiniteDouble(tag, "oceanRecycledMoistureTotal01", 0.0D, context)),
+            nonNegative(optionalFiniteDouble(tag, "hydrologyRoutedTotal01", 0.0D, context)),
+            nonNegative(optionalFiniteDouble(tag, "hydrologyLateralTotal01", 0.0D, context)),
+            nonNegative(optionalFiniteDouble(tag, "hydrologyFloodSpillTotal01", 0.0D, context)),
+            clampSigned(optionalFiniteDouble(tag, "lastRegimeEnsoIndex", 0.0D, context)),
+            clampSigned(optionalFiniteDouble(tag, "lastRegimeNaoIndex", 0.0D, context)),
+            clamp01(optionalFiniteDouble(tag, "lastRegimeMonsoonIndex", 0.0D, context)),
+            clamp01(optionalFiniteDouble(tag, "lastRegimeBlocking01", 0.0D, context)),
+            clampSigned(optionalFiniteDouble(tag, "lastRegimeJetRegimeIndex", 0.0D, context)),
+            clamp(optionalFiniteDouble(tag, "lastRegimeJetSpeedFactor", 1.0D, context), 0.45D, 1.60D),
+            clampSigned(optionalFiniteDouble(tag, "lastRegimeStormTrackShiftX", 0.0D, context)),
+            clampSigned(optionalFiniteDouble(tag, "lastRegimeStormTrackShiftZ", 0.0D, context)),
+            clampSigned(optionalFiniteDouble(tag, "lastRegimeWetDryIndex", 0.0D, context)),
+            clamp(optionalFiniteDouble(tag, "lastRegimeTemperatureAnomalyC", 0.0D, context), -8.0D, 8.0D),
+            clamp(optionalFiniteDouble(tag, "lastRegimeMoistureAnomaly01", 0.0D, context), -1.0D, 1.0D),
+            clamp(optionalFiniteDouble(tag, "lastRegimeStormFrequencyMultiplier", 1.0D, context), 0.25D, 2.0D));
+    }
+
+    private static double[] readOptionalColumnArray(NBTTagCompound tag, String key, int columnCount, String context) {
+        if (!tag.hasKey(key)) return new double[columnCount];
+        return requireDoubleArray(tag, key, columnCount, MAX_GRID_COLUMNS, true, context);
+    }
+
+    private static double nonNegative(double value) {
+        return value > 0.0D ? value : 0.0D;
+    }
+
+    private static double clampSigned(double value) {
+        return Math.max(-1.0D, Math.min(1.0D, value));
     }
 
     private static NBTTagCompound writeBudgetLedger(GridBudgetLedger ledger) {
@@ -1430,6 +1580,10 @@ final class WeatherNbtCodec {
         if (tag.hasKey("budgetLedger")) {
             budgetLedger = readBudgetLedger(requireCompound(tag, "budgetLedger", context));
         }
+        AtmosphereGrid.Snapshot.M63dState m63dState = null;
+        if (tag.hasKey("m63d")) {
+            m63dState = readGridM63d(requireCompound(tag, "m63d", context), columnCount);
+        }
         return new AtmosphereGrid.Snapshot(
             widthCells,
             heightCells,
@@ -1504,7 +1658,8 @@ final class WeatherNbtCodec {
             hailMeanDiameterMm,
             hailMaxDiameterMm,
             anvilIce01,
-            outflow01);
+            outflow01,
+            m63dState);
     }
 
     // ---------------------------------------------------------------------

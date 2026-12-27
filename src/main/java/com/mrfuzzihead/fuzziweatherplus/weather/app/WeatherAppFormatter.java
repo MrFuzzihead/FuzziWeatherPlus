@@ -23,7 +23,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.3c-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.3d-weather-app-1";
 
     private static final String NA = "n/a";
 
@@ -69,6 +69,9 @@ public final class WeatherAppFormatter {
         + "transitions,polygon_vertices,summary";
     public static final String VERIFICATION_HEADER = "record_type,id,source_id,basis_or_type,outcome,issued_at_seconds,"
         + "resolved_at_seconds,lead_seconds,eta_error_seconds,range_error_meters,brier_component,confidence01,metric,value";
+    public static final String REGIMES_HEADER = "enabled,season_name,season_index,season_progress_01,year_index,hemisphere,enso_index,nao_index,monsoon_index,blocking_01,jet_regime_index,jet_speed_factor,storm_track_shift_x,storm_track_shift_z,storm_frequency_multiplier,wet_dry_index,temperature_anomaly_c,moisture_anomaly_01,wet_spell_seconds,dry_spell_seconds";
+    public static final String OCEAN_HEADER = "enabled,mean_sst_anomaly_c,max_abs_sst_anomaly_c,mean_ocean_heat_transport_01,max_ocean_current_mps,mean_land_ocean_recycling_01,max_land_ocean_recycling_01,ocean_recycled_moisture_total_01";
+    public static final String HYDROLOGY_HEADER = "enabled,mean_runoff_01,max_runoff_01,mean_river_flow_01,max_river_flow_01,mean_flood_storage_01,max_flood_storage_01,max_wet_spell_seconds,max_dry_spell_seconds,mean_wet_dry_memory_01,hydrology_routed_total_01,hydrology_lateral_total_01,hydrology_flood_spill_total_01";
     public static final String FIDELITY_HEADER = "fidelity_enabled,microphysics_fidelity_enabled,climatology_enabled,lp_storm_count,hp_storm_count,classic_storm_count,mean_anvil01,max_anvil01,mean_outflow01,max_outflow01,mean_precipitation_efficiency01,mean_cold_pool_coupling01,max_storm_hail_size_mm,grid_mean_hail_mass,grid_max_hail_mass,grid_mean_hail_diameter_mm,grid_max_hail_diameter_mm,grid_mean_anvil_ice01,grid_max_anvil_ice01,grid_mean_outflow01,grid_max_outflow01,max_tornado_cycle_index,active_tornado_count";
     public static final String CLIMATOLOGY_HEADER = "enabled,season01,regime01,spawn_interval_seconds,intensity_mean01,hail_propensity01,tornado_propensity01,preferred_bearing_deg,preferred_speed_mps,spawn_count,tornado_count,mean_intensity,mean_hail,track_distance_m,spawn_single,spawn_multicell,spawn_squall,spawn_bow,spawn_mcs,spawn_supercell,spawn_lp,spawn_classic,spawn_hp";
     public static final String BAROCLINIC_HEADER = "pressure_system_id,kind,stage,strength01,occlusion01,age_seconds,"
@@ -1030,6 +1033,7 @@ public final class WeatherAppFormatter {
         appendLightningText(out, report);
         appendM63bText(out, report);
         appendM63cText(out, report);
+        appendM63dText(out, report);
 
         out.append("events (")
             .append(
@@ -2612,6 +2616,95 @@ public final class WeatherAppFormatter {
             .value(c63.activeTornadoCount);
         json.endObject();
 
+        WeatherAppReport.M63dSummary d63 = report.m63d();
+        json.name("m63d")
+            .beginObject();
+        json.name("seasonName")
+            .value(d63.seasonName == null ? null : d63.seasonName);
+        json.name("seasonIndex")
+            .value(d63.seasonIndex);
+        json.name("seasonProgress01")
+            .value(d63.seasonProgress01);
+        json.name("seasonalPhase01")
+            .value(d63.seasonalPhase01);
+        json.name("yearIndex")
+            .value(d63.yearIndex);
+        json.name("hemisphere")
+            .value(d63.hemisphere == null ? null : d63.hemisphere);
+        json.name("regimesEnabled")
+            .value(d63.regimesEnabled);
+        json.name("ensoIndex")
+            .value(d63.ensoIndex);
+        json.name("naoIndex")
+            .value(d63.naoIndex);
+        json.name("monsoonIndex")
+            .value(d63.monsoonIndex);
+        json.name("blocking01")
+            .value(d63.blocking01);
+        json.name("jetRegimeIndex")
+            .value(d63.jetRegimeIndex);
+        json.name("jetSpeedFactor")
+            .value(d63.jetSpeedFactor);
+        json.name("stormTrackShiftX")
+            .value(d63.stormTrackShiftX);
+        json.name("stormTrackShiftZ")
+            .value(d63.stormTrackShiftZ);
+        json.name("stormFrequencyMultiplier")
+            .value(d63.stormFrequencyMultiplier);
+        json.name("wetDryIndex")
+            .value(d63.wetDryIndex);
+        json.name("temperatureAnomalyC")
+            .value(d63.temperatureAnomalyC);
+        json.name("moistureAnomaly01")
+            .value(d63.moistureAnomaly01);
+        json.name("wetSpellSeconds")
+            .value(d63.wetSpellSeconds);
+        json.name("drySpellSeconds")
+            .value(d63.drySpellSeconds);
+        json.name("oceanEnabled")
+            .value(d63.oceanEnabled);
+        json.name("meanSstAnomalyC")
+            .value(d63.meanSstAnomalyC);
+        json.name("maxAbsSstAnomalyC")
+            .value(d63.maxAbsSstAnomalyC);
+        json.name("meanOceanHeatTransport01")
+            .value(d63.meanOceanHeatTransport01);
+        json.name("maxOceanCurrentMps")
+            .value(d63.maxOceanCurrentMps);
+        json.name("meanLandOceanRecycling01")
+            .value(d63.meanLandOceanRecycling01);
+        json.name("maxLandOceanRecycling01")
+            .value(d63.maxLandOceanRecycling01);
+        json.name("oceanRecycledMoistureTotal01")
+            .value(d63.oceanRecycledMoistureTotal01);
+        json.name("hydrologyEnabled")
+            .value(d63.hydrologyEnabled);
+        json.name("meanRunoff01")
+            .value(d63.meanRunoff01);
+        json.name("maxRunoff01")
+            .value(d63.maxRunoff01);
+        json.name("meanRiverFlow01")
+            .value(d63.meanRiverFlow01);
+        json.name("maxRiverFlow01")
+            .value(d63.maxRiverFlow01);
+        json.name("meanFloodStorage01")
+            .value(d63.meanFloodStorage01);
+        json.name("maxFloodStorage01")
+            .value(d63.maxFloodStorage01);
+        json.name("maxWetSpellSeconds")
+            .value(d63.maxWetSpellSeconds);
+        json.name("maxDrySpellSeconds")
+            .value(d63.maxDrySpellSeconds);
+        json.name("meanWetDryMemory01")
+            .value(d63.meanWetDryMemory01);
+        json.name("hydrologyRoutedTotal01")
+            .value(d63.hydrologyRoutedTotal01);
+        json.name("hydrologyLateralTotal01")
+            .value(d63.hydrologyLateralTotal01);
+        json.name("hydrologyFloodSpillTotal01")
+            .value(d63.hydrologyFloodSpillTotal01);
+        json.endObject();
+
         json.endObject();
         return json.finish();
     }
@@ -2813,6 +2906,96 @@ public final class WeatherAppFormatter {
             .append(" activeTornadoes=")
             .append(c.activeTornadoCount)
             .append("; deterministic proxy envelopes only, no historical data or operational skill.\n");
+    }
+
+    private void appendM63dText(StringBuilder out, WeatherAppReport report) {
+        WeatherAppReport.M63dSummary d = report.m63d();
+        out.append("M6.3d backend seasons/regimes (seasonName=")
+            .append(d.seasonName)
+            .append(", seasonIndex=")
+            .append(d.seasonIndex)
+            .append(", seasonProgress=")
+            .append(number(d.seasonProgress01))
+            .append(", seasonalPhase=")
+            .append(number(d.seasonalPhase01))
+            .append(", year=")
+            .append(d.yearIndex)
+            .append(", hemisphere=")
+            .append(d.hemisphere)
+            .append(", regimes=")
+            .append(d.regimesEnabled ? "on" : "off")
+            .append(", enso=")
+            .append(number(d.ensoIndex))
+            .append(", nao=")
+            .append(number(d.naoIndex))
+            .append(", monsoon=")
+            .append(number(d.monsoonIndex))
+            .append(", blocking=")
+            .append(number(d.blocking01))
+            .append(", jetRegime=")
+            .append(number(d.jetRegimeIndex))
+            .append(", jetSpeedFactor=")
+            .append(number(d.jetSpeedFactor))
+            .append(", stormTrackShiftX=")
+            .append(number(d.stormTrackShiftX))
+            .append(", stormTrackShiftZ=")
+            .append(number(d.stormTrackShiftZ))
+            .append(", stormFrequencyMultiplier=")
+            .append(number(d.stormFrequencyMultiplier))
+            .append(", wetDry=")
+            .append(number(d.wetDryIndex))
+            .append(", temperatureAnomalyC=")
+            .append(number(d.temperatureAnomalyC))
+            .append(", moistureAnomaly=")
+            .append(number(d.moistureAnomaly01))
+            .append(", wetSpellSeconds=")
+            .append(number(d.wetSpellSeconds))
+            .append(", drySpellSeconds=")
+            .append(number(d.drySpellSeconds))
+            .append(
+                "; time-based season foundation and deterministic design proxy only, no gameplay/crop/HUD/Serene Seasons effect and no observational data or operational NWP skill.\n");
+        out.append("  ocean: enabled=")
+            .append(d.oceanEnabled ? "on" : "off")
+            .append(" meanSstAnomalyC=")
+            .append(number(d.meanSstAnomalyC))
+            .append(" maxAbsSstAnomalyC=")
+            .append(number(d.maxAbsSstAnomalyC))
+            .append(" meanHeatTransport=")
+            .append(number(d.meanOceanHeatTransport01))
+            .append(" maxCurrentMps=")
+            .append(number(d.maxOceanCurrentMps))
+            .append(" meanRecycling=")
+            .append(number(d.meanLandOceanRecycling01))
+            .append(" maxRecycling=")
+            .append(number(d.maxLandOceanRecycling01))
+            .append(" recycledMoistureTotal=")
+            .append(number(d.oceanRecycledMoistureTotal01))
+            .append("; coarse bounded proxy, not a full ocean PDE.\n");
+        out.append("  hydrology: enabled=")
+            .append(d.hydrologyEnabled ? "on" : "off")
+            .append(" meanRunoff=")
+            .append(number(d.meanRunoff01))
+            .append(" maxRunoff=")
+            .append(number(d.maxRunoff01))
+            .append(" meanRiverFlow=")
+            .append(number(d.meanRiverFlow01))
+            .append(" maxRiverFlow=")
+            .append(number(d.maxRiverFlow01))
+            .append(" maxFloodStorage=")
+            .append(number(d.maxFloodStorage01))
+            .append(" maxWetSpellSeconds=")
+            .append(number(d.maxWetSpellSeconds))
+            .append(" maxDrySpellSeconds=")
+            .append(number(d.maxDrySpellSeconds))
+            .append(" meanWetDryMemory=")
+            .append(number(d.meanWetDryMemory01))
+            .append(" routedTotal=")
+            .append(number(d.hydrologyRoutedTotal01))
+            .append(" lateralTotal=")
+            .append(number(d.hydrologyLateralTotal01))
+            .append(" floodSpillTotal=")
+            .append(number(d.hydrologyFloodSpillTotal01))
+            .append("; bounded proxy only, no Minecraft block/fluid/damage/crop/soil gameplay.\n");
     }
 
     private void appendHazardsText(StringBuilder out, WeatherAppReport report) {
@@ -4021,6 +4204,118 @@ public final class WeatherAppFormatter {
         return out.toString();
     }
 
+    /** Renders M6.3d multi-day climate-regime and season diagnostics as CSV. */
+    public String toRegimesCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63dSummary d = report.m63d();
+        StringBuilder out = new StringBuilder();
+        out.append(REGIMES_HEADER)
+            .append('\n');
+        out.append(d.regimesEnabled)
+            .append(',')
+            .append(oneLine(d.seasonName))
+            .append(',')
+            .append(d.seasonIndex)
+            .append(',')
+            .append(number(d.seasonProgress01))
+            .append(',')
+            .append(d.yearIndex)
+            .append(',')
+            .append(oneLine(d.hemisphere))
+            .append(',')
+            .append(number(d.ensoIndex))
+            .append(',')
+            .append(number(d.naoIndex))
+            .append(',')
+            .append(number(d.monsoonIndex))
+            .append(',')
+            .append(number(d.blocking01))
+            .append(',')
+            .append(number(d.jetRegimeIndex))
+            .append(',')
+            .append(number(d.jetSpeedFactor))
+            .append(',')
+            .append(number(d.stormTrackShiftX))
+            .append(',')
+            .append(number(d.stormTrackShiftZ))
+            .append(',')
+            .append(number(d.stormFrequencyMultiplier))
+            .append(',')
+            .append(number(d.wetDryIndex))
+            .append(',')
+            .append(number(d.temperatureAnomalyC))
+            .append(',')
+            .append(number(d.moistureAnomaly01))
+            .append(',')
+            .append(number(d.wetSpellSeconds))
+            .append(',')
+            .append(number(d.drySpellSeconds))
+            .append('\n');
+        return out.toString();
+    }
+
+    /** Renders M6.3d ocean SST/current/heat-transport/recycling diagnostics as CSV. */
+    public String toOceanCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63dSummary d = report.m63d();
+        StringBuilder out = new StringBuilder();
+        out.append(OCEAN_HEADER)
+            .append('\n');
+        out.append(d.oceanEnabled)
+            .append(',')
+            .append(number(d.meanSstAnomalyC))
+            .append(',')
+            .append(number(d.maxAbsSstAnomalyC))
+            .append(',')
+            .append(number(d.meanOceanHeatTransport01))
+            .append(',')
+            .append(number(d.maxOceanCurrentMps))
+            .append(',')
+            .append(number(d.meanLandOceanRecycling01))
+            .append(',')
+            .append(number(d.maxLandOceanRecycling01))
+            .append(',')
+            .append(number(d.oceanRecycledMoistureTotal01))
+            .append('\n');
+        return out.toString();
+    }
+
+    /** Renders M6.3d land-memory/hydrology runoff/river/flood/spell diagnostics as CSV. */
+    public String toHydrologyCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63dSummary d = report.m63d();
+        StringBuilder out = new StringBuilder();
+        out.append(HYDROLOGY_HEADER)
+            .append('\n');
+        out.append(d.hydrologyEnabled)
+            .append(',')
+            .append(number(d.meanRunoff01))
+            .append(',')
+            .append(number(d.maxRunoff01))
+            .append(',')
+            .append(number(d.meanRiverFlow01))
+            .append(',')
+            .append(number(d.maxRiverFlow01))
+            .append(',')
+            .append(number(d.meanFloodStorage01))
+            .append(',')
+            .append(number(d.maxFloodStorage01))
+            .append(',')
+            .append(number(d.maxWetSpellSeconds))
+            .append(',')
+            .append(number(d.maxDrySpellSeconds))
+            .append(',')
+            .append(number(d.meanWetDryMemory01))
+            .append(',')
+            .append(number(d.hydrologyRoutedTotal01))
+            .append(',')
+            .append(number(d.hydrologyLateralTotal01))
+            .append(',')
+            .append(number(d.hydrologyFloodSpillTotal01))
+            .append('\n');
+        return out.toString();
+    }
+
     /**
      * Writes the selected output files into {@code outputDir}, creating directories as needed. File order is fixed:
      * report.txt, weather-report.txt (shared WeatherReport text), report.json, effective-config.csv, timeline.csv,
@@ -4108,6 +4403,21 @@ public final class WeatherAppFormatter {
             if (cfgBool(report, "climatology.enabled")) {
                 path = directory.resolve("climatology.csv");
                 writeUtf8(path, toClimatologyCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "regimes.enabled")) {
+                path = directory.resolve("regimes.csv");
+                writeUtf8(path, toRegimesCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "ocean.enabled")) {
+                path = directory.resolve("ocean.csv");
+                writeUtf8(path, toOceanCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "hydrology.enabled")) {
+                path = directory.resolve("hydrology.csv");
+                writeUtf8(path, toHydrologyCsv(report));
                 written.add(path);
             }
             if (cfgBool(report, "synoptic.enabled")) {

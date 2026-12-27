@@ -424,6 +424,61 @@ public final class ServerRuntimeGameTests {
                 Config.stormClimatologyEnabled = oldClimatology;
                 Config.microphysicsFidelityEnabled = oldMicroFidelity;
             }
+            boolean oldGrid = Config.gridEnabled;
+            boolean oldSurface = Config.surfaceEnabled;
+            boolean oldMicro = Config.microphysicsEnabled;
+            boolean oldRegimes = Config.climateRegimeEnabled;
+            boolean oldOcean = Config.oceanMemoryEnabled;
+            boolean oldHydrology = Config.hydrologyEnabled;
+            ServerWeatherRuntime m63dRuntime = null;
+            try {
+                Config.gridEnabled = true;
+                Config.surfaceEnabled = true;
+                Config.microphysicsEnabled = true;
+                Config.climateRegimeEnabled = true;
+                Config.oceanMemoryEnabled = true;
+                Config.hydrologyEnabled = true;
+                m63dRuntime = new ServerWeatherRuntime(world);
+                m63dRuntime.spawnTestStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+                m63dRuntime.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+                m63dRuntime.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+                String status = m63dRuntime.status();
+                check(
+                    "M6.3d opt-in seasons/regimes/ocean/hydrology runtime exposes bounded status diagnostics",
+                    status.contains("seasons=") && status.contains("regimes=on")
+                        && status.contains("/enso=")
+                        && status.contains("ocean=on")
+                        && status.contains("/sst=")
+                        && status.contains("hydrology=on")
+                        && status.contains("/runoff=")
+                        && status.contains("/spellWet=")
+                        && m63dRuntime.atmosphere()
+                            .climateRegimeModel()
+                            .initialized()
+                        && m63dRuntime.atmosphere()
+                            .climateRegimeEnvelope().ensoIndex >= -1.0D
+                        && m63dRuntime.atmosphere()
+                            .climateRegimeEnvelope().stormFrequencyMultiplier >= 0.25D
+                        && m63dRuntime.atmosphere()
+                            .seasonState().seasonIndex >= 0
+                        && m63dRuntime.atmosphere()
+                            .grid() != null
+                        && m63dRuntime.atmosphere()
+                            .grid()
+                            .diagnostics().oceanMemoryEnabled
+                        && m63dRuntime.atmosphere()
+                            .grid()
+                            .diagnostics().hydrologyEnabled,
+                    totals);
+            } finally {
+                if (m63dRuntime != null) m63dRuntime.shutdown();
+                Config.gridEnabled = oldGrid;
+                Config.surfaceEnabled = oldSurface;
+                Config.microphysicsEnabled = oldMicro;
+                Config.climateRegimeEnabled = oldRegimes;
+                Config.oceanMemoryEnabled = oldOcean;
+                Config.hydrologyEnabled = oldHydrology;
+            }
         } finally {
             Config.lightningChargeBuildRate = oldLightningBuild;
             Config.lightningOnsetCharge01 = oldLightningOnset;

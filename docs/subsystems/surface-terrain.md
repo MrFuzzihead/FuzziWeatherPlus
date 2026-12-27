@@ -127,3 +127,11 @@ Grid NBT persistence/client sync remain pending integration.
 - M6.3 later adds v4 grid NBT persistence and bounded warning/hazard client sync; full grid cells are not synced and
   destructive damage/gameplay is not added. Manual in-game
   validation is not done.
+
+## M6.3d ocean and land-memory extensions
+
+M6.3d adds opt-in bounded grid proxies beyond single-column surface balance: `OceanMemoryConfig` supplies per-column
+SST anomalies, currents/heat transport and land-ocean moisture recycling; `HydrologyConfig` adds bounded runoff,
+lateral soil-water transport, deterministic downhill river routing, flood storage/spill and local wet/dry spell memory.
+Both are disabled by default, finite/bounded/persisted in optional grid snapshot/NBT (`m63d`), and perform no Minecraft
+block/fluid/damage/crop/soil gameplay. See `docs/subsystems/climate-regimes-ocean-hydrology.md`.

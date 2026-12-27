@@ -8,6 +8,7 @@ import java.util.Map;
 
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConstantClimateSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.SynopticDynamicsConfig;
@@ -15,7 +16,9 @@ import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.ConservationConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.HydrologyConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.OceanMemoryConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
@@ -116,6 +119,9 @@ public final class WeatherAppEffectiveConfig {
     private final ResolvedConvectionConfig resolvedConvectionConfig;
     private final StormFidelityConfig stormFidelityConfig;
     private final StormClimatologyConfig stormClimatologyConfig;
+    private final ClimateRegimeConfig climateRegimeConfig;
+    private final OceanMemoryConfig oceanMemoryConfig;
+    private final HydrologyConfig hydrologyConfig;
     private final double sourceNormalizedTemperature;
     private final double sourceRelativeHumidity;
     private final double sourceElevationMeters;
@@ -552,6 +558,59 @@ public final class WeatherAppEffectiveConfig {
                 .preferredMotionSpeedMps(d(values, "climatology.preferredMotionSpeedMps"))
                 .motionSpreadDegrees(d(values, "climatology.motionSpreadDegrees"))
                 .build();
+            this.climateRegimeConfig = ClimateRegimeConfig.builder()
+                .enabled(b(values, "regimes.enabled"))
+                .ensoPeriodDays(d(values, "regimes.ensoPeriodDays"))
+                .naoPeriodDays(d(values, "regimes.naoPeriodDays"))
+                .monsoonPeriodDays(d(values, "regimes.monsoonPeriodDays"))
+                .blockingPeriodDays(d(values, "regimes.blockingPeriodDays"))
+                .jetRegimePeriodDays(d(values, "regimes.jetRegimePeriodDays"))
+                .stormTrackShiftPeriodDays(d(values, "regimes.stormTrackShiftPeriodDays"))
+                .wetDrySpellPeriodDays(d(values, "regimes.wetDrySpellPeriodDays"))
+                .ensoAmplitude(d(values, "regimes.ensoAmplitude"))
+                .naoAmplitude(d(values, "regimes.naoAmplitude"))
+                .monsoonAmplitude(d(values, "regimes.monsoonAmplitude"))
+                .blockingAmplitude(d(values, "regimes.blockingAmplitude"))
+                .jetRegimeAmplitude(d(values, "regimes.jetRegimeAmplitude"))
+                .stormTrackShiftAmplitude(d(values, "regimes.stormTrackShiftAmplitude"))
+                .wetDryMemoryAmplitude(d(values, "regimes.wetDryMemoryAmplitude"))
+                .stormFrequencyModulation(d(values, "regimes.stormFrequencyModulation"))
+                .temperatureAnomalyScaleC(d(values, "regimes.temperatureAnomalyScaleC"))
+                .moistureAnomalyScale01(d(values, "regimes.moistureAnomalyScale01"))
+                .regimeRelaxationSeconds(d(values, "regimes.regimeRelaxationSeconds"))
+                .wetDryMemoryTauSeconds(d(values, "regimes.wetDryMemoryTauSeconds"))
+                .maxSpellSeconds(d(values, "regimes.maxSpellSeconds"))
+                .build();
+            this.oceanMemoryConfig = OceanMemoryConfig.builder()
+                .enabled(b(values, "ocean.enabled"))
+                .mixedLayerDepthMeters(d(values, "ocean.mixedLayerDepthMeters"))
+                .sstRelaxPerHour(d(values, "ocean.sstRelaxPerHour"))
+                .maxSstAnomalyC(d(values, "ocean.maxSstAnomalyC"))
+                .sstSeedAmplitudeC(d(values, "ocean.sstSeedAmplitudeC"))
+                .heatTransportGain(d(values, "ocean.heatTransportGain"))
+                .currentSpeedMps(d(values, "ocean.currentSpeedMps"))
+                .maxCurrentMps(d(values, "ocean.maxCurrentMps"))
+                .currentMeanderGain(d(values, "ocean.currentMeanderGain"))
+                .currentPeriodDays(d(values, "ocean.currentPeriodDays"))
+                .recyclingGain(d(values, "ocean.recyclingGain"))
+                .recyclingDistanceMeters(d(values, "ocean.recyclingDistanceMeters"))
+                .recyclingMoisturePerSecond(d(values, "ocean.recyclingMoisturePerSecond"))
+                .maxRecycling01(d(values, "ocean.maxRecycling01"))
+                .build();
+            this.hydrologyConfig = HydrologyConfig.builder()
+                .enabled(b(values, "hydrology.enabled"))
+                .runoffFraction(d(values, "hydrology.runoffFraction"))
+                .lateralTransportPerHour(d(values, "hydrology.lateralTransportPerHour"))
+                .riverRoutingGain(d(values, "hydrology.riverRoutingGain"))
+                .floodThreshold01(d(values, "hydrology.floodThreshold01"))
+                .floodSpillPerHour(d(values, "hydrology.floodSpillPerHour"))
+                .floodDrainPerHour(d(values, "hydrology.floodDrainPerHour"))
+                .wetDryMemoryPerHour(d(values, "hydrology.wetDryMemoryPerHour"))
+                .spellMemoryPerHour(d(values, "hydrology.spellMemoryPerHour"))
+                .wetThreshold01(d(values, "hydrology.wetThreshold01"))
+                .dryThreshold01(d(values, "hydrology.dryThreshold01"))
+                .maxSpellSeconds(d(values, "hydrology.maxSpellSeconds"))
+                .build();
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
                 "Invalid effective configuration for preset '" + preset.flagName() + "': " + error.getMessage(),
@@ -641,6 +700,18 @@ public final class WeatherAppEffectiveConfig {
 
     public StormClimatologyConfig stormClimatologyConfig() {
         return stormClimatologyConfig;
+    }
+
+    public ClimateRegimeConfig climateRegimeConfig() {
+        return climateRegimeConfig;
+    }
+
+    public OceanMemoryConfig oceanMemoryConfig() {
+        return oceanMemoryConfig;
+    }
+
+    public HydrologyConfig hydrologyConfig() {
+        return hydrologyConfig;
     }
 
     public ConstantClimateSource climateSource() {
@@ -1081,6 +1152,60 @@ public final class WeatherAppEffectiveConfig {
         if ("climatology.preferredMotionBearingDegrees".equals(key)) return num(cc2.preferredMotionBearingDegrees);
         if ("climatology.preferredMotionSpeedMps".equals(key)) return num(cc2.preferredMotionSpeedMps);
         if ("climatology.motionSpreadDegrees".equals(key)) return num(cc2.motionSpreadDegrees);
+
+        ClimateRegimeConfig cr = preset.climateRegimeConfig();
+        if (cr == null) cr = ClimateRegimeConfig.defaults();
+        if ("regimes.enabled".equals(key)) return Boolean.toString(cr.enabled);
+        if ("regimes.ensoPeriodDays".equals(key)) return num(cr.ensoPeriodDays);
+        if ("regimes.naoPeriodDays".equals(key)) return num(cr.naoPeriodDays);
+        if ("regimes.monsoonPeriodDays".equals(key)) return num(cr.monsoonPeriodDays);
+        if ("regimes.blockingPeriodDays".equals(key)) return num(cr.blockingPeriodDays);
+        if ("regimes.jetRegimePeriodDays".equals(key)) return num(cr.jetRegimePeriodDays);
+        if ("regimes.stormTrackShiftPeriodDays".equals(key)) return num(cr.stormTrackShiftPeriodDays);
+        if ("regimes.wetDrySpellPeriodDays".equals(key)) return num(cr.wetDrySpellPeriodDays);
+        if ("regimes.ensoAmplitude".equals(key)) return num(cr.ensoAmplitude);
+        if ("regimes.naoAmplitude".equals(key)) return num(cr.naoAmplitude);
+        if ("regimes.monsoonAmplitude".equals(key)) return num(cr.monsoonAmplitude);
+        if ("regimes.blockingAmplitude".equals(key)) return num(cr.blockingAmplitude);
+        if ("regimes.jetRegimeAmplitude".equals(key)) return num(cr.jetRegimeAmplitude);
+        if ("regimes.stormTrackShiftAmplitude".equals(key)) return num(cr.stormTrackShiftAmplitude);
+        if ("regimes.wetDryMemoryAmplitude".equals(key)) return num(cr.wetDryMemoryAmplitude);
+        if ("regimes.stormFrequencyModulation".equals(key)) return num(cr.stormFrequencyModulation);
+        if ("regimes.temperatureAnomalyScaleC".equals(key)) return num(cr.temperatureAnomalyScaleC);
+        if ("regimes.moistureAnomalyScale01".equals(key)) return num(cr.moistureAnomalyScale01);
+        if ("regimes.regimeRelaxationSeconds".equals(key)) return num(cr.regimeRelaxationSeconds);
+        if ("regimes.wetDryMemoryTauSeconds".equals(key)) return num(cr.wetDryMemoryTauSeconds);
+        if ("regimes.maxSpellSeconds".equals(key)) return num(cr.maxSpellSeconds);
+        OceanMemoryConfig om = preset.oceanMemoryConfig();
+        if (om == null) om = OceanMemoryConfig.defaults();
+        if ("ocean.enabled".equals(key)) return Boolean.toString(om.enabled);
+        if ("ocean.mixedLayerDepthMeters".equals(key)) return num(om.mixedLayerDepthMeters);
+        if ("ocean.sstRelaxPerHour".equals(key)) return num(om.sstRelaxPerHour);
+        if ("ocean.maxSstAnomalyC".equals(key)) return num(om.maxSstAnomalyC);
+        if ("ocean.sstSeedAmplitudeC".equals(key)) return num(om.sstSeedAmplitudeC);
+        if ("ocean.heatTransportGain".equals(key)) return num(om.heatTransportGain);
+        if ("ocean.currentSpeedMps".equals(key)) return num(om.currentSpeedMps);
+        if ("ocean.maxCurrentMps".equals(key)) return num(om.maxCurrentMps);
+        if ("ocean.currentMeanderGain".equals(key)) return num(om.currentMeanderGain);
+        if ("ocean.currentPeriodDays".equals(key)) return num(om.currentPeriodDays);
+        if ("ocean.recyclingGain".equals(key)) return num(om.recyclingGain);
+        if ("ocean.recyclingDistanceMeters".equals(key)) return num(om.recyclingDistanceMeters);
+        if ("ocean.recyclingMoisturePerSecond".equals(key)) return num(om.recyclingMoisturePerSecond);
+        if ("ocean.maxRecycling01".equals(key)) return num(om.maxRecycling01);
+        HydrologyConfig hl = preset.hydrologyConfig();
+        if (hl == null) hl = HydrologyConfig.defaults();
+        if ("hydrology.enabled".equals(key)) return Boolean.toString(hl.enabled);
+        if ("hydrology.runoffFraction".equals(key)) return num(hl.runoffFraction);
+        if ("hydrology.lateralTransportPerHour".equals(key)) return num(hl.lateralTransportPerHour);
+        if ("hydrology.riverRoutingGain".equals(key)) return num(hl.riverRoutingGain);
+        if ("hydrology.floodThreshold01".equals(key)) return num(hl.floodThreshold01);
+        if ("hydrology.floodSpillPerHour".equals(key)) return num(hl.floodSpillPerHour);
+        if ("hydrology.floodDrainPerHour".equals(key)) return num(hl.floodDrainPerHour);
+        if ("hydrology.wetDryMemoryPerHour".equals(key)) return num(hl.wetDryMemoryPerHour);
+        if ("hydrology.spellMemoryPerHour".equals(key)) return num(hl.spellMemoryPerHour);
+        if ("hydrology.wetThreshold01".equals(key)) return num(hl.wetThreshold01);
+        if ("hydrology.dryThreshold01".equals(key)) return num(hl.dryThreshold01);
+        if ("hydrology.maxSpellSeconds".equals(key)) return num(hl.maxSpellSeconds);
 
         throw new IllegalArgumentException("Unhandled override key '" + key + "'");
     }

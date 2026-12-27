@@ -59,6 +59,10 @@ public final class WeatherSimulation {
     private volatile long nextTornadoId = 1L;
     private volatile long nextLightningId = 1L;
     private volatile double timeSeconds;
+    private double climateRegimeMotionX;
+    private double climateRegimeMotionZ;
+    private boolean climateRegimeMotionActive;
+    private double climateRegimeStormFrequencyMultiplier = 1.0D;
     private double secondsUntilSpawn;
     private double boundaryCollisionCooldownSeconds;
     private volatile long lightningCount;
@@ -172,8 +176,12 @@ public final class WeatherSimulation {
                 ColdPool stormPool = coldPools.get(storm.id());
                 if (climatologyEnvelope != null) {
                     storm.applyClimatologyMotion(
-                        climatologyEnvelope.preferredMotionXMps(),
-                        climatologyEnvelope.preferredMotionZMps());
+                        climatologyEnvelope.preferredMotionXMps()
+                            + (climateRegimeMotionActive ? climateRegimeMotionX : 0.0D),
+                        climatologyEnvelope.preferredMotionZMps()
+                            + (climateRegimeMotionActive ? climateRegimeMotionZ : 0.0D));
+                } else if (climateRegimeMotionActive) {
+                    storm.applyClimatologyMotion(climateRegimeMotionX, climateRegimeMotionZ);
                 }
                 storm.tick(
                     dtSeconds,
@@ -676,9 +684,11 @@ public final class WeatherSimulation {
                 secondsUntilSpawn = 1.0D;
                 return;
             }
-            secondsUntilSpawn += climatologyConfig.enabled
+            double baseInterval = climatologyConfig.enabled
                 ? StormClimatologyModel.envelopeAt(climatologyConfig, seed, timeSeconds).spawnIntervalSeconds
                 : config.spawnIntervalSeconds();
+            secondsUntilSpawn += clampSpawnInterval(
+                baseInterval / Math.max(0.25D, Math.min(2.0D, climateRegimeStormFrequencyMultiplier)));
         }
         if (field.size() >= config.maxStorms() && secondsUntilSpawn <= 0.0D) {
             secondsUntilSpawn = config.spawnIntervalSeconds();
@@ -1070,6 +1080,35 @@ public final class WeatherSimulation {
         }
         nextTornadoId = sanitizedNext;
         climatologyStats.restore(snapshot.climatology);
+    }
+
+    private double clampSpawnInterval(double value) {
+        if (!Double.isFinite(value)) return config.spawnIntervalSeconds();
+        return Math.max(1.0D, Math.min(7200.0D, value));
+    }
+
+    /** M6.3d opt-in multi-day regime forcing: bounded storm-track motion shift and seasonal frequency multiplier. */
+    public synchronized void setClimateRegimeForcing(double motionX, double motionZ, double stormFrequencyMultiplier) {
+        if (Double.isFinite(motionX) && Double.isFinite(motionZ)) {
+            climateRegimeMotionX = Math.max(-5.0D, Math.min(5.0D, motionX));
+            climateRegimeMotionZ = Math.max(-5.0D, Math.min(5.0D, motionZ));
+            climateRegimeMotionActive = climateRegimeMotionX != 0.0D || climateRegimeMotionZ != 0.0D;
+        } else {
+            climateRegimeMotionX = 0.0D;
+            climateRegimeMotionZ = 0.0D;
+            climateRegimeMotionActive = false;
+        }
+        climateRegimeStormFrequencyMultiplier = Double.isFinite(stormFrequencyMultiplier)
+            ? Math.max(0.25D, Math.min(2.0D, stormFrequencyMultiplier))
+            : 1.0D;
+    }
+
+    public boolean climateRegimeMotionActive() {
+        return climateRegimeMotionActive;
+    }
+
+    public double climateRegimeStormFrequencyMultiplier() {
+        return climateRegimeStormFrequencyMultiplier;
     }
 
     public StormFidelityConfig fidelityConfig() {

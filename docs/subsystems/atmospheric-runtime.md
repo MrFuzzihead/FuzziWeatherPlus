@@ -213,3 +213,13 @@ the conservation and resolved-convection configs; resolved candidates flow throu
 `WeatherSimulation` and consumption debits the grid ledger. Disabled configs preserve legacy behavior. See
 `docs/subsystems/baroclinic-conservation.md` for budget/closure and lifecycle details and
 `docs/M6.3b_SYNOPTIC_BAROCLINIC_CONSERVATION_CHECKLIST.md` for tracked manual validation (not done).
+
+## M6.3d backend seasons, regimes, ocean memory and hydrology
+
+`AtmosphericRuntime` now holds the pure-time `SeasonTracker` (`seasonTracker()`/`seasonState()`), opt-in
+`ClimateRegimeModel` (`climateRegimeConfig()`/`climateRegimeModel()`/`climateRegimeEnvelope()`), and passes
+`OceanMemoryConfig`/`HydrologyConfig` into the atmosphere grid. `AtmosphericSnapshot` carries an optional
+`ClimateRegimeModel.Snapshot` (NBT `climateRegime` compound), while grid ocean/hydrology state lives in the optional
+grid `m63d` compound. When enabled, regime forcing updates grid tendencies and `WeatherSimulation` storm-frequency/
+motion coupling; disabled defaults preserve legacy behavior. See
+[`docs/subsystems/climate-regimes-ocean-hydrology.md`](climate-regimes-ocean-hydrology.md).

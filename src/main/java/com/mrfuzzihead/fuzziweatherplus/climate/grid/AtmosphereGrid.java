@@ -143,6 +143,38 @@ public final class AtmosphereGrid {
     private final double[] anvilIce01;
     private final double[] outflow01;
 
+    // M6.3d opt-in ocean-memory/coupling and land-memory/hydrology proxies.
+    private final OceanMemoryConfig ocean;
+    private final HydrologyConfig hydrology;
+    private final double[] oceanSstAnomalyC;
+    private final double[] oceanCurrentXMps;
+    private final double[] oceanCurrentZMps;
+    private final double[] oceanHeatTransport01;
+    private final double[] landOceanRecycling01;
+    private final double[] runoff01;
+    private final double[] riverFlow01;
+    private final double[] floodStorage01;
+    private final double[] wetSpellSeconds;
+    private final double[] drySpellSeconds;
+    private final double[] wetDryMemory01;
+    private long climateSeed;
+    private double oceanRecycledMoistureTotal01;
+    private double hydrologyRoutedTotal01;
+    private double hydrologyLateralTotal01;
+    private double hydrologyFloodSpillTotal01;
+    private double lastRegimeEnsoIndex;
+    private double lastRegimeNaoIndex;
+    private double lastRegimeMonsoonIndex;
+    private double lastRegimeBlocking01;
+    private double lastRegimeJetRegimeIndex;
+    private double lastRegimeJetSpeedFactor = 1.0D;
+    private double lastRegimeStormTrackShiftX;
+    private double lastRegimeStormTrackShiftZ;
+    private double lastRegimeWetDryIndex;
+    private double lastRegimeTemperatureAnomalyC;
+    private double lastRegimeMoistureAnomaly01;
+    private double lastRegimeStormFrequencyMultiplier = 1.0D;
+
     // Advection scratch arrays.
     private final double[] tempNext;
     private final double[] humidityNext;
@@ -212,6 +244,24 @@ public final class AtmosphereGrid {
     public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, SurfaceConfig surface,
         TerrainConfig terrain, MicrophysicsConfig microphysics, ConservationConfig conservation,
         ResolvedConvectionConfig resolvedConvection, double originX, double originZ) {
+        this(
+            config,
+            boundary,
+            surface,
+            terrain,
+            microphysics,
+            conservation,
+            resolvedConvection,
+            OceanMemoryConfig.defaults(),
+            HydrologyConfig.defaults(),
+            originX,
+            originZ);
+    }
+
+    public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, SurfaceConfig surface,
+        TerrainConfig terrain, MicrophysicsConfig microphysics, ConservationConfig conservation,
+        ResolvedConvectionConfig resolvedConvection, OceanMemoryConfig ocean, HydrologyConfig hydrology, double originX,
+        double originZ) {
         if (config == null) throw new IllegalArgumentException("config");
         if (boundary == null) throw new IllegalArgumentException("boundary");
         if (surface == null) throw new IllegalArgumentException("surface");
@@ -219,6 +269,8 @@ public final class AtmosphereGrid {
         if (microphysics == null) throw new IllegalArgumentException("microphysics");
         if (conservation == null) throw new IllegalArgumentException("conservation");
         if (resolvedConvection == null) throw new IllegalArgumentException("resolvedConvection");
+        if (ocean == null) throw new IllegalArgumentException("ocean");
+        if (hydrology == null) throw new IllegalArgumentException("hydrology");
         if (!Double.isFinite(originX) || !Double.isFinite(originZ)) {
             throw new IllegalArgumentException("grid origin must be finite");
         }
@@ -229,6 +281,8 @@ public final class AtmosphereGrid {
         this.microphysics = microphysics;
         this.conservation = conservation;
         this.resolvedConvection = resolvedConvection;
+        this.ocean = ocean;
+        this.hydrology = hydrology;
         this.originX = originX;
         this.originZ = originZ;
         int points = config.pointCount();
@@ -294,6 +348,17 @@ public final class AtmosphereGrid {
         this.hailMaxDiameterMm = new double[columns];
         this.anvilIce01 = new double[columns];
         this.outflow01 = new double[columns];
+        this.oceanSstAnomalyC = new double[columns];
+        this.oceanCurrentXMps = new double[columns];
+        this.oceanCurrentZMps = new double[columns];
+        this.oceanHeatTransport01 = new double[columns];
+        this.landOceanRecycling01 = new double[columns];
+        this.runoff01 = new double[columns];
+        this.riverFlow01 = new double[columns];
+        this.floodStorage01 = new double[columns];
+        this.wetSpellSeconds = new double[columns];
+        this.drySpellSeconds = new double[columns];
+        this.wetDryMemory01 = new double[columns];
         this.tempNext = new double[points];
         this.humidityNext = new double[points];
         this.pressureNext = new double[points];
@@ -329,6 +394,70 @@ public final class AtmosphereGrid {
 
     public ResolvedConvectionConfig resolvedConvectionConfig() {
         return resolvedConvection;
+    }
+
+    public OceanMemoryConfig oceanMemoryConfig() {
+        return ocean;
+    }
+
+    public HydrologyConfig hydrologyConfig() {
+        return hydrology;
+    }
+
+    public void setClimateSeed(long seed) {
+        this.climateSeed = seed;
+    }
+
+    public long climateSeed() {
+        return climateSeed;
+    }
+
+    public double lastRegimeEnsoIndex() {
+        return lastRegimeEnsoIndex;
+    }
+
+    public double lastRegimeNaoIndex() {
+        return lastRegimeNaoIndex;
+    }
+
+    public double lastRegimeMonsoonIndex() {
+        return lastRegimeMonsoonIndex;
+    }
+
+    public double lastRegimeBlocking01() {
+        return lastRegimeBlocking01;
+    }
+
+    public double lastRegimeJetRegimeIndex() {
+        return lastRegimeJetRegimeIndex;
+    }
+
+    public double lastRegimeJetSpeedFactor() {
+        return lastRegimeJetSpeedFactor;
+    }
+
+    public double lastRegimeStormTrackShiftX() {
+        return lastRegimeStormTrackShiftX;
+    }
+
+    public double lastRegimeStormTrackShiftZ() {
+        return lastRegimeStormTrackShiftZ;
+    }
+
+    public double lastRegimeWetDryIndex() {
+        return lastRegimeWetDryIndex;
+    }
+
+    public double lastRegimeTemperatureAnomalyC() {
+        return lastRegimeTemperatureAnomalyC;
+    }
+
+    public double lastRegimeMoistureAnomaly01() {
+        return lastRegimeMoistureAnomaly01;
+    }
+
+    public double lastRegimeStormFrequencyMultiplier() {
+        return lastRegimeStormFrequencyMultiplier;
     }
 
     public GridBudgetLedger budgetLedger() {
@@ -498,6 +627,17 @@ public final class AtmosphereGrid {
                 hailMaxDiameterMm[col] = 0.0D;
                 anvilIce01[col] = 0.0D;
                 outflow01[col] = 0.0D;
+                oceanSstAnomalyC[col] = 0.0D;
+                oceanCurrentXMps[col] = 0.0D;
+                oceanCurrentZMps[col] = 0.0D;
+                oceanHeatTransport01[col] = 0.0D;
+                landOceanRecycling01[col] = 0.0D;
+                runoff01[col] = 0.0D;
+                riverFlow01[col] = 0.0D;
+                floodStorage01[col] = 0.0D;
+                wetSpellSeconds[col] = 0.0D;
+                drySpellSeconds[col] = 0.0D;
+                wetDryMemory01[col] = 0.0D;
                 double targetP = background.pressurePerturbTargetHpa(x, z, safeTime);
                 double surfacePerturb = clamp(
                     finiteOrZero(bgSample.pressureHpa - backgroundBase),
@@ -544,6 +684,33 @@ public final class AtmosphereGrid {
         java.util.Arrays.fill(this.hailMaxDiameterMm, 0.0D);
         java.util.Arrays.fill(this.anvilIce01, 0.0D);
         java.util.Arrays.fill(this.outflow01, 0.0D);
+        java.util.Arrays.fill(this.oceanSstAnomalyC, 0.0D);
+        java.util.Arrays.fill(this.oceanCurrentXMps, 0.0D);
+        java.util.Arrays.fill(this.oceanCurrentZMps, 0.0D);
+        java.util.Arrays.fill(this.oceanHeatTransport01, 0.0D);
+        java.util.Arrays.fill(this.landOceanRecycling01, 0.0D);
+        java.util.Arrays.fill(this.runoff01, 0.0D);
+        java.util.Arrays.fill(this.riverFlow01, 0.0D);
+        java.util.Arrays.fill(this.floodStorage01, 0.0D);
+        java.util.Arrays.fill(this.wetSpellSeconds, 0.0D);
+        java.util.Arrays.fill(this.drySpellSeconds, 0.0D);
+        java.util.Arrays.fill(this.wetDryMemory01, 0.0D);
+        this.oceanRecycledMoistureTotal01 = 0.0D;
+        this.hydrologyRoutedTotal01 = 0.0D;
+        this.hydrologyLateralTotal01 = 0.0D;
+        this.hydrologyFloodSpillTotal01 = 0.0D;
+        this.lastRegimeEnsoIndex = 0.0D;
+        this.lastRegimeNaoIndex = 0.0D;
+        this.lastRegimeMonsoonIndex = 0.0D;
+        this.lastRegimeBlocking01 = 0.0D;
+        this.lastRegimeJetRegimeIndex = 0.0D;
+        this.lastRegimeJetSpeedFactor = 1.0D;
+        this.lastRegimeStormTrackShiftX = 0.0D;
+        this.lastRegimeStormTrackShiftZ = 0.0D;
+        this.lastRegimeWetDryIndex = 0.0D;
+        this.lastRegimeTemperatureAnomalyC = 0.0D;
+        this.lastRegimeMoistureAnomaly01 = 0.0D;
+        this.lastRegimeStormFrequencyMultiplier = 1.0D;
         java.util.Arrays.fill(this.airMass, 1.0D);
         java.util.Arrays.fill(this.resolvedConvectionCooldownUntil, Double.NEGATIVE_INFINITY);
         this.resolvedConvectionCache = java.util.Collections.emptyList();
@@ -596,6 +763,33 @@ public final class AtmosphereGrid {
         java.util.Arrays.fill(hailMaxDiameterMm, 0.0D);
         java.util.Arrays.fill(anvilIce01, 0.0D);
         java.util.Arrays.fill(outflow01, 0.0D);
+        java.util.Arrays.fill(oceanSstAnomalyC, 0.0D);
+        java.util.Arrays.fill(oceanCurrentXMps, 0.0D);
+        java.util.Arrays.fill(oceanCurrentZMps, 0.0D);
+        java.util.Arrays.fill(oceanHeatTransport01, 0.0D);
+        java.util.Arrays.fill(landOceanRecycling01, 0.0D);
+        java.util.Arrays.fill(runoff01, 0.0D);
+        java.util.Arrays.fill(riverFlow01, 0.0D);
+        java.util.Arrays.fill(floodStorage01, 0.0D);
+        java.util.Arrays.fill(wetSpellSeconds, 0.0D);
+        java.util.Arrays.fill(drySpellSeconds, 0.0D);
+        java.util.Arrays.fill(wetDryMemory01, 0.0D);
+        oceanRecycledMoistureTotal01 = 0.0D;
+        hydrologyRoutedTotal01 = 0.0D;
+        hydrologyLateralTotal01 = 0.0D;
+        hydrologyFloodSpillTotal01 = 0.0D;
+        lastRegimeEnsoIndex = 0.0D;
+        lastRegimeNaoIndex = 0.0D;
+        lastRegimeMonsoonIndex = 0.0D;
+        lastRegimeBlocking01 = 0.0D;
+        lastRegimeJetRegimeIndex = 0.0D;
+        lastRegimeJetSpeedFactor = 1.0D;
+        lastRegimeStormTrackShiftX = 0.0D;
+        lastRegimeStormTrackShiftZ = 0.0D;
+        lastRegimeWetDryIndex = 0.0D;
+        lastRegimeTemperatureAnomalyC = 0.0D;
+        lastRegimeMoistureAnomaly01 = 0.0D;
+        lastRegimeStormFrequencyMultiplier = 1.0D;
         java.util.Arrays.fill(airMass, 1.0D);
         java.util.Arrays.fill(resolvedConvectionCooldownUntil, Double.NEGATIVE_INFINITY);
         resolvedConvectionCache = java.util.Collections.emptyList();
@@ -610,6 +804,11 @@ public final class AtmosphereGrid {
     /** Advances the grid by one bounded update interval using the current forcing and storm feedback inputs. */
     public void advance(double dtSeconds, double forcingTimeSeconds, double dayFraction, GridBackground background,
         List<GridStormInput> storms) {
+        advance(dtSeconds, forcingTimeSeconds, dayFraction, background, storms, null);
+    }
+
+    public void advance(double dtSeconds, double forcingTimeSeconds, double dayFraction, GridBackground background,
+        List<GridStormInput> storms, com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeModel.Envelope regime) {
         if (!(dtSeconds > 0.0D) || !Double.isFinite(dtSeconds)) return;
         if (background == null) background = GridBackground.NONE;
         if (!initialized) initialize(background, forcingTimeSeconds);
@@ -638,6 +837,7 @@ public final class AtmosphereGrid {
         if (this.surface.enabled) {
             applySurfaceRadiationAndEnergy(dt, dayFraction, forcingTimeSeconds, background, nx, nz);
         }
+        if (regime != null) applyClimateRegimeForcing(dt, regime, nx, nz);
         if (audited) inventory = recordDelta(inventory, DeltaCategory.SURFACE);
         applyBoundaryLayer(dt, dayFraction, background, nx, nz);
         if (audited) inventory = recordDelta(inventory, DeltaCategory.SURFACE);
@@ -659,6 +859,10 @@ public final class AtmosphereGrid {
             applyMicrophysics(dt, nx, nz);
         }
         if (audited) inventory = recordDelta(inventory, DeltaCategory.MICROPHYSICS);
+        if (ocean.enabled) {
+            applyOceanMemory(dt, forcingTimeSeconds, regime, nx, nz);
+        }
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.SURFACE);
         if (this.surface.enabled) {
             applySurfaceHydrology(dt, forcingTimeSeconds, nx, nz);
         }
@@ -1342,6 +1546,316 @@ public final class AtmosphereGrid {
                     type.baseAlbedo + (this.surface.snowAlbedoMax - type.baseAlbedo) * snowCover);
             }
         }
+        if (hydrology.enabled) applyBoundedHydrology(dt, nx, nz);
+    }
+
+    private void applyClimateRegimeForcing(double dt,
+        com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeModel.Envelope regime, int nx, int nz) {
+        if (regime == null) return;
+        this.lastRegimeEnsoIndex = clamp(regime.ensoIndex, -1.0D, 1.0D);
+        this.lastRegimeNaoIndex = clamp(regime.naoIndex, -1.0D, 1.0D);
+        this.lastRegimeMonsoonIndex = clamp01(regime.monsoonIndex);
+        this.lastRegimeBlocking01 = clamp01(regime.blocking01);
+        this.lastRegimeJetRegimeIndex = clamp(regime.jetRegimeIndex, -1.0D, 1.0D);
+        this.lastRegimeJetSpeedFactor = clamp(regime.jetSpeedFactor, 0.45D, 1.60D);
+        this.lastRegimeStormTrackShiftX = clamp(regime.stormTrackShiftX, -1.0D, 1.0D);
+        this.lastRegimeStormTrackShiftZ = clamp(regime.stormTrackShiftZ, -1.0D, 1.0D);
+        this.lastRegimeWetDryIndex = clamp(regime.wetDryIndex, -1.0D, 1.0D);
+        this.lastRegimeTemperatureAnomalyC = clamp(regime.temperatureAnomalyC, -8.0D, 8.0D);
+        this.lastRegimeMoistureAnomaly01 = clamp(regime.moistureAnomaly01, -1.0D, 1.0D);
+        this.lastRegimeStormFrequencyMultiplier = clamp(regime.stormFrequencyMultiplier, 0.25D, 2.0D);
+        double dtHours = Math.min(1.0D, dt / 3600.0D);
+        double tempStep = clamp(this.lastRegimeTemperatureAnomalyC * 0.015D * dtHours, -0.05D, 0.05D);
+        double moistStep = clamp(this.lastRegimeMoistureAnomaly01 * 0.02D * dtHours, -0.05D, 0.05D);
+        double windStep = clamp(
+            (0.12D * this.lastRegimeNaoIndex + 0.10D * this.lastRegimeJetRegimeIndex
+                - 0.08D * this.lastRegimeBlocking01) * dtHours,
+            -0.15D,
+            0.15D);
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                if (this.surface.enabled) {
+                    surfaceMoisture01[col] = clamp01(surfaceMoisture01[col] + moistStep * 0.5D);
+                    rootZoneMoisture01[col] = clamp01(rootZoneMoisture01[col] + moistStep * 0.35D);
+                }
+                int p0 = point(i, j, 0);
+                temperatureC[p0] = clamp(temperatureC[p0] + tempStep, MIN_TEMP_C, MAX_TEMP_C);
+                humidity01[p0] = clamp01(humidity01[p0] + moistStep * 0.4D);
+                for (int k = 0; k < 3; k++) {
+                    int p = point(i, j, k);
+                    windXMps[p] = clamp(windXMps[p] + windStep, -config.maxWindMps, config.maxWindMps);
+                    clampWind(p);
+                }
+            }
+        }
+    }
+
+    private void applyOceanMemory(double dt, double forcingTime,
+        com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeModel.Envelope regime, int nx, int nz) {
+        double dtHours = Math.min(1.0D, dt / 3600.0D);
+        double period = Math.max(2.0D, ocean.currentPeriodDays) * 86400.0D;
+        double timePhase = Math.PI * 2.0D * forcingTime / period;
+        double layerScale = clamp(50.0D / Math.max(5.0D, ocean.mixedLayerDepthMeters), 0.25D, 2.0D);
+        double relax = clamp01(dtHours * ocean.sstRelaxPerHour * layerScale * 2.0D);
+        double[] sstNext = oceanSstAnomalyC.clone();
+        double enso = regime == null ? 0.0D : clamp(regime.ensoIndex, -1.0D, 1.0D);
+        double nao = regime == null ? 0.0D : clamp(regime.naoIndex, -1.0D, 1.0D);
+        double wetDry = regime == null ? 0.0D : clamp(regime.wetDryIndex, -1.0D, 1.0D);
+        double monsoon = regime == null ? 0.0D : clamp01(regime.monsoonIndex);
+        int radiusCells = Math.max(
+            1,
+            Math.min(4, (int) Math.ceil(ocean.recyclingDistanceMeters / Math.max(1.0D, config.cellSizeMeters))));
+        double maxSst = Math.max(0.05D, ocean.maxSstAnomalyC);
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                double x = cellCenterX(i);
+                double z = cellCenterZ(j);
+                SurfaceType type = surfaceTypeOf(surfaceTypeOrdinal[col]);
+                if (type == SurfaceType.WATER) {
+                    double cellPhase = Math.sin(x * 0.0017D + z * 0.0013D + climateSeed * 0.00071D);
+                    double target = clamp(
+                        ocean.sstSeedAmplitudeC
+                            * (0.65D * Math.sin(timePhase + cellPhase)
+                                + 0.35D * Math.sin(2.0D * timePhase + cellPhase * 0.5D))
+                            + maxSst * (0.35D * enso + 0.20D * nao + 0.15D * wetDry),
+                        -maxSst,
+                        maxSst);
+                    double sst = clamp(
+                        oceanSstAnomalyC[col] + (target - oceanSstAnomalyC[col]) * relax,
+                        -maxSst,
+                        maxSst);
+                    double currentX = clamp(
+                        ocean.currentSpeedMps
+                            * (Math.sin(timePhase + cellPhase * 0.8D) + ocean.currentMeanderGain * nao),
+                        -ocean.maxCurrentMps,
+                        ocean.maxCurrentMps);
+                    double currentZ = clamp(
+                        ocean.currentSpeedMps
+                            * (Math.cos(timePhase * 0.7D + cellPhase * 1.1D) + ocean.currentMeanderGain * enso),
+                        -ocean.maxCurrentMps,
+                        ocean.maxCurrentMps);
+                    double currentMagnitude = Math.hypot(currentX, currentZ);
+                    if (currentMagnitude > ocean.maxCurrentMps && currentMagnitude > 1.0E-12D) {
+                        double scale = ocean.maxCurrentMps / currentMagnitude;
+                        currentX *= scale;
+                        currentZ *= scale;
+                    }
+                    double westSst = waterSstOrZero(i - 1, j, nx, nz);
+                    double eastSst = waterSstOrZero(i + 1, j, nx, nz);
+                    double southSst = waterSstOrZero(i, j - 1, nx, nz);
+                    double northSst = waterSstOrZero(i, j + 1, nx, nz);
+                    double heatFlux = clamp(
+                        ocean.heatTransportGain * (currentX * (eastSst - westSst) + currentZ * (northSst - southSst))
+                            * 0.5D,
+                        -1.0D,
+                        1.0D);
+                    sstNext[col] = clamp(sst + heatFlux * dtHours * 0.05D, -maxSst, maxSst);
+                    oceanCurrentXMps[col] = currentX;
+                    oceanCurrentZMps[col] = currentZ;
+                    oceanHeatTransport01[col] = heatFlux;
+                    landOceanRecycling01[col] = 0.0D;
+                    if (this.surface.enabled) {
+                        int p0 = point(i, j, 0);
+                        double alpha = clamp01(dt / 3600.0D * 0.5D);
+                        temperatureC[p0] = clamp(
+                            temperatureC[p0] + (sstNext[col] * 0.15D + heatFlux * 0.05D) * alpha,
+                            MIN_TEMP_C,
+                            MAX_TEMP_C);
+                        humidity01[p0] = clamp01(humidity01[p0] + (sstNext[col] * 0.01D + heatFlux * 0.02D) * alpha);
+                    }
+                } else if (type == SurfaceType.LAND || type == SurfaceType.VEGETATION) {
+                    int waterCount = 0;
+                    int totalCount = 0;
+                    double sstSum = 0.0D;
+                    for (int dz = -radiusCells; dz <= radiusCells; dz++) {
+                        int jj = j + dz;
+                        if (jj < 0 || jj >= nz) continue;
+                        for (int di = -radiusCells; di <= radiusCells; di++) {
+                            int ii = i + di;
+                            if (ii < 0 || ii >= nx || (di == 0 && dz == 0)) continue;
+                            if (di * di + dz * dz > radiusCells * radiusCells) continue;
+                            int other = column(ii, jj);
+                            totalCount++;
+                            if (surfaceTypeOf(surfaceTypeOrdinal[other]) == SurfaceType.WATER) {
+                                waterCount++;
+                                sstSum += oceanSstAnomalyC[other];
+                            }
+                        }
+                    }
+                    double waterFraction = totalCount == 0 ? 0.0D : (double) waterCount / (double) totalCount;
+                    double sstAvg = waterCount == 0 ? 0.0D : sstSum / (double) waterCount;
+                    double recycling = clamp(
+                        ocean.recyclingGain * waterFraction
+                            * (0.75D + 0.25D * monsoon)
+                            * (1.0D + clamp(sstAvg / Math.max(0.05D, maxSst), -1.0D, 1.0D) * 0.25D),
+                        0.0D,
+                        ocean.maxRecycling01);
+                    oceanHeatTransport01[col] = 0.0D;
+                    oceanCurrentXMps[col] = 0.0D;
+                    oceanCurrentZMps[col] = 0.0D;
+                    landOceanRecycling01[col] = recycling;
+                    if (this.surface.enabled && recycling > 0.0D) {
+                        double add = Math.min(
+                            ocean.maxRecycling01 - surfaceMoisture01[col] < 0.0D ? 0.0D
+                                : ocean.recyclingMoisturePerSecond * recycling * dt,
+                            ocean.maxRecycling01);
+                        if (add > 0.0D) {
+                            surfaceMoisture01[col] = clamp01(surfaceMoisture01[col] + add);
+                            rootZoneMoisture01[col] = clamp01(rootZoneMoisture01[col] + add * 0.5D);
+                            humidity01[point(i, j, 0)] = clamp01(humidity01[point(i, j, 0)] + add * 0.5D);
+                            oceanRecycledMoistureTotal01 += add;
+                        }
+                    }
+                } else {
+                    oceanCurrentXMps[col] = 0.0D;
+                    oceanCurrentZMps[col] = 0.0D;
+                    oceanHeatTransport01[col] = 0.0D;
+                    landOceanRecycling01[col] = 0.0D;
+                    sstNext[col] = 0.0D;
+                }
+            }
+        }
+        System.arraycopy(sstNext, 0, oceanSstAnomalyC, 0, oceanSstAnomalyC.length);
+    }
+
+    private double waterSstOrZero(int i, int j, int nx, int nz) {
+        if (i < 0 || i >= nx || j < 0 || j >= nz) return 0.0D;
+        int col = column(i, j);
+        return surfaceTypeOf(surfaceTypeOrdinal[col]) == SurfaceType.WATER ? oceanSstAnomalyC[col] : 0.0D;
+    }
+
+    private void applyBoundedHydrology(double dt, int nx, int nz) {
+        double dtHours = Math.min(1.0D, dt / 3600.0D);
+        int columns = nx * nz;
+        double[] surfaceNext = surfaceMoisture01.clone();
+        double[] rootNext = rootZoneMoisture01.clone();
+        double[] runoffNow = new double[columns];
+        double[] riverAccum = new double[columns];
+        double lateralTotal = 0.0D;
+        double routedTotal = 0.0D;
+        double floodTotal = 0.0D;
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                SurfaceType type = surfaceTypeOf(surfaceTypeOrdinal[col]);
+                if (type == SurfaceType.WATER) {
+                    runoff01[col] = 0.0D;
+                    riverFlow01[col] = 0.0D;
+                    floodStorage01[col] = 0.0D;
+                    wetSpellSeconds[col] = 0.0D;
+                    drySpellSeconds[col] = 0.0D;
+                    wetDryMemory01[col] = 0.0D;
+                    continue;
+                }
+                double precipInput = clamp01(
+                    Math.max(surfaceRainRate01[col], precipitationFlux01[col]) + 0.25D * precipitationProxy01[col]);
+                double excess = Math.max(0.0D, surfaceMoisture01[col] - this.surface.fieldCapacity01);
+                double runoff = clamp01(
+                    hydrology.runoffFraction
+                        * (excess * 1.5D + precipInput * 0.5D + clamp01(landOceanRecycling01[col]) * 0.1D)
+                        * (0.80D + 0.20D * (1.0D + clamp(wetDryMemory01[col], -1.0D, 1.0D))));
+                runoffNow[col] = runoff;
+                runoff01[col] = runoff;
+                surfaceNext[col] = clamp01(surfaceNext[col] - Math.min(excess, runoff * 0.25D));
+                rootNext[col] = clamp01(rootNext[col] + runoff * 0.10D);
+                double myMoisture = Math.max(surfaceMoisture01[col], rootZoneMoisture01[col]);
+                int[] nis = { i - 1, i + 1, i, i };
+                int[] njs = { j, j, j - 1, j + 1 };
+                int lowestCol = -1;
+                double lowestElevation = elevationMeters[col];
+                for (int neighbor = 0; neighbor < 4; neighbor++) {
+                    int ni = nis[neighbor];
+                    int nj = njs[neighbor];
+                    if (ni < 0 || ni >= nx || nj < 0 || nj >= nz) continue;
+                    int ncol = column(ni, nj);
+                    SurfaceType ntype = surfaceTypeOf(surfaceTypeOrdinal[ncol]);
+                    if (ntype == SurfaceType.WATER) continue;
+                    if (elevationMeters[ncol] < lowestElevation) {
+                        lowestElevation = elevationMeters[ncol];
+                        lowestCol = ncol;
+                    }
+                    double otherMoisture = Math.max(surfaceMoisture01[ncol], rootZoneMoisture01[ncol]);
+                    if (myMoisture > otherMoisture) {
+                        double downgradient = 1.0D + this.hydrology.riverRoutingGain
+                            * clamp01((elevationMeters[col] - elevationMeters[ncol]) / 5.0D);
+                        double transfer = Math.min(
+                            0.05D,
+                            this.hydrology.lateralTransportPerHour * dtHours
+                                * 0.25D
+                                * (myMoisture - otherMoisture)
+                                * downgradient);
+                        if (transfer > 0.0D) {
+                            surfaceNext[col] = clamp01(surfaceNext[col] - transfer);
+                            surfaceNext[ncol] = clamp01(surfaceNext[ncol] + transfer);
+                            lateralTotal += transfer;
+                        }
+                    }
+                }
+                double ownRunoff = runoff * (0.5D + 0.5D * clamp01(this.hydrology.riverRoutingGain));
+                if (lowestCol >= 0) {
+                    double routed = Math.min(0.5D, ownRunoff * clamp01(0.5D + this.hydrology.riverRoutingGain * 0.5D));
+                    riverAccum[col] += ownRunoff - routed;
+                    riverAccum[lowestCol] += routed;
+                } else {
+                    riverAccum[col] += ownRunoff;
+                }
+            }
+        }
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                SurfaceType type = surfaceTypeOf(surfaceTypeOrdinal[col]);
+                if (type == SurfaceType.WATER) continue;
+                double river = clamp01(riverAccum[col]);
+                double flood = clamp(floodStorage01[col], 0.0D, 1.0D);
+                double spill = Math.max(0.0D, river - this.hydrology.floodThreshold01)
+                    * clamp01(this.hydrology.floodSpillPerHour * Math.max(dtHours, 1.0D / 60.0D));
+                if (spill > 0.0D) {
+                    flood = clamp01(flood + spill);
+                    surfaceNext[col] = clamp01(surfaceNext[col] + spill * 0.5D);
+                    floodTotal += spill;
+                }
+                flood = clamp01(flood - this.hydrology.floodDrainPerHour * dtHours);
+                if (flood > 0.0D) {
+                    double drain = Math.min(flood, 0.02D * dtHours + 0.001D);
+                    flood -= drain;
+                    surfaceNext[col] = clamp01(surfaceNext[col] + drain);
+                }
+                surfaceMoisture01[col] = clamp01(surfaceNext[col]);
+                rootZoneMoisture01[col] = clamp01(rootNext[col]);
+                riverFlow01[col] = river;
+                floodStorage01[col] = flood;
+                double wetness = 0.5D * surfaceMoisture01[col] + 0.5D * rootZoneMoisture01[col];
+                double targetMemory = 0.0D;
+                if (wetness >= this.hydrology.wetThreshold01) {
+                    wetSpellSeconds[col] = Math.min(this.hydrology.maxSpellSeconds, wetSpellSeconds[col] + dt);
+                    drySpellSeconds[col] = Math
+                        .max(0.0D, drySpellSeconds[col] - dt * this.hydrology.spellMemoryPerHour);
+                    targetMemory = 1.0D;
+                } else if (wetness <= this.hydrology.dryThreshold01) {
+                    drySpellSeconds[col] = Math.min(this.hydrology.maxSpellSeconds, drySpellSeconds[col] + dt);
+                    wetSpellSeconds[col] = Math
+                        .max(0.0D, wetSpellSeconds[col] - dt * this.hydrology.spellMemoryPerHour);
+                    targetMemory = -1.0D;
+                } else {
+                    wetSpellSeconds[col] = Math
+                        .max(0.0D, wetSpellSeconds[col] - dt * this.hydrology.spellMemoryPerHour * 0.5D);
+                    drySpellSeconds[col] = Math
+                        .max(0.0D, drySpellSeconds[col] - dt * this.hydrology.spellMemoryPerHour * 0.5D);
+                }
+                double memoryAlpha = clamp01(this.hydrology.wetDryMemoryPerHour * Math.max(dtHours, 1.0D / 3600.0D));
+                wetDryMemory01[col] = clamp(
+                    wetDryMemory01[col] + (targetMemory - wetDryMemory01[col]) * memoryAlpha,
+                    -1.0D,
+                    1.0D);
+                routedTotal += river;
+            }
+        }
+        hydrologyRoutedTotal01 += routedTotal;
+        hydrologyLateralTotal01 += lateralTotal;
+        hydrologyFloodSpillTotal01 += floodTotal;
     }
 
     private void updatePrecipitationProxy(int nx, int nz) {
@@ -2150,6 +2664,35 @@ public final class AtmosphereGrid {
                     0.0D,
                     microphysics.maxHydrometeor01);
                 precipitationEfficiency01[col] = clamp01(finiteOrDefault(precipitationEfficiency01[col], 0.0D));
+                oceanSstAnomalyC[col] = clamp(
+                    finiteOrDefault(oceanSstAnomalyC[col], 0.0D),
+                    -ocean.maxSstAnomalyC,
+                    ocean.maxSstAnomalyC);
+                oceanCurrentXMps[col] = clamp(
+                    finiteOrDefault(oceanCurrentXMps[col], 0.0D),
+                    -ocean.maxCurrentMps,
+                    ocean.maxCurrentMps);
+                oceanCurrentZMps[col] = clamp(
+                    finiteOrDefault(oceanCurrentZMps[col], 0.0D),
+                    -ocean.maxCurrentMps,
+                    ocean.maxCurrentMps);
+                oceanHeatTransport01[col] = clamp(finiteOrDefault(oceanHeatTransport01[col], 0.0D), -1.0D, 1.0D);
+                landOceanRecycling01[col] = clamp(
+                    finiteOrDefault(landOceanRecycling01[col], 0.0D),
+                    0.0D,
+                    ocean.maxRecycling01);
+                runoff01[col] = clamp01(finiteOrDefault(runoff01[col], 0.0D));
+                riverFlow01[col] = clamp01(finiteOrDefault(riverFlow01[col], 0.0D));
+                floodStorage01[col] = clamp01(finiteOrDefault(floodStorage01[col], 0.0D));
+                wetSpellSeconds[col] = clamp(
+                    finiteOrDefault(wetSpellSeconds[col], 0.0D),
+                    0.0D,
+                    hydrology.maxSpellSeconds);
+                drySpellSeconds[col] = clamp(
+                    finiteOrDefault(drySpellSeconds[col], 0.0D),
+                    0.0D,
+                    hydrology.maxSpellSeconds);
+                wetDryMemory01[col] = clamp(finiteOrDefault(wetDryMemory01[col], 0.0D), -1.0D, 1.0D);
                 for (int k = 0; k < LEVELS; k++) {
                     int p = point(i, j, k);
                     temperatureC[p] = clamp(finiteOrDefault(temperatureC[p], 15.0D), MIN_TEMP_C, MAX_TEMP_C);
@@ -2174,6 +2717,29 @@ public final class AtmosphereGrid {
                 }
             }
         }
+        clampHydrologyAndRegimeScalars();
+    }
+
+    private void clampHydrologyAndRegimeScalars() {
+        oceanRecycledMoistureTotal01 = clamp(finiteOrDefault(oceanRecycledMoistureTotal01, 0.0D), 0.0D, 1.0E9D);
+        hydrologyRoutedTotal01 = clamp(finiteOrDefault(hydrologyRoutedTotal01, 0.0D), 0.0D, 1.0E12D);
+        hydrologyLateralTotal01 = clamp(finiteOrDefault(hydrologyLateralTotal01, 0.0D), 0.0D, 1.0E12D);
+        hydrologyFloodSpillTotal01 = clamp(finiteOrDefault(hydrologyFloodSpillTotal01, 0.0D), 0.0D, 1.0E12D);
+        lastRegimeEnsoIndex = clamp(finiteOrDefault(lastRegimeEnsoIndex, 0.0D), -1.0D, 1.0D);
+        lastRegimeNaoIndex = clamp(finiteOrDefault(lastRegimeNaoIndex, 0.0D), -1.0D, 1.0D);
+        lastRegimeMonsoonIndex = clamp01(finiteOrDefault(lastRegimeMonsoonIndex, 0.0D));
+        lastRegimeBlocking01 = clamp01(finiteOrDefault(lastRegimeBlocking01, 0.0D));
+        lastRegimeJetRegimeIndex = clamp(finiteOrDefault(lastRegimeJetRegimeIndex, 0.0D), -1.0D, 1.0D);
+        lastRegimeJetSpeedFactor = clamp(finiteOrDefault(lastRegimeJetSpeedFactor, 1.0D), 0.45D, 1.60D);
+        lastRegimeStormTrackShiftX = clamp(finiteOrDefault(lastRegimeStormTrackShiftX, 0.0D), -1.0D, 1.0D);
+        lastRegimeStormTrackShiftZ = clamp(finiteOrDefault(lastRegimeStormTrackShiftZ, 0.0D), -1.0D, 1.0D);
+        lastRegimeWetDryIndex = clamp(finiteOrDefault(lastRegimeWetDryIndex, 0.0D), -1.0D, 1.0D);
+        lastRegimeTemperatureAnomalyC = clamp(finiteOrDefault(lastRegimeTemperatureAnomalyC, 0.0D), -8.0D, 8.0D);
+        lastRegimeMoistureAnomaly01 = clamp(finiteOrDefault(lastRegimeMoistureAnomaly01, 0.0D), -1.0D, 1.0D);
+        lastRegimeStormFrequencyMultiplier = clamp(
+            finiteOrDefault(lastRegimeStormFrequencyMultiplier, 1.0D),
+            0.25D,
+            2.0D);
     }
 
     private void clampWind(int pointIndex) {
@@ -2934,6 +3500,164 @@ public final class AtmosphereGrid {
         return max;
     }
 
+    public double[] oceanSstAnomalyC() {
+        return oceanSstAnomalyC.clone();
+    }
+
+    public double[] oceanCurrentXMps() {
+        return oceanCurrentXMps.clone();
+    }
+
+    public double[] oceanCurrentZMps() {
+        return oceanCurrentZMps.clone();
+    }
+
+    public double[] oceanHeatTransport01() {
+        return oceanHeatTransport01.clone();
+    }
+
+    public double[] landOceanRecycling01() {
+        return landOceanRecycling01.clone();
+    }
+
+    public double[] runoff01() {
+        return runoff01.clone();
+    }
+
+    public double[] riverFlow01() {
+        return riverFlow01.clone();
+    }
+
+    public double[] floodStorage01() {
+        return floodStorage01.clone();
+    }
+
+    public double[] wetSpellSeconds() {
+        return wetSpellSeconds.clone();
+    }
+
+    public double[] drySpellSeconds() {
+        return drySpellSeconds.clone();
+    }
+
+    public double[] wetDryMemory01() {
+        return wetDryMemory01.clone();
+    }
+
+    public double oceanRecycledMoistureTotal01() {
+        return oceanRecycledMoistureTotal01;
+    }
+
+    public double hydrologyRoutedTotal01() {
+        return hydrologyRoutedTotal01;
+    }
+
+    public double hydrologyLateralTotal01() {
+        return hydrologyLateralTotal01;
+    }
+
+    public double hydrologyFloodSpillTotal01() {
+        return hydrologyFloodSpillTotal01;
+    }
+
+    public double meanSstAnomalyC() {
+        double sum = 0.0D;
+        for (double v : oceanSstAnomalyC) sum += v;
+        return oceanSstAnomalyC.length == 0 ? 0.0D : sum / oceanSstAnomalyC.length;
+    }
+
+    public double maxAbsSstAnomalyC() {
+        double max = 0.0D;
+        for (double v : oceanSstAnomalyC) max = Math.max(max, Math.abs(v));
+        return max;
+    }
+
+    public double meanOceanHeatTransport01() {
+        double sum = 0.0D;
+        for (double v : oceanHeatTransport01) sum += v;
+        return oceanHeatTransport01.length == 0 ? 0.0D : sum / oceanHeatTransport01.length;
+    }
+
+    public double maxAbsOceanHeatTransport01() {
+        double max = 0.0D;
+        for (double v : oceanHeatTransport01) max = Math.max(max, Math.abs(v));
+        return max;
+    }
+
+    public double maxOceanCurrentMps() {
+        double max = 0.0D;
+        for (int i = 0; i < oceanCurrentXMps.length; i++) {
+            max = Math.max(max, Math.hypot(oceanCurrentXMps[i], oceanCurrentZMps[i]));
+        }
+        return max;
+    }
+
+    public double meanLandOceanRecycling01() {
+        double sum = 0.0D;
+        for (double v : landOceanRecycling01) sum += v;
+        return landOceanRecycling01.length == 0 ? 0.0D : sum / landOceanRecycling01.length;
+    }
+
+    public double maxLandOceanRecycling01() {
+        double max = 0.0D;
+        for (double v : landOceanRecycling01) max = Math.max(max, v);
+        return max;
+    }
+
+    public double meanRunoff01() {
+        double sum = 0.0D;
+        for (double v : runoff01) sum += v;
+        return runoff01.length == 0 ? 0.0D : sum / runoff01.length;
+    }
+
+    public double maxRunoff01() {
+        double max = 0.0D;
+        for (double v : runoff01) max = Math.max(max, v);
+        return max;
+    }
+
+    public double meanRiverFlow01() {
+        double sum = 0.0D;
+        for (double v : riverFlow01) sum += v;
+        return riverFlow01.length == 0 ? 0.0D : sum / riverFlow01.length;
+    }
+
+    public double maxRiverFlow01() {
+        double max = 0.0D;
+        for (double v : riverFlow01) max = Math.max(max, v);
+        return max;
+    }
+
+    public double meanFloodStorage01() {
+        double sum = 0.0D;
+        for (double v : floodStorage01) sum += v;
+        return floodStorage01.length == 0 ? 0.0D : sum / floodStorage01.length;
+    }
+
+    public double maxFloodStorage01() {
+        double max = 0.0D;
+        for (double v : floodStorage01) max = Math.max(max, v);
+        return max;
+    }
+
+    public double maxWetSpellSeconds() {
+        double max = 0.0D;
+        for (double v : wetSpellSeconds) max = Math.max(max, v);
+        return max;
+    }
+
+    public double maxDrySpellSeconds() {
+        double max = 0.0D;
+        for (double v : drySpellSeconds) max = Math.max(max, v);
+        return max;
+    }
+
+    public double meanWetDryMemory01() {
+        double sum = 0.0D;
+        for (double v : wetDryMemory01) sum += v;
+        return wetDryMemory01.length == 0 ? 0.0D : sum / wetDryMemory01.length;
+    }
+
     public GridDiagnostics diagnostics() {
         return new GridDiagnostics(this, initialized);
     }
@@ -3261,7 +3985,35 @@ public final class AtmosphereGrid {
             hailMeanDiameterMm.clone(),
             hailMaxDiameterMm.clone(),
             anvilIce01.clone(),
-            outflow01.clone());
+            outflow01.clone(),
+            new Snapshot.M63dState(
+                oceanSstAnomalyC.clone(),
+                oceanCurrentXMps.clone(),
+                oceanCurrentZMps.clone(),
+                oceanHeatTransport01.clone(),
+                landOceanRecycling01.clone(),
+                runoff01.clone(),
+                riverFlow01.clone(),
+                floodStorage01.clone(),
+                wetSpellSeconds.clone(),
+                drySpellSeconds.clone(),
+                wetDryMemory01.clone(),
+                oceanRecycledMoistureTotal01,
+                hydrologyRoutedTotal01,
+                hydrologyLateralTotal01,
+                hydrologyFloodSpillTotal01,
+                lastRegimeEnsoIndex,
+                lastRegimeNaoIndex,
+                lastRegimeMonsoonIndex,
+                lastRegimeBlocking01,
+                lastRegimeJetRegimeIndex,
+                lastRegimeJetSpeedFactor,
+                lastRegimeStormTrackShiftX,
+                lastRegimeStormTrackShiftZ,
+                lastRegimeWetDryIndex,
+                lastRegimeTemperatureAnomalyC,
+                lastRegimeMoistureAnomaly01,
+                lastRegimeStormFrequencyMultiplier));
     }
 
     public void restore(Snapshot snapshot) {
@@ -3416,6 +4168,31 @@ public final class AtmosphereGrid {
             requireLength(snapshot.outflow01, config.columnCount(), "outflow01");
             requireFinite(snapshot.outflow01, "outflow01");
         }
+        AtmosphereGrid.Snapshot.M63dState m63d = snapshot.m63d;
+        if (m63d != null) {
+            requireLength(m63d.oceanSstAnomalyC, config.columnCount(), "oceanSstAnomalyC");
+            requireLength(m63d.oceanCurrentXMps, config.columnCount(), "oceanCurrentXMps");
+            requireLength(m63d.oceanCurrentZMps, config.columnCount(), "oceanCurrentZMps");
+            requireLength(m63d.oceanHeatTransport01, config.columnCount(), "oceanHeatTransport01");
+            requireLength(m63d.landOceanRecycling01, config.columnCount(), "landOceanRecycling01");
+            requireLength(m63d.runoff01, config.columnCount(), "runoff01");
+            requireLength(m63d.riverFlow01, config.columnCount(), "riverFlow01");
+            requireLength(m63d.floodStorage01, config.columnCount(), "floodStorage01");
+            requireLength(m63d.wetSpellSeconds, config.columnCount(), "wetSpellSeconds");
+            requireLength(m63d.drySpellSeconds, config.columnCount(), "drySpellSeconds");
+            requireLength(m63d.wetDryMemory01, config.columnCount(), "wetDryMemory01");
+            requireFinite(m63d.oceanSstAnomalyC, "oceanSstAnomalyC");
+            requireFinite(m63d.oceanCurrentXMps, "oceanCurrentXMps");
+            requireFinite(m63d.oceanCurrentZMps, "oceanCurrentZMps");
+            requireFinite(m63d.oceanHeatTransport01, "oceanHeatTransport01");
+            requireFinite(m63d.landOceanRecycling01, "landOceanRecycling01");
+            requireFinite(m63d.runoff01, "runoff01");
+            requireFinite(m63d.riverFlow01, "riverFlow01");
+            requireFinite(m63d.floodStorage01, "floodStorage01");
+            requireFinite(m63d.wetSpellSeconds, "wetSpellSeconds");
+            requireFinite(m63d.drySpellSeconds, "drySpellSeconds");
+            requireFinite(m63d.wetDryMemory01, "wetDryMemory01");
+        }
 
         System.arraycopy(snapshot.temperatureC, 0, temperatureC, 0, temperatureC.length);
         System.arraycopy(snapshot.humidity01, 0, humidity01, 0, humidity01.length);
@@ -3492,6 +4269,63 @@ public final class AtmosphereGrid {
         else System.arraycopy(snapshot.anvilIce01, 0, anvilIce01, 0, anvilIce01.length);
         if (snapshot.outflow01 == null) java.util.Arrays.fill(outflow01, 0.0D);
         else System.arraycopy(snapshot.outflow01, 0, outflow01, 0, outflow01.length);
+        if (m63d == null) {
+            java.util.Arrays.fill(oceanSstAnomalyC, 0.0D);
+            java.util.Arrays.fill(oceanCurrentXMps, 0.0D);
+            java.util.Arrays.fill(oceanCurrentZMps, 0.0D);
+            java.util.Arrays.fill(oceanHeatTransport01, 0.0D);
+            java.util.Arrays.fill(landOceanRecycling01, 0.0D);
+            java.util.Arrays.fill(runoff01, 0.0D);
+            java.util.Arrays.fill(riverFlow01, 0.0D);
+            java.util.Arrays.fill(floodStorage01, 0.0D);
+            java.util.Arrays.fill(wetSpellSeconds, 0.0D);
+            java.util.Arrays.fill(drySpellSeconds, 0.0D);
+            java.util.Arrays.fill(wetDryMemory01, 0.0D);
+            oceanRecycledMoistureTotal01 = 0.0D;
+            hydrologyRoutedTotal01 = 0.0D;
+            hydrologyLateralTotal01 = 0.0D;
+            hydrologyFloodSpillTotal01 = 0.0D;
+            lastRegimeEnsoIndex = 0.0D;
+            lastRegimeNaoIndex = 0.0D;
+            lastRegimeMonsoonIndex = 0.0D;
+            lastRegimeBlocking01 = 0.0D;
+            lastRegimeJetRegimeIndex = 0.0D;
+            lastRegimeJetSpeedFactor = 1.0D;
+            lastRegimeStormTrackShiftX = 0.0D;
+            lastRegimeStormTrackShiftZ = 0.0D;
+            lastRegimeWetDryIndex = 0.0D;
+            lastRegimeTemperatureAnomalyC = 0.0D;
+            lastRegimeMoistureAnomaly01 = 0.0D;
+            lastRegimeStormFrequencyMultiplier = 1.0D;
+        } else {
+            System.arraycopy(m63d.oceanSstAnomalyC, 0, oceanSstAnomalyC, 0, oceanSstAnomalyC.length);
+            System.arraycopy(m63d.oceanCurrentXMps, 0, oceanCurrentXMps, 0, oceanCurrentXMps.length);
+            System.arraycopy(m63d.oceanCurrentZMps, 0, oceanCurrentZMps, 0, oceanCurrentZMps.length);
+            System.arraycopy(m63d.oceanHeatTransport01, 0, oceanHeatTransport01, 0, oceanHeatTransport01.length);
+            System.arraycopy(m63d.landOceanRecycling01, 0, landOceanRecycling01, 0, landOceanRecycling01.length);
+            System.arraycopy(m63d.runoff01, 0, runoff01, 0, runoff01.length);
+            System.arraycopy(m63d.riverFlow01, 0, riverFlow01, 0, riverFlow01.length);
+            System.arraycopy(m63d.floodStorage01, 0, floodStorage01, 0, floodStorage01.length);
+            System.arraycopy(m63d.wetSpellSeconds, 0, wetSpellSeconds, 0, wetSpellSeconds.length);
+            System.arraycopy(m63d.drySpellSeconds, 0, drySpellSeconds, 0, drySpellSeconds.length);
+            System.arraycopy(m63d.wetDryMemory01, 0, wetDryMemory01, 0, wetDryMemory01.length);
+            oceanRecycledMoistureTotal01 = m63d.oceanRecycledMoistureTotal01;
+            hydrologyRoutedTotal01 = m63d.hydrologyRoutedTotal01;
+            hydrologyLateralTotal01 = m63d.hydrologyLateralTotal01;
+            hydrologyFloodSpillTotal01 = m63d.hydrologyFloodSpillTotal01;
+            lastRegimeEnsoIndex = m63d.lastRegimeEnsoIndex;
+            lastRegimeNaoIndex = m63d.lastRegimeNaoIndex;
+            lastRegimeMonsoonIndex = m63d.lastRegimeMonsoonIndex;
+            lastRegimeBlocking01 = m63d.lastRegimeBlocking01;
+            lastRegimeJetRegimeIndex = m63d.lastRegimeJetRegimeIndex;
+            lastRegimeJetSpeedFactor = m63d.lastRegimeJetSpeedFactor;
+            lastRegimeStormTrackShiftX = m63d.lastRegimeStormTrackShiftX;
+            lastRegimeStormTrackShiftZ = m63d.lastRegimeStormTrackShiftZ;
+            lastRegimeWetDryIndex = m63d.lastRegimeWetDryIndex;
+            lastRegimeTemperatureAnomalyC = m63d.lastRegimeTemperatureAnomalyC;
+            lastRegimeMoistureAnomaly01 = m63d.lastRegimeMoistureAnomaly01;
+            lastRegimeStormFrequencyMultiplier = m63d.lastRegimeStormFrequencyMultiplier;
+        }
         if (snapshot.resolvedConvectionCooldownUntil == null) {
             java.util.Arrays.fill(resolvedConvectionCooldownUntil, Double.NEGATIVE_INFINITY);
         } else {
@@ -3707,6 +4541,140 @@ public final class AtmosphereGrid {
         public final double[] hailMaxDiameterMm;
         public final double[] anvilIce01;
         public final double[] outflow01;
+        /** Optional M6.3d ocean/hydrology/regime coupling state; zero defaults for older snapshots. */
+        public final M63dState m63d;
+
+        /** Optional M6.3d grid-side state bundled to keep older snapshot constructors compatible. */
+        public static final class M63dState {
+
+            public final double[] oceanSstAnomalyC;
+            public final double[] oceanCurrentXMps;
+            public final double[] oceanCurrentZMps;
+            public final double[] oceanHeatTransport01;
+            public final double[] landOceanRecycling01;
+            public final double[] runoff01;
+            public final double[] riverFlow01;
+            public final double[] floodStorage01;
+            public final double[] wetSpellSeconds;
+            public final double[] drySpellSeconds;
+            public final double[] wetDryMemory01;
+            public final double oceanRecycledMoistureTotal01;
+            public final double hydrologyRoutedTotal01;
+            public final double hydrologyLateralTotal01;
+            public final double hydrologyFloodSpillTotal01;
+            public final double lastRegimeEnsoIndex;
+            public final double lastRegimeNaoIndex;
+            public final double lastRegimeMonsoonIndex;
+            public final double lastRegimeBlocking01;
+            public final double lastRegimeJetRegimeIndex;
+            public final double lastRegimeJetSpeedFactor;
+            public final double lastRegimeStormTrackShiftX;
+            public final double lastRegimeStormTrackShiftZ;
+            public final double lastRegimeWetDryIndex;
+            public final double lastRegimeTemperatureAnomalyC;
+            public final double lastRegimeMoistureAnomaly01;
+            public final double lastRegimeStormFrequencyMultiplier;
+
+            public M63dState(double[] oceanSstAnomalyC, double[] oceanCurrentXMps, double[] oceanCurrentZMps,
+                double[] oceanHeatTransport01, double[] landOceanRecycling01, double[] runoff01, double[] riverFlow01,
+                double[] floodStorage01, double[] wetSpellSeconds, double[] drySpellSeconds, double[] wetDryMemory01,
+                double oceanRecycledMoistureTotal01, double hydrologyRoutedTotal01, double hydrologyLateralTotal01,
+                double hydrologyFloodSpillTotal01, double lastRegimeEnsoIndex, double lastRegimeNaoIndex,
+                double lastRegimeMonsoonIndex, double lastRegimeBlocking01, double lastRegimeJetRegimeIndex,
+                double lastRegimeJetSpeedFactor, double lastRegimeStormTrackShiftX, double lastRegimeStormTrackShiftZ,
+                double lastRegimeWetDryIndex, double lastRegimeTemperatureAnomalyC, double lastRegimeMoistureAnomaly01,
+                double lastRegimeStormFrequencyMultiplier) {
+                this.oceanSstAnomalyC = oceanSstAnomalyC == null ? new double[0] : oceanSstAnomalyC.clone();
+                this.oceanCurrentXMps = oceanCurrentXMps == null ? new double[0] : oceanCurrentXMps.clone();
+                this.oceanCurrentZMps = oceanCurrentZMps == null ? new double[0] : oceanCurrentZMps.clone();
+                this.oceanHeatTransport01 = oceanHeatTransport01 == null ? new double[0] : oceanHeatTransport01.clone();
+                this.landOceanRecycling01 = landOceanRecycling01 == null ? new double[0] : landOceanRecycling01.clone();
+                this.runoff01 = runoff01 == null ? new double[0] : runoff01.clone();
+                this.riverFlow01 = riverFlow01 == null ? new double[0] : riverFlow01.clone();
+                this.floodStorage01 = floodStorage01 == null ? new double[0] : floodStorage01.clone();
+                this.wetSpellSeconds = wetSpellSeconds == null ? new double[0] : wetSpellSeconds.clone();
+                this.drySpellSeconds = drySpellSeconds == null ? new double[0] : drySpellSeconds.clone();
+                this.wetDryMemory01 = wetDryMemory01 == null ? new double[0] : wetDryMemory01.clone();
+                this.oceanRecycledMoistureTotal01 = oceanRecycledMoistureTotal01;
+                this.hydrologyRoutedTotal01 = hydrologyRoutedTotal01;
+                this.hydrologyLateralTotal01 = hydrologyLateralTotal01;
+                this.hydrologyFloodSpillTotal01 = hydrologyFloodSpillTotal01;
+                this.lastRegimeEnsoIndex = lastRegimeEnsoIndex;
+                this.lastRegimeNaoIndex = lastRegimeNaoIndex;
+                this.lastRegimeMonsoonIndex = lastRegimeMonsoonIndex;
+                this.lastRegimeBlocking01 = lastRegimeBlocking01;
+                this.lastRegimeJetRegimeIndex = lastRegimeJetRegimeIndex;
+                this.lastRegimeJetSpeedFactor = lastRegimeJetSpeedFactor;
+                this.lastRegimeStormTrackShiftX = lastRegimeStormTrackShiftX;
+                this.lastRegimeStormTrackShiftZ = lastRegimeStormTrackShiftZ;
+                this.lastRegimeWetDryIndex = lastRegimeWetDryIndex;
+                this.lastRegimeTemperatureAnomalyC = lastRegimeTemperatureAnomalyC;
+                this.lastRegimeMoistureAnomaly01 = lastRegimeMoistureAnomaly01;
+                this.lastRegimeStormFrequencyMultiplier = lastRegimeStormFrequencyMultiplier;
+            }
+
+            public static M63dState zeros(int columns) {
+                return new M63dState(
+                    new double[columns],
+                    new double[columns],
+                    new double[columns],
+                    new double[columns],
+                    new double[columns],
+                    new double[columns],
+                    new double[columns],
+                    new double[columns],
+                    new double[columns],
+                    new double[columns],
+                    new double[columns],
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    1.0D,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    0.0D,
+                    1.0D);
+            }
+
+            public M63dState copy() {
+                return new M63dState(
+                    oceanSstAnomalyC,
+                    oceanCurrentXMps,
+                    oceanCurrentZMps,
+                    oceanHeatTransport01,
+                    landOceanRecycling01,
+                    runoff01,
+                    riverFlow01,
+                    floodStorage01,
+                    wetSpellSeconds,
+                    drySpellSeconds,
+                    wetDryMemory01,
+                    oceanRecycledMoistureTotal01,
+                    hydrologyRoutedTotal01,
+                    hydrologyLateralTotal01,
+                    hydrologyFloodSpillTotal01,
+                    lastRegimeEnsoIndex,
+                    lastRegimeNaoIndex,
+                    lastRegimeMonsoonIndex,
+                    lastRegimeBlocking01,
+                    lastRegimeJetRegimeIndex,
+                    lastRegimeJetSpeedFactor,
+                    lastRegimeStormTrackShiftX,
+                    lastRegimeStormTrackShiftZ,
+                    lastRegimeWetDryIndex,
+                    lastRegimeTemperatureAnomalyC,
+                    lastRegimeMoistureAnomaly01,
+                    lastRegimeStormFrequencyMultiplier);
+            }
+        }
 
         /** Legacy M6.2c snapshot constructor; new surface/terrain microphysics state is initialized safely. */
         public Snapshot(int widthCells, int heightCells, double cellSizeMeters, double originX, double originZ,
@@ -4027,6 +4995,7 @@ public final class AtmosphereGrid {
                 null,
                 null,
                 null,
+                null,
                 null);
         }
 
@@ -4050,7 +5019,8 @@ public final class AtmosphereGrid {
             double[] resolvedConvectionCooldownUntil, int resolvedConvectionCandidateCount,
             int resolvedConvectionTriggerCount, double resolvedConvectionConsumedMoisture,
             double resolvedConvectionConsumedEnergyC, double[] hailMass01, double[] hailNumber01,
-            double[] hailMeanDiameterMm, double[] hailMaxDiameterMm, double[] anvilIce01, double[] outflow01) {
+            double[] hailMeanDiameterMm, double[] hailMaxDiameterMm, double[] anvilIce01, double[] outflow01,
+            M63dState m63d) {
             this.widthCells = widthCells;
             this.heightCells = heightCells;
             this.cellSizeMeters = cellSizeMeters;
@@ -4130,6 +5100,7 @@ public final class AtmosphereGrid {
             this.hailMaxDiameterMm = hailMaxDiameterMm == null ? defaultZeros(columns) : hailMaxDiameterMm.clone();
             this.anvilIce01 = anvilIce01 == null ? defaultZeros(columns) : anvilIce01.clone();
             this.outflow01 = outflow01 == null ? defaultZeros(columns) : outflow01.clone();
+            this.m63d = m63d == null ? M63dState.zeros(columns) : m63d.copy();
         }
 
         private static double[] defaultOnes(int length) {

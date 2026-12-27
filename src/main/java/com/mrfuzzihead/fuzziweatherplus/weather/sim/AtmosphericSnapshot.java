@@ -7,6 +7,7 @@ import java.util.List;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMassFrontField;
 import com.mrfuzzihead.fuzziweatherplus.climate.BaroclinicModel;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeModel;
 import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.MoistureGrid;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
@@ -27,6 +28,8 @@ public final class AtmosphericSnapshot {
     public final AtmosphereGrid.Snapshot grid;
     /** Optional M6.3b baroclinic coupling snapshot; null for disabled/legacy paths or old snapshots. */
     public final BaroclinicModel.Snapshot baroclinic;
+    /** Optional M6.3d multi-day climate-regime memory snapshot; null for disabled/legacy paths or old snapshots. */
+    public final ClimateRegimeModel.Snapshot climateRegime;
 
     public AtmosphericSnapshot(double timeSeconds, long worldTimeTicks, List<AirMass.Snapshot> airMasses,
         List<Front.Snapshot> fronts, List<AirMassFrontField.Snapshot> derivedFronts,
@@ -40,6 +43,8 @@ public final class AtmosphericSnapshot {
             pressureSystems,
             moisture,
             simulation,
+            null,
+            null,
             null);
     }
 
@@ -57,6 +62,7 @@ public final class AtmosphericSnapshot {
             moisture,
             simulation,
             grid,
+            null,
             null);
     }
 
@@ -64,6 +70,24 @@ public final class AtmosphericSnapshot {
         List<Front.Snapshot> fronts, List<AirMassFrontField.Snapshot> derivedFronts,
         List<PressureSystem.Snapshot> pressureSystems, MoistureGrid.Snapshot moisture, WeatherSnapshot simulation,
         AtmosphereGrid.Snapshot grid, BaroclinicModel.Snapshot baroclinic) {
+        this(
+            timeSeconds,
+            worldTimeTicks,
+            airMasses,
+            fronts,
+            derivedFronts,
+            pressureSystems,
+            moisture,
+            simulation,
+            grid,
+            baroclinic,
+            null);
+    }
+
+    public AtmosphericSnapshot(double timeSeconds, long worldTimeTicks, List<AirMass.Snapshot> airMasses,
+        List<Front.Snapshot> fronts, List<AirMassFrontField.Snapshot> derivedFronts,
+        List<PressureSystem.Snapshot> pressureSystems, MoistureGrid.Snapshot moisture, WeatherSnapshot simulation,
+        AtmosphereGrid.Snapshot grid, BaroclinicModel.Snapshot baroclinic, ClimateRegimeModel.Snapshot climateRegime) {
         if (moisture == null) throw new IllegalArgumentException("moisture");
         if (simulation == null) throw new IllegalArgumentException("simulation");
         this.timeSeconds = timeSeconds;
@@ -76,5 +100,6 @@ public final class AtmosphericSnapshot {
         this.simulation = simulation;
         this.grid = grid;
         this.baroclinic = baroclinic;
+        this.climateRegime = climateRegime;
     }
 }
