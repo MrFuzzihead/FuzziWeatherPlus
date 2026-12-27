@@ -378,3 +378,24 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
    sequential `gameTestClientWorld`). Manual M6.3d in-game validation is **not done** and must not be claimed until
    recorded.
+
+### 19. M6.3e ensemble forecasting, assimilation, self-calibration and predictive warnings (pure backend/server; manual in-game not done)
+
+1. With default configs confirm M6.3d/legacy behavior and WeatherApp file counts are unchanged; confirm `/fw weather
+   status` shows ensemble/assimilation/calibration/predictive off/neutral diagnostics.
+2. Enable `weather.ensemble.Enable Ensemble Forecast=true` and observe ensemble members/spread/covariance and
+   arrival/hazard/impact/severe probabilities in `/fw weather status` and WeatherApp (`ensemble.csv`); confirm
+   deterministic repeats and no future tornado prediction fields.
+3. Enable `weather.assimilation.Enable Assimilation=true`; confirm synthetic provider source is explicit, bounded
+   updates/accepts/rejects/covariance/innovation diagnostics evolve and persist, and legacy saves without `m63e` load
+   neutral defaults; note no real observational/reanalysis/NWP data is bundled.
+4. Enable `weather.calibration.Enable Self Calibration=true`; confirm self-climatology sample counts/return levels and
+   Brier/CRPS/reliability entries stay bounded and documented as model-output self-consistency, not real-world
+   calibration; enable `weather.predictive.Enable Predictive Warnings=true` and confirm separate predictive warning
+   issue/update/expire/cooldown diagnostics with no tornado prediction and no Minecraft siren/HUD wiring.
+5. Run `./gradlew weatherApp --args="--preset=ensemble --format=all"`; confirm schema `m6.3e-weather-app-1`, `m63e`
+   text/JSON summary/notes, 15 files including `ensemble.csv`/`assimilation.csv`/`calibration.csv`/
+   `predictive_warnings.csv`, deterministic repeat, overrides and preserved legacy/other preset file counts.
+6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
+   sequential `gameTestClientWorld`). Manual M6.3e in-game validation is **not done** and must not be claimed until
+   recorded.

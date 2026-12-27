@@ -961,6 +961,65 @@ physics; no Minecraft block/fluid/damage/crop/soil gameplay. See `docs/subsystem
 | `Wet Threshold 01` / `Dry Threshold 01` | `0.55 / 0.35` | 0.2..0.95 / 0.05..0.8 | Local wet/dry spell moisture thresholds (dry kept below wet). |
 | `Max Spell Seconds` | `2592000` | 3600..31536000 | Hard cap on local spell memory. |
 
+### 5.18 Bounded ensemble forecasting knobs (`weather.ensemble`)
+
+M6.3e adds opt-in deterministic bounded ensemble forecasts; default off preserves legacy/M6.3d ForecastEngine outputs.
+Pure defaults/clamps live in `EnsembleForecastConfig`; not NWP/PDE and no future tornado prediction. See
+`docs/subsystems/forecast-verification-assimilation.md`.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Ensemble Forecast` | `false` | boolean | Opt in to bounded deterministic ensemble forecasting. |
+| `Member Count` / `Horizon Seconds` | `12 / 1800` | 2..32 / 60..7200 | Member count and forecast horizon. |
+| `Perturbation Scale 01` | `0.15` | 0..1 | Bounded perturbation scale. |
+| `Speed Perturbation Fraction` / `Radius Perturbation Fraction` | `0.20 / 0.15` | 0..1 each | Member speed/radius perturbations. |
+| `Heading Spread Degrees` | `20` | 0..90 | Member heading spread. |
+| `Spread Inflation` / `Max Spread Meters` | `0.05 / 1500` | 0..0.5 / 10..10000 | Spread inflation and hard spread/covariance scale cap. |
+| `Covariance Relax Per Second` | `0.002` | 0..0.1 | Covariance relaxation rate. |
+| `Hazard Probability Threshold 01` | `0.35` | 0..1 | Ensemble hazard probability threshold. |
+| `Forecast Record Interval Seconds` | `10` | 1..3600 | Ensemble forecast record cadence. |
+
+### 5.19 Assimilation cycle knobs (`weather.assimilation`)
+
+M6.3e adds an opt-in bounded EK-like assimilation cycle with an observation-provider seam; no real observational,
+reanalysis or NWP data is bundled. Default off.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Assimilation` | `false` | boolean | Opt in to bounded assimilation cycle. |
+| `Observation Weight` | `0.35` | 0..1 | Observation update weight. |
+| `Max Innovation Meters` / `Max Velocity Innovation Mps` | `250 / 8` | 1..5000 / 0..100 | Innovation gate and correction caps. |
+| `Max Environment Innovation` | `0.5` | 0..5 | Bounded environment innovation cap. |
+| `Initial Covariance 01` / `Covariance Floor 01` / `Covariance Ceiling 01` | `0.6 / 0.05 / 1.0` | 0.01..1 / 0..0.5 / 0.05..1 | Analysis covariance bounds. |
+| `Covariance Growth Per Second` | `0.0005` | 0..0.05 | Covariance prediction growth. |
+| `Assimilation Interval Seconds` | `10` | 1..3600 | Assimilation cycle interval. |
+
+### 5.20 Self-climatology and verification knobs (`weather.calibration`)
+
+M6.3e adds model-output-only return-period/self-climatology and probabilistic verification scores; never real-world
+calibrated and self-consistency unless an observation provider is supplied.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Self Calibration` | `false` | boolean | Opt in to self-climatology and probabilistic verification. |
+| `Min Samples` / `Max Samples` | `8 / 256` | 2..1000 / 8..5000 | Climatology sample bounds. |
+| `Min Return Period Years` / `Max Return Period Years` | `2 / 100` | 1..100 / 1..10000 | Shown return-period range. |
+| `Record Interval Seconds` | `10` | 1..3600 | Probabilistic verification record cadence. |
+| `Reliability Bins` | `5` | 2..10 | Reliability scorecard bins. |
+
+### 5.21 Predictive probabilistic warning knobs (`weather.predictive`)
+
+M6.3e adds forecast-derived predictive warnings separate from observed-hazard warnings; pure backend only, no
+Minecraft siren/HUD/command wiring and no future tornado prediction.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Predictive Warnings` | `false` | boolean | Opt in to predictive warning lifecycle. |
+| `Min Probability 01` / `Min Confidence 01` | `0.35 / 0.35` | 0..1 each | Issue/update thresholds. |
+| `Issue Cooldown Seconds` / `Update Cooldown Seconds` | `30 / 10` | 0..3600 each | Per-source cooldowns. |
+| `Warning Duration Seconds` / `Max Lead Seconds` | `180 / 1800` | 10..3600 / 30..7200 | Warning validity and lead/expiry caps. |
+| `Max Warnings` | `32` | 1..128 | Hard cap on retained predictive warnings. |
+
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.
@@ -1165,6 +1224,10 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
   transport/recycling and surface-hydrology runoff/river/flood/spell knobs matching `weather.regimes`/`weather.ocean`/
   `weather.hydrology` (e.g. `regimes.enabled`, `regimes.ensoPeriodDays`, `ocean.enabled`, `ocean.currentSpeedMps`,
   `hydrology.enabled`, `hydrology.runoffFraction`).
+- `ensemble.*`, `assimilation.*`, `calibration.*`, `predictive.*` — M6.3e ensemble members/horizon/spread/covariance,
+  assimilation weight/innovation/covariance/interval, self-climatology sample/return-period/reliability and predictive
+  warning probability/confidence/cooldown/duration/lead/cap knobs matching `weather.ensemble`/`weather.assimilation`/
+  `weather.calibration`/`weather.predictive`.
 - `weather.*` — `weather.mode`, climate fields (`minTemperatureCelsius`, `maxTemperatureCelsius`,
   `referenceElevationMeters`, `lapseRate`, `diurnalAmplitudeCelsius`, `seasonAmplitudeCelsius`, `daysPerSeason`,
   `seasonHumidityAmplitude`, `southernHemisphere`, `seaLevelPressureHpa`, `temperatureUnit`), `initialMoisture`,
@@ -1222,6 +1285,16 @@ seasons are a pure-time core foundation only (no gameplay/crop/HUD/Serene Season
 outputs are deterministic design proxies without observational data/NWP/operational-skill claims. See
 `docs/M6.3d_CLIMATE_REGIMES_OCEAN_LAND_MEMORY_CHECKLIST.md` and
 `docs/subsystems/climate-regimes-ocean-hydrology.md`.
+
+M6.3e bumps the JSON schema to `m6.3e-weather-app-1`, adding `m63e` text/JSON summary/notes for bounded ensemble
+forecasting, assimilation (synthetic provider default), self-climatology/probabilistic verification and predictive
+warnings, plus conditional `ensemble.csv`, `assimilation.csv`, `calibration.csv`, `predictive_warnings.csv`. New
+`ensemble.*`, `assimilation.*`, `calibration.*`, `predictive.*` overrides and `ensemble` preset write 15 files with
+`--format=all`; legacy smoke (7), climatology (14), baroclinic (14), lightning (15) and other presets preserve counts and
+disabled diagnostics. Reports explicitly document bounded proxy limits, synthetic/no real observation/NWP data, no
+real-world calibration and no future tornado prediction. See
+`docs/M6.3e_FORECAST_VERIFICATION_ASSIMILATION_CHECKLIST.md` and
+`docs/subsystems/forecast-verification-assimilation.md`.
 
 M6.3 does not change the headless app schema, presets, CSV counts or overrides. Its Minecraft integration surface
 uses the same `weather.hazards`/`weather.warnings`/`weather.verification` knobs and existing siren/awareness settings;

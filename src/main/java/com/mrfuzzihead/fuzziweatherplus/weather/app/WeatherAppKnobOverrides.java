@@ -1641,6 +1641,44 @@ public final class WeatherAppKnobOverrides {
         addDouble(map, "hydrology.wetThreshold01", 0.55, 0.2, 0.95, "fraction", "Wet-spell moisture threshold");
         addDouble(map, "hydrology.dryThreshold01", 0.35, 0.05, 0.8, "fraction", "Dry-spell moisture threshold");
         addDouble(map, "hydrology.maxSpellSeconds", 2592000, 3600, 31536000, "s", "Max local wet/dry spell memory");
+        // M6.3e opt-in ensemble forecasting, assimilation, self-calibration and predictive warnings.
+        addBoolean(map, "ensemble.enabled", false, "Enable M6.3e bounded ensemble forecasting");
+        addInt(map, "ensemble.memberCount", 12, 2, 32, "count", "Ensemble member count");
+        addDouble(map, "ensemble.horizonSeconds", 1800, 60, 7200, "s", "Ensemble forecast horizon");
+        addDouble(map, "ensemble.perturbationScale01", 0.15, 0, 1, "fraction", "Ensemble perturbation scale");
+        addDouble(map, "ensemble.speedPerturbationFraction", 0.2, 0, 1, "fraction", "Member speed perturbation");
+        addDouble(map, "ensemble.radiusPerturbationFraction", 0.15, 0, 1, "fraction", "Member radius perturbation");
+        addDouble(map, "ensemble.headingSpreadDegrees", 20, 0, 90, "deg", "Member heading spread");
+        addDouble(map, "ensemble.spreadInflation", 0.05, 0, 0.5, "value", "Bounded spread inflation");
+        addDouble(map, "ensemble.maxSpreadMeters", 1500, 10, 10000, "m", "Max ensemble spread scale");
+        addDouble(map, "ensemble.covarianceRelaxPerSecond", 0.002, 0, 0.1, "1/s", "Covariance relaxation");
+        addDouble(map, "ensemble.hazardProbabilityThreshold01", 0.35, 0, 1, "fraction", "Hazard probability threshold");
+        addDouble(map, "ensemble.forecastRecordIntervalSeconds", 10, 1, 3600, "s", "Forecast record interval");
+        addBoolean(map, "assimilation.enabled", false, "Enable M6.3e bounded assimilation cycle");
+        addDouble(map, "assimilation.observationWeight", 0.35, 0, 1, "fraction", "Observation weight");
+        addDouble(map, "assimilation.maxInnovationMeters", 250, 1, 5000, "m", "Max innovation gate/cap");
+        addDouble(map, "assimilation.maxVelocityInnovationMps", 8, 0, 100, "m/s", "Max velocity innovation");
+        addDouble(map, "assimilation.maxEnvironmentInnovation", 0.5, 0, 5, "value", "Max environment innovation");
+        addDouble(map, "assimilation.initialCovariance01", 0.6, 0.01, 1, "fraction", "Initial covariance");
+        addDouble(map, "assimilation.covarianceFloor01", 0.05, 0, 0.5, "fraction", "Covariance floor");
+        addDouble(map, "assimilation.covarianceCeiling01", 1.0, 0.05, 1, "fraction", "Covariance ceiling");
+        addDouble(map, "assimilation.covarianceGrowthPerSecond", 0.0005, 0, 0.05, "1/s", "Covariance growth");
+        addDouble(map, "assimilation.assimilationIntervalSeconds", 10, 1, 3600, "s", "Assimilation interval");
+        addBoolean(map, "calibration.enabled", false, "Enable M6.3e self-climatology/calibration");
+        addInt(map, "calibration.minSamples", 8, 2, 1000, "count", "Minimum climatology samples");
+        addInt(map, "calibration.maxSamples", 256, 8, 5000, "count", "Maximum climatology samples");
+        addDouble(map, "calibration.minReturnPeriodYears", 2, 1, 100, "years", "Min return period");
+        addDouble(map, "calibration.maxReturnPeriodYears", 100, 1, 10000, "years", "Max return period");
+        addDouble(map, "calibration.recordIntervalSeconds", 10, 1, 3600, "s", "Verification record interval");
+        addInt(map, "calibration.reliabilityBins", 5, 2, 10, "count", "Reliability bin count");
+        addBoolean(map, "predictive.enabled", false, "Enable M6.3e predictive warnings");
+        addDouble(map, "predictive.minProbability01", 0.35, 0, 1, "fraction", "Min predictive probability");
+        addDouble(map, "predictive.minConfidence01", 0.35, 0, 1, "fraction", "Min predictive confidence");
+        addDouble(map, "predictive.issueCooldownSeconds", 30, 0, 3600, "s", "Predictive issue cooldown");
+        addDouble(map, "predictive.updateCooldownSeconds", 10, 0, 3600, "s", "Predictive update cooldown");
+        addDouble(map, "predictive.warningDurationSeconds", 180, 10, 3600, "s", "Predictive warning duration");
+        addDouble(map, "predictive.maxLeadSeconds", 1800, 30, 7200, "s", "Predictive max lead");
+        addInt(map, "predictive.maxWarnings", 32, 1, 128, "count", "Max predictive warnings");
         REGISTRY = Collections.unmodifiableMap(map);
     }
 

@@ -9,6 +9,7 @@ import net.minecraft.world.WorldSavedData;
 
 import com.mrfuzzihead.fuzziweatherplus.FuzziWeatherPlus;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ForecastAssimilationRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningMonitor;
@@ -48,6 +49,7 @@ public final class WeatherSavedData extends WorldSavedData {
     private HazardMonitor.Snapshot hazards;
     private WarningMonitor.Snapshot warnings;
     private VerificationMonitor.Snapshot verification;
+    private ForecastAssimilationRuntime.Snapshot m63e;
 
     public WeatherSavedData(String name) {
         super(name);
@@ -82,12 +84,23 @@ public final class WeatherSavedData extends WorldSavedData {
         return verification;
     }
 
+    public ForecastAssimilationRuntime.Snapshot m63eSnapshot() {
+        return m63e;
+    }
+
     public void setRuntimeState(AtmosphericSnapshot atmosphere, HazardMonitor.Snapshot hazards,
         WarningMonitor.Snapshot warnings, VerificationMonitor.Snapshot verification) {
+        setRuntimeState(atmosphere, hazards, warnings, verification, null);
+    }
+
+    public void setRuntimeState(AtmosphericSnapshot atmosphere, HazardMonitor.Snapshot hazards,
+        WarningMonitor.Snapshot warnings, VerificationMonitor.Snapshot verification,
+        ForecastAssimilationRuntime.Snapshot m63e) {
         this.atmosphere = atmosphere;
         this.hazards = hazards;
         this.warnings = warnings;
         this.verification = verification;
+        this.m63e = m63e;
         if (atmosphere != null) this.snapshot = atmosphere.simulation;
         markDirty();
     }
@@ -99,6 +112,7 @@ public final class WeatherSavedData extends WorldSavedData {
         hazards = null;
         warnings = null;
         verification = null;
+        m63e = null;
         try {
             int version = tag.getInteger("version");
             if (version == VERSION) {
@@ -117,6 +131,7 @@ public final class WeatherSavedData extends WorldSavedData {
             hazards = null;
             warnings = null;
             verification = null;
+            m63e = null;
         }
     }
 
@@ -183,6 +198,15 @@ public final class WeatherSavedData extends WorldSavedData {
             FuzziWeatherPlus.LOG.warn("Weather save version 4 is missing verification; restoring it as null");
         }
 
+        if (tag.hasKey("m63e")) {
+            try {
+                this.m63e = WeatherNbtCodec
+                    .readM63eSnapshot(WeatherNbtCodec.requireCompound(tag, "m63e", "version 4 save"));
+            } catch (RuntimeException e) {
+                FuzziWeatherPlus.LOG.warn("Could not read M6.3e forecast/assimilation section; restoring neutral", e);
+                this.m63e = null;
+            }
+        }
         if (this.atmosphere != null) this.snapshot = this.atmosphere.simulation;
     }
 
@@ -200,7 +224,10 @@ public final class WeatherSavedData extends WorldSavedData {
 
     @Override
     public void writeToNBT(NBTTagCompound tag) {
-        boolean legacyOnly = atmosphere == null && hazards == null && warnings == null && verification == null;
+        boolean legacyOnly = atmosphere == null && hazards == null
+            && warnings == null
+            && verification == null
+            && m63e == null;
         if (legacyOnly) {
             if (snapshot == null) return;
             tag.setInteger("version", LEGACY_VERSION);
@@ -215,6 +242,7 @@ public final class WeatherSavedData extends WorldSavedData {
         if (verification != null) {
             tag.setTag("verification", WeatherNbtCodec.writeVerificationSnapshot(verification));
         }
+        if (m63e != null) tag.setTag("m63e", WeatherNbtCodec.writeM63eSnapshot(m63e));
     }
 
     static void writeSimulation(NBTTagCompound tag, WeatherSnapshot snapshot, boolean includeBoundaryCooldown) {

@@ -27,10 +27,16 @@ import com.mrfuzzihead.fuzziweatherplus.weather.awareness.TornadoTrack;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.TornadoTrackFactory;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherReport;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationCycle;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecast;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ForecastAssimilationRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ForecastUncertainty;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ForecastUncertaintyEngine;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ProbabilisticForecastVerifier;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodClimatology;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
@@ -143,6 +149,12 @@ public final class WeatherApp {
         HazardMonitor hazardMonitor = new HazardMonitor(effective.hazardConfig());
         WarningMonitor warningMonitor = new WarningMonitor(effective.warningConfig());
         VerificationMonitor verificationMonitor = new VerificationMonitor(effective.verificationConfig());
+        ForecastAssimilationRuntime m63eRuntime = new ForecastAssimilationRuntime(
+            effective.ensembleForecastConfig(),
+            effective.assimilationConfig(),
+            effective.returnPeriodConfig(),
+            effective.predictiveWarningConfig(),
+            seed);
         double nextForecastRecordTime = 0.0D;
 
         for (long second = 0L; second < durationSeconds; second++) {
@@ -199,6 +211,13 @@ public final class WeatherApp {
                 List<ObservedHazard> verificationHazards = effective.warningConfig().enabled ? activeHazards
                     : Collections.<ObservedHazard>emptyList();
                 verificationMonitor.observe(monitorTime, observerX, observerZ, observedStorms, verificationHazards);
+            }
+            if (!paused) {
+                java.util.List<StormTrack> m63eTracks = new ArrayList<StormTrack>();
+                for (Storm storm : observedStorms) {
+                    if (storm != null && storm.simulated()) m63eTracks.add(StormTrackFactory.fromStorm(storm));
+                }
+                m63eRuntime.tick(monitorTime, m63eTracks);
             }
             if (timelineMode != WeatherAppOptions.Timeline.NONE && !paused) {
                 int slotIndex = (int) (second / slotSeconds);
@@ -965,6 +984,76 @@ public final class WeatherApp {
             m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.hydrologyLateralTotal01,
             m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.hydrologyFloodSpillTotal01);
 
+        EnsembleForecast m63eLastForecast = m63eRuntime.ensembleModel()
+            .lastForecast();
+        AssimilationCycle.Update m63eAssim = m63eRuntime.assimilationCycle()
+            .currentUpdate();
+        ReturnPeriodClimatology.Summary m63eClim = m63eRuntime.climatology()
+            .summary();
+        ProbabilisticForecastVerifier.Summary m63eVer = m63eRuntime.verifier()
+            .summary();
+        PredictiveWarningMonitor m63ePred = m63eRuntime.predictiveMonitor();
+        ReturnPeriodClimatology.ReturnLevel rl2 = m63eClim.levelFor(2.0D);
+        ReturnPeriodClimatology.ReturnLevel rl10 = m63eClim.levelFor(10.0D);
+        ReturnPeriodClimatology.ReturnLevel rl100 = m63eClim.levelFor(100.0D);
+        WeatherAppReport.M63eSummary m63eSummary = new WeatherAppReport.M63eSummary(
+            effective.ensembleForecastConfig().enabled,
+            m63eLastForecast == null ? 0 : m63eLastForecast.memberCount,
+            m63eLastForecast == null || !m63eLastForecast.enabled ? 0 : 1,
+            m63eLastForecast == null ? 0.0D : m63eLastForecast.positionSpreadMeters,
+            m63eLastForecast == null ? 0.0D : m63eLastForecast.spread01,
+            m63eLastForecast == null ? 0.0D : m63eLastForecast.covarianceXXMeters2,
+            m63eLastForecast == null ? 0.0D : m63eLastForecast.covarianceXZMeters2,
+            m63eLastForecast == null ? 0.0D : m63eLastForecast.covarianceZZMeters2,
+            m63eLastForecast == null ? 0.0D : m63eLastForecast.arrivalProbability01,
+            m63eLastForecast == null ? 0.0D : m63eLastForecast.hazardProbability01,
+            m63eLastForecast == null ? 0.0D : m63eLastForecast.impactProbability01,
+            m63eLastForecast == null ? 0.0D : m63eLastForecast.severeProbability01,
+            m63eLastForecast == null ? 0.0D : m63eLastForecast.meanSeverity01,
+            effective.assimilationConfig().enabled,
+            m63eRuntime.assimilationCycle()
+                .updateCount(),
+            m63eRuntime.assimilationCycle()
+                .acceptedCount(),
+            m63eRuntime.assimilationCycle()
+                .rejectedCount(),
+            m63eAssim.covariance01,
+            m63eAssim.spread01,
+            m63eAssim.gain01,
+            m63eAssim.innovationMeters,
+            m63eAssim.innovationMps,
+            m63eAssim.environmentInnovation,
+            m63eAssim.analyzedTemperatureAnomalyC,
+            m63eAssim.analyzedMoistureAnomaly01,
+            m63eAssim.analyzedPressureAnomalyHpa,
+            effective.returnPeriodConfig().enabled,
+            m63eClim.sampleCount,
+            m63eClim.totalSamples,
+            m63eClim.mean01,
+            m63eClim.std01,
+            rl2 == null ? 0.0D : rl2.level01,
+            rl10 == null ? 0.0D : rl10.level01,
+            rl100 == null ? 0.0D : rl100.level01,
+            m63eVer.recordCount,
+            m63eVer.resolvedCount,
+            m63eVer.brierScore,
+            m63eVer.crpsScore,
+            m63eVer.meanCalibrationError,
+            m63eVer.hitRate,
+            m63eVer.falseAlarmRate,
+            effective.predictiveWarningConfig().enabled,
+            m63ePred.issueCount(),
+            m63ePred.updateCount(),
+            m63ePred.expireCount(),
+            m63ePred.activeWarnings(finalTime)
+                .size(),
+            effective.predictiveWarningConfig().minProbability01,
+            effective.predictiveWarningConfig().minConfidence01,
+            effective.assimilationConfig().enabled ? m63eRuntime.observationProvider()
+                .sourceName() : "none",
+            effective.assimilationConfig().enabled && m63eRuntime.observationProvider()
+                .synthetic());
+
         List<String> notes = new ArrayList<String>();
         notes.add("Preset " + preset.flagName() + ": " + preset.description());
         notes.add(
@@ -1161,6 +1250,93 @@ public final class WeatherApp {
                 + ", maxDrySpellSeconds="
                 + fmt(m63dSummary.maxDrySpellSeconds)
                 + "; bounded single-column/lateral proxy only, no Minecraft block/fluid placement or damage/crop/soil gameplay.");
+        notes.add(
+            "M6.3e bounded ensemble forecasting: enabled=" + (effective.ensembleForecastConfig().enabled ? "on" : "off")
+                + ", members="
+                + m63eSummary.memberCount
+                + ", spreadMeters="
+                + fmt(m63eSummary.positionSpreadMeters)
+                + ", spread01="
+                + fmt(m63eSummary.spread01)
+                + ", cov(Pxx/Pxz/Pzz)="
+                + fmt(m63eSummary.covarianceXXMeters2)
+                + "/"
+                + fmt(m63eSummary.covarianceXZMeters2)
+                + "/"
+                + fmt(m63eSummary.covarianceZZMeters2)
+                + ", arrivalProb="
+                + fmt(m63eSummary.arrivalProbability01)
+                + ", hazardProb="
+                + fmt(m63eSummary.hazardProbability01)
+                + ", impactProb="
+                + fmt(m63eSummary.impactProbability01)
+                + ", severeProb="
+                + fmt(m63eSummary.severeProbability01)
+                + "; bounded storm-only ensemble proxy, not NWP/PDE and no future tornado prediction.");
+        notes.add(
+            "M6.3e assimilation: enabled=" + (effective.assimilationConfig().enabled ? "on" : "off")
+                + ", provider="
+                + m63eSummary.observationSource
+                + " (synthetic="
+                + m63eSummary.observationSynthetic
+                + ")"
+                + ", updates="
+                + m63eSummary.assimilationUpdates
+                + ", accepted="
+                + m63eSummary.assimilationAccepted
+                + ", rejected="
+                + m63eSummary.assimilationRejected
+                + ", covariance="
+                + fmt(m63eSummary.assimilationCovariance01)
+                + ", spread="
+                + fmt(m63eSummary.assimilationSpread01)
+                + ", gain="
+                + fmt(m63eSummary.assimilationGain01)
+                + ", innovationMeters="
+                + fmt(m63eSummary.assimilationInnovationMeters)
+                + ", innovationMps="
+                + fmt(m63eSummary.assimilationInnovationMps)
+                + "; bounded EK-like update with innovation/covariance gating; no real observational/reanalysis/NWP data bundled.");
+        notes.add(
+            "M6.3e self-climatology/verification: enabled=" + (effective.returnPeriodConfig().enabled ? "on" : "off")
+                + ", samples="
+                + m63eSummary.climatologySampleCount
+                + ", mean="
+                + fmt(m63eSummary.climatologyMean01)
+                + ", std="
+                + fmt(m63eSummary.climatologyStd01)
+                + ", returnLevels(2/10/100y)="
+                + fmt(m63eSummary.returnLevel2y01)
+                + "/"
+                + fmt(m63eSummary.returnLevel10y01)
+                + "/"
+                + fmt(m63eSummary.returnLevel100y01)
+                + ", records="
+                + m63eSummary.verificationRecordCount
+                + ", resolved="
+                + m63eSummary.verificationResolvedCount
+                + ", brier="
+                + fmt(m63eSummary.brierScore)
+                + ", crps="
+                + fmt(m63eSummary.crpsScore)
+                + ", calibrationError="
+                + fmt(m63eSummary.calibrationError)
+                + "; return periods derived only from the model's own bounded long-run outputs and self-consistency unless an observation provider is supplied; never real-world calibrated.");
+        notes.add(
+            "M6.3e predictive warnings: enabled=" + (effective.predictiveWarningConfig().enabled ? "on" : "off")
+                + ", issued="
+                + m63eSummary.predictiveIssueCount
+                + ", updated="
+                + m63eSummary.predictiveUpdateCount
+                + ", expired="
+                + m63eSummary.predictiveExpireCount
+                + ", active="
+                + m63eSummary.predictiveActiveCount
+                + ", minProbability="
+                + fmt(m63eSummary.predictiveMinProbability01)
+                + ", minConfidence="
+                + fmt(m63eSummary.predictiveMinConfidence01)
+                + "; forecast-derived probabilistic warning lifecycle separate from observed-hazard warnings; pure backend only and no future tornado prediction.");
         if (!effective.seedSynoptic()) {
             notes.add("Preset synoptic fields were not seeded (weather.seedSynoptic=false).");
         } else {
@@ -1308,7 +1484,8 @@ public final class WeatherApp {
             lightningSummary,
             m63bSummary,
             m63cSummary,
-            m63dSummary);
+            m63dSummary,
+            m63eSummary);
     }
 
     private static int countNonSupercellActive(List<Storm> storms) {

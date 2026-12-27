@@ -63,8 +63,8 @@ public class WeatherAppM63dTest {
             .buildReport(WeatherAppOptions.parse(new String[] { "--preset=regimes", "--duration=30", "--format=all" }));
         String text = FORMATTER.toText(first);
         String json = FORMATTER.toJson(first);
-        assertTrue(text.contains("schemaVersion: m6.3d-weather-app-1"));
-        assertTrue(json.contains("\"schemaVersion\": \"m6.3d-weather-app-1\""));
+        assertTrue(text.contains("schemaVersion: m6.3e-weather-app-1"));
+        assertTrue(json.contains("\"schemaVersion\": \"m6.3e-weather-app-1\""));
         assertTrue(text.contains("M6.3d backend seasons/regimes"));
         assertTrue(text.contains("  ocean: enabled=on"));
         assertTrue(text.contains("  hydrology: enabled=on"));

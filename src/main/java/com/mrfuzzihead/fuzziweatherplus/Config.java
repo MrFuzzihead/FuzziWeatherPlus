@@ -80,6 +80,10 @@ public class Config {
     public static final String CATEGORY_WEATHER_REGIMES = "weather.regimes";
     public static final String CATEGORY_WEATHER_OCEAN = "weather.ocean";
     public static final String CATEGORY_WEATHER_HYDROLOGY = "weather.hydrology";
+    public static final String CATEGORY_WEATHER_ENSEMBLE = "weather.ensemble";
+    public static final String CATEGORY_WEATHER_ASSIMILATION = "weather.assimilation";
+    public static final String CATEGORY_WEATHER_CALIBRATION = "weather.calibration";
+    public static final String CATEGORY_WEATHER_PREDICTIVE = "weather.predictive";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -529,6 +533,45 @@ public class Config {
     public static double hydrologyDryThreshold01 = 0.35D;
     public static double hydrologyMaxSpellSeconds = 2592000.0D;
 
+    // M6.3e opt-in evolving ensemble forecasting, assimilation, self-calibration and predictive warnings.
+    public static boolean ensembleForecastEnabled = false;
+    public static int ensembleMemberCount = 12;
+    public static double ensembleHorizonSeconds = 1800.0D;
+    public static double ensemblePerturbationScale01 = 0.15D;
+    public static double ensembleSpeedPerturbationFraction = 0.20D;
+    public static double ensembleRadiusPerturbationFraction = 0.15D;
+    public static double ensembleHeadingSpreadDegrees = 20.0D;
+    public static double ensembleSpreadInflation = 0.05D;
+    public static double ensembleMaxSpreadMeters = 1500.0D;
+    public static double ensembleCovarianceRelaxPerSecond = 0.002D;
+    public static double ensembleHazardProbabilityThreshold01 = 0.35D;
+    public static double ensembleForecastRecordIntervalSeconds = 10.0D;
+    public static boolean assimilationEnabled = false;
+    public static double assimilationObservationWeight = 0.35D;
+    public static double assimilationMaxInnovationMeters = 250.0D;
+    public static double assimilationMaxVelocityInnovationMps = 8.0D;
+    public static double assimilationMaxEnvironmentInnovation = 0.5D;
+    public static double assimilationInitialCovariance01 = 0.6D;
+    public static double assimilationCovarianceFloor01 = 0.05D;
+    public static double assimilationCovarianceCeiling01 = 1.0D;
+    public static double assimilationCovarianceGrowthPerSecond = 0.0005D;
+    public static double assimilationIntervalSeconds = 10.0D;
+    public static boolean selfCalibrationEnabled = false;
+    public static int selfCalibrationMinSamples = 8;
+    public static int selfCalibrationMaxSamples = 256;
+    public static double selfCalibrationMinReturnPeriodYears = 2.0D;
+    public static double selfCalibrationMaxReturnPeriodYears = 100.0D;
+    public static double selfCalibrationRecordIntervalSeconds = 10.0D;
+    public static int selfCalibrationReliabilityBins = 5;
+    public static boolean predictiveWarningsEnabled = false;
+    public static double predictiveWarningMinProbability01 = 0.35D;
+    public static double predictiveWarningMinConfidence01 = 0.35D;
+    public static double predictiveWarningIssueCooldownSeconds = 30.0D;
+    public static double predictiveWarningUpdateCooldownSeconds = 10.0D;
+    public static double predictiveWarningDurationSeconds = 180.0D;
+    public static double predictiveWarningMaxLeadSeconds = 1800.0D;
+    public static int predictiveWarningMaxWarnings = 32;
+
     // M6.2f observed hazards, warning lifecycle and forecast/warning verification. Disabled by default.
     public static boolean hazardsEnabled = false;
     public static int hazardMaxHazards = 64;
@@ -938,6 +981,10 @@ public class Config {
         loadClimateRegimeConfig(configuration);
         loadOceanMemoryConfig(configuration);
         loadHydrologyConfig(configuration);
+        loadEnsembleForecastConfig(configuration);
+        loadAssimilationConfig(configuration);
+        loadSelfCalibrationConfig(configuration);
+        loadPredictiveWarningConfig(configuration);
         loadHazardConfig(configuration);
         loadWarningConfig(configuration);
         loadVerificationConfig(configuration);
@@ -3421,6 +3468,269 @@ public class Config {
             "Hard cap on local wet/dry spell memory seconds.");
     }
 
+    private static void loadEnsembleForecastConfig(Configuration configuration) {
+        ensembleForecastEnabled = configuration.getBoolean(
+            "Enable Ensemble Forecast",
+            CATEGORY_WEATHER_ENSEMBLE,
+            ensembleForecastEnabled,
+            "Enables opt-in deterministic bounded ensemble forecasting proxies; false preserves legacy/M6.3d forecasts. Restart required.");
+        ensembleMemberCount = configuration.getInt(
+            "Member Count",
+            CATEGORY_WEATHER_ENSEMBLE,
+            ensembleMemberCount,
+            2,
+            32,
+            "Deterministic ensemble member count (2..32).");
+        ensembleHorizonSeconds = configuration.getFloat(
+            "Horizon Seconds",
+            CATEGORY_WEATHER_ENSEMBLE,
+            (float) ensembleHorizonSeconds,
+            60.0F,
+            7200.0F,
+            "Ensemble forecast horizon seconds (60..7200).");
+        ensemblePerturbationScale01 = configuration.getFloat(
+            "Perturbation Scale 01",
+            CATEGORY_WEATHER_ENSEMBLE,
+            (float) ensemblePerturbationScale01,
+            0.0F,
+            1.0F,
+            "Ensemble perturbation scale (0..1).");
+        ensembleSpeedPerturbationFraction = configuration.getFloat(
+            "Speed Perturbation Fraction",
+            CATEGORY_WEATHER_ENSEMBLE,
+            (float) ensembleSpeedPerturbationFraction,
+            0.0F,
+            1.0F,
+            "Member speed perturbation fraction (0..1).");
+        ensembleRadiusPerturbationFraction = configuration.getFloat(
+            "Radius Perturbation Fraction",
+            CATEGORY_WEATHER_ENSEMBLE,
+            (float) ensembleRadiusPerturbationFraction,
+            0.0F,
+            1.0F,
+            "Member radius perturbation fraction (0..1).");
+        ensembleHeadingSpreadDegrees = configuration.getFloat(
+            "Heading Spread Degrees",
+            CATEGORY_WEATHER_ENSEMBLE,
+            (float) ensembleHeadingSpreadDegrees,
+            0.0F,
+            90.0F,
+            "Member heading spread degrees (0..90).");
+        ensembleSpreadInflation = configuration.getFloat(
+            "Spread Inflation",
+            CATEGORY_WEATHER_ENSEMBLE,
+            (float) ensembleSpreadInflation,
+            0.0F,
+            0.5F,
+            "Bounded spread inflation (0..0.5).");
+        ensembleMaxSpreadMeters = configuration.getFloat(
+            "Max Spread Meters",
+            CATEGORY_WEATHER_ENSEMBLE,
+            (float) ensembleMaxSpreadMeters,
+            10.0F,
+            10000.0F,
+            "Hard cap on ensemble position spread/covariance scale meters (10..10000).");
+        ensembleCovarianceRelaxPerSecond = configuration.getFloat(
+            "Covariance Relax Per Second",
+            CATEGORY_WEATHER_ENSEMBLE,
+            (float) ensembleCovarianceRelaxPerSecond,
+            0.0F,
+            0.1F,
+            "Ensemble covariance relaxation per second (0..0.1).");
+        ensembleHazardProbabilityThreshold01 = configuration.getFloat(
+            "Hazard Probability Threshold 01",
+            CATEGORY_WEATHER_ENSEMBLE,
+            (float) ensembleHazardProbabilityThreshold01,
+            0.0F,
+            1.0F,
+            "Ensemble hazard probability threshold (0..1).");
+        ensembleForecastRecordIntervalSeconds = configuration.getFloat(
+            "Forecast Record Interval Seconds",
+            CATEGORY_WEATHER_ENSEMBLE,
+            (float) ensembleForecastRecordIntervalSeconds,
+            1.0F,
+            3600.0F,
+            "Ensemble forecast record interval seconds (1..3600).");
+    }
+
+    private static void loadAssimilationConfig(Configuration configuration) {
+        assimilationEnabled = configuration.getBoolean(
+            "Enable Assimilation",
+            CATEGORY_WEATHER_ASSIMILATION,
+            assimilationEnabled,
+            "Enables opt-in bounded EK-like assimilation cycle with observation-provider seam; false preserves legacy behavior. Restart required.");
+        assimilationObservationWeight = configuration.getFloat(
+            "Observation Weight",
+            CATEGORY_WEATHER_ASSIMILATION,
+            (float) assimilationObservationWeight,
+            0.0F,
+            1.0F,
+            "Bounded observation update weight (0..1).");
+        assimilationMaxInnovationMeters = configuration.getFloat(
+            "Max Innovation Meters",
+            CATEGORY_WEATHER_ASSIMILATION,
+            (float) assimilationMaxInnovationMeters,
+            1.0F,
+            5000.0F,
+            "Innovation gate/cap meters (1..5000).");
+        assimilationMaxVelocityInnovationMps = configuration.getFloat(
+            "Max Velocity Innovation Mps",
+            CATEGORY_WEATHER_ASSIMILATION,
+            (float) assimilationMaxVelocityInnovationMps,
+            0.0F,
+            100.0F,
+            "Velocity innovation gate/cap m/s (0..100).");
+        assimilationMaxEnvironmentInnovation = configuration.getFloat(
+            "Max Environment Innovation",
+            CATEGORY_WEATHER_ASSIMILATION,
+            (float) assimilationMaxEnvironmentInnovation,
+            0.0F,
+            5.0F,
+            "Bounded environment innovation scale (0..5).");
+        assimilationInitialCovariance01 = configuration.getFloat(
+            "Initial Covariance 01",
+            CATEGORY_WEATHER_ASSIMILATION,
+            (float) assimilationInitialCovariance01,
+            0.01F,
+            1.0F,
+            "Initial analysis covariance (0.01..1).");
+        assimilationCovarianceFloor01 = configuration.getFloat(
+            "Covariance Floor 01",
+            CATEGORY_WEATHER_ASSIMILATION,
+            (float) assimilationCovarianceFloor01,
+            0.0F,
+            0.5F,
+            "Covariance floor (0..0.5).");
+        assimilationCovarianceCeiling01 = configuration.getFloat(
+            "Covariance Ceiling 01",
+            CATEGORY_WEATHER_ASSIMILATION,
+            (float) assimilationCovarianceCeiling01,
+            0.05F,
+            1.0F,
+            "Covariance ceiling (0.05..1).");
+        assimilationCovarianceGrowthPerSecond = configuration.getFloat(
+            "Covariance Growth Per Second",
+            CATEGORY_WEATHER_ASSIMILATION,
+            (float) assimilationCovarianceGrowthPerSecond,
+            0.0F,
+            0.05F,
+            "Covariance growth per second (0..0.05).");
+        assimilationIntervalSeconds = configuration.getFloat(
+            "Assimilation Interval Seconds",
+            CATEGORY_WEATHER_ASSIMILATION,
+            (float) assimilationIntervalSeconds,
+            1.0F,
+            3600.0F,
+            "Assimilation cycle interval seconds (1..3600).");
+    }
+
+    private static void loadSelfCalibrationConfig(Configuration configuration) {
+        selfCalibrationEnabled = configuration.getBoolean(
+            "Enable Self Calibration",
+            CATEGORY_WEATHER_CALIBRATION,
+            selfCalibrationEnabled,
+            "Enables opt-in model-output return-period/self-climatology and probabilistic verification scores; false preserves legacy behavior. Restart required.");
+        selfCalibrationMinSamples = configuration.getInt(
+            "Min Samples",
+            CATEGORY_WEATHER_CALIBRATION,
+            selfCalibrationMinSamples,
+            2,
+            1000,
+            "Minimum self-climatology samples before empirical return levels (2..1000).");
+        selfCalibrationMaxSamples = configuration.getInt(
+            "Max Samples",
+            CATEGORY_WEATHER_CALIBRATION,
+            selfCalibrationMaxSamples,
+            8,
+            5000,
+            "Maximum retained self-climatology samples (8..5000).");
+        selfCalibrationMinReturnPeriodYears = configuration.getFloat(
+            "Min Return Period Years",
+            CATEGORY_WEATHER_CALIBRATION,
+            (float) selfCalibrationMinReturnPeriodYears,
+            1.0F,
+            100.0F,
+            "Minimum return period years shown (1..100).");
+        selfCalibrationMaxReturnPeriodYears = configuration.getFloat(
+            "Max Return Period Years",
+            CATEGORY_WEATHER_CALIBRATION,
+            (float) selfCalibrationMaxReturnPeriodYears,
+            1.0F,
+            10000.0F,
+            "Maximum return period years shown (1..10000).");
+        selfCalibrationRecordIntervalSeconds = configuration.getFloat(
+            "Record Interval Seconds",
+            CATEGORY_WEATHER_CALIBRATION,
+            (float) selfCalibrationRecordIntervalSeconds,
+            1.0F,
+            3600.0F,
+            "Probabilistic verification record interval seconds (1..3600).");
+        selfCalibrationReliabilityBins = configuration.getInt(
+            "Reliability Bins",
+            CATEGORY_WEATHER_CALIBRATION,
+            selfCalibrationReliabilityBins,
+            2,
+            10,
+            "Reliability scorecard bin count (2..10).");
+    }
+
+    private static void loadPredictiveWarningConfig(Configuration configuration) {
+        predictiveWarningsEnabled = configuration.getBoolean(
+            "Enable Predictive Warnings",
+            CATEGORY_WEATHER_PREDICTIVE,
+            predictiveWarningsEnabled,
+            "Enables opt-in forecast-derived probabilistic predictive warnings separate from observed-hazard warnings; false preserves legacy behavior. Restart required.");
+        predictiveWarningMinProbability01 = configuration.getFloat(
+            "Min Probability 01",
+            CATEGORY_WEATHER_PREDICTIVE,
+            (float) predictiveWarningMinProbability01,
+            0.0F,
+            1.0F,
+            "Minimum ensemble probability to issue/update predictive warning (0..1).");
+        predictiveWarningMinConfidence01 = configuration.getFloat(
+            "Min Confidence 01",
+            CATEGORY_WEATHER_PREDICTIVE,
+            (float) predictiveWarningMinConfidence01,
+            0.0F,
+            1.0F,
+            "Minimum confidence to issue/update predictive warning (0..1).");
+        predictiveWarningIssueCooldownSeconds = configuration.getFloat(
+            "Issue Cooldown Seconds",
+            CATEGORY_WEATHER_PREDICTIVE,
+            (float) predictiveWarningIssueCooldownSeconds,
+            0.0F,
+            3600.0F,
+            "Issue cooldown seconds (0..3600).");
+        predictiveWarningUpdateCooldownSeconds = configuration.getFloat(
+            "Update Cooldown Seconds",
+            CATEGORY_WEATHER_PREDICTIVE,
+            (float) predictiveWarningUpdateCooldownSeconds,
+            0.0F,
+            3600.0F,
+            "Update cooldown seconds (0..3600).");
+        predictiveWarningDurationSeconds = configuration.getFloat(
+            "Warning Duration Seconds",
+            CATEGORY_WEATHER_PREDICTIVE,
+            (float) predictiveWarningDurationSeconds,
+            10.0F,
+            3600.0F,
+            "Predictive warning validity/duration seconds (10..3600).");
+        predictiveWarningMaxLeadSeconds = configuration.getFloat(
+            "Max Lead Seconds",
+            CATEGORY_WEATHER_PREDICTIVE,
+            (float) predictiveWarningMaxLeadSeconds,
+            30.0F,
+            7200.0F,
+            "Maximum predictive warning lead/expiry horizon seconds (30..7200).");
+        predictiveWarningMaxWarnings = configuration.getInt(
+            "Max Warnings",
+            CATEGORY_WEATHER_PREDICTIVE,
+            predictiveWarningMaxWarnings,
+            1,
+            128,
+            "Hard cap on retained predictive warnings (1..128).");
+    }
+
     private static void loadHazardConfig(Configuration configuration) {
         hazardsEnabled = configuration.getBoolean(
             "Enable Hazard Observations",
@@ -4229,6 +4539,87 @@ public class Config {
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid hydrology config; using defaults", e);
             return com.mrfuzzihead.fuzziweatherplus.climate.grid.HydrologyConfig.defaults();
+        }
+    }
+
+    /** Builds M6.3e opt-in bounded ensemble forecast config; disabled by default. */
+    public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig ensembleForecastConfig() {
+        try {
+            return com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig.builder()
+                .enabled(ensembleForecastEnabled)
+                .memberCount(ensembleMemberCount)
+                .horizonSeconds(ensembleHorizonSeconds)
+                .perturbationScale01(ensemblePerturbationScale01)
+                .speedPerturbationFraction(ensembleSpeedPerturbationFraction)
+                .radiusPerturbationFraction(ensembleRadiusPerturbationFraction)
+                .headingSpreadDegrees(ensembleHeadingSpreadDegrees)
+                .spreadInflation(ensembleSpreadInflation)
+                .maxSpreadMeters(ensembleMaxSpreadMeters)
+                .covarianceRelaxPerSecond(ensembleCovarianceRelaxPerSecond)
+                .hazardProbabilityThreshold01(ensembleHazardProbabilityThreshold01)
+                .forecastRecordIntervalSeconds(ensembleForecastRecordIntervalSeconds)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid ensemble forecast config; using defaults", e);
+            return com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig.defaults();
+        }
+    }
+
+    /** Builds M6.3e opt-in bounded assimilation config; disabled by default. */
+    public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig assimilationConfig() {
+        try {
+            return com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig.builder()
+                .enabled(assimilationEnabled)
+                .observationWeight(assimilationObservationWeight)
+                .maxInnovationMeters(assimilationMaxInnovationMeters)
+                .maxVelocityInnovationMps(assimilationMaxVelocityInnovationMps)
+                .maxEnvironmentInnovation(assimilationMaxEnvironmentInnovation)
+                .initialCovariance01(assimilationInitialCovariance01)
+                .covarianceFloor01(assimilationCovarianceFloor01)
+                .covarianceCeiling01(assimilationCovarianceCeiling01)
+                .covarianceGrowthPerSecond(assimilationCovarianceGrowthPerSecond)
+                .assimilationIntervalSeconds(assimilationIntervalSeconds)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid assimilation config; using defaults", e);
+            return com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig.defaults();
+        }
+    }
+
+    /** Builds M6.3e opt-in self-calibration/return-period verification config; disabled by default. */
+    public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig returnPeriodConfig() {
+        try {
+            return com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig.builder()
+                .enabled(selfCalibrationEnabled)
+                .minSamples(selfCalibrationMinSamples)
+                .maxSamples(selfCalibrationMaxSamples)
+                .minReturnPeriodYears(selfCalibrationMinReturnPeriodYears)
+                .maxReturnPeriodYears(selfCalibrationMaxReturnPeriodYears)
+                .calibrationRecordIntervalSeconds(selfCalibrationRecordIntervalSeconds)
+                .reliabilityBins(selfCalibrationReliabilityBins)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid self calibration config; using defaults", e);
+            return com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig.defaults();
+        }
+    }
+
+    /** Builds M6.3e opt-in predictive probabilistic warning config; disabled by default. */
+    public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig predictiveWarningConfig() {
+        try {
+            return com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig.builder()
+                .enabled(predictiveWarningsEnabled)
+                .minProbability01(predictiveWarningMinProbability01)
+                .minConfidence01(predictiveWarningMinConfidence01)
+                .issueCooldownSeconds(predictiveWarningIssueCooldownSeconds)
+                .updateCooldownSeconds(predictiveWarningUpdateCooldownSeconds)
+                .warningDurationSeconds(predictiveWarningDurationSeconds)
+                .maxLeadSeconds(predictiveWarningMaxLeadSeconds)
+                .maxWarnings(predictiveWarningMaxWarnings)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid predictive warning config; using defaults", e);
+            return com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig.defaults();
         }
     }
 
