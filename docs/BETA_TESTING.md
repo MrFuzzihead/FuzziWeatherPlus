@@ -333,3 +333,27 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 5. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
    sequential `gameTestClientWorld`). Manual M6.3b in-game validation is **not done** and must not be claimed until
    recorded.
+
+### 17. M6.3c convective/microphysics fidelity and storm climatology (headless/server/client; manual in-game not done)
+
+1. In a disposable world/server enable `weather.fidelity.Enable Storm Fidelity=true` and spawn LP/classic/HP
+   supercells (`/fw weather spawn SUPERCELL`) in different moisture regimes; confirm `/fw weather status` shows
+   distinct subtype + anvil/outflow/cold-pool/precip-efficiency/hail-size diagnostics within bounds, MCS/bow
+   organization coupling is stronger than single-cell coupling, and legacy behavior returns when disabled.
+2. Enable `weather.grid.Enable Atmosphere Grid=true`, `weather.microphysics.Enable Microphysics=true` and
+   `weather.microphysics.Enable Microphysics Fidelity=true`; confirm grid hail mass/number/diameter, anvil/outflow
+   detrainment and cold-pool downdraft feedback evolve deterministically/boundedly and restore after save/reload with
+   legacy saves without new keys loading zero/disabled defaults.
+3. Enable `weather.climatology.Enable Storm Climatology=true`; confirm auto-spawn/boundary initiation follows
+   seasonal/regime storm-type and LP/classic/HP mixes, preferred track motion is bounded, `/fw weather status` shows
+   climatology on/spawns/tornadoes/season/regime, and save/reload restores long-run stats. Confirm reports contain no
+   claims of historical storm-track data, NWP or operational forecast skill.
+4. With storm fidelity and cyclic tornadogenesis enabled, observe a mature supercell tornado occlude/finish and a
+   new cycle hand off after scaled cooldown up to the cycle cap; confirm richer slanted multi-segment funnel/debris
+   proxy diagnostics sync and persist; verify no damage physics/block grief or future tornado prediction is present.
+5. Run `./gradlew weatherApp --args="--preset=climatology --format=all"`; confirm schema `m6.3c-weather-app-1`,
+   `m63c` text/JSON summary, 14 files including `fidelity.csv`/`climatology.csv`, deterministic repeat output,
+   `fidelity.*`/`climatology.*`/`microphysics.*` overrides and unchanged legacy/smoke file counts (7 files).
+6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant new/existing presets,
+   `gameTestServer`, sequential `gameTestClientWorld`). Manual M6.3c in-game validation is **not done** and must not
+   be claimed until recorded.

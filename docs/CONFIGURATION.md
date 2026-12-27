@@ -658,6 +658,22 @@ Grid=true`; `ClimateMode.SIMPLE` bypasses both. See `docs/subsystems/microphysic
 | `Storm Seed Fraction Per Second` | `0.05` | 0..0.5 | Hydrometeor seeding fraction per second from storm precipitation feedback. |
 | `Precipitation Efficiency Cloud Scale` | `0.1` | 0.001..10 | Cloud loading scale in precipitation-efficiency denominator. |
 
+**M6.3c microphysics fidelity keys (`weather.microphysics`, requires `Enable Microphysics=true`)**
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Microphysics Fidelity` | `false` | boolean | Opt in to bounded hail-size/two-moment-like, environment-coupled precipitation efficiency, anvil/outflow detrainment and storm↔grid↔cold-pool feedback; false preserves M6.2e/M6.3b outputs. |
+| `Max Hail Diameter Mm` | `80` | 5..200 | Hard cap on hail diameter proxy (mm). |
+| `Hail Size Gain` | `1` | 0..4 | Multiplier on hail diameter proxy. |
+| `Mass Number Coupling` | `0.5` | 0..1 | Strength of mass↔number/diameter coupling in the two-moment-like proxy. |
+| `Precipitation Efficiency Updraft Gain` | `0.35` | 0..2 | Updraft/cloud gain in precipitation efficiency. |
+| `Precipitation Efficiency Downdraft Penalty` | `0.35` | 0..2 | Downdraft/loading penalty in precipitation efficiency. |
+| `Precipitation Efficiency Humidity Weight` | `0.25` | 0..1 | Humidity weight in precipitation efficiency. |
+| `Anvil Detrainment Gain` | `0.35` | 0..2 | Cloud/graupel detrainment into anvil-ice proxy. |
+| `Outflow Detrainment Gain` | `0.35` | 0..2 | Storm/grid detrainment into outflow proxy. |
+| `Graupel Hail Seeding Gain` | `0.25` | 0..2 | Storm hail/downdraft seeding of grid graupel/hail. |
+| `Cold Pool Downdraft Feedback Gain` | `0.35` | 0..2 | Grid downdraft/hail feedback into cold-pool depth. |
+
 ### 5.8 Observed hazards, warnings and verification/uncertainty knobs (`weather.hazards`, `weather.warnings`, `weather.verification`)
 
 M6.2f adds opt-in pure-core observed hazard footprints/swaths, an observed-hazard-only warning lifecycle, storm-only
@@ -831,6 +847,61 @@ convergence. Disabled by default; requires the atmosphere grid. See
 | `Cooldown Seconds` | `60` | s | 0..3600 | Per-cell cooldown after consumption. |
 | `Consume Moisture 01` | `0.08` | fraction | 0..1 | Grid moisture debit per trigger. |
 | `Consume Energy C` | `0.4` | C | 0..20 | Grid thermal-energy debit proxy per trigger. |
+
+### 5.13 Storm morphology/subtype and cyclic-tornado fidelity knobs (`weather.fidelity`)
+
+M6.3c adds opt-in bounded LP/HP/classic supercell morphology, anvil/outflow/cold-pool/organization coupling and
+cyclic tornado fidelity/kinematics proxies. Disabled by default (`Enable Storm Fidelity=false`) preserving
+legacy/M6.3b behavior. Pure defaults/clamps live in `StormFidelityConfig`. See
+`docs/subsystems/convection-microphysics-climatology.md`.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Storm Fidelity` | `false` | boolean | Opt in to M6.3c convective morphology and cyclic tornado proxies (restart required). |
+| `Enable Cyclic Tornadogenesis` | `true` | boolean | Enables bounded occlusion→new-cycle handoff when storm fidelity is enabled. |
+| `Max Cycles Per Supercell` | `4` | 1..8 | Maximum tornado cycles per supercell. |
+| `Tornado Funnel Segments` | `5` | 3..9 | Multi-segment fidelity funnel geometry segments. |
+| `Lp Moisture Max 01` | `0.55` | 0.25..0.75 | LP supercell moisture upper threshold. |
+| `Hp Moisture Min 01` | `0.78` | 0.5..0.95 | HP supercell moisture lower threshold (≥ LP + 0.05). |
+| `Anvil Gain` | `0.5` | 0..2 | Anvil proxy gain. |
+| `Outflow Gain` | `0.5` | 0..2 | Outflow proxy gain. |
+| `Cold Pool Updraft Coupling Gain` | `0.3` | 0..2 | Cold-pool↔updraft coupling gain. |
+| `Mcs Bow Organization Gain` | `0.3` | 0..2 | MCS/bow/squall organization coupling gain (single cells use 35%). |
+| `Hail Size Gain` | `1` | 0..4 | Storm hail-size proxy gain. |
+| `Max Hail Diameter Mm` | `80` | 5..200 | Storm hail-size proxy cap (mm). |
+| `Lp Precipitation Efficiency Factor` | `0.65` | 0.1..2 | LP precipitation-efficiency factor. |
+| `Hp Precipitation Efficiency Factor` | `1.30` | 0.1..2 | HP precipitation-efficiency factor. |
+| `Classic Precipitation Efficiency Factor` | `1.0` | 0.1..2 | Classic precipitation-efficiency factor. |
+| `Cyclic Cooldown Scale` | `0.5` | 0..1 | Scale applied to tornado cooldown between cycles. |
+| `Lp Tornado Forcing Scale` | `0.85` | 0.25..1.5 | LP tornado forcing scale. |
+| `Hp Tornado Forcing Scale` | `1.15` | 0.25..2.0 | HP tornado forcing scale. |
+| `Vortex Tilt Gain` | `1.0` | 0..3 | Slanted multi-segment funnel tilt proxy gain. |
+| `Debris Cloud Gain` | `0.5` | 0..2 | Debris-cloud proxy radius gain. |
+
+### 5.14 Deterministic storm-track climatology knobs (`weather.climatology`)
+
+M6.3c adds opt-in bounded deterministic seasonal/regime climatology envelopes (storm-type mix, initiation interval,
+intensity/hail/tornado propensities, preferred motion/track statistics and long-run diagnostics). Disabled by default;
+this is a reproducible design-level proxy without observational storm-track data or operational skill. Pure
+defaults/clamps live in `StormClimatologyConfig`. See `docs/subsystems/convection-microphysics-climatology.md`.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Storm Climatology` | `false` | boolean | Opt in to climatology envelope spawning/motion and long-run stats (restart required). |
+| `Season Period Days` | `90` | 7..365 | Seasonal envelope cycle period. |
+| `Regime Period Days` | `14` | 1..120 | Regime envelope cycle period. |
+| `Base Spawn Interval Seconds` | `300` | 30..3600 | Nominal initiation interval before envelope modulation. |
+| `Seasonal Spawn Modulation` | `0.35` | 0..0.9 | Seasonal spawn-interval modulation. |
+| `Regime Spawn Modulation` | `0.25` | 0..0.9 | Regime spawn-interval modulation. |
+| `Single Share` / `Multicell Share` / `Squall Share` / `Bow Share` / `Mcs Share` / `Supercell Share` | `0.10 / 0.25 / 0.15 / 0.15 / 0.10 / 0.25` | 0..1 each | Storm-type mix shares (normalized). |
+| `Lp Share` / `Hp Share` | `0.30 / 0.35` | 0..0.95 each | Supercell subtype mix shares (remainder classic). |
+| `Base Intensity 01` | `0.65` | 0..1 | Base intensity envelope mean. |
+| `Seasonal Intensity Modulation` | `0.15` | 0..0.5 | Seasonal intensity modulation. |
+| `Base Hail Propensity 01` / `Base Tornado Propensity 01` | `0.50 / 0.40` | 0..1 each | Base hail/tornado propensity envelopes. |
+| `Seasonal Propensity Modulation` / `Regime Propensity Modulation` | `0.20 / 0.15` | 0..0.5 each | Seasonal/regime propensity modulation. |
+| `Preferred Motion Bearing Degrees` | `70` | 0..360 | Preferred track bearing (degrees). |
+| `Preferred Motion Speed Mps` | `10` | 0..40 | Preferred track speed (m/s). |
+| `Motion Spread Degrees` | `40` | 0..180 | Deterministic bearing spread. |
 
 ### Profile caveats
 
@@ -1067,6 +1138,17 @@ outlooks never forecast future tornado genesis/path/EF/ETA. See
 `docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` for the base app CLI/outputs,
 `docs/M6.3b_SYNOPTIC_BAROCLINIC_CONSERVATION_CHECKLIST.md` for M6.3b presets/manual steps and
 `docs/subsystems/baroclinic-conservation.md` for the coupled dynamics/conservation/resolved-convection model.
+
+M6.3c bumps the JSON schema to `m6.3c-weather-app-1`, adding `m63c` text/JSON summary sections for storm
+subtype/anvil/outflow/cold-pool/precipitation-efficiency, grid hail/anvil/outflow fidelity and climatology envelopes/
+long-run stats, conditional `fidelity.csv` (with `fidelity.enabled` or `microphysics.fidelityEnabled`) and
+`climatology.csv` (with `climatology.enabled`). New overrides: `fidelity.*`, `climatology.*`, plus
+`microphysics.fidelityEnabled` and the microphysics fidelity/hail/coupling keys in §5.7. The `climatology` preset
+enables fidelity + microphysics fidelity + climatology and writes 14 files with `--format=all`; legacy/smoke and
+existing presets keep their file counts when the new switches remain off. Climatology output is a deterministic proxy
+envelope, not historical storm-track data, NWP or operational forecast skill. See
+`docs/M6.3c_CONVECTIVE_MICROPHYSICS_CLIMATOLOGY_CHECKLIST.md` and
+`docs/subsystems/convection-microphysics-climatology.md`.
 
 M6.3 does not change the headless app schema, presets, CSV counts or overrides. Its Minecraft integration surface
 uses the same `weather.hazards`/`weather.warnings`/`weather.verification` knobs and existing siren/awareness settings;

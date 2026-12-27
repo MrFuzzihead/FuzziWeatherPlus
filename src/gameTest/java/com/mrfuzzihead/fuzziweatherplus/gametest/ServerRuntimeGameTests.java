@@ -370,7 +370,60 @@ public final class ServerRuntimeGameTests {
                     && lightningRuntime.status()
                         .contains("resolved="),
                 totals);
+            check(
+                "M6.3c server status reports fidelity/climatology and storm subtype/anvil/outflow diagnostics",
+                lightningRuntime.status()
+                    .contains("fidelity=")
+                    && lightningRuntime.status()
+                        .contains("climatology=")
+                    && lightningRuntime.status()
+                        .contains("subtype=")
+                    && lightningRuntime.status()
+                        .contains("anvil=")
+                    && lightningRuntime.status()
+                        .contains("outflow=")
+                    && lightningRuntime.status()
+                        .contains("coldPool=")
+                    && lightningRuntime.status()
+                        .contains("precipEff="),
+                totals);
             lightningRuntime.shutdown();
+            boolean oldFidelity = Config.stormFidelityEnabled;
+            boolean oldClimatology = Config.stormClimatologyEnabled;
+            boolean oldMicroFidelity = Config.microphysicsFidelityEnabled;
+            ServerWeatherRuntime fidelityRuntime = null;
+            try {
+                Config.stormFidelityEnabled = true;
+                Config.stormClimatologyEnabled = true;
+                Config.microphysicsFidelityEnabled = true;
+                fidelityRuntime = new ServerWeatherRuntime(world);
+                Storm fidelityStorm = fidelityRuntime.spawnTestStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+                fidelityRuntime.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+                fidelityRuntime.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+                check(
+                    "M6.3c opt-in fidelity/climatology runtime exposes subtype and bounded morphology diagnostics",
+                    fidelityStorm != null && fidelityStorm.supercellSubtype()
+                        .isSupercellSubtype()
+                        && fidelityStorm.anvil01() >= 0.0D
+                        && fidelityStorm.anvil01() <= 1.0D
+                        && fidelityStorm.outflow01() >= 0.0D
+                        && fidelityStorm.outflow01() <= 1.0D
+                        && fidelityStorm.coldPoolCoupling01() >= 0.0D
+                        && fidelityStorm.coldPoolCoupling01() <= 1.0D
+                        && fidelityStorm.precipitationEfficiency01() >= 0.0D
+                        && fidelityStorm.precipitationEfficiency01() <= 1.0D
+                        && Double.isFinite(fidelityStorm.hailSizeMm())
+                        && fidelityRuntime.status()
+                            .contains("fidelity=on")
+                        && fidelityRuntime.status()
+                            .contains("climatology=on"),
+                    totals);
+            } finally {
+                if (fidelityRuntime != null) fidelityRuntime.shutdown();
+                Config.stormFidelityEnabled = oldFidelity;
+                Config.stormClimatologyEnabled = oldClimatology;
+                Config.microphysicsFidelityEnabled = oldMicroFidelity;
+            }
         } finally {
             Config.lightningChargeBuildRate = oldLightningBuild;
             Config.lightningOnsetCharge01 = oldLightningOnset;

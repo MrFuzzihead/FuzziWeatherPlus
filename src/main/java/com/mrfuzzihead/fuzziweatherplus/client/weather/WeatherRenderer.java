@@ -457,7 +457,14 @@ public final class WeatherRenderer {
             double visible = 700.0D + tornado.radiusMeters;
             if (distanceSq > visible * visible) continue;
             int ground = world.getHeightValue((int) Math.floor(tornado.x), (int) Math.floor(tornado.z));
-            List<CloudProxyGeometry.Box> boxes = TornadoProxyGeometry.boxesFor(tornado, ground, Config.cloudBaseY);
+            List<CloudProxyGeometry.Box> boxes = tornadoBoxesFor(
+                tornado,
+                ground,
+                Config.cloudBaseY,
+                Config.stormFidelityEnabled,
+                Config.stormFidelityTornadoFunnelSegments,
+                Config.stormFidelityVortexTiltGain,
+                Config.stormFidelityDebrisCloudGain);
             if (boxes.isEmpty()) continue;
             float distanceFade = (float) Math.max(0.30D, 1.0D - Math.sqrt(distanceSq) / visible);
             for (CloudProxyGeometry.Box box : boxes) {
@@ -468,6 +475,18 @@ public final class WeatherRenderer {
         tessellator.draw();
         GL11.glDepthMask(true);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
+    }
+
+    /**
+     * Selects legacy placeholder funnel boxes or opt-in M6.3c tilted multi-segment/debris funnel boxes. Kept as a
+     * pure static selector so the production renderer path can be tested without OpenGL.
+     */
+    public static List<CloudProxyGeometry.Box> tornadoBoxesFor(SyncedTornado tornado, double groundY, double cloudBaseY,
+        boolean fidelityEnabled, int segments, double tiltGain, double debrisGain) {
+        if (fidelityEnabled) {
+            return TornadoProxyGeometry.boxesForFidelity(tornado, groundY, cloudBaseY, segments, tiltGain, debrisGain);
+        }
+        return TornadoProxyGeometry.boxesFor(tornado, groundY, cloudBaseY);
     }
 
     private static void addTornadoBoxFaces(Tessellator tessellator, CloudProxyGeometry.Box box, float alpha,
@@ -501,6 +520,11 @@ public final class WeatherRenderer {
                 red = 0.36F;
                 green = 0.32F;
                 blue = 0.27F;
+                break;
+            case DEBRIS_CLOUD:
+                red = 0.32F;
+                green = 0.28F;
+                blue = 0.24F;
                 break;
             default:
                 break;

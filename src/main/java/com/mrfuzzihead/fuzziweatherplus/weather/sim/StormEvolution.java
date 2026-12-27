@@ -64,6 +64,23 @@ public final class StormEvolution {
         return true;
     }
 
+    /**
+     * Opt-in bounded M6.3c morphology coupling: enhances organization/bow/RFI from cold-pool/outflow/anvil feedback.
+     */
+    public void applyFidelityCoupling(double gain, double coldPool01, double outflow01, double anvil01) {
+        if (!(gain > 0.0D) || !Double.isFinite(gain)) return;
+        double pool = clamp01(coldPool01);
+        double outflow = clamp01(outflow01);
+        double anvil = clamp01(anvil01);
+        double boost = clamp01(gain) * (0.35D + 0.35D * pool + 0.20D * outflow + 0.10D * anvil);
+        organization01 = clamp01(organization01 + 0.12D * boost);
+        if (mode == StormMode.BOW_ECHO || mode == StormMode.MCS || mode == StormMode.SQUALL_LINE) {
+            bowApex01 = clamp01(bowApex01 + 0.10D * boost * (mode == StormMode.BOW_ECHO ? 1.0D : 0.6D));
+            rearInflowNotch01 = clamp01(rearInflowNotch01 + 0.08D * boost * (mode == StormMode.MCS ? 1.0D : 0.5D));
+            densityCurrentSpeedMps = Math.min(60.0D, densityCurrentSpeedMps + 0.20D * boost * (0.5D + 0.5D * pool));
+        }
+    }
+
     private StormMode chooseNext(EvolutionInput input) {
         boolean supercellDynamics = input.supercellDynamicsAvailable;
         if (input.stage == LifecycleStage.DISSIPATING) {

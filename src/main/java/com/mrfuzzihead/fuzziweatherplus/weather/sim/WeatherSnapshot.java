@@ -25,6 +25,7 @@ public final class WeatherSnapshot {
     public final long cloudToCloudCount;
     public final long cloudToGroundCount;
     public final List<LightningStrike.Snapshot> lightningStrikes;
+    public final StormClimatologyModel.Snapshot climatology;
 
     public WeatherSnapshot(long seed, double timeSeconds, long nextStormId, double secondsUntilSpawn,
         long spawnRandomState, List<StormSnapshot> storms) {
@@ -89,6 +90,32 @@ public final class WeatherSnapshot {
         List<ColdPool.Snapshot> coldPools, long nextTornadoId, List<Tornado.Snapshot> tornados, long nextLightningId,
         long lightningCount, long intraCloudCount, long cloudToCloudCount, long cloudToGroundCount,
         List<LightningStrike.Snapshot> lightningStrikes) {
+        this(
+            seed,
+            timeSeconds,
+            nextStormId,
+            secondsUntilSpawn,
+            spawnRandomState,
+            boundaryCollisionCooldownSeconds,
+            storms,
+            coldPools,
+            nextTornadoId,
+            tornados,
+            nextLightningId,
+            lightningCount,
+            intraCloudCount,
+            cloudToCloudCount,
+            cloudToGroundCount,
+            lightningStrikes,
+            null);
+    }
+
+    /** Full constructor including optional M6.3c climatology statistics. */
+    public WeatherSnapshot(long seed, double timeSeconds, long nextStormId, double secondsUntilSpawn,
+        long spawnRandomState, double boundaryCollisionCooldownSeconds, List<StormSnapshot> storms,
+        List<ColdPool.Snapshot> coldPools, long nextTornadoId, List<Tornado.Snapshot> tornados, long nextLightningId,
+        long lightningCount, long intraCloudCount, long cloudToCloudCount, long cloudToGroundCount,
+        List<LightningStrike.Snapshot> lightningStrikes, StormClimatologyModel.Snapshot climatology) {
         this.seed = seed;
         this.timeSeconds = timeSeconds;
         this.nextStormId = nextStormId;
@@ -109,5 +136,6 @@ public final class WeatherSnapshot {
         this.cloudToGroundCount = Math.max(0L, cloudToGroundCount);
         this.lightningStrikes = lightningStrikes == null ? Collections.<LightningStrike.Snapshot>emptyList()
             : Collections.unmodifiableList(new ArrayList<LightningStrike.Snapshot>(lightningStrikes));
+        this.climatology = climatology;
     }
 }

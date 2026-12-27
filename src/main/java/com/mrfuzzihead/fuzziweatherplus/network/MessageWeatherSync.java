@@ -13,6 +13,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSubtype;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
@@ -100,6 +101,11 @@ public class MessageWeatherSync implements IMessage {
             float electrificationCharge = buf.readFloat();
             float chargeSeparation = buf.readFloat();
             float lightningFlashRate = buf.readFloat();
+            StormSubtype supercellSubtype = readEnum(buf, StormSubtype.values());
+            float anvil01 = buf.readFloat();
+            float coldPoolCoupling01 = buf.readFloat();
+            float precipitationEfficiency01 = buf.readFloat();
+            float hailSizeMm = buf.readFloat();
             storms.add(
                 new SyncedStorm(
                     id,
@@ -139,7 +145,12 @@ public class MessageWeatherSync implements IMessage {
                     electrified,
                     electrificationCharge,
                     chargeSeparation,
-                    lightningFlashRate));
+                    lightningFlashRate,
+                    supercellSubtype,
+                    anvil01,
+                    coldPoolCoupling01,
+                    precipitationEfficiency01,
+                    hailSizeMm));
         }
         atmosphere = readAtmosphere(buf);
         int lightningCount = buf.readUnsignedByte();
@@ -252,6 +263,11 @@ public class MessageWeatherSync implements IMessage {
             buf.writeFloat(storm.electrificationCharge01);
             buf.writeFloat(storm.chargeSeparation01);
             buf.writeFloat(storm.lightningFlashRate);
+            buf.writeByte(storm.supercellSubtype == null ? 0 : storm.supercellSubtype.ordinal());
+            buf.writeFloat(storm.anvil01);
+            buf.writeFloat(storm.coldPoolCoupling01);
+            buf.writeFloat(storm.precipitationEfficiency01);
+            buf.writeFloat(storm.hailSizeMm);
         }
         writeAtmosphere(buf, atmosphere);
         int lightningCount = Math.min(MAX_LIGHTNING, lightning == null ? 0 : lightning.size());

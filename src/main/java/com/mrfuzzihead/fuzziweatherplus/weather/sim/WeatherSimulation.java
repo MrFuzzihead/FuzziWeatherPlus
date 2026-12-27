@@ -47,6 +47,9 @@ public final class WeatherSimulation {
     private final ClimateTuning.Storm stormTuning;
     private final LightningConfig lightningConfig;
     private final LightningTargetProvider lightningTargetProvider;
+    private final StormFidelityConfig fidelityConfig;
+    private final StormClimatologyConfig climatologyConfig;
+    private final StormClimatologyModel.Stats climatologyStats = new StormClimatologyModel.Stats();
     private SeededRandom spawnRandom;
     private final List<SimulationEvent> events = new ArrayList<SimulationEvent>();
     private final List<LightningStrike> lightningStrikes = new ArrayList<LightningStrike>();
@@ -85,6 +88,22 @@ public final class WeatherSimulation {
     public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
         ClimateTuning.Storm stormTuning, ColdPoolField coldPools, LightningConfig lightningConfig,
         LightningTargetProvider lightningTargetProvider) {
+        this(
+            seed,
+            config,
+            environment,
+            stormTuning,
+            coldPools,
+            lightningConfig,
+            lightningTargetProvider,
+            StormFidelityConfig.defaults(),
+            StormClimatologyConfig.defaults());
+    }
+
+    public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
+        ClimateTuning.Storm stormTuning, ColdPoolField coldPools, LightningConfig lightningConfig,
+        LightningTargetProvider lightningTargetProvider, StormFidelityConfig fidelityConfig,
+        StormClimatologyConfig climatologyConfig) {
         if (config == null) throw new IllegalArgumentException("config");
         if (environment == null) throw new IllegalArgumentException("environment");
         if (stormTuning == null) throw new IllegalArgumentException("stormTuning");
@@ -97,6 +116,8 @@ public final class WeatherSimulation {
         this.lightningConfig = lightningConfig == null ? LightningConfig.defaults() : lightningConfig;
         this.lightningTargetProvider = lightningTargetProvider == null ? LightningTargetProvider.PROPOSED
             : lightningTargetProvider;
+        this.fidelityConfig = fidelityConfig == null ? StormFidelityConfig.defaults() : fidelityConfig;
+        this.climatologyConfig = climatologyConfig == null ? StormClimatologyConfig.defaults() : climatologyConfig;
         this.field = new WeatherField(config.coreFraction());
         this.spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
         this.secondsUntilSpawn = config.initialSpawnDelaySeconds();
@@ -142,16 +163,29 @@ public final class WeatherSimulation {
     private void stepSeconds(double dtSeconds, List<WeatherObserver> observers) {
         timeSeconds += dtSeconds;
 
+        StormClimatologyModel.Envelope climatologyEnvelope = climatologyConfig.enabled
+            ? StormClimatologyModel.envelopeAt(climatologyConfig, seed, timeSeconds)
+            : null;
         for (Storm storm : field.storms()) {
             if (shouldSimulate(storm, observers)) {
                 storm.markInInterest();
                 ColdPool stormPool = coldPools.get(storm.id());
+                if (climatologyEnvelope != null) {
+                    storm.applyClimatologyMotion(
+                        climatologyEnvelope.preferredMotionXMps(),
+                        climatologyEnvelope.preferredMotionZMps());
+                }
                 storm.tick(
                     dtSeconds,
                     environment,
                     config,
                     stormPool == null ? 0.0D : stormPool.strength01(),
-                    lightningConfig);
+                    lightningConfig,
+                    fidelityConfig);
+                if (climatologyConfig.enabled) {
+                    climatologyStats.recordTrackDistance(
+                        Math.hypot(storm.vxBlocksPerSecond(), storm.vzBlocksPerSecond()) * dtSeconds);
+                }
                 LightningFlashRequest flash = storm.consumeLightningFlash();
                 if (flash != null && lightningConfig.enabled) {
                     emitLightningFlash(storm, flash);
@@ -240,7 +274,7 @@ public final class WeatherSimulation {
             tornados.remove(Long.valueOf(tornado.id()));
             if (parentAvailable) {
                 parent.tornadogenesis()
-                    .onTornadoEnded(config.tornadoGenesisCooldownSeconds());
+                    .onTornadoEnded(effectiveTornadoCooldownSeconds());
             }
         }
 
@@ -255,7 +289,18 @@ public final class WeatherSimulation {
             Tornadogenesis genesis = storm.tornadogenesis();
             if (genesis == null) continue;
             TornadoForcing.Result forcing = forcingFor(storm);
-            Tornadogenesis.Decision decision = genesis.update(dtSeconds, new Tornadogenesis.Input(forcing, config));
+            int maxCycles = effectiveTornadoMaxPerStorm();
+            Tornadogenesis.Decision decision = genesis.update(
+                dtSeconds,
+                new Tornadogenesis.Input(
+                    config.tornadoesEnabled(),
+                    forcing,
+                    config.tornadoGenesisForcingThreshold(),
+                    config.tornadoMaintainForcingThreshold(),
+                    config.tornadoDecayForcingThreshold(),
+                    config.tornadoGenesisDwellSeconds(),
+                    effectiveTornadoCooldownSeconds(),
+                    maxCycles));
             if (!decision.pending && !genesis.pendingRequest()) continue;
             if (forcing == null || !forcing.gatesOk
                 || !(forcing.forcing01 >= config.tornadoMaintainForcingThreshold())) {
@@ -266,7 +311,7 @@ public final class WeatherSimulation {
                 || tornados.size() >= globalCap
                 || activeTornadoCount(storm.id()) >= config.tornadoMaxActivePerSupercell()
                 || genesis.cooldownSeconds() > 0.0D
-                || genesis.spawnedCount() >= config.tornadoMaxPerStorm()) {
+                || genesis.spawnedCount() >= maxCycles) {
                 genesis.deny();
                 continue;
             }
@@ -275,7 +320,9 @@ public final class WeatherSimulation {
                 genesis.deny();
                 continue;
             }
+            tornado.setCycleIndex(genesis.spawnedCount() + 1);
             genesis.commit();
+            if (climatologyConfig.enabled) climatologyStats.recordTornado();
             tornados.put(Long.valueOf(tornado.id()), tornado);
             log(
                 new SimulationEvent(
@@ -324,7 +371,35 @@ public final class WeatherSimulation {
             kinematics != null && kinematics.available(),
             hand,
             config.supercellDynamicsEnabled());
-        return TornadoForcing.compute(input, config);
+        TornadoForcing.Result result = TornadoForcing.compute(input, config);
+        if (fidelityConfig.enabled && storm.supercellSubtype() != null) {
+            switch (storm.supercellSubtype()) {
+                case LP:
+                    return result.scaled(fidelityConfig.lpTornadoForcingScale);
+                case HP:
+                    return result.scaled(fidelityConfig.hpTornadoForcingScale);
+                default:
+                    return result;
+            }
+        }
+        return result;
+    }
+
+    private double effectiveTornadoCooldownSeconds() {
+        double cooldown = config.tornadoGenesisCooldownSeconds();
+        if (fidelityConfig.enabled && fidelityConfig.cyclicTornadogenesisEnabled) {
+            cooldown *= fidelityConfig.cyclicCooldownScale;
+        }
+        return Math.max(0.0D, cooldown);
+    }
+
+    private int effectiveTornadoMaxPerStorm() {
+        int configured = config.tornadoMaxPerStorm();
+        if (configured <= 0) return configured;
+        if (fidelityConfig.enabled && fidelityConfig.cyclicTornadogenesisEnabled) {
+            return Math.min(fidelityConfig.maxCyclesPerSupercell, configured);
+        }
+        return configured;
     }
 
     private int activeTornadoCount(long parentStormId) {
@@ -601,7 +676,9 @@ public final class WeatherSimulation {
                 secondsUntilSpawn = 1.0D;
                 return;
             }
-            secondsUntilSpawn += config.spawnIntervalSeconds();
+            secondsUntilSpawn += climatologyConfig.enabled
+                ? StormClimatologyModel.envelopeAt(climatologyConfig, seed, timeSeconds).spawnIntervalSeconds
+                : config.spawnIntervalSeconds();
         }
         if (field.size() >= config.maxStorms() && secondsUntilSpawn <= 0.0D) {
             secondsUntilSpawn = config.spawnIntervalSeconds();
@@ -694,7 +771,14 @@ public final class WeatherSimulation {
                     double contactX = baseX + normalX * (height + BOUNDARY_SPAWN_OFFSET_METERS) * sign;
                     double contactZ = baseZ + normalZ * (height + BOUNDARY_SPAWN_OFFSET_METERS) * sign;
                     if (!environment.allowsInitiationAt(contactX, contactZ, timeSeconds)) continue;
-                    StormMode mode = environment.preferredStormMode(contactX, contactZ, timeSeconds);
+                    StormMode mode;
+                    if (climatologyConfig.enabled) {
+                        mode = StormClimatologyModel.selectMode(
+                            StormClimatologyModel.envelopeAt(climatologyConfig, seed, timeSeconds),
+                            spawnRandom.nextDouble());
+                    } else {
+                        mode = environment.preferredStormMode(contactX, contactZ, timeSeconds);
+                    }
                     if (mode == null) mode = StormMode.SINGLE_CELL;
                     if (!hasRoom(contactX, contactZ, config.profileForMode(mode))) continue;
                     spawnStorm(mode, contactX, contactZ);
@@ -720,7 +804,14 @@ public final class WeatherSimulation {
             centerX = observer.x;
             centerZ = observer.z;
         }
-        StormMode mode = environment.preferredStormMode(centerX, centerZ, timeSeconds);
+        StormMode mode;
+        if (climatologyConfig.enabled) {
+            StormClimatologyModel.Envelope envelope = StormClimatologyModel
+                .envelopeAt(climatologyConfig, seed, timeSeconds);
+            mode = StormClimatologyModel.selectMode(envelope, spawnRandom.nextDouble());
+        } else {
+            mode = environment.preferredStormMode(centerX, centerZ, timeSeconds);
+        }
         if (mode == null) mode = StormMode.SINGLE_CELL;
         StormProfile profile = config.profileForMode(mode);
 
@@ -846,6 +937,20 @@ public final class WeatherSimulation {
         storm.setInstability(instability);
         storm.setInstabilityWeight(stormTuning.instabilityMaturityWeight);
         storm.initializeSupercellDynamics(environment, config, false);
+        StormClimatologyModel.Envelope spawnEnvelope = climatologyConfig.enabled
+            ? StormClimatologyModel.envelopeAt(climatologyConfig, seed, timeSeconds)
+            : null;
+        if (fidelityConfig.enabled && mode == StormMode.SUPERCELL) {
+            StormSubtype requestedSubtype = null;
+            if (spawnEnvelope != null) {
+                requestedSubtype = StormClimatologyModel.selectSubtype(spawnEnvelope, random.nextDouble());
+            }
+            storm.prepareFidelityAtSpawn(environment, fidelityConfig, requestedSubtype);
+        }
+        if (spawnEnvelope != null) {
+            double recordedHail = Math.max(storm.hailIntensity(), spawnEnvelope.hailPropensity01);
+            climatologyStats.recordSpawn(storm.mode(), storm.supercellSubtype(), storm.peakIntensity(), recordedHail);
+        }
         createColdPool(storm);
         log(
             new SimulationEvent(
@@ -900,7 +1005,8 @@ public final class WeatherSimulation {
             intraCloudCount,
             cloudToCloudCount,
             cloudToGroundCount,
-            lightningStrikeSnapshots());
+            lightningStrikeSnapshots(),
+            climatologyConfig.enabled ? climatologyStats.snapshot() : null);
     }
 
     /** Restores a snapshot produced by {@link #snapshot()}; the config and environment must be equivalent. */
@@ -963,6 +1069,23 @@ public final class WeatherSimulation {
             sanitizedNext = Math.max(sanitizedNext, afterMax);
         }
         nextTornadoId = sanitizedNext;
+        climatologyStats.restore(snapshot.climatology);
+    }
+
+    public StormFidelityConfig fidelityConfig() {
+        return fidelityConfig;
+    }
+
+    public StormClimatologyConfig climatologyConfig() {
+        return climatologyConfig;
+    }
+
+    public StormClimatologyModel.Stats climatologyStats() {
+        return climatologyStats;
+    }
+
+    public StormClimatologyModel.Envelope climatologyEnvelopeAt(double timeSeconds) {
+        return StormClimatologyModel.envelopeAt(climatologyConfig, seed, timeSeconds);
     }
 
     /**
@@ -981,13 +1104,15 @@ public final class WeatherSimulation {
         if (parent.stage() != LifecycleStage.MATURE || !parent.simulated()) return null;
         Tornadogenesis genesis = parent.tornadogenesis();
         if (genesis == null || genesis.cooldownSeconds() > 0.0D
-            || genesis.spawnedCount() >= config.tornadoMaxPerStorm()) return null;
+            || genesis.spawnedCount() >= effectiveTornadoMaxPerStorm()) return null;
         if (tornados.size() >= globalTornadoCap()) return null;
         if (activeTornadoCount(parent.id()) >= config.tornadoMaxActivePerSupercell()) return null;
         TornadoForcing.Result forcing = forcingFor(parent);
         Tornado tornado = spawnGenesisTornado(parent, forcing);
         if (tornado == null) return null;
-        genesis.recordForcedSpawn(config.tornadoGenesisCooldownSeconds());
+        tornado.setCycleIndex(genesis.spawnedCount() + 1);
+        if (climatologyConfig.enabled) climatologyStats.recordTornado();
+        genesis.recordForcedSpawn(effectiveTornadoCooldownSeconds());
         tornados.put(Long.valueOf(tornado.id()), tornado);
         log(
             new SimulationEvent(

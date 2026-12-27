@@ -52,7 +52,8 @@ public final class CloudProxyGeometry {
         FUNNEL_TOP,
         FUNNEL_MID,
         FUNNEL_BASE,
-        GROUND_SWIRL
+        GROUND_SWIRL,
+        DEBRIS_CLOUD
     }
 
     /**
@@ -315,6 +316,8 @@ public final class CloudProxyGeometry {
                 return 0.22F;
             case GROUND_SWIRL:
                 return 0.28F;
+            case DEBRIS_CLOUD:
+                return 0.30F;
             default:
                 return 0.13F;
         }

@@ -41,6 +41,15 @@ public final class StormSnapshot {
     public StormKinematics.Snapshot kinematics;
     public final Tornadogenesis.Snapshot genesis;
     public final ElectrificationState electrification;
+    public final StormSubtype supercellSubtype;
+    public final double anvil01;
+    public final double outflow01;
+    public final double overshootingTop01;
+    public final double updraft01;
+    public final double coldPoolCoupling01;
+    public final double precipitationEfficiency01;
+    public final double hailSizeMm;
+    public final double organizationCoupling01;
 
     public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
         double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
@@ -297,6 +306,65 @@ public final class StormSnapshot {
         MoverHand moverHand, int splitGeneration, int splitsUsed, double splitCooldownSeconds,
         double kinematicsAgeSeconds, StormRotation.Snapshot rotation, StormKinematics.Snapshot kinematics,
         Tornadogenesis.Snapshot genesis, ElectrificationState electrification) {
+        this(
+            id,
+            mode,
+            x,
+            z,
+            vxBlocksPerSecond,
+            vzBlocksPerSecond,
+            windXMps,
+            windZMps,
+            ageSeconds,
+            lifetimeSeconds,
+            targetRadiusMeters,
+            peakIntensity,
+            radiusMeters,
+            intensity,
+            moisture,
+            phaseOffset,
+            precipitationType,
+            stage,
+            mergeCount,
+            active,
+            mergedIntoId,
+            lowMoistureSeconds,
+            dryDissipationStarted,
+            offscreenSeconds,
+            instability,
+            evolution,
+            condensate,
+            moverHand,
+            splitGeneration,
+            splitsUsed,
+            splitCooldownSeconds,
+            kinematicsAgeSeconds,
+            rotation,
+            kinematics,
+            genesis,
+            electrification,
+            StormSubtype.NONE,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D);
+    }
+
+    public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
+        double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
+        double targetRadiusMeters, double peakIntensity, double radiusMeters, double intensity, double moisture,
+        double phaseOffset, PrecipitationType precipitationType, LifecycleStage stage, int mergeCount, boolean active,
+        long mergedIntoId, double lowMoistureSeconds, boolean dryDissipationStarted, double offscreenSeconds,
+        double instability, StormEvolution.Snapshot evolution, CondensateBudget.Snapshot condensate,
+        MoverHand moverHand, int splitGeneration, int splitsUsed, double splitCooldownSeconds,
+        double kinematicsAgeSeconds, StormRotation.Snapshot rotation, StormKinematics.Snapshot kinematics,
+        Tornadogenesis.Snapshot genesis, ElectrificationState electrification, StormSubtype supercellSubtype,
+        double anvil01, double outflow01, double overshootingTop01, double updraft01, double coldPoolCoupling01,
+        double precipitationEfficiency01, double hailSizeMm, double organizationCoupling01) {
         this.id = id;
         this.mode = mode;
         this.x = x;
@@ -337,5 +405,20 @@ public final class StormSnapshot {
         this.kinematics = kinematics;
         this.genesis = genesis == null ? Tornadogenesis.Snapshot.fresh() : genesis;
         this.electrification = electrification == null ? ElectrificationState.initial() : electrification;
+        this.supercellSubtype = supercellSubtype == null ? StormSubtype.NONE : supercellSubtype;
+        this.anvil01 = clamp01(anvil01);
+        this.outflow01 = clamp01(outflow01);
+        this.overshootingTop01 = clamp01(overshootingTop01);
+        this.updraft01 = clamp01(updraft01);
+        this.coldPoolCoupling01 = clamp01(coldPoolCoupling01);
+        this.precipitationEfficiency01 = clamp01(precipitationEfficiency01);
+        this.hailSizeMm = Math.max(0.0D, Math.min(200.0D, Double.isFinite(hailSizeMm) ? hailSizeMm : 0.0D));
+        this.organizationCoupling01 = clamp01(organizationCoupling01);
+    }
+
+    private static double clamp01(double value) {
+        if (!Double.isFinite(value) || value <= 0.0D) return 0.0D;
+        if (value >= 1.0D) return 1.0D;
+        return value;
     }
 }

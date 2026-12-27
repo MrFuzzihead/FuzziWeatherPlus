@@ -19,7 +19,7 @@ import io.netty.buffer.ByteBuf;
  */
 public class MessageTornadoSync implements IMessage {
 
-    public static final byte VERSION = 1;
+    public static final byte VERSION = 2;
     public static final byte CLEAR = 0;
     public static final byte SNAPSHOT = 1;
     public static final int MAX_TORNADOS = 64;
@@ -63,7 +63,7 @@ public class MessageTornadoSync implements IMessage {
     @Override
     public void fromBytes(ByteBuf buf) {
         int version = buf.readUnsignedByte();
-        if (version != VERSION) {
+        if (version != 1 && version != VERSION) {
             throw new IllegalArgumentException("unsupported tornado sync version: " + version);
         }
         int actionValue = buf.readUnsignedByte();
@@ -96,6 +96,16 @@ public class MessageTornadoSync implements IMessage {
             float peakWindMps = buf.readFloat();
             TornadoIntensity efProxy = readIntensity(buf);
             boolean simulated = buf.readBoolean();
+            int cycleIndex = 1;
+            float occlusion01 = 0.0F;
+            float vortexCoreRadiusMeters = 0.0F;
+            float debrisCloudRadiusMeters = 0.0F;
+            if (version >= 2) {
+                cycleIndex = buf.readUnsignedByte();
+                occlusion01 = buf.readFloat();
+                vortexCoreRadiusMeters = buf.readFloat();
+                debrisCloudRadiusMeters = buf.readFloat();
+            }
             tornados.add(
                 new SyncedTornado(
                     id,
@@ -115,7 +125,11 @@ public class MessageTornadoSync implements IMessage {
                     windMps,
                     peakWindMps,
                     efProxy,
-                    simulated));
+                    simulated,
+                    cycleIndex,
+                    occlusion01,
+                    vortexCoreRadiusMeters,
+                    debrisCloudRadiusMeters));
         }
     }
 
@@ -148,6 +162,10 @@ public class MessageTornadoSync implements IMessage {
             buf.writeFloat(tornado.peakWindMps);
             buf.writeByte(tornado.efProxy.ordinal());
             buf.writeBoolean(tornado.simulated);
+            buf.writeByte(Math.max(1, Math.min(64, tornado.cycleIndex)));
+            buf.writeFloat(tornado.occlusion01);
+            buf.writeFloat(tornado.vortexCoreRadiusMeters);
+            buf.writeFloat(tornado.debrisCloudRadiusMeters);
         }
     }
 

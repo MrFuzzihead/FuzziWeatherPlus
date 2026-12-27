@@ -38,6 +38,18 @@ public final class MicrophysicsConfig {
     public final double maxHydrometeor01;
     public final double stormSeedFractionPerSecond;
     public final double precipitationEfficiencyCloudScale;
+    // M6.3c opt-in bounded fidelity proxies (disabled by default; legacy bulk outputs unchanged).
+    public final boolean fidelityEnabled;
+    public final double maxHailDiameterMm;
+    public final double hailSizeGain;
+    public final double massNumberCoupling;
+    public final double precipitationEfficiencyUpdraftGain;
+    public final double precipitationEfficiencyDowndraftPenalty;
+    public final double precipitationEfficiencyHumidityWeight;
+    public final double anvilDetrainmentGain;
+    public final double outflowDetrainmentGain;
+    public final double graupelHailSeedingGain;
+    public final double coldPoolDowndraftFeedbackGain;
 
     private MicrophysicsConfig(Builder builder) {
         this.enabled = builder.enabled;
@@ -72,6 +84,29 @@ public final class MicrophysicsConfig {
             finiteOrDefault(builder.precipitationEfficiencyCloudScale, 0.1D),
             0.001D,
             10.0D);
+        this.fidelityEnabled = builder.fidelityEnabled;
+        this.maxHailDiameterMm = clamp(finiteOrDefault(builder.maxHailDiameterMm, 80.0D), 5.0D, 200.0D);
+        this.hailSizeGain = clamp(finiteOrDefault(builder.hailSizeGain, 1.0D), 0.0D, 3.0D);
+        this.massNumberCoupling = clamp(finiteOrDefault(builder.massNumberCoupling, 0.5D), 0.0D, 1.0D);
+        this.precipitationEfficiencyUpdraftGain = clamp(
+            finiteOrDefault(builder.precipitationEfficiencyUpdraftGain, 0.35D),
+            0.0D,
+            1.0D);
+        this.precipitationEfficiencyDowndraftPenalty = clamp(
+            finiteOrDefault(builder.precipitationEfficiencyDowndraftPenalty, 0.35D),
+            0.0D,
+            1.0D);
+        this.precipitationEfficiencyHumidityWeight = clamp(
+            finiteOrDefault(builder.precipitationEfficiencyHumidityWeight, 0.25D),
+            0.0D,
+            1.0D);
+        this.anvilDetrainmentGain = clamp(finiteOrDefault(builder.anvilDetrainmentGain, 0.35D), 0.0D, 2.0D);
+        this.outflowDetrainmentGain = clamp(finiteOrDefault(builder.outflowDetrainmentGain, 0.35D), 0.0D, 2.0D);
+        this.graupelHailSeedingGain = clamp(finiteOrDefault(builder.graupelHailSeedingGain, 0.25D), 0.0D, 1.0D);
+        this.coldPoolDowndraftFeedbackGain = clamp(
+            finiteOrDefault(builder.coldPoolDowndraftFeedbackGain, 0.35D),
+            0.0D,
+            1.0D);
     }
 
     public static MicrophysicsConfig defaults() {
@@ -120,6 +155,17 @@ public final class MicrophysicsConfig {
         private double maxHydrometeor01 = 1.0D;
         private double stormSeedFractionPerSecond = 0.05D;
         private double precipitationEfficiencyCloudScale = 0.1D;
+        private boolean fidelityEnabled;
+        private double maxHailDiameterMm = 80.0D;
+        private double hailSizeGain = 1.0D;
+        private double massNumberCoupling = 0.5D;
+        private double precipitationEfficiencyUpdraftGain = 0.35D;
+        private double precipitationEfficiencyDowndraftPenalty = 0.35D;
+        private double precipitationEfficiencyHumidityWeight = 0.25D;
+        private double anvilDetrainmentGain = 0.35D;
+        private double outflowDetrainmentGain = 0.35D;
+        private double graupelHailSeedingGain = 0.25D;
+        private double coldPoolDowndraftFeedbackGain = 0.35D;
 
         private Builder() {}
 
@@ -250,6 +296,61 @@ public final class MicrophysicsConfig {
 
         public Builder precipitationEfficiencyCloudScale(double value) {
             this.precipitationEfficiencyCloudScale = value;
+            return this;
+        }
+
+        public Builder fidelityEnabled(boolean value) {
+            this.fidelityEnabled = value;
+            return this;
+        }
+
+        public Builder maxHailDiameterMm(double value) {
+            this.maxHailDiameterMm = value;
+            return this;
+        }
+
+        public Builder hailSizeGain(double value) {
+            this.hailSizeGain = value;
+            return this;
+        }
+
+        public Builder massNumberCoupling(double value) {
+            this.massNumberCoupling = value;
+            return this;
+        }
+
+        public Builder precipitationEfficiencyUpdraftGain(double value) {
+            this.precipitationEfficiencyUpdraftGain = value;
+            return this;
+        }
+
+        public Builder precipitationEfficiencyDowndraftPenalty(double value) {
+            this.precipitationEfficiencyDowndraftPenalty = value;
+            return this;
+        }
+
+        public Builder precipitationEfficiencyHumidityWeight(double value) {
+            this.precipitationEfficiencyHumidityWeight = value;
+            return this;
+        }
+
+        public Builder anvilDetrainmentGain(double value) {
+            this.anvilDetrainmentGain = value;
+            return this;
+        }
+
+        public Builder outflowDetrainmentGain(double value) {
+            this.outflowDetrainmentGain = value;
+            return this;
+        }
+
+        public Builder graupelHailSeedingGain(double value) {
+            this.graupelHailSeedingGain = value;
+            return this;
+        }
+
+        public Builder coldPoolDowndraftFeedbackGain(double value) {
+            this.coldPoolDowndraftFeedbackGain = value;
             return this;
         }
 

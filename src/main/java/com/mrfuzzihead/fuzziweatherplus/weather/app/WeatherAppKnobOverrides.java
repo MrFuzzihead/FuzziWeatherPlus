@@ -1192,6 +1192,152 @@ public final class WeatherAppKnobOverrides {
             "m",
             "Hard cap on uncertainty lateral spread");
 
+        // M6.3c opt-in microphysics/morphology/climatology fidelity tuning.
+        addBoolean(map, "microphysics.fidelityEnabled", false, "Enable M6.3c microphysics fidelity proxies");
+        addDouble(map, "microphysics.maxHailDiameterMm", 80D, 5D, 200D, "value", "Maximum hail diameter proxy mm");
+        addDouble(map, "microphysics.hailSizeGain", 1D, 0D, 3D, "value", "Hail size gain");
+        addDouble(map, "microphysics.massNumberCoupling", 0.5, 0D, 1D, "value", "Two-moment-like mass/number coupling");
+        addDouble(
+            map,
+            "microphysics.precipitationEfficiencyUpdraftGain",
+            0.35,
+            0D,
+            1D,
+            "value",
+            "Precip efficiency updraft gain");
+        addDouble(
+            map,
+            "microphysics.precipitationEfficiencyDowndraftPenalty",
+            0.35,
+            0D,
+            1D,
+            "value",
+            "Precip efficiency downdraft penalty");
+        addDouble(
+            map,
+            "microphysics.precipitationEfficiencyHumidityWeight",
+            0.25,
+            0D,
+            1D,
+            "value",
+            "Precip efficiency humidity weight");
+        addDouble(map, "microphysics.anvilDetrainmentGain", 0.35, 0D, 2D, "value", "Anvil detrainment gain");
+        addDouble(map, "microphysics.outflowDetrainmentGain", 0.35, 0D, 2D, "value", "Outflow detrainment gain");
+        addDouble(map, "microphysics.graupelHailSeedingGain", 0.25, 0D, 1D, "value", "Graupel/hail seeding gain");
+        addDouble(
+            map,
+            "microphysics.coldPoolDowndraftFeedbackGain",
+            0.35,
+            0D,
+            1D,
+            "value",
+            "Cold-pool/downdraft feedback gain");
+        addBoolean(map, "fidelity.enabled", false, "Enable M6.3c storm morphology/subtype/cyclic-tornado fidelity");
+        addDouble(map, "fidelity.lpMoistureMax01", 0.55, 0.25, 0.75, "value", "LP supercell moisture max");
+        addDouble(map, "fidelity.hpMoistureMin01", 0.78, 0.5, 0.95, "value", "HP supercell moisture min");
+        addDouble(map, "fidelity.anvilGain", 0.5, 0D, 2D, "value", "Anvil proxy gain");
+        addDouble(map, "fidelity.outflowGain", 0.5, 0D, 2D, "value", "Outflow proxy gain");
+        addDouble(
+            map,
+            "fidelity.coldPoolUpdraftCouplingGain",
+            0.3,
+            0D,
+            1.5,
+            "value",
+            "Cold-pool/updraft coupling gain");
+        addDouble(map, "fidelity.mcsBowOrganizationGain", 0.3, 0D, 1.5, "value", "MCS/bow organization gain");
+        addDouble(map, "fidelity.hailSizeGain", 1D, 0D, 3D, "value", "Storm hail size gain");
+        addDouble(map, "fidelity.maxHailDiameterMm", 80D, 5D, 200D, "value", "Storm max hail diameter mm");
+        addDouble(
+            map,
+            "fidelity.lpPrecipitationEfficiencyFactor",
+            0.65,
+            0.1,
+            2D,
+            "value",
+            "LP precip efficiency factor");
+        addDouble(
+            map,
+            "fidelity.hpPrecipitationEfficiencyFactor",
+            1.3,
+            0.1,
+            2D,
+            "value",
+            "HP precip efficiency factor");
+        addDouble(
+            map,
+            "fidelity.classicPrecipitationEfficiencyFactor",
+            1D,
+            0.1,
+            2D,
+            "value",
+            "Classic precip efficiency factor");
+        addBoolean(map, "fidelity.cyclicTornadogenesisEnabled", true, "Enable cyclic tornadogenesis");
+        addInt(map, "fidelity.maxCyclesPerSupercell", 4, 1, 8, "count", "Max tornado cycles per supercell");
+        addDouble(map, "fidelity.cyclicCooldownScale", 0.5, 0D, 1D, "value", "Cyclic cooldown scale");
+        addDouble(map, "fidelity.lpTornadoForcingScale", 0.85, 0D, 2D, "value", "LP tornado forcing scale");
+        addDouble(map, "fidelity.hpTornadoForcingScale", 1.15, 0D, 2D, "value", "HP tornado forcing scale");
+        addInt(map, "fidelity.tornadoFunnelSegments", 5, 3, 9, "count", "Fidelity funnel segments");
+        addDouble(map, "fidelity.vortexTiltGain", 1D, 0D, 2D, "value", "Vortex/funnel tilt gain");
+        addDouble(map, "fidelity.debrisCloudGain", 0.5, 0D, 2D, "value", "Debris cloud gain");
+        addBoolean(map, "climatology.enabled", false, "Enable deterministic storm-track climatology");
+        addDouble(map, "climatology.seasonPeriodDays", 90D, 7D, 365D, "value", "Season cycle period days");
+        addDouble(map, "climatology.regimePeriodDays", 14D, 1D, 120D, "value", "Regime cycle period days");
+        addDouble(
+            map,
+            "climatology.baseSpawnIntervalSeconds",
+            300D,
+            30D,
+            3600D,
+            "value",
+            "Base climatology spawn interval s");
+        addDouble(map, "climatology.seasonalSpawnModulation", 0.35, 0D, 0.9, "value", "Seasonal spawn modulation");
+        addDouble(map, "climatology.regimeSpawnModulation", 0.25, 0D, 0.9, "value", "Regime spawn modulation");
+        addDouble(map, "climatology.singleShare", 0.1, 0D, 1D, "value", "Single-cell share");
+        addDouble(map, "climatology.multicellShare", 0.25, 0D, 1D, "value", "Multicell share");
+        addDouble(map, "climatology.squallShare", 0.15, 0D, 1D, "value", "Squall share");
+        addDouble(map, "climatology.bowShare", 0.15, 0D, 1D, "value", "Bow share");
+        addDouble(map, "climatology.mcsShare", 0.1, 0D, 1D, "value", "MCS share");
+        addDouble(map, "climatology.supercellShare", 0.25, 0D, 1D, "value", "Supercell share");
+        addDouble(map, "climatology.lpShare", 0.3, 0D, 0.95, "value", "LP share");
+        addDouble(map, "climatology.hpShare", 0.35, 0D, 0.95, "value", "HP share");
+        addDouble(map, "climatology.baseIntensity01", 0.65, 0D, 1D, "value", "Base intensity envelope");
+        addDouble(
+            map,
+            "climatology.seasonalIntensityModulation",
+            0.15,
+            0D,
+            0.5,
+            "value",
+            "Seasonal intensity modulation");
+        addDouble(map, "climatology.baseHailPropensity01", 0.5, 0D, 1D, "value", "Base hail propensity");
+        addDouble(map, "climatology.baseTornadoPropensity01", 0.4, 0D, 1D, "value", "Base tornado propensity");
+        addDouble(
+            map,
+            "climatology.seasonalPropensityModulation",
+            0.2,
+            0D,
+            0.5,
+            "value",
+            "Seasonal propensity modulation");
+        addDouble(
+            map,
+            "climatology.regimePropensityModulation",
+            0.15,
+            0D,
+            0.5,
+            "value",
+            "Regime propensity modulation");
+        addDouble(
+            map,
+            "climatology.preferredMotionBearingDegrees",
+            70D,
+            0D,
+            360D,
+            "value",
+            "Preferred motion bearing degrees");
+        addDouble(map, "climatology.preferredMotionSpeedMps", 10D, 0D, 40D, "value", "Preferred motion speed m/s");
+        addDouble(map, "climatology.motionSpreadDegrees", 40D, 0D, 180D, "value", "Motion bearing spread degrees");
         // M6.3a storm electrification and lightning strike tuning.
         addBoolean(map, "lightning.enabled", true, "Enable storm electrification, lightning strikes and thunder truth");
         addDouble(

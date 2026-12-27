@@ -99,6 +99,10 @@ public final class Tornado {
     private volatile String lastReason;
     private volatile boolean finished;
     private volatile String finishReason;
+    private volatile int cycleIndex = 1;
+    private volatile double occlusion01;
+    private volatile double vortexCoreRadiusMeters;
+    private volatile double debrisCloudRadiusMeters;
 
     /** Creates a fresh dormant tornado at the origin. */
     public Tornado() {
@@ -164,6 +168,10 @@ public final class Tornado {
         this.lastReason = snapshot.lastReason == null ? "" : snapshot.lastReason;
         this.finished = snapshot.finished;
         this.finishReason = snapshot.finishReason == null ? "" : snapshot.finishReason;
+        this.cycleIndex = Math.max(1, snapshot.cycleIndex);
+        this.occlusion01 = clamp01(snapshot.occlusion01);
+        this.vortexCoreRadiusMeters = clamp(snapshot.vortexCoreRadiusMeters, 0.0D, 1000.0D);
+        this.debrisCloudRadiusMeters = clamp(snapshot.debrisCloudRadiusMeters, 0.0D, 1000.0D);
     }
 
     /** Restores a tornado from a snapshot, or returns a fresh dormant tornado for null. */
@@ -202,6 +210,10 @@ public final class Tornado {
         lastReason = "nascent";
         finished = false;
         finishReason = "";
+        cycleIndex = 1;
+        occlusion01 = 0.0D;
+        vortexCoreRadiusMeters = 0.0D;
+        debrisCloudRadiusMeters = 0.0D;
     }
 
     /**
@@ -319,6 +331,7 @@ public final class Tornado {
         double maxRadius = Math.max(MIN_RADIUS, finiteOrZero(input.maxRadiusMeters()));
         double hook = clamp01(input.hookEcho01());
         double occlusion = clamp01(input.occlusion01());
+        occlusion01 = clamp01(relax(occlusion01, occlusion, TAU_CONDENSATION_SECONDS, dt));
         double rfdTerm = clamp01(input.rfdNotch01());
         double inflowTerm = clamp01(input.inflow01());
         double moistTerm = smoothRange(clamp01(input.moisture01()), 0.25D, 0.65D);
@@ -350,6 +363,14 @@ public final class Tornado {
                 * (0.75D + 0.25D * inflowTerm)
                 * (1.0D - 0.45D * rope));
         condensation01 = clamp01(relax(condensation01, condensationTarget, TAU_CONDENSATION_SECONDS, dt));
+        vortexCoreRadiusMeters = clamp(
+            radiusMeters * (0.50D + 0.30D * condensation01 + 0.10D * (1.0D - occlusion01)),
+            0.0D,
+            1000.0D);
+        debrisCloudRadiusMeters = clamp(
+            radiusMeters * (1.10D + 1.20D * strength * condensation01) * (0.70D + 0.30D * (1.0D - occlusion01)),
+            0.0D,
+            1000.0D);
 
         double windTarget = 20.0D + 72.0D * Math.pow(strength, 1.25D)
             * (0.72D + 0.28D * inflowTerm)
@@ -545,6 +566,10 @@ public final class Tornado {
         tiltX = tilt[0];
         tiltZ = tilt[1];
         condensation01 = clamp01(condensation01);
+        occlusion01 = clamp01(occlusion01);
+        vortexCoreRadiusMeters = Math.max(0.0D, Math.min(1000.0D, finiteOrZero(vortexCoreRadiusMeters)));
+        debrisCloudRadiusMeters = Math.max(0.0D, Math.min(1000.0D, finiteOrZero(debrisCloudRadiusMeters)));
+        cycleIndex = Math.max(1, cycleIndex);
         windMps = Math.max(0.0D, finiteOrZero(windMps));
         peakWindMps = Math.max(windMps, finiteOrZero(peakWindMps));
         forcing01 = clamp01(forcing01);
@@ -677,6 +702,26 @@ public final class Tornado {
         return tiltX;
     }
 
+    public int cycleIndex() {
+        return cycleIndex;
+    }
+
+    public double occlusion01() {
+        return occlusion01;
+    }
+
+    public double vortexCoreRadiusMeters() {
+        return vortexCoreRadiusMeters;
+    }
+
+    public double debrisCloudRadiusMeters() {
+        return debrisCloudRadiusMeters;
+    }
+
+    void setCycleIndex(int cycleIndex) {
+        this.cycleIndex = Math.max(1, cycleIndex);
+    }
+
     public double tiltZ() {
         return tiltZ;
     }
@@ -775,7 +820,11 @@ public final class Tornado {
             maxLifetimeSeconds,
             lastReason,
             finished,
-            finishReason);
+            finishReason,
+            cycleIndex,
+            occlusion01,
+            vortexCoreRadiusMeters,
+            debrisCloudRadiusMeters);
     }
 
     /** Immutable portable snapshot of all tornado state. */
@@ -809,6 +858,10 @@ public final class Tornado {
         public final String lastReason;
         public final boolean finished;
         public final String finishReason;
+        public final int cycleIndex;
+        public final double occlusion01;
+        public final double vortexCoreRadiusMeters;
+        public final double debrisCloudRadiusMeters;
 
         public Snapshot(long id, long parentStormId, double x, double z, double vxBlocksPerSecond,
             double vzBlocksPerSecond, double ageSeconds, TornadoStage stage, double stageSeconds,
@@ -816,6 +869,48 @@ public final class Tornado {
             double heightMeters, double tiltX, double tiltZ, double condensation01, double windMps, double peakWindMps,
             double forcing01, double pathDistanceMeters, double pathPhase, int transitionCount, double offscreenSeconds,
             double maxLifetimeSeconds, String lastReason, boolean finished, String finishReason) {
+            this(
+                id,
+                parentStormId,
+                x,
+                z,
+                vxBlocksPerSecond,
+                vzBlocksPerSecond,
+                ageSeconds,
+                stage,
+                stageSeconds,
+                conditionSeconds,
+                parentLostSeconds,
+                strength,
+                radiusMeters,
+                heightMeters,
+                tiltX,
+                tiltZ,
+                condensation01,
+                windMps,
+                peakWindMps,
+                forcing01,
+                pathDistanceMeters,
+                pathPhase,
+                transitionCount,
+                offscreenSeconds,
+                maxLifetimeSeconds,
+                lastReason,
+                finished,
+                finishReason,
+                1,
+                0.0D,
+                0.0D,
+                0.0D);
+        }
+
+        public Snapshot(long id, long parentStormId, double x, double z, double vxBlocksPerSecond,
+            double vzBlocksPerSecond, double ageSeconds, TornadoStage stage, double stageSeconds,
+            double conditionSeconds, double parentLostSeconds, double strength, double radiusMeters,
+            double heightMeters, double tiltX, double tiltZ, double condensation01, double windMps, double peakWindMps,
+            double forcing01, double pathDistanceMeters, double pathPhase, int transitionCount, double offscreenSeconds,
+            double maxLifetimeSeconds, String lastReason, boolean finished, String finishReason, int cycleIndex,
+            double occlusion01, double vortexCoreRadiusMeters, double debrisCloudRadiusMeters) {
             this.id = id;
             this.parentStormId = parentStormId;
             this.x = finiteOrZero(x);
@@ -845,6 +940,10 @@ public final class Tornado {
             this.lastReason = lastReason == null ? "" : lastReason;
             this.finished = finished;
             this.finishReason = finishReason == null ? "" : finishReason;
+            this.cycleIndex = Math.max(1, cycleIndex);
+            this.occlusion01 = clamp01(occlusion01);
+            this.vortexCoreRadiusMeters = Math.max(0.0D, Math.min(1000.0D, finiteOrZero(vortexCoreRadiusMeters)));
+            this.debrisCloudRadiusMeters = Math.max(0.0D, Math.min(1000.0D, finiteOrZero(debrisCloudRadiusMeters)));
         }
 
         public static Snapshot fresh() {

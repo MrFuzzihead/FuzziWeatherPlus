@@ -23,6 +23,8 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormClimatologyConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormFidelityConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormProfile;
 
 /**
@@ -73,6 +75,8 @@ public class Config {
     public static final String CATEGORY_WEATHER_SYNOPTIC = "weather.synoptic";
     public static final String CATEGORY_WEATHER_CONSERVATION = "weather.conservation";
     public static final String CATEGORY_WEATHER_CONVECTION = "weather.convection";
+    public static final String CATEGORY_WEATHER_FIDELITY = "weather.fidelity";
+    public static final String CATEGORY_WEATHER_CLIMATOLOGY = "weather.climatology";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -407,6 +411,67 @@ public class Config {
     public static double microphysicsMaxHydrometeor01 = 1.0D;
     public static double microphysicsStormSeedFractionPerSecond = 0.05D;
     public static double microphysicsPrecipitationEfficiencyCloudScale = 0.1D;
+
+    // M6.3c opt-in microphysics fidelity (hail-size/two-moment-like, precip efficiency, anvil/outflow, cold pool
+    // coupling).
+    public static boolean microphysicsFidelityEnabled = false;
+    public static double microphysicsMaxHailDiameterMm = 80.0D;
+    public static double microphysicsHailSizeGain = 1.0D;
+    public static double microphysicsMassNumberCoupling = 0.5D;
+    public static double microphysicsPrecipitationEfficiencyUpdraftGain = 0.35D;
+    public static double microphysicsPrecipitationEfficiencyDowndraftPenalty = 0.35D;
+    public static double microphysicsPrecipitationEfficiencyHumidityWeight = 0.25D;
+    public static double microphysicsAnvilDetrainmentGain = 0.35D;
+    public static double microphysicsOutflowDetrainmentGain = 0.35D;
+    public static double microphysicsGraupelHailSeedingGain = 0.25D;
+    public static double microphysicsColdPoolDowndraftFeedbackGain = 0.35D;
+
+    // M6.3c opt-in storm morphology/subtype and cyclic tornado fidelity.
+    public static boolean stormFidelityEnabled = false;
+    public static double stormFidelityLpMoistureMax01 = 0.55D;
+    public static double stormFidelityHpMoistureMin01 = 0.78D;
+    public static double stormFidelityAnvilGain = 0.5D;
+    public static double stormFidelityOutflowGain = 0.5D;
+    public static double stormFidelityColdPoolUpdraftCouplingGain = 0.3D;
+    public static double stormFidelityMcsBowOrganizationGain = 0.3D;
+    public static double stormFidelityHailSizeGain = 1.0D;
+    public static double stormFidelityMaxHailDiameterMm = 80.0D;
+    public static double stormFidelityLpPrecipitationEfficiencyFactor = 0.65D;
+    public static double stormFidelityHpPrecipitationEfficiencyFactor = 1.30D;
+    public static double stormFidelityClassicPrecipitationEfficiencyFactor = 1.0D;
+    public static boolean stormFidelityCyclicTornadogenesisEnabled = true;
+    public static int stormFidelityMaxCyclesPerSupercell = 4;
+    public static double stormFidelityCyclicCooldownScale = 0.5D;
+    public static double stormFidelityLpTornadoForcingScale = 0.85D;
+    public static double stormFidelityHpTornadoForcingScale = 1.15D;
+    public static int stormFidelityTornadoFunnelSegments = 5;
+    public static double stormFidelityVortexTiltGain = 1.0D;
+    public static double stormFidelityDebrisCloudGain = 0.5D;
+
+    // M6.3c opt-in deterministic bounded storm-track climatology envelopes.
+    public static boolean stormClimatologyEnabled = false;
+    public static double stormClimatologySeasonPeriodDays = 90.0D;
+    public static double stormClimatologyRegimePeriodDays = 14.0D;
+    public static double stormClimatologyBaseSpawnIntervalSeconds = 300.0D;
+    public static double stormClimatologySeasonalSpawnModulation = 0.35D;
+    public static double stormClimatologyRegimeSpawnModulation = 0.25D;
+    public static double stormClimatologySingleShare = 0.10D;
+    public static double stormClimatologyMulticellShare = 0.25D;
+    public static double stormClimatologySquallShare = 0.15D;
+    public static double stormClimatologyBowShare = 0.15D;
+    public static double stormClimatologyMcsShare = 0.10D;
+    public static double stormClimatologySupercellShare = 0.25D;
+    public static double stormClimatologyLpShare = 0.30D;
+    public static double stormClimatologyHpShare = 0.35D;
+    public static double stormClimatologyBaseIntensity01 = 0.65D;
+    public static double stormClimatologySeasonalIntensityModulation = 0.15D;
+    public static double stormClimatologyBaseHailPropensity01 = 0.50D;
+    public static double stormClimatologyBaseTornadoPropensity01 = 0.40D;
+    public static double stormClimatologySeasonalPropensityModulation = 0.20D;
+    public static double stormClimatologyRegimePropensityModulation = 0.15D;
+    public static double stormClimatologyPreferredMotionBearingDegrees = 70.0D;
+    public static double stormClimatologyPreferredMotionSpeedMps = 10.0D;
+    public static double stormClimatologyMotionSpreadDegrees = 40.0D;
 
     // M6.2f observed hazards, warning lifecycle and forecast/warning verification. Disabled by default.
     public static boolean hazardsEnabled = false;
@@ -812,6 +877,8 @@ public class Config {
         loadSurfaceConfig(configuration);
         loadTerrainConfig(configuration);
         loadMicrophysicsConfig(configuration);
+        loadStormFidelityConfig(configuration);
+        loadStormClimatologyConfig(configuration);
         loadHazardConfig(configuration);
         loadWarningConfig(configuration);
         loadVerificationConfig(configuration);
@@ -1919,6 +1986,307 @@ public class Config {
             "Grid thermal energy consumed by one resolved storm handoff in Celsius proxy (0..20).");
     }
 
+    private static void loadStormFidelityConfig(Configuration configuration) {
+        stormFidelityEnabled = configuration.getBoolean(
+            "Enable Storm Fidelity",
+            CATEGORY_WEATHER_FIDELITY,
+            stormFidelityEnabled,
+            "Enables opt-in bounded M6.3c LP/HP/classic supercell morphology, anvil/outflow/cold-pool coupling and cyclic tornadogenesis proxies; false preserves legacy/M6.3b behavior. Restart required.");
+        stormFidelityCyclicTornadogenesisEnabled = configuration.getBoolean(
+            "Enable Cyclic Tornadogenesis",
+            CATEGORY_WEATHER_FIDELITY,
+            stormFidelityCyclicTornadogenesisEnabled,
+            "Allows bounded occlusion-to-new-cycle tornado handoff with scaled cooldown and cycle cap when storm fidelity is enabled.");
+        stormFidelityMaxCyclesPerSupercell = configuration.getInt(
+            "Max Cycles Per Supercell",
+            CATEGORY_WEATHER_FIDELITY,
+            stormFidelityMaxCyclesPerSupercell,
+            1,
+            8,
+            "Maximum tornado cycles per supercell when cyclic tornadogenesis is enabled (1..8).");
+        stormFidelityTornadoFunnelSegments = configuration.getInt(
+            "Tornado Funnel Segments",
+            CATEGORY_WEATHER_FIDELITY,
+            stormFidelityTornadoFunnelSegments,
+            3,
+            9,
+            "Multi-segment fidelity funnel geometry segments (3..9).");
+        stormFidelityLpMoistureMax01 = configuration.getFloat(
+            "Lp Moisture Max 01",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityLpMoistureMax01,
+            0.25F,
+            0.75F,
+            "Low-precipitation supercell moisture threshold (0.25..0.75).");
+        stormFidelityHpMoistureMin01 = configuration.getFloat(
+            "Hp Moisture Min 01",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityHpMoistureMin01,
+            0.5F,
+            0.95F,
+            "High-precipitation supercell moisture threshold (0.5..0.95).");
+        stormFidelityAnvilGain = configuration.getFloat(
+            "Anvil Gain",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityAnvilGain,
+            0.0F,
+            2.0F,
+            "Anvil proxy gain (0..2).");
+        stormFidelityOutflowGain = configuration.getFloat(
+            "Outflow Gain",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityOutflowGain,
+            0.0F,
+            2.0F,
+            "Outflow proxy gain (0..2).");
+        stormFidelityColdPoolUpdraftCouplingGain = configuration.getFloat(
+            "Cold Pool Updraft Coupling Gain",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityColdPoolUpdraftCouplingGain,
+            0.0F,
+            1.5F,
+            "Cold-pool/updraft coupling gain (0..1.5).");
+        stormFidelityMcsBowOrganizationGain = configuration.getFloat(
+            "Mcs Bow Organization Gain",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityMcsBowOrganizationGain,
+            0.0F,
+            1.5F,
+            "MCS/bow organization enhancement gain (0..1.5).");
+        stormFidelityHailSizeGain = configuration.getFloat(
+            "Hail Size Gain",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityHailSizeGain,
+            0.0F,
+            3.0F,
+            "Storm hail size proxy gain (0..3).");
+        stormFidelityMaxHailDiameterMm = configuration.getFloat(
+            "Max Hail Diameter Mm",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityMaxHailDiameterMm,
+            5.0F,
+            200.0F,
+            "Storm hail diameter proxy cap mm (5..200).");
+        stormFidelityLpPrecipitationEfficiencyFactor = configuration.getFloat(
+            "Lp Precipitation Efficiency Factor",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityLpPrecipitationEfficiencyFactor,
+            0.1F,
+            2.0F,
+            "LP precipitation efficiency factor (0.1..2).");
+        stormFidelityHpPrecipitationEfficiencyFactor = configuration.getFloat(
+            "Hp Precipitation Efficiency Factor",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityHpPrecipitationEfficiencyFactor,
+            0.1F,
+            2.0F,
+            "HP precipitation efficiency factor (0.1..2).");
+        stormFidelityClassicPrecipitationEfficiencyFactor = configuration.getFloat(
+            "Classic Precipitation Efficiency Factor",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityClassicPrecipitationEfficiencyFactor,
+            0.1F,
+            2.0F,
+            "Classic precipitation efficiency factor (0.1..2).");
+        stormFidelityCyclicCooldownScale = configuration.getFloat(
+            "Cyclic Cooldown Scale",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityCyclicCooldownScale,
+            0.0F,
+            1.0F,
+            "Cyclic tornadogenesis cooldown scale (0..1).");
+        stormFidelityLpTornadoForcingScale = configuration.getFloat(
+            "Lp Tornado Forcing Scale",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityLpTornadoForcingScale,
+            0.0F,
+            2.0F,
+            "LP tornado forcing scale (0..2).");
+        stormFidelityHpTornadoForcingScale = configuration.getFloat(
+            "Hp Tornado Forcing Scale",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityHpTornadoForcingScale,
+            0.0F,
+            2.0F,
+            "HP tornado forcing scale (0..2).");
+        stormFidelityVortexTiltGain = configuration.getFloat(
+            "Vortex Tilt Gain",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityVortexTiltGain,
+            0.0F,
+            2.0F,
+            "Tornado vortex/funnel tilt gain (0..2).");
+        stormFidelityDebrisCloudGain = configuration.getFloat(
+            "Debris Cloud Gain",
+            CATEGORY_WEATHER_FIDELITY,
+            (float) stormFidelityDebrisCloudGain,
+            0.0F,
+            2.0F,
+            "Tornado debris-cloud proxy gain (0..2).");
+    }
+
+    private static void loadStormClimatologyConfig(Configuration configuration) {
+        stormClimatologyEnabled = configuration.getBoolean(
+            "Enable Storm Climatology",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            stormClimatologyEnabled,
+            "Enables deterministic bounded seasonal/regime storm-track climatology envelopes; disabled preserves legacy spawning/tracks. Restart required.");
+        stormClimatologySeasonPeriodDays = configuration.getFloat(
+            "Season Period Days",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologySeasonPeriodDays,
+            7.0F,
+            365.0F,
+            "Seasonal cycle period in simulated days (7..365).");
+        stormClimatologyRegimePeriodDays = configuration.getFloat(
+            "Regime Period Days",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyRegimePeriodDays,
+            1.0F,
+            120.0F,
+            "Regime cycle period in simulated days (1..120).");
+        stormClimatologyBaseSpawnIntervalSeconds = configuration.getFloat(
+            "Base Spawn Interval Seconds",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyBaseSpawnIntervalSeconds,
+            30.0F,
+            3600.0F,
+            "Base climatology spawn interval seconds (30..3600).");
+        stormClimatologySeasonalSpawnModulation = configuration.getFloat(
+            "Seasonal Spawn Modulation",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologySeasonalSpawnModulation,
+            0.0F,
+            0.9F,
+            "Seasonal spawn interval modulation fraction (0..0.9).");
+        stormClimatologyRegimeSpawnModulation = configuration.getFloat(
+            "Regime Spawn Modulation",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyRegimeSpawnModulation,
+            0.0F,
+            0.9F,
+            "Regime spawn interval modulation fraction (0..0.9).");
+        stormClimatologySingleShare = configuration.getFloat(
+            "Single Share",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologySingleShare,
+            0.0F,
+            1.0F,
+            "Single-cell share weight (0..1).");
+        stormClimatologyMulticellShare = configuration.getFloat(
+            "Multicell Share",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyMulticellShare,
+            0.0F,
+            1.0F,
+            "Multicell share weight (0..1).");
+        stormClimatologySquallShare = configuration.getFloat(
+            "Squall Share",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologySquallShare,
+            0.0F,
+            1.0F,
+            "Squall-line share weight (0..1).");
+        stormClimatologyBowShare = configuration.getFloat(
+            "Bow Share",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyBowShare,
+            0.0F,
+            1.0F,
+            "Bow-echo share weight (0..1).");
+        stormClimatologyMcsShare = configuration.getFloat(
+            "Mcs Share",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyMcsShare,
+            0.0F,
+            1.0F,
+            "MCS share weight (0..1).");
+        stormClimatologySupercellShare = configuration.getFloat(
+            "Supercell Share",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologySupercellShare,
+            0.0F,
+            1.0F,
+            "Supercell share weight (0..1).");
+        stormClimatologyLpShare = configuration.getFloat(
+            "Lp Share",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyLpShare,
+            0.0F,
+            0.95F,
+            "LP share within supercells (0..0.95).");
+        stormClimatologyHpShare = configuration.getFloat(
+            "Hp Share",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyHpShare,
+            0.0F,
+            0.95F,
+            "HP share within supercells (0..0.95).");
+        stormClimatologyBaseIntensity01 = configuration.getFloat(
+            "Base Intensity 01",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyBaseIntensity01,
+            0.0F,
+            1.0F,
+            "Base mean intensity envelope (0..1).");
+        stormClimatologySeasonalIntensityModulation = configuration.getFloat(
+            "Seasonal Intensity Modulation",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologySeasonalIntensityModulation,
+            0.0F,
+            0.5F,
+            "Seasonal intensity envelope modulation (0..0.5).");
+        stormClimatologyBaseHailPropensity01 = configuration.getFloat(
+            "Base Hail Propensity 01",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyBaseHailPropensity01,
+            0.0F,
+            1.0F,
+            "Base hail propensity envelope (0..1).");
+        stormClimatologyBaseTornadoPropensity01 = configuration.getFloat(
+            "Base Tornado Propensity 01",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyBaseTornadoPropensity01,
+            0.0F,
+            1.0F,
+            "Base tornado propensity envelope (0..1).");
+        stormClimatologySeasonalPropensityModulation = configuration.getFloat(
+            "Seasonal Propensity Modulation",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologySeasonalPropensityModulation,
+            0.0F,
+            0.5F,
+            "Seasonal hail/tornado propensity modulation (0..0.5).");
+        stormClimatologyRegimePropensityModulation = configuration.getFloat(
+            "Regime Propensity Modulation",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyRegimePropensityModulation,
+            0.0F,
+            0.5F,
+            "Regime hail/tornado propensity modulation (0..0.5).");
+        stormClimatologyPreferredMotionBearingDegrees = configuration.getFloat(
+            "Preferred Motion Bearing Degrees",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyPreferredMotionBearingDegrees,
+            0.0F,
+            360.0F,
+            "Preferred storm motion bearing degrees (0..360).");
+        stormClimatologyPreferredMotionSpeedMps = configuration.getFloat(
+            "Preferred Motion Speed Mps",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyPreferredMotionSpeedMps,
+            0.0F,
+            40.0F,
+            "Preferred storm motion speed m/s (0..40).");
+        stormClimatologyMotionSpreadDegrees = configuration.getFloat(
+            "Motion Spread Degrees",
+            CATEGORY_WEATHER_CLIMATOLOGY,
+            (float) stormClimatologyMotionSpreadDegrees,
+            0.0F,
+            180.0F,
+            "Deterministic motion bearing spread degrees (0..180).");
+    }
+
     private static void loadBoundaryConfig(Configuration configuration) {
         boundaryPblMinMeters = configuration.getFloat(
             "Pbl Min Meters",
@@ -2420,6 +2788,81 @@ public class Config {
             0.001F,
             10.0F,
             "Cloud loading scale in precipitation-efficiency denominator (0.001..10).");
+        microphysicsFidelityEnabled = configuration.getBoolean(
+            "Enable Microphysics Fidelity",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            microphysicsFidelityEnabled,
+            "Enables opt-in bounded M6.3c hail-size/two-moment-like, coupled precipitation efficiency, anvil/outflow detrainment and cold-pool feedback proxies; false preserves legacy bulk microphysics.");
+        microphysicsMaxHailDiameterMm = configuration.getFloat(
+            "Max Hail Diameter Mm",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsMaxHailDiameterMm,
+            5.0F,
+            200.0F,
+            "Maximum modeled hail diameter proxy in mm (5..200).");
+        microphysicsHailSizeGain = configuration.getFloat(
+            "Hail Size Gain",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsHailSizeGain,
+            0.0F,
+            3.0F,
+            "Hail size proxy response gain (0..3).");
+        microphysicsMassNumberCoupling = configuration.getFloat(
+            "Mass Number Coupling",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsMassNumberCoupling,
+            0.0F,
+            1.0F,
+            "Two-moment-like hail mass/number coupling (0..1).");
+        microphysicsPrecipitationEfficiencyUpdraftGain = configuration.getFloat(
+            "Precipitation Efficiency Updraft Gain",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsPrecipitationEfficiencyUpdraftGain,
+            0.0F,
+            1.0F,
+            "Updraft coupling gain for precipitation efficiency (0..1).");
+        microphysicsPrecipitationEfficiencyDowndraftPenalty = configuration.getFloat(
+            "Precipitation Efficiency Downdraft Penalty",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsPrecipitationEfficiencyDowndraftPenalty,
+            0.0F,
+            1.0F,
+            "Downdraft coupling penalty for precipitation efficiency (0..1).");
+        microphysicsPrecipitationEfficiencyHumidityWeight = configuration.getFloat(
+            "Precipitation Efficiency Humidity Weight",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsPrecipitationEfficiencyHumidityWeight,
+            0.0F,
+            1.0F,
+            "Humidity coupling weight for precipitation efficiency (0..1).");
+        microphysicsAnvilDetrainmentGain = configuration.getFloat(
+            "Anvil Detrainment Gain",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsAnvilDetrainmentGain,
+            0.0F,
+            2.0F,
+            "Anvil ice detrainment gain (0..2).");
+        microphysicsOutflowDetrainmentGain = configuration.getFloat(
+            "Outflow Detrainment Gain",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsOutflowDetrainmentGain,
+            0.0F,
+            2.0F,
+            "Outflow detrainment gain (0..2).");
+        microphysicsGraupelHailSeedingGain = configuration.getFloat(
+            "Graupel Hail Seeding Gain",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsGraupelHailSeedingGain,
+            0.0F,
+            1.0F,
+            "Storm-to-grid graupel/hail seeding gain (0..1).");
+        microphysicsColdPoolDowndraftFeedbackGain = configuration.getFloat(
+            "Cold Pool Downdraft Feedback Gain",
+            CATEGORY_WEATHER_MICROPHYSICS,
+            (float) microphysicsColdPoolDowndraftFeedbackGain,
+            0.0F,
+            1.0F,
+            "Microphysics precipitation-efficiency to cold-pool/downdraft feedback gain (0..1).");
     }
 
     private static void loadLightningConfig(Configuration configuration) {
@@ -3163,6 +3606,17 @@ public class Config {
                 .maxHydrometeor01(microphysicsMaxHydrometeor01)
                 .stormSeedFractionPerSecond(microphysicsStormSeedFractionPerSecond)
                 .precipitationEfficiencyCloudScale(microphysicsPrecipitationEfficiencyCloudScale)
+                .fidelityEnabled(microphysicsFidelityEnabled)
+                .maxHailDiameterMm(microphysicsMaxHailDiameterMm)
+                .hailSizeGain(microphysicsHailSizeGain)
+                .massNumberCoupling(microphysicsMassNumberCoupling)
+                .precipitationEfficiencyUpdraftGain(microphysicsPrecipitationEfficiencyUpdraftGain)
+                .precipitationEfficiencyDowndraftPenalty(microphysicsPrecipitationEfficiencyDowndraftPenalty)
+                .precipitationEfficiencyHumidityWeight(microphysicsPrecipitationEfficiencyHumidityWeight)
+                .anvilDetrainmentGain(microphysicsAnvilDetrainmentGain)
+                .outflowDetrainmentGain(microphysicsOutflowDetrainmentGain)
+                .graupelHailSeedingGain(microphysicsGraupelHailSeedingGain)
+                .coldPoolDowndraftFeedbackGain(microphysicsColdPoolDowndraftFeedbackGain)
                 .build();
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid microphysics config; using defaults", e);
@@ -3239,6 +3693,71 @@ public class Config {
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid resolved convection config; using defaults", e);
             return ResolvedConvectionConfig.defaults();
+        }
+    }
+
+    /** Builds opt-in M6.3c storm morphology/subtype and cyclic-tornado fidelity config; disabled by default. */
+    public static StormFidelityConfig stormFidelityConfig() {
+        try {
+            return StormFidelityConfig.builder()
+                .enabled(stormFidelityEnabled)
+                .lpMoistureMax01(stormFidelityLpMoistureMax01)
+                .hpMoistureMin01(stormFidelityHpMoistureMin01)
+                .anvilGain(stormFidelityAnvilGain)
+                .outflowGain(stormFidelityOutflowGain)
+                .coldPoolUpdraftCouplingGain(stormFidelityColdPoolUpdraftCouplingGain)
+                .mcsBowOrganizationGain(stormFidelityMcsBowOrganizationGain)
+                .hailSizeGain(stormFidelityHailSizeGain)
+                .maxHailDiameterMm(stormFidelityMaxHailDiameterMm)
+                .lpPrecipitationEfficiencyFactor(stormFidelityLpPrecipitationEfficiencyFactor)
+                .hpPrecipitationEfficiencyFactor(stormFidelityHpPrecipitationEfficiencyFactor)
+                .classicPrecipitationEfficiencyFactor(stormFidelityClassicPrecipitationEfficiencyFactor)
+                .cyclicTornadogenesisEnabled(stormFidelityCyclicTornadogenesisEnabled)
+                .maxCyclesPerSupercell(stormFidelityMaxCyclesPerSupercell)
+                .cyclicCooldownScale(stormFidelityCyclicCooldownScale)
+                .lpTornadoForcingScale(stormFidelityLpTornadoForcingScale)
+                .hpTornadoForcingScale(stormFidelityHpTornadoForcingScale)
+                .tornadoFunnelSegments(stormFidelityTornadoFunnelSegments)
+                .vortexTiltGain(stormFidelityVortexTiltGain)
+                .debrisCloudGain(stormFidelityDebrisCloudGain)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid storm fidelity config; using defaults", e);
+            return StormFidelityConfig.defaults();
+        }
+    }
+
+    /** Builds opt-in M6.3c deterministic bounded storm-track climatology config; disabled by default. */
+    public static StormClimatologyConfig stormClimatologyConfig() {
+        try {
+            return StormClimatologyConfig.builder()
+                .enabled(stormClimatologyEnabled)
+                .seasonPeriodDays(stormClimatologySeasonPeriodDays)
+                .regimePeriodDays(stormClimatologyRegimePeriodDays)
+                .baseSpawnIntervalSeconds(stormClimatologyBaseSpawnIntervalSeconds)
+                .seasonalSpawnModulation(stormClimatologySeasonalSpawnModulation)
+                .regimeSpawnModulation(stormClimatologyRegimeSpawnModulation)
+                .singleShare(stormClimatologySingleShare)
+                .multicellShare(stormClimatologyMulticellShare)
+                .squallShare(stormClimatologySquallShare)
+                .bowShare(stormClimatologyBowShare)
+                .mcsShare(stormClimatologyMcsShare)
+                .supercellShare(stormClimatologySupercellShare)
+                .lpShare(stormClimatologyLpShare)
+                .hpShare(stormClimatologyHpShare)
+                .baseIntensity01(stormClimatologyBaseIntensity01)
+                .seasonalIntensityModulation(stormClimatologySeasonalIntensityModulation)
+                .baseHailPropensity01(stormClimatologyBaseHailPropensity01)
+                .baseTornadoPropensity01(stormClimatologyBaseTornadoPropensity01)
+                .seasonalPropensityModulation(stormClimatologySeasonalPropensityModulation)
+                .regimePropensityModulation(stormClimatologyRegimePropensityModulation)
+                .preferredMotionBearingDegrees(stormClimatologyPreferredMotionBearingDegrees)
+                .preferredMotionSpeedMps(stormClimatologyPreferredMotionSpeedMps)
+                .motionSpreadDegrees(stormClimatologyMotionSpreadDegrees)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid storm climatology config; using defaults", e);
+            return StormClimatologyConfig.defaults();
         }
     }
 

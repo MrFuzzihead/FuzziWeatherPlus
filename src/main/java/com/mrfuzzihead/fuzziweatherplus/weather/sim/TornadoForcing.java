@@ -274,6 +274,25 @@ public final class TornadoForcing {
         }
 
         /** Returns a zero-forcing denied result with a diagnostic reason. */
+        /** Returns a bounded rescaled forcing result used by opt-in subtype-dependent tornadogenesis proxies. */
+        public Result scaled(double factor) {
+            double safe = Double.isFinite(factor) ? Math.max(0.25D, Math.min(1.75D, factor)) : 1.0D;
+            return new Result(
+                srhTerm,
+                shearTerm,
+                moistTerm,
+                mesoTerm,
+                rfdTerm,
+                lowLevel,
+                occlusionWindow,
+                coldPenalty,
+                downdraftBoost,
+                inflowTerm,
+                forcing01 * safe,
+                gatesOk,
+                reason);
+        }
+
         public static Result denied(String reason) {
             return new Result(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 1.0D, 0.65D, 0.45D, 0.0D, false, reason);
         }

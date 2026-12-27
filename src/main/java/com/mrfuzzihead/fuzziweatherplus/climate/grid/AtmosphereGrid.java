@@ -135,6 +135,14 @@ public final class AtmosphereGrid {
     private final double[] subCloudEvaporation01;
     private final double[] precipitationEfficiency01;
 
+    // M6.3c opt-in microphysics fidelity proxies (zero when microphysics.fidelityEnabled is false).
+    private final double[] hailMass01;
+    private final double[] hailNumber01;
+    private final double[] hailMeanDiameterMm;
+    private final double[] hailMaxDiameterMm;
+    private final double[] anvilIce01;
+    private final double[] outflow01;
+
     // Advection scratch arrays.
     private final double[] tempNext;
     private final double[] humidityNext;
@@ -280,6 +288,12 @@ public final class AtmosphereGrid {
         this.snowLevelMeters = new double[columns];
         this.subCloudEvaporation01 = new double[columns];
         this.precipitationEfficiency01 = new double[columns];
+        this.hailMass01 = new double[points];
+        this.hailNumber01 = new double[points];
+        this.hailMeanDiameterMm = new double[columns];
+        this.hailMaxDiameterMm = new double[columns];
+        this.anvilIce01 = new double[columns];
+        this.outflow01 = new double[columns];
         this.tempNext = new double[points];
         this.humidityNext = new double[points];
         this.pressureNext = new double[points];
@@ -480,6 +494,10 @@ public final class AtmosphereGrid {
                 snowLevelMeters[col] = 0.0D;
                 subCloudEvaporation01[col] = 0.0D;
                 precipitationEfficiency01[col] = 0.0D;
+                hailMeanDiameterMm[col] = 0.0D;
+                hailMaxDiameterMm[col] = 0.0D;
+                anvilIce01[col] = 0.0D;
+                outflow01[col] = 0.0D;
                 double targetP = background.pressurePerturbTargetHpa(x, z, safeTime);
                 double surfacePerturb = clamp(
                     finiteOrZero(bgSample.pressureHpa - backgroundBase),
@@ -505,6 +523,8 @@ public final class AtmosphereGrid {
                     rain01[p] = 0.0D;
                     snow01[p] = 0.0D;
                     graupel01[p] = 0.0D;
+                    hailMass01[p] = 0.0D;
+                    hailNumber01[p] = 0.0D;
                 }
             }
         }
@@ -518,6 +538,12 @@ public final class AtmosphereGrid {
         this.feedbackEvapReturn = 0.0D;
         this.feedbackColdPoolAddedMeters = 0.0D;
         this.feedbackWindPeakMps = 0.0D;
+        java.util.Arrays.fill(this.hailMass01, 0.0D);
+        java.util.Arrays.fill(this.hailNumber01, 0.0D);
+        java.util.Arrays.fill(this.hailMeanDiameterMm, 0.0D);
+        java.util.Arrays.fill(this.hailMaxDiameterMm, 0.0D);
+        java.util.Arrays.fill(this.anvilIce01, 0.0D);
+        java.util.Arrays.fill(this.outflow01, 0.0D);
         java.util.Arrays.fill(this.airMass, 1.0D);
         java.util.Arrays.fill(this.resolvedConvectionCooldownUntil, Double.NEGATIVE_INFINITY);
         this.resolvedConvectionCache = java.util.Collections.emptyList();
@@ -564,6 +590,12 @@ public final class AtmosphereGrid {
         feedbackEvapReturn = 0.0D;
         feedbackColdPoolAddedMeters = 0.0D;
         feedbackWindPeakMps = 0.0D;
+        java.util.Arrays.fill(hailMass01, 0.0D);
+        java.util.Arrays.fill(hailNumber01, 0.0D);
+        java.util.Arrays.fill(hailMeanDiameterMm, 0.0D);
+        java.util.Arrays.fill(hailMaxDiameterMm, 0.0D);
+        java.util.Arrays.fill(anvilIce01, 0.0D);
+        java.util.Arrays.fill(outflow01, 0.0D);
         java.util.Arrays.fill(airMass, 1.0D);
         java.util.Arrays.fill(resolvedConvectionCooldownUntil, Double.NEGATIVE_INFINITY);
         resolvedConvectionCache = java.util.Collections.emptyList();
@@ -1516,7 +1548,78 @@ public final class AtmosphereGrid {
                 double precip = precipitationFlux01[col];
                 double denom = cloudSum * microphysics.precipitationEfficiencyCloudScale + precip;
                 precipitationEfficiency01[col] = denom <= 1.0E-9D ? 0.0D : clamp01(precip / denom);
+                if (microphysics.fidelityEnabled) updateMicrophysicsFidelityColumn(i, j, col, dt);
             }
+        }
+    }
+
+    /**
+     * M6.3c opt-in bounded hail-size/two-moment, precip-efficiency, anvil/outflow microphysics fidelity column step.
+     */
+    private void updateMicrophysicsFidelityColumn(int i, int j, int col, double dt) {
+        double maxDiam = microphysics.maxHailDiameterMm * microphysics.hailSizeGain;
+        maxDiam = clamp(maxDiam, 0.0D, 200.0D);
+        double totalMass = 0.0D;
+        double totalNumber = 0.0D;
+        double maxDiameter = 0.0D;
+        double maxUp = 0.0D;
+        double maxDown = 0.0D;
+        double upperIce = 0.0D;
+        for (int k = 0; k < LEVELS; k++) {
+            int p = point(i, j, k);
+            double temp = temperatureC[p];
+            double cold = clamp01((microphysics.freezingLevelC - temp) / Math.max(1.0D, microphysics.coldPhaseRangeC));
+            double cloud = clamp01(cloud01[p]);
+            double graupel = clamp01(graupel01[p]);
+            double source = clamp01(graupel * 0.55D + cloud * 0.25D) * cold;
+            double decay = Math.min(0.20D, 0.02D * dt);
+            double mass = clamp01(
+                hailMass01[p] * (1.0D - decay)
+                    + source * 0.05D * dt * (0.35D + 0.65D * cloud) * (0.5D + 0.5D * microphysics.hailSizeGain));
+            double number = clamp01(
+                hailNumber01[p] * (1.0D - decay)
+                    + source * 0.10D * dt * (0.5D + 0.5D * microphysics.massNumberCoupling));
+            hailMass01[p] = mass;
+            hailNumber01[p] = number;
+            totalMass += mass;
+            totalNumber += number;
+            double meanRatio = clamp01(mass / Math.max(0.05D, number * 0.5D + 0.05D));
+            double diameter = maxDiam * Math.cbrt(meanRatio) * (0.35D + 0.65D * cold);
+            if (diameter > maxDiameter) maxDiameter = diameter;
+            if (verticalMps[p] > maxUp) maxUp = verticalMps[p];
+            if (verticalMps[p] < maxDown) maxDown = verticalMps[p];
+            if (k >= 5) upperIce += clamp01(cloudIce01[p]) * 0.65D + cloud * 0.35D;
+        }
+        upperIce /= Math.max(1, LEVELS - 5);
+        double meanDiameter = maxDiam * Math.cbrt(clamp01(totalMass / Math.max(0.05D, totalNumber * 0.5D + 0.05D)))
+            * 0.65D;
+        hailMeanDiameterMm[col] = clamp(meanDiameter, 0.0D, maxDiam);
+        hailMaxDiameterMm[col] = clamp(maxDiameter, 0.0D, maxDiam);
+
+        double up01 = clamp01(Math.max(0.0D, maxUp) / Math.max(0.1D, config.maxVerticalMps));
+        double down01 = clamp01(Math.max(0.0D, -maxDown) / Math.max(0.1D, config.maxVerticalMps));
+        double humidity = clamp01(humidity01[point(i, j, 0)]);
+        double baseEfficiency = precipitationEfficiency01[col];
+        double coupling = 1.0D + microphysics.precipitationEfficiencyUpdraftGain * up01
+            - microphysics.precipitationEfficiencyDowndraftPenalty * down01
+            + microphysics.precipitationEfficiencyHumidityWeight * (humidity - 0.5D) * 2.0D;
+        precipitationEfficiency01[col] = clamp01(baseEfficiency * clamp(coupling, 0.05D, 2.0D));
+
+        double anvilDecay = Math.exp(-dt / Math.max(30.0D, config.cloudDecaySeconds * 2.0D));
+        double outflowDecay = Math.exp(-dt / Math.max(30.0D, config.recoverySeconds * 0.5D));
+        double anvil = clamp01(
+            anvilIce01[col] * anvilDecay + microphysics.anvilDetrainmentGain * dt * 0.02D * upperIce);
+        double surfaceWind01 = clamp01(
+            Math.hypot(windXMps[point(i, j, 0)], windZMps[point(i, j, 0)]) / Math.max(1.0D, config.maxWindMps));
+        double outflow = clamp01(
+            outflow01[col] * outflowDecay + microphysics.outflowDetrainmentGain * dt
+                * 0.02D
+                * (coldPoolStrength01[col] + 0.5D * surfaceWind01 + 0.5D * precipitationFlux01[col]));
+        anvilIce01[col] = anvil;
+        outflow01[col] = outflow;
+        if (anvil > 0.0D) {
+            int top = point(i, j, LEVELS - 1);
+            cloudIce01[top] = clamp01(cloudIce01[top] + anvil * 0.01D * Math.min(1.0D, dt / 5.0D));
         }
     }
 
@@ -1817,6 +1920,12 @@ public final class AtmosphereGrid {
                     double radialZ = distance > 1.0E-6D ? dz / distance : 0.0D;
                     double radialSpeed = config.stormDowndraftMps * (0.6D * storm.downdraft01 + 0.4D * storm.coldPool01)
                         * influence;
+                    double fidelityEff = microphysics.fidelityEnabled ? clamp01(storm.precipitationEfficiency01) : 0.0D;
+                    double fidelityOutflow = microphysics.fidelityEnabled ? clamp01(storm.outflow01) : 0.0D;
+                    double fidelityAnvil = microphysics.fidelityEnabled ? clamp01(storm.anvil01) : 0.0D;
+                    if (fidelityOutflow > 0.0D) {
+                        radialSpeed *= 1.0D + 0.35D * fidelityOutflow * influence;
+                    }
                     double windBlend = 1.0D - Math.exp(-dt / 120.0D);
                     for (int k = 0; k < LEVELS; k++) {
                         int p = point(i, j, k);
@@ -1846,12 +1955,22 @@ public final class AtmosphereGrid {
                     }
                     double addedDepth = (dt / 90.0D) * (storm.precipitation01 * 520.0D + storm.downdraft01 * 260.0D)
                         * influence;
+                    if (microphysics.fidelityEnabled) {
+                        addedDepth *= 1.0D + microphysics.coldPoolDowndraftFeedbackGain * fidelityEff;
+                    }
                     coldPoolDepthMeters[col] = clamp(
                         coldPoolDepthMeters[col] + addedDepth,
                         0.0D,
                         MAX_COLD_POOL_DEPTH_M);
                     coldPoolStrength01[col] = clamp01(coldPoolDepthMeters[col] / MAX_COLD_POOL_STRENGTH_DEPTH_M);
                     double evap = config.stormEvapFraction * storm.precipitation01 * influence * dt * 0.01D;
+                    if (microphysics.fidelityEnabled && fidelityAnvil > 0.0D) {
+                        for (int k = 5; k < LEVELS; k++) {
+                            int ap = point(i, j, k);
+                            cloud01[ap] = clamp01(
+                                cloud01[ap] + fidelityAnvil * influence * Math.min(1.0D, dt / 60.0D) * 0.05D);
+                        }
+                    }
                     int surface = point(i, j, 0);
                     humidity01[surface] = clamp01(humidity01[surface] + evap);
                     if (microphysics.enabled) {
@@ -1867,6 +1986,20 @@ public final class AtmosphereGrid {
                                     snow01[seedPoint] + levelSeed,
                                     0.0D,
                                     microphysics.maxHydrometeor01);
+                                if (microphysics.fidelityEnabled) {
+                                    double cold = clamp01(
+                                        (microphysics.freezingLevelC - temperatureC[seedPoint])
+                                            / Math.max(1.0D, microphysics.coldPhaseRangeC));
+                                    double seeding = levelSeed * microphysics.graupelHailSeedingGain
+                                        * (0.35D + 0.65D * cold);
+                                    graupel01[seedPoint] = clamp(
+                                        graupel01[seedPoint] + seeding,
+                                        0.0D,
+                                        microphysics.maxHydrometeor01);
+                                    hailMass01[seedPoint] = clamp01(hailMass01[seedPoint] + seeding * 0.35D);
+                                    hailNumber01[seedPoint] = clamp01(
+                                        hailNumber01[seedPoint] + seeding * 0.20D * microphysics.massNumberCoupling);
+                                }
                             } else {
                                 rain01[seedPoint] = clamp(
                                     rain01[seedPoint] + levelSeed,
@@ -1913,6 +2046,19 @@ public final class AtmosphereGrid {
                 int col = column(i, j);
                 coldPoolDepthMeters[col] = clamp(coldPoolDepthMeters[col] * coldRetain, 0.0D, MAX_COLD_POOL_DEPTH_M);
                 coldPoolStrength01[col] = clamp01(coldPoolDepthMeters[col] / MAX_COLD_POOL_STRENGTH_DEPTH_M);
+                if (microphysics.fidelityEnabled) {
+                    double fidelityDecay = Math.exp(-dt / Math.max(30.0D, config.cloudDecaySeconds));
+                    double outflowDecay = Math.exp(-dt / Math.max(30.0D, config.recoverySeconds * 0.5D));
+                    anvilIce01[col] = clamp01(anvilIce01[col] * fidelityDecay);
+                    outflow01[col] = clamp01(outflow01[col] * outflowDecay);
+                    for (int k = 0; k < LEVELS; k++) {
+                        int fp = point(i, j, k);
+                        hailMass01[fp] = clamp01(hailMass01[fp] * fidelityDecay);
+                        hailNumber01[fp] = clamp01(hailNumber01[fp] * fidelityDecay);
+                    }
+                    hailMeanDiameterMm[col] = clamp(hailMeanDiameterMm[col] * fidelityDecay, 0.0D, 200.0D);
+                    hailMaxDiameterMm[col] = clamp(hailMaxDiameterMm[col] * fidelityDecay, 0.0D, 200.0D);
+                }
                 ClimateSample target = background.surfaceSample(cellCenterX(i), cellCenterZ(j), forcingTime);
                 if (target != null) {
                     int surface = point(i, j, 0);
@@ -2740,6 +2886,54 @@ public final class AtmosphereGrid {
         return resolvedConvectionConsumedEnergyC;
     }
 
+    public double meanHailMass01() {
+        double sum = 0.0D;
+        for (double v : hailMass01) sum += v;
+        return hailMass01.length == 0 ? 0.0D : sum / hailMass01.length;
+    }
+
+    public double maxHailMass01() {
+        double max = 0.0D;
+        for (double v : hailMass01) if (v > max) max = v;
+        return max;
+    }
+
+    public double meanHailMeanDiameterMm() {
+        double sum = 0.0D;
+        for (double v : hailMeanDiameterMm) sum += v;
+        return hailMeanDiameterMm.length == 0 ? 0.0D : sum / hailMeanDiameterMm.length;
+    }
+
+    public double maxHailMaxDiameterMm() {
+        double max = 0.0D;
+        for (double v : hailMaxDiameterMm) if (v > max) max = v;
+        return max;
+    }
+
+    public double meanAnvilIce01() {
+        double sum = 0.0D;
+        for (double v : anvilIce01) sum += v;
+        return anvilIce01.length == 0 ? 0.0D : sum / anvilIce01.length;
+    }
+
+    public double maxAnvilIce01() {
+        double max = 0.0D;
+        for (double v : anvilIce01) if (v > max) max = v;
+        return max;
+    }
+
+    public double meanOutflow01() {
+        double sum = 0.0D;
+        for (double v : outflow01) sum += v;
+        return outflow01.length == 0 ? 0.0D : sum / outflow01.length;
+    }
+
+    public double maxOutflow01() {
+        double max = 0.0D;
+        for (double v : outflow01) if (v > max) max = v;
+        return max;
+    }
+
     public GridDiagnostics diagnostics() {
         return new GridDiagnostics(this, initialized);
     }
@@ -3061,7 +3255,13 @@ public final class AtmosphereGrid {
             resolvedConvectionCandidateCount,
             resolvedConvectionTriggerCount,
             resolvedConvectionConsumedMoisture,
-            resolvedConvectionConsumedEnergyC);
+            resolvedConvectionConsumedEnergyC,
+            hailMass01.clone(),
+            hailNumber01.clone(),
+            hailMeanDiameterMm.clone(),
+            hailMaxDiameterMm.clone(),
+            anvilIce01.clone(),
+            outflow01.clone());
     }
 
     public void restore(Snapshot snapshot) {
@@ -3192,6 +3392,30 @@ public final class AtmosphereGrid {
                 config.columnCount(),
                 "resolvedConvectionCooldownUntil");
         }
+        if (snapshot.hailMass01 != null) {
+            requireLength(snapshot.hailMass01, config.pointCount(), "hailMass01");
+            requireFinite(snapshot.hailMass01, "hailMass01");
+        }
+        if (snapshot.hailNumber01 != null) {
+            requireLength(snapshot.hailNumber01, config.pointCount(), "hailNumber01");
+            requireFinite(snapshot.hailNumber01, "hailNumber01");
+        }
+        if (snapshot.hailMeanDiameterMm != null) {
+            requireLength(snapshot.hailMeanDiameterMm, config.columnCount(), "hailMeanDiameterMm");
+            requireFinite(snapshot.hailMeanDiameterMm, "hailMeanDiameterMm");
+        }
+        if (snapshot.hailMaxDiameterMm != null) {
+            requireLength(snapshot.hailMaxDiameterMm, config.columnCount(), "hailMaxDiameterMm");
+            requireFinite(snapshot.hailMaxDiameterMm, "hailMaxDiameterMm");
+        }
+        if (snapshot.anvilIce01 != null) {
+            requireLength(snapshot.anvilIce01, config.columnCount(), "anvilIce01");
+            requireFinite(snapshot.anvilIce01, "anvilIce01");
+        }
+        if (snapshot.outflow01 != null) {
+            requireLength(snapshot.outflow01, config.columnCount(), "outflow01");
+            requireFinite(snapshot.outflow01, "outflow01");
+        }
 
         System.arraycopy(snapshot.temperatureC, 0, temperatureC, 0, temperatureC.length);
         System.arraycopy(snapshot.humidity01, 0, humidity01, 0, humidity01.length);
@@ -3256,6 +3480,18 @@ public final class AtmosphereGrid {
         this.feedbackWindPeakMps = snapshot.feedbackWindPeakMps;
         if (snapshot.airMass == null) java.util.Arrays.fill(airMass, 1.0D);
         else System.arraycopy(snapshot.airMass, 0, airMass, 0, airMass.length);
+        if (snapshot.hailMass01 == null) java.util.Arrays.fill(hailMass01, 0.0D);
+        else System.arraycopy(snapshot.hailMass01, 0, hailMass01, 0, hailMass01.length);
+        if (snapshot.hailNumber01 == null) java.util.Arrays.fill(hailNumber01, 0.0D);
+        else System.arraycopy(snapshot.hailNumber01, 0, hailNumber01, 0, hailNumber01.length);
+        if (snapshot.hailMeanDiameterMm == null) java.util.Arrays.fill(hailMeanDiameterMm, 0.0D);
+        else System.arraycopy(snapshot.hailMeanDiameterMm, 0, hailMeanDiameterMm, 0, hailMeanDiameterMm.length);
+        if (snapshot.hailMaxDiameterMm == null) java.util.Arrays.fill(hailMaxDiameterMm, 0.0D);
+        else System.arraycopy(snapshot.hailMaxDiameterMm, 0, hailMaxDiameterMm, 0, hailMaxDiameterMm.length);
+        if (snapshot.anvilIce01 == null) java.util.Arrays.fill(anvilIce01, 0.0D);
+        else System.arraycopy(snapshot.anvilIce01, 0, anvilIce01, 0, anvilIce01.length);
+        if (snapshot.outflow01 == null) java.util.Arrays.fill(outflow01, 0.0D);
+        else System.arraycopy(snapshot.outflow01, 0, outflow01, 0, outflow01.length);
         if (snapshot.resolvedConvectionCooldownUntil == null) {
             java.util.Arrays.fill(resolvedConvectionCooldownUntil, Double.NEGATIVE_INFINITY);
         } else {
@@ -3465,6 +3701,12 @@ public final class AtmosphereGrid {
         public final int resolvedConvectionTriggerCount;
         public final double resolvedConvectionConsumedMoisture;
         public final double resolvedConvectionConsumedEnergyC;
+        public final double[] hailMass01;
+        public final double[] hailNumber01;
+        public final double[] hailMeanDiameterMm;
+        public final double[] hailMaxDiameterMm;
+        public final double[] anvilIce01;
+        public final double[] outflow01;
 
         /** Legacy M6.2c snapshot constructor; new surface/terrain microphysics state is initialized safely. */
         public Snapshot(int widthCells, int heightCells, double cellSizeMeters, double originX, double originZ,
@@ -3711,6 +3953,104 @@ public final class AtmosphereGrid {
             double[] resolvedConvectionCooldownUntil, int resolvedConvectionCandidateCount,
             int resolvedConvectionTriggerCount, double resolvedConvectionConsumedMoisture,
             double resolvedConvectionConsumedEnergyC) {
+            this(
+                widthCells,
+                heightCells,
+                cellSizeMeters,
+                originX,
+                originZ,
+                initialized,
+                timeSeconds,
+                pendingSeconds,
+                updateCount,
+                feedbackStormCount,
+                feedbackMoistureSink,
+                feedbackCoolingC,
+                feedbackEvapReturn,
+                feedbackColdPoolAddedMeters,
+                feedbackWindPeakMps,
+                temperatureC,
+                humidity01,
+                pressurePerturbHpa,
+                windXMps,
+                windZMps,
+                verticalMps,
+                cloud01,
+                basePressureHpa,
+                elevationMeters,
+                normalizedTemperature,
+                pblDepthMeters,
+                coldPoolDepthMeters,
+                coldPoolStrength01,
+                frontogenesis01,
+                jetLift01,
+                frontLift01,
+                surfaceTypeOrdinal,
+                vegetation01,
+                terrainSlope01,
+                surfaceMoisture01,
+                rootZoneMoisture01,
+                snowDepthMeters,
+                snowAlbedo01,
+                surfaceAlbedo01,
+                absorbedSolarWm2,
+                longwaveLossWm2,
+                netRadiationWm2,
+                sensibleHeatFluxWm2,
+                latentHeatFluxWm2,
+                orographicLift01,
+                rainShadow01,
+                terrainBlocking01,
+                precipitationProxy01,
+                cloudLiquid01,
+                cloudIce01,
+                rain01,
+                snow01,
+                graupel01,
+                precipitationFlux01,
+                surfaceRainRate01,
+                surfaceSnowRate01,
+                reflectivityDbz,
+                freezingLevelMeters,
+                snowLevelMeters,
+                subCloudEvaporation01,
+                precipitationEfficiency01,
+                airMass,
+                budgetLedger,
+                resolvedConvectionCooldownUntil,
+                resolvedConvectionCandidateCount,
+                resolvedConvectionTriggerCount,
+                resolvedConvectionConsumedMoisture,
+                resolvedConvectionConsumedEnergyC,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+        }
+
+        /** Full M6.3c snapshot including optional microphysics fidelity arrays. */
+        public Snapshot(int widthCells, int heightCells, double cellSizeMeters, double originX, double originZ,
+            boolean initialized, double timeSeconds, double pendingSeconds, long updateCount, int feedbackStormCount,
+            double feedbackMoistureSink, double feedbackCoolingC, double feedbackEvapReturn,
+            double feedbackColdPoolAddedMeters, double feedbackWindPeakMps, double[] temperatureC, double[] humidity01,
+            double[] pressurePerturbHpa, double[] windXMps, double[] windZMps, double[] verticalMps, double[] cloud01,
+            double[] basePressureHpa, double[] elevationMeters, double[] normalizedTemperature, double[] pblDepthMeters,
+            double[] coldPoolDepthMeters, double[] coldPoolStrength01, double[] frontogenesis01, double[] jetLift01,
+            double[] frontLift01, int[] surfaceTypeOrdinal, double[] vegetation01, double[] terrainSlope01,
+            double[] surfaceMoisture01, double[] rootZoneMoisture01, double[] snowDepthMeters, double[] snowAlbedo01,
+            double[] surfaceAlbedo01, double[] absorbedSolarWm2, double[] longwaveLossWm2, double[] netRadiationWm2,
+            double[] sensibleHeatFluxWm2, double[] latentHeatFluxWm2, double[] orographicLift01, double[] rainShadow01,
+            double[] terrainBlocking01, double[] precipitationProxy01, double[] cloudLiquid01, double[] cloudIce01,
+            double[] rain01, double[] snow01, double[] graupel01, double[] precipitationFlux01,
+            double[] surfaceRainRate01, double[] surfaceSnowRate01, double[] reflectivityDbz,
+            double[] freezingLevelMeters, double[] snowLevelMeters, double[] subCloudEvaporation01,
+            double[] precipitationEfficiency01, double[] airMass, GridBudgetLedger budgetLedger,
+            double[] resolvedConvectionCooldownUntil, int resolvedConvectionCandidateCount,
+            int resolvedConvectionTriggerCount, double resolvedConvectionConsumedMoisture,
+            double resolvedConvectionConsumedEnergyC, double[] hailMass01, double[] hailNumber01,
+            double[] hailMeanDiameterMm, double[] hailMaxDiameterMm, double[] anvilIce01, double[] outflow01) {
             this.widthCells = widthCells;
             this.heightCells = heightCells;
             this.cellSizeMeters = cellSizeMeters;
@@ -3784,6 +4124,12 @@ public final class AtmosphereGrid {
             this.resolvedConvectionTriggerCount = Math.max(0, resolvedConvectionTriggerCount);
             this.resolvedConvectionConsumedMoisture = nonNegativeSnapshot(resolvedConvectionConsumedMoisture);
             this.resolvedConvectionConsumedEnergyC = nonNegativeSnapshot(resolvedConvectionConsumedEnergyC);
+            this.hailMass01 = hailMass01 == null ? defaultZeros(points) : hailMass01.clone();
+            this.hailNumber01 = hailNumber01 == null ? defaultZeros(points) : hailNumber01.clone();
+            this.hailMeanDiameterMm = hailMeanDiameterMm == null ? defaultZeros(columns) : hailMeanDiameterMm.clone();
+            this.hailMaxDiameterMm = hailMaxDiameterMm == null ? defaultZeros(columns) : hailMaxDiameterMm.clone();
+            this.anvilIce01 = anvilIce01 == null ? defaultZeros(columns) : anvilIce01.clone();
+            this.outflow01 = outflow01 == null ? defaultZeros(columns) : outflow01.clone();
         }
 
         private static double[] defaultOnes(int length) {

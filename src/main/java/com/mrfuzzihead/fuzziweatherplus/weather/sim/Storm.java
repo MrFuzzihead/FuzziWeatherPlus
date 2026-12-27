@@ -61,6 +61,18 @@ public final class Storm {
     private volatile double splitCooldownSeconds;
     private volatile SupercellSplitPolicy.Decision pendingSplitDecision;
     private volatile Tornadogenesis genesis = new Tornadogenesis();
+    private volatile StormSubtype supercellSubtype = StormSubtype.NONE;
+    private volatile double anvil01;
+    private volatile double outflow01;
+    private volatile double overshootingTop01;
+    private volatile double updraft01;
+    private volatile double coldPoolCoupling01;
+    private volatile double precipitationEfficiency01;
+    private volatile double hailSizeMm;
+    private volatile double organizationCoupling01;
+    private volatile double climatologyMotionX;
+    private volatile double climatologyMotionZ;
+    private volatile boolean climatologyMotionActive;
 
     Storm(long id, StormProfile profile, double x, double z, double lifetimeSeconds, double peakIntensity,
         double targetRadiusMeters, double moisture, double phaseOffset, double coreFraction) {
@@ -109,6 +121,11 @@ public final class Storm {
 
     void tick(double dtSeconds, StormEnvironment environment, SimulationConfig config, double coldPool01,
         LightningConfig lightningConfig) {
+        tick(dtSeconds, environment, config, coldPool01, lightningConfig, StormFidelityConfig.defaults());
+    }
+
+    void tick(double dtSeconds, StormEnvironment environment, SimulationConfig config, double coldPool01,
+        LightningConfig lightningConfig, StormFidelityConfig fidelityConfig) {
         if (!active || dtSeconds <= 0.0D) return;
         if (lightningConfig == null) lightningConfig = LightningConfig.defaults();
 
@@ -163,6 +180,10 @@ public final class Storm {
             targetVz = (windZMps
                 + (windLengthForDensity > 1.0E-6D ? windZMps / windLengthForDensity * densityBoost : 0.0D))
                 * config.motionScale();
+        }
+        if (climatologyMotionActive) {
+            targetVx = targetVx * 0.75D + climatologyMotionX * 0.25D;
+            targetVz = targetVz * 0.75D + climatologyMotionZ * 0.25D;
         }
         double targetSpeed = Math.hypot(targetVx, targetVz);
         if (targetSpeed > config.maxMotionBlocksPerSecond()) {
@@ -283,7 +304,195 @@ public final class Storm {
         }
         evolution.recordMotion(dtSeconds, mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS);
         updateAppearance();
+        applyConvectiveFidelity(dtSeconds, fidelityConfig, environment, coldPool01);
         updateSevereWeather(dtSeconds, lightningConfig, environment, coldPool01);
+    }
+
+    private void applyConvectiveFidelity(double dtSeconds, StormFidelityConfig cfg, StormEnvironment environment,
+        double coldPool01) {
+        if (cfg == null || !cfg.enabled) return;
+        double moisture01 = clamp01(moisture);
+        if (mode() == StormMode.SUPERCELL) {
+            if (moisture01 <= cfg.lpMoistureMax01) supercellSubtype = StormSubtype.LP;
+            else if (moisture01 >= cfg.hpMoistureMin01) supercellSubtype = StormSubtype.HP;
+            else supercellSubtype = StormSubtype.CLASSIC;
+        } else {
+            supercellSubtype = StormSubtype.NONE;
+        }
+        double intensity01 = clamp01(intensity);
+        double pool = clamp01(coldPool01);
+        double subtypeColdFactor = supercellSubtype == StormSubtype.HP ? 1.25D
+            : (supercellSubtype == StormSubtype.LP ? 0.60D : 1.0D);
+        coldPoolCoupling01 = clamp01(cfg.coldPoolUpdraftCouplingGain * pool * subtypeColdFactor);
+        updraft01 = clamp01(
+            (0.35D + 0.65D * intensity01) * (supercellSubtype == StormSubtype.LP ? 1.10D : 1.0D)
+                - 0.20D * coldPoolCoupling01);
+        double anvilBase;
+        double outflowBase;
+        double precipBase;
+        double hailFactor;
+        double overshootFactor;
+        double subtypeIntensityFactor;
+        switch (supercellSubtype) {
+            case LP:
+                anvilBase = 0.42D + 0.48D * intensity01;
+                outflowBase = 0.18D + 0.26D * intensity01;
+                precipBase = 0.35D + 0.25D * intensity01;
+                hailFactor = 1.80D;
+                overshootFactor = 1.60D;
+                subtypeIntensityFactor = 1.04D;
+                break;
+            case HP:
+                anvilBase = 0.16D + 0.28D * intensity01;
+                outflowBase = 0.48D + 0.42D * intensity01;
+                precipBase = 0.72D + 0.24D * intensity01;
+                hailFactor = 0.62D;
+                overshootFactor = 0.55D;
+                subtypeIntensityFactor = 1.05D;
+                break;
+            case CLASSIC:
+                anvilBase = 0.30D + 0.38D * intensity01;
+                outflowBase = 0.32D + 0.34D * intensity01;
+                precipBase = 0.55D + 0.28D * intensity01;
+                hailFactor = 1.0D;
+                overshootFactor = 1.0D;
+                subtypeIntensityFactor = 1.0D;
+                break;
+            default:
+                if (mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS || mode() == StormMode.SQUALL_LINE) {
+                    anvilBase = 0.38D + 0.38D * intensity01;
+                    outflowBase = 0.50D + 0.38D * intensity01;
+                    precipBase = 0.62D + 0.28D * intensity01;
+                    hailFactor = 0.72D;
+                    overshootFactor = 0.70D;
+                    subtypeIntensityFactor = 1.03D;
+                } else if (mode() == StormMode.MULTICELL) {
+                    anvilBase = 0.22D + 0.30D * intensity01;
+                    outflowBase = 0.26D + 0.28D * intensity01;
+                    precipBase = 0.45D + 0.25D * intensity01;
+                    hailFactor = 0.65D;
+                    overshootFactor = 0.60D;
+                    subtypeIntensityFactor = 1.0D;
+                } else {
+                    anvilBase = 0.10D + 0.22D * intensity01;
+                    outflowBase = 0.14D + 0.20D * intensity01;
+                    precipBase = 0.35D + 0.25D * intensity01;
+                    hailFactor = 0.50D;
+                    overshootFactor = 0.45D;
+                    subtypeIntensityFactor = 1.0D;
+                }
+                break;
+        }
+        double precipFactor = supercellSubtype == StormSubtype.LP ? cfg.lpPrecipitationEfficiencyFactor
+            : (supercellSubtype == StormSubtype.HP ? cfg.hpPrecipitationEfficiencyFactor
+                : (supercellSubtype == StormSubtype.CLASSIC ? cfg.classicPrecipitationEfficiencyFactor : 1.0D));
+        anvil01 = clamp01(anvilBase * (0.5D + cfg.anvilGain));
+        outflow01 = clamp01(outflowBase * (0.5D + cfg.outflowGain) + 0.12D * coldPoolCoupling01);
+        precipitationEfficiency01 = clamp01(precipBase * precipFactor);
+        overshootingTop01 = clamp01(
+            Math.max(0.0D, (intensity01 - 0.30D) / 0.70D) * overshootFactor * (0.80D + 0.20D * instability));
+        hailSizeMm = Math.min(
+            200.0D,
+            cfg.maxHailDiameterMm * cfg.hailSizeGain * hailFactor * (0.15D + 0.85D * clamp01(hailIntensity)));
+        if (supercellSubtype.isSupercellSubtype()) {
+            double coldPenalty = Math.min(0.15D, 0.25D * coldPoolCoupling01);
+            intensity = clamp01(intensity * subtypeIntensityFactor * (1.0D - coldPenalty));
+        } else {
+            intensity = clamp01(
+                intensity * subtypeIntensityFactor * (1.0D - Math.min(0.10D, 0.15D * coldPoolCoupling01)));
+        }
+        double orgGain = mode() == StormMode.BOW_ECHO || mode() == StormMode.MCS || mode() == StormMode.SQUALL_LINE
+            ? cfg.mcsBowOrganizationGain
+            : cfg.mcsBowOrganizationGain * 0.35D;
+        environmentCoupling(orgGain, pool);
+        organizationCoupling01 = clamp01(orgGain * (0.40D + 0.60D * pool) * (0.60D + 0.40D * outflow01));
+        if (environment != null) {
+            // Keep anvil/outflow fields responsive to environment moisture/instability; bounded deterministic.
+            double envMoisture = clamp01(environment.moistureSupplyAt(x, z, ageSeconds));
+            anvil01 = clamp01(anvil01 * (0.75D + 0.25D * envMoisture));
+            outflow01 = clamp01(outflow01 * (0.85D + 0.15D * clamp01(environment.moistureSupplyAt(x, z, ageSeconds))));
+        }
+    }
+
+    private void environmentCoupling(double orgGain, double pool) {
+        evolution.applyFidelityCoupling(orgGain, pool, outflow01, anvil01);
+    }
+
+    void applyClimatologyMotion(double preferredX, double preferredZ) {
+        if (Double.isFinite(preferredX) && Double.isFinite(preferredZ)) {
+            climatologyMotionX = Math.max(-80.0D, Math.min(80.0D, preferredX));
+            climatologyMotionZ = Math.max(-80.0D, Math.min(80.0D, preferredZ));
+            climatologyMotionActive = true;
+        } else {
+            climatologyMotionActive = false;
+        }
+    }
+
+    void prepareFidelityAtSpawn(StormEnvironment environment, StormFidelityConfig fidelityConfig,
+        StormSubtype requestedSubtype) {
+        if (fidelityConfig == null || !fidelityConfig.enabled) return;
+        if (mode() == StormMode.SUPERCELL) {
+            if (requestedSubtype != null && requestedSubtype.isSupercellSubtype()) {
+                supercellSubtype = requestedSubtype;
+            } else if (clamp01(moisture) <= fidelityConfig.lpMoistureMax01) {
+                supercellSubtype = StormSubtype.LP;
+            } else if (clamp01(moisture) >= fidelityConfig.hpMoistureMin01) {
+                supercellSubtype = StormSubtype.HP;
+            } else {
+                supercellSubtype = StormSubtype.CLASSIC;
+            }
+        } else {
+            supercellSubtype = StormSubtype.NONE;
+        }
+        applyConvectiveFidelity(0.0D, fidelityConfig, environment, 0.0D);
+    }
+
+    public StormSubtype supercellSubtype() {
+        return supercellSubtype;
+    }
+
+    public double anvil01() {
+        return anvil01;
+    }
+
+    public double outflow01() {
+        return outflow01;
+    }
+
+    public double overshootingTop01() {
+        return overshootingTop01;
+    }
+
+    public double updraft01() {
+        return updraft01;
+    }
+
+    public double coldPoolCoupling01() {
+        return coldPoolCoupling01;
+    }
+
+    public double precipitationEfficiency01() {
+        return precipitationEfficiency01;
+    }
+
+    public double hailSizeMm() {
+        return hailSizeMm;
+    }
+
+    public double organizationCoupling01() {
+        return organizationCoupling01;
+    }
+
+    public boolean climatologyMotionActive() {
+        return climatologyMotionActive;
+    }
+
+    public double climatologyMotionX() {
+        return climatologyMotionX;
+    }
+
+    public double climatologyMotionZ() {
+        return climatologyMotionZ;
     }
 
     private void applyEvolutionMode() {
@@ -413,6 +622,18 @@ public final class Storm {
             child.kinematics = StormKinematics.legacy(new WindVector(parent.windXMps, parent.windZMps));
         }
         child.kinematicsAgeSeconds = config.kinematicsRefreshSeconds();
+        child.supercellSubtype = parent.supercellSubtype;
+        child.anvil01 = parent.anvil01;
+        child.outflow01 = parent.outflow01;
+        child.overshootingTop01 = parent.overshootingTop01;
+        child.updraft01 = parent.updraft01;
+        child.coldPoolCoupling01 = parent.coldPoolCoupling01;
+        child.precipitationEfficiency01 = parent.precipitationEfficiency01;
+        child.hailSizeMm = parent.hailSizeMm;
+        child.organizationCoupling01 = parent.organizationCoupling01;
+        child.climatologyMotionX = parent.climatologyMotionX;
+        child.climatologyMotionZ = parent.climatologyMotionZ;
+        child.climatologyMotionActive = parent.climatologyMotionActive;
         child.applyEvolutionMode();
         return child;
     }
@@ -588,7 +809,16 @@ public final class Storm {
             rotation == null ? null : rotation.snapshot(),
             kinematics == null ? null : kinematics.snapshot(),
             genesis == null ? Tornadogenesis.Snapshot.fresh() : genesis.snapshot(),
-            electrification == null ? ElectrificationState.initial() : electrification);
+            electrification == null ? ElectrificationState.initial() : electrification,
+            supercellSubtype,
+            anvil01,
+            outflow01,
+            overshootingTop01,
+            updraft01,
+            coldPoolCoupling01,
+            precipitationEfficiency01,
+            hailSizeMm,
+            organizationCoupling01);
     }
 
     static Storm fromSnapshot(StormSnapshot snapshot, SimulationConfig config) {
@@ -638,8 +868,23 @@ public final class Storm {
         storm.genesis = Tornadogenesis.fromSnapshot(snapshot.genesis);
         storm.electrification = snapshot.electrification == null ? ElectrificationState.initial()
             : snapshot.electrification;
+        storm.supercellSubtype = snapshot.supercellSubtype == null ? StormSubtype.NONE : snapshot.supercellSubtype;
+        storm.anvil01 = clamp(snapshot.anvil01);
+        storm.outflow01 = clamp(snapshot.outflow01);
+        storm.overshootingTop01 = clamp(snapshot.overshootingTop01);
+        storm.updraft01 = clamp(snapshot.updraft01);
+        storm.coldPoolCoupling01 = clamp(snapshot.coldPoolCoupling01);
+        storm.precipitationEfficiency01 = clamp(snapshot.precipitationEfficiency01);
+        storm.hailSizeMm = clampRange(snapshot.hailSizeMm, 0.0D, 200.0D);
+        storm.organizationCoupling01 = clamp(snapshot.organizationCoupling01);
         storm.applyEvolutionMode();
         return storm;
+    }
+
+    private static double clamp01(double value) {
+        if (!(value > 0.0D) || !Double.isFinite(value)) return 0.0D;
+        if (value > 1.0D) return 1.0D;
+        return value;
     }
 
     private static double clamp(double value) {

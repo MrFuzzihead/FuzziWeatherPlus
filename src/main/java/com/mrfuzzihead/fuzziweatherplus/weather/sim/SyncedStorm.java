@@ -41,6 +41,11 @@ public final class SyncedStorm {
     public final float electrificationCharge01;
     public final float chargeSeparation01;
     public final float lightningFlashRate;
+    public final StormSubtype supercellSubtype;
+    public final float anvil01;
+    public final float coldPoolCoupling01;
+    public final float precipitationEfficiency01;
+    public final float hailSizeMm;
 
     public SyncedStorm(long id, double x, double z, double radius, float intensity) {
         this(
@@ -295,6 +300,62 @@ public final class SyncedStorm {
         float mesocycloneRadiusMeters, float tiltX, float tiltZ, float occlusion01, float rfdNotch01, float hookEcho01,
         float wallCloud01, float inflow01, float outflow01, float overshootingTop01, boolean electrified,
         float electrificationCharge01, float chargeSeparation01, float lightningFlashRate) {
+        this(
+            id,
+            x,
+            z,
+            radius,
+            intensity,
+            precipitationType,
+            mode,
+            hail,
+            elongation,
+            orientation,
+            stage,
+            velocityXMps,
+            velocityZMps,
+            remainingSeconds,
+            hazard,
+            simulated,
+            organization01,
+            bowApex01,
+            rearInflowNotch01,
+            windSwathLengthMeters,
+            windSwathPeakMps,
+            moverHand,
+            mesocycloneStage,
+            updraftRotation01,
+            mesocycloneRadiusMeters,
+            tiltX,
+            tiltZ,
+            occlusion01,
+            rfdNotch01,
+            hookEcho01,
+            wallCloud01,
+            inflow01,
+            outflow01,
+            overshootingTop01,
+            electrified,
+            electrificationCharge01,
+            chargeSeparation01,
+            lightningFlashRate,
+            StormSubtype.NONE,
+            0.0F,
+            0.0F,
+            0.0F,
+            0.0F);
+    }
+
+    public SyncedStorm(long id, double x, double z, double radius, float intensity, PrecipitationType precipitationType,
+        StormMode mode, float hail, float elongation, float orientation, LifecycleStage stage, double velocityXMps,
+        double velocityZMps, double remainingSeconds, float hazard, boolean simulated, float organization01,
+        float bowApex01, float rearInflowNotch01, double windSwathLengthMeters, double windSwathPeakMps,
+        MoverHand moverHand, StormRotation.Stage mesocycloneStage, float updraftRotation01,
+        float mesocycloneRadiusMeters, float tiltX, float tiltZ, float occlusion01, float rfdNotch01, float hookEcho01,
+        float wallCloud01, float inflow01, float outflow01, float overshootingTop01, boolean electrified,
+        float electrificationCharge01, float chargeSeparation01, float lightningFlashRate,
+        StormSubtype supercellSubtype, float anvil01, float coldPoolCoupling01, float precipitationEfficiency01,
+        float hailSizeMm) {
         this.id = id;
         this.x = x;
         this.z = z;
@@ -333,6 +394,11 @@ public final class SyncedStorm {
         this.electrificationCharge01 = sanitize01(electrificationCharge01);
         this.chargeSeparation01 = sanitize01(chargeSeparation01);
         this.lightningFlashRate = Math.max(0.0F, sanitizeFinite(lightningFlashRate));
+        this.supercellSubtype = supercellSubtype == null ? StormSubtype.NONE : supercellSubtype;
+        this.anvil01 = sanitize01(anvil01);
+        this.coldPoolCoupling01 = sanitize01(coldPoolCoupling01);
+        this.precipitationEfficiency01 = sanitize01(precipitationEfficiency01);
+        this.hailSizeMm = Math.max(0.0F, Math.min(200.0F, sanitizeFinite(hailSizeMm)));
     }
 
     private static final float MAX_TILT_METERS = 2000.0F;
