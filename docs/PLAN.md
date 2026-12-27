@@ -1410,7 +1410,7 @@ Each milestone must be shippable or testable on its own, and each PR must leave 
 | M3.5 — Weather Readability | merged into M3 / experimental | Placeholder cloud bodies, distant shafts, leading-edge bands, visible lightning, wind cues. Manual validation deferred. |
 | M4 — Weather Awareness & Organized Convection | M4.1 complete; M4.2 in progress | M4.1 tracking/forecast/observability; M4.2 environment-driven organized convection. |
 | M5 — Living Weather Interaction | implemented / experimental; manual validation remaining | Deterministic wetness/chill and wind chill/effective temperature, real-world shelter (solid/glass/leaves), per-player server state with reversible mild movement/mining effects, client sync/HUD/wind audio, optional budgeted snow accumulation/melt (default off), WeatherAPI wind/shelter/exposure queries, `/fw exposure` commands, tests and docs. |
-| M6 — Supercells, Rotation and Tornadoes | M6.1 supercell core implemented; M6.2a tornado core implemented; M6.2b jet stream + headless weather app implemented; M6.2c multi-level atmosphere grid + storm feedback implemented; M6.2d land surface, terrain & radiation implemented; M6.2e bounded microphysics/precipitation implemented; M6.2f observed hazards/warnings/verification implemented; M6.3 Minecraft integration implemented (non-destructive) | M6.1 adds vertical wind-profile kinematics, Bunkers motion, bounded mesocyclone rotation/morphology proxies, deterministic splitting, placeholder supercell geometry and awareness/report/commands. M6.2a adds a bounded deterministic tornado core, lifecycle/kinematics, placeholder funnel proxy geometry, persistence/sync and tornado awareness/report/commands. M6.2b adds a bounded configurable meandering/coupled jet stream, synoptic/storm profile integration, `weather.jet` config and the Minecraft-free headless `weatherApp` console/report suite. M6.2c adds an opt-in bounded multi-level grid with boundary-layer/CIN initiation, frontogenesis/jet-streak/thermal-wind/pressure steering and storm-environment feedback plus app presets/diagnostics, with legacy fallback. M6.2d adds opt-in terrain/land-cover/surface-state coupling, solar/cloud radiation, heat-capacity/energy balance, evapotranspiration, snow/albedo and orographic lift/rain-shadow/blocking with app presets/diagnostics. M6.2e adds opt-in bounded hydrometeor microphysics/precipitation coupling, reflectivity/freezing/snow-level diagnostics and app presets. M6.2f adds pure-core observed hazard footprints/swaths, observed-hazard warning lifecycle, storm-only forecast uncertainty windows and forecast/warning verification/hindcast metrics with app presets/diagnostics. M6.3 wires those monitors into the Forge server runtime, version-4 full atmospheric/grid/monitor NBT persistence, observed-warning sirens and `/fw` commands, versioned warning/hazard client sync and HUD/debug presentation; damage/block/entity gameplay, crop/soil/hunger/fire/block grief and future tornado prediction remain deferred. Out of scope: barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD/final art. |
+| M6 — Supercells, Rotation and Tornadoes | M6.1 supercell core implemented; M6.2a tornado core implemented; M6.2b jet stream + headless weather app implemented; M6.2c multi-level atmosphere grid + storm feedback implemented; M6.2d land surface, terrain & radiation implemented; M6.2e bounded microphysics/precipitation implemented; M6.2f observed hazards/warnings/verification implemented; M6.3 Minecraft integration implemented (non-destructive); M6.3a lightning backend implemented | M6.1 adds vertical wind-profile kinematics, Bunkers motion, bounded mesocyclone rotation/morphology proxies, deterministic splitting, placeholder supercell geometry and awareness/report/commands. M6.2a adds a bounded deterministic tornado core, lifecycle/kinematics, placeholder funnel proxy geometry, persistence/sync and tornado awareness/report/commands. M6.2b adds a bounded configurable meandering/coupled jet stream, synoptic/storm profile integration, `weather.jet` config and the Minecraft-free headless `weatherApp` console/report suite. M6.2c adds an opt-in bounded multi-level grid with boundary-layer/CIN initiation, frontogenesis/jet-streak/thermal-wind/pressure steering and storm-environment feedback plus app presets/diagnostics, with legacy fallback. M6.2d adds opt-in terrain/land-cover/surface-state coupling, solar/cloud radiation, heat-capacity/energy balance, evapotranspiration, snow/albedo and orographic lift/rain-shadow/blocking with app presets/diagnostics. M6.2e adds opt-in bounded hydrometeor microphysics/precipitation coupling, reflectivity/freezing/snow-level diagnostics and app presets. M6.2f adds pure-core observed hazard footprints/swaths, observed-hazard warning lifecycle, storm-only forecast uncertainty windows and forecast/warning verification/hindcast metrics with app presets/diagnostics. M6.3 wires those monitors into the Forge server runtime, version-4 full atmospheric/grid/monitor NBT persistence, observed-warning sirens and `/fw` commands, versioned warning/hazard client sync and HUD/debug presentation; M6.3a adds deterministic storm electrification/charge separation, IC/CC/CG strike targeting/geometry, storm-radius thunder truth during electrification, distance-delayed thunder, vanilla-like CG `EntityLightningBolt` effects and electrified lightning-risk warnings; damage/block/entity gameplay beyond vanilla bolt effects, crop/soil/hunger/fire/block grief and future tornado prediction remain deferred. Out of scope: barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD/final art. |
 | M7 — Stretch | deferred | Advanced clouds, shaders, aurora, wind power, historical weather, deeper gameplay hooks. |
 
 Current M4 planning detail lives in
@@ -1783,6 +1783,46 @@ genesis/path/ETA/EF prediction and M6.2g climate regimes. Manual in-game validat
 
 ---
 
+### M6.3a — Lightning Backend & Electrification
+
+M6.3a is implemented/experimental as the lightning-focused follow-up on branch
+`feature-M6.3a-lightning-backend` (cut from M6.3 integration). It replaces the old mature-storm timer/center-strike
+placeholder with a pure-core deterministic electrification and strike core plus Minecraft presentation/gameplay hookup:
+
+- `weather.lightning`: `LightningConfig` bounded tuning, `LightningType` (IC/CC/CG), `ElectrificationState` charge/
+  dipole/separation/flash state, `LightningModel` hysteresis/onset/shutdown/flash cadence driven by updraft, hail/
+  grid-graupel microphysics proxy, instability and moisture, `LightningFlashRequest`, bounded channel/branch geometry
+  (`LightningPoint`/`LightningBranch`), optional `LightningTargetProvider`, deterministic `LightningStrikeFactory`
+  with inside-storm spatial targeting and `LightningAudioDelay`;
+- `Storm`/`WeatherSimulation` integration: electrification state and getters, flash consumption, typed counters/ids,
+  resident cap, microphysics graupel coupling (`StormEnvironment.graupelProxyAt`), snapshot/restore including
+  electrification and active strike geometry, persisted in `WeatherSavedData` v4/legacy optional keys;
+- thunder/hazard honesty: active simulated electrified storms broadcast thundering truth (`thunderStrength=1`) across
+  their radius for the entire electrified period (not only around strikes), with client mirror; `HazardMonitor`
+  derives `LIGHTNING_RISK` from current electrified storm footprints (legacy standalone-strike circles retained);
+  paused/offscreen storms do not invent strikes/thunder; warnings remain observed/current-hazard-only;
+- Minecraft integration: `weather.lightning` Forge category + `Config.lightningConfig()`, `WorldLightningTargetProvider`
+  (entity/high-ground/configurable conductor tokens, never out-of-storm), vanilla `EntityLightningBolt` spawn for CG
+  when `Enable Lightning Gameplay Effects` is true (vanilla fire/damage/entity effects under world rules/difficulty;
+  IC/CC cloud-only), extended client sync/codec with storm electrification and bounded channel/branch geometry,
+  geometry renderer and distance-delayed custom thunder, `/fw lightning` and weather-status diagnostics;
+- WeatherApp: `lightning` preset, all `lightning.*` knobs/provenance, `lightning` summary/notes in text/JSON, schema
+  `m6.3a-weather-app-1`, new preset 15-file output, deterministic/zero-strike pause/override checks.
+
+Assumptions/simplifications: bounded deterministic electrification proxy (no electrostatic/leader-step solver),
+uniform in-storm target sampling before optional entity/terrain/conductor refinement, fixed IC/CC/CG weights,
+vanilla bolt behavior governed by world gamerules/difficulty, custom thunder delay capped at 12 s. Out of
+scope/deferred: calibrated lightning climatology, custom lightning-rod block, pre-strike prediction, additional
+destructive/gameplay systems beyond vanilla bolt effects, full CFD/bin microphysics/NWP and future tornado prediction.
+Manual in-game validation remains unrecorded and unclaimed.
+
+- **Gate:** `./gradlew check`, `./gradlew weatherReport`, `./gradlew weatherApp` legacy + `lightning` and existing
+  presets, `./gradlew gameTestServer`, sequential `./gradlew gameTestClientWorld`, independent Reviewer APPROVE and PR
+  CI checks. See [`docs/M6.3a_LIGHTNING_BACKEND_CHECKLIST.md`](M6.3a_LIGHTNING_BACKEND_CHECKLIST.md) and
+  [`docs/subsystems/lightning.md`](subsystems/lightning.md).
+
+---
+
 ## 12. Test and performance plan
 
 > This section preserves the original capability-phase test plan. Some planned class names below were superseded by
@@ -2095,6 +2135,7 @@ smoke for rendering/ownership, and a performance gate for the tick budget.
 | D82 | M6.2e adds opt-in bounded cloud/moisture microphysics and precipitation coupling on the multi-level grid: cloud liquid/ice, rain, snow, graupel/hail proxies, autoconversion/accretion/riming/melting/freezing/evaporation/fallout, freezing/snow levels, reflectivity and precipitation-efficiency proxies, storm-feedback seeding/surface routing, `weather.microphysics` config, snapshots and weatherApp presets/diagnostics/microphysics.csv; legacy/M6.2d defaults and paused/no-tornado-forecast honesty preserved; M6.3 gameplay and full bin microphysics remain deferred | Implemented (prototype, W1-W3) |
 | D83 | M6.2f adds pure-core observed hazard footprints/swaths (tornado/downburst/hail/flood/lightning), honest observed-hazard warning issue/update/expire lifecycle with cooldowns and polygon/radius geometry, storm-only forecast uncertainty windows, forecast/warning verification and hindcast metrics, `weather.hazards`/`weather.warnings`/`weather.verification` config, snapshots, weatherApp `hazards`/`verify` presets/overrides and conditional hazards/warnings/verification CSVs; legacy counts and paused/no-tornado-forecast/no-ETA honesty preserved; M6.3 Minecraft sirens/damage/hazards/gameplay remain deferred | Implemented (prototype, W1-W3) |
 | D84 | M6.3 integrates M6.2f hazards/warnings/verification into Minecraft: `WeatherMonitorRuntime` + `ServerWeatherRuntime` tick/status/APIs, version-4 `WeatherSavedData`/`WeatherNbtCodec` full atmospheric/grid/monitor persistence with v1-v3 compatibility and per-section fallback, observed-warning siren branch preserving legacy, `/fw hazards|warnings|verification` + status, versioned bounded `MessageWarningSync` id 4 + `ClientWeatherState` expiry/cleanup + HUD warning banner/list/debug, server/client game checks; non-destructive only (no block/entity damage, block grief, crop/soil/hunger/fire gameplay, barometer/siren redesign or future tornado prediction) | Implemented (prototype, W1-W3) |
+| D85 | M6.3a adds a deterministic storm electrification/lightning core: charge build/decay/hysteresis from updraft/ice-graupel-microphysics/instability/moisture, IC/CC/CG strike types, inside-storm CG targets with entity/terrain/conductor-token refinement, bounded leader/branch geometry, storm-radius thunder truth for the whole electrified period, distance-delayed custom thunder, observed electrified lightning-risk warnings, vanilla `EntityLightningBolt` CG gameplay effects (world-rules governed), `/fw lightning`, extended sync/client renderer, WeatherApp `lightning` preset/schema `m6.3a-weather-app-1`, and persistence | Implemented (prototype, W1-W2; W3 review/PR pending) |
 
 ---
 

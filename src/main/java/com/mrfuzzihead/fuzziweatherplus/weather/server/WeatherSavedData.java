@@ -12,9 +12,14 @@ import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningMonitor;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.ElectrificationState;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningBranch;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningPoint;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.CondensateBudget;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormEvolution;
@@ -241,6 +246,16 @@ public final class WeatherSavedData extends WorldSavedData {
         NBTTagList tornadoes = new NBTTagList();
         for (Tornado.Snapshot tornado : snapshot.tornados) tornadoes.appendTag(writeTornado(tornado));
         tag.setTag("tornadoes", tornadoes);
+        tag.setLong("nextLightningId", snapshot.nextLightningId);
+        tag.setLong("lightningCount", snapshot.lightningCount);
+        tag.setLong("intraCloudCount", snapshot.intraCloudCount);
+        tag.setLong("cloudToCloudCount", snapshot.cloudToCloudCount);
+        tag.setLong("cloudToGroundCount", snapshot.cloudToGroundCount);
+        NBTTagList lightning = new NBTTagList();
+        for (LightningStrike.Snapshot strike : snapshot.lightningStrikes) {
+            lightning.appendTag(writeLightningStrike(strike));
+        }
+        tag.setTag("lightningStrikes", lightning);
     }
 
     static WeatherSnapshot readSimulation(NBTTagCompound tag, boolean includeBoundaryCooldown) {
@@ -276,6 +291,19 @@ public final class WeatherSavedData extends WorldSavedData {
                 tornados.add(readTornado(tornadoTags.getCompoundTagAt(i)));
             }
         }
+        long nextLightningId = tag.hasKey("nextLightningId") ? tag.getLong("nextLightningId") : 1L;
+        long lightningCount = tag.hasKey("lightningCount") ? tag.getLong("lightningCount") : 0L;
+        long intraCloudCount = tag.hasKey("intraCloudCount") ? tag.getLong("intraCloudCount") : 0L;
+        long cloudToCloudCount = tag.hasKey("cloudToCloudCount") ? tag.getLong("cloudToCloudCount") : 0L;
+        long cloudToGroundCount = tag.hasKey("cloudToGroundCount") ? tag.getLong("cloudToGroundCount") : 0L;
+        List<LightningStrike.Snapshot> lightningStrikes = new ArrayList<LightningStrike.Snapshot>();
+        if (tag.hasKey("lightningStrikes")) {
+            NBTTagList lightningTags = tag.getTagList("lightningStrikes", 10);
+            int count = Math.min(lightningTags.tagCount(), WeatherNbtCodec.MAX_LIGHTNING_STRIKES);
+            for (int i = 0; i < count; i++) {
+                lightningStrikes.add(readLightningStrike(lightningTags.getCompoundTagAt(i)));
+            }
+        }
         return new WeatherSnapshot(
             seed,
             timeSeconds,
@@ -286,7 +314,93 @@ public final class WeatherSavedData extends WorldSavedData {
             storms,
             pools,
             nextTornadoId,
-            tornados);
+            tornados,
+            nextLightningId,
+            lightningCount,
+            intraCloudCount,
+            cloudToCloudCount,
+            cloudToGroundCount,
+            lightningStrikes);
+    }
+
+    private static NBTTagCompound writeLightningPoint(LightningPoint point) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setDouble("x", point == null ? 0.0D : point.x);
+        tag.setDouble("z", point == null ? 0.0D : point.z);
+        tag.setDouble("altitude01", point == null ? 0.0D : point.altitude01);
+        return tag;
+    }
+
+    private static LightningPoint readLightningPoint(NBTTagCompound tag) {
+        return new LightningPoint(tag.getDouble("x"), tag.getDouble("z"), tag.getDouble("altitude01"));
+    }
+
+    private static NBTTagCompound writeLightningStrike(LightningStrike.Snapshot strike) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("id", strike.id);
+        tag.setLong("stormId", strike.stormId);
+        tag.setString("type", strike.type == null ? LightningType.CLOUD_TO_GROUND.name() : strike.type.name());
+        tag.setDouble("x", strike.x);
+        tag.setDouble("z", strike.z);
+        tag.setDouble("timeSeconds", strike.timeSeconds);
+        tag.setDouble("power", strike.power);
+        tag.setDouble("startX", strike.startX);
+        tag.setDouble("startZ", strike.startZ);
+        tag.setDouble("startAltitude01", strike.startAltitude01);
+        tag.setDouble("endX", strike.endX);
+        tag.setDouble("endZ", strike.endZ);
+        tag.setDouble("endAltitude01", strike.endAltitude01);
+        NBTTagList channel = new NBTTagList();
+        for (LightningPoint point : strike.channel) channel.appendTag(writeLightningPoint(point));
+        tag.setTag("channel", channel);
+        NBTTagList branches = new NBTTagList();
+        for (LightningBranch branch : strike.branches) {
+            NBTTagCompound branchTag = new NBTTagCompound();
+            NBTTagList points = new NBTTagList();
+            for (LightningPoint point : branch.points) points.appendTag(writeLightningPoint(point));
+            branchTag.setTag("points", points);
+            branches.appendTag(branchTag);
+        }
+        tag.setTag("branches", branches);
+        return tag;
+    }
+
+    private static LightningStrike.Snapshot readLightningStrike(NBTTagCompound tag) {
+        List<LightningPoint> channel = new ArrayList<LightningPoint>();
+        NBTTagList channelTags = tag.getTagList("channel", 10);
+        int channelCount = Math.min(channelTags.tagCount(), LightningStrike.MAX_CHANNEL_POINTS);
+        for (int i = 0; i < channelCount; i++) {
+            channel.add(readLightningPoint(channelTags.getCompoundTagAt(i)));
+        }
+        List<LightningBranch> branches = new ArrayList<LightningBranch>();
+        NBTTagList branchTags = tag.getTagList("branches", 10);
+        int branchCount = Math.min(branchTags.tagCount(), LightningStrike.MAX_BRANCHES);
+        for (int i = 0; i < branchCount; i++) {
+            NBTTagList pointTags = branchTags.getCompoundTagAt(i)
+                .getTagList("points", 10);
+            List<LightningPoint> points = new ArrayList<LightningPoint>();
+            int pointCount = Math.min(pointTags.tagCount(), 32);
+            for (int p = 0; p < pointCount; p++) points.add(readLightningPoint(pointTags.getCompoundTagAt(p)));
+            branches.add(new LightningBranch(points));
+        }
+        LightningType type = tag.hasKey("type") ? LightningType.valueOf(tag.getString("type"))
+            : LightningType.CLOUD_TO_GROUND;
+        return new LightningStrike.Snapshot(
+            tag.getLong("id"),
+            tag.getLong("stormId"),
+            type,
+            tag.getDouble("x"),
+            tag.getDouble("z"),
+            tag.getDouble("timeSeconds"),
+            tag.getDouble("power"),
+            tag.getDouble("startX"),
+            tag.getDouble("startZ"),
+            tag.getDouble("startAltitude01"),
+            tag.getDouble("endX"),
+            tag.getDouble("endZ"),
+            tag.getDouble("endAltitude01"),
+            channel,
+            branches);
     }
 
     private static Tornadogenesis.Snapshot readTornadogenesis(NBTTagCompound tag) {
@@ -444,6 +558,9 @@ public final class WeatherSavedData extends WorldSavedData {
         Tornadogenesis.Snapshot genesis = tag.hasKey("tornadoGenesis")
             ? readTornadogenesis(tag.getCompoundTag("tornadoGenesis"))
             : Tornadogenesis.Snapshot.fresh();
+        ElectrificationState electrification = tag.hasKey("lightning")
+            ? readElectrification(tag.getCompoundTag("lightning"))
+            : ElectrificationState.initial();
         return new StormSnapshot(
             tag.getLong("id"),
             mode,
@@ -480,7 +597,37 @@ public final class WeatherSavedData extends WorldSavedData {
             tag.getDouble("kinematicsAgeSeconds"),
             rotation,
             kinematics,
-            genesis);
+            genesis,
+            electrification);
+    }
+
+    private static ElectrificationState readElectrification(NBTTagCompound tag) {
+        return new ElectrificationState(
+            tag.getDouble("charge01"),
+            tag.getDouble("positiveCharge01"),
+            tag.getDouble("negativeCharge01"),
+            tag.getDouble("separation01"),
+            tag.getDouble("lastProduction01"),
+            tag.getDouble("flashTimerSeconds"),
+            tag.getDouble("flashRatePerSecond"),
+            tag.getBoolean("electrified"),
+            tag.getLong("flashSequence"),
+            tag.getLong("pendingFlashSequence"));
+    }
+
+    private static NBTTagCompound writeElectrification(ElectrificationState state) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setDouble("charge01", state.charge01);
+        tag.setDouble("positiveCharge01", state.positiveCharge01);
+        tag.setDouble("negativeCharge01", state.negativeCharge01);
+        tag.setDouble("separation01", state.separation01);
+        tag.setDouble("lastProduction01", state.lastProduction01);
+        tag.setDouble("flashTimerSeconds", state.flashTimerSeconds);
+        tag.setDouble("flashRatePerSecond", state.flashRatePerSecond);
+        tag.setBoolean("electrified", state.electrified);
+        tag.setLong("flashSequence", state.flashSequence);
+        tag.setLong("pendingFlashSequence", state.pendingFlashSequence);
+        return tag;
     }
 
     private static StormRotation.Snapshot readRotation(NBTTagCompound tag) {
@@ -592,6 +739,10 @@ public final class WeatherSavedData extends WorldSavedData {
         if (storm.genesis != null) {
             tag.setTag("tornadoGenesis", writeTornadogenesis(storm.genesis));
         }
+        tag.setTag(
+            "lightning",
+            writeElectrification(
+                storm.electrification == null ? ElectrificationState.initial() : storm.electrification));
         return tag;
     }
 

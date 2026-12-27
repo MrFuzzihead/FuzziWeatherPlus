@@ -37,6 +37,10 @@ public final class SyncedStorm {
     public final float inflow01;
     public final float outflow01;
     public final float overshootingTop01;
+    public final boolean electrified;
+    public final float electrificationCharge01;
+    public final float chargeSeparation01;
+    public final float lightningFlashRate;
 
     public SyncedStorm(long id, double x, double z, double radius, float intensity) {
         this(
@@ -242,6 +246,55 @@ public final class SyncedStorm {
         MoverHand moverHand, StormRotation.Stage mesocycloneStage, float updraftRotation01,
         float mesocycloneRadiusMeters, float tiltX, float tiltZ, float occlusion01, float rfdNotch01, float hookEcho01,
         float wallCloud01, float inflow01, float outflow01, float overshootingTop01) {
+        this(
+            id,
+            x,
+            z,
+            radius,
+            intensity,
+            precipitationType,
+            mode,
+            hail,
+            elongation,
+            orientation,
+            stage,
+            velocityXMps,
+            velocityZMps,
+            remainingSeconds,
+            hazard,
+            simulated,
+            organization01,
+            bowApex01,
+            rearInflowNotch01,
+            windSwathLengthMeters,
+            windSwathPeakMps,
+            moverHand,
+            mesocycloneStage,
+            updraftRotation01,
+            mesocycloneRadiusMeters,
+            tiltX,
+            tiltZ,
+            occlusion01,
+            rfdNotch01,
+            hookEcho01,
+            wallCloud01,
+            inflow01,
+            outflow01,
+            overshootingTop01,
+            false,
+            0.0F,
+            0.0F,
+            0.0F);
+    }
+
+    public SyncedStorm(long id, double x, double z, double radius, float intensity, PrecipitationType precipitationType,
+        StormMode mode, float hail, float elongation, float orientation, LifecycleStage stage, double velocityXMps,
+        double velocityZMps, double remainingSeconds, float hazard, boolean simulated, float organization01,
+        float bowApex01, float rearInflowNotch01, double windSwathLengthMeters, double windSwathPeakMps,
+        MoverHand moverHand, StormRotation.Stage mesocycloneStage, float updraftRotation01,
+        float mesocycloneRadiusMeters, float tiltX, float tiltZ, float occlusion01, float rfdNotch01, float hookEcho01,
+        float wallCloud01, float inflow01, float outflow01, float overshootingTop01, boolean electrified,
+        float electrificationCharge01, float chargeSeparation01, float lightningFlashRate) {
         this.id = id;
         this.x = x;
         this.z = z;
@@ -276,6 +329,10 @@ public final class SyncedStorm {
         this.inflow01 = sanitize01(inflow01);
         this.outflow01 = sanitize01(outflow01);
         this.overshootingTop01 = sanitize01(overshootingTop01);
+        this.electrified = electrified;
+        this.electrificationCharge01 = sanitize01(electrificationCharge01);
+        this.chargeSeparation01 = sanitize01(chargeSeparation01);
+        this.lightningFlashRate = Math.max(0.0F, sanitizeFinite(lightningFlashRate));
     }
 
     private static final float MAX_TILT_METERS = 2000.0F;

@@ -146,6 +146,31 @@ public final class HazardMonitor {
                     true);
             }
 
+            // Active electrification is a current observed lightning-risk footprint for the whole storm radius;
+            // it stays present between individual flashes while the storm remains electrically active.
+            if (storm.isElectrified()) {
+                double lightningRiskRadius = clamp(
+                    Math.max(config.lightningRadiusMeters, radius),
+                    50.0D,
+                    config.maxRadiusMeters);
+                double charge = clamp01(storm.electrificationCharge01());
+                upsert(
+                    HazardType.LIGHTNING_RISK,
+                    storm.id(),
+                    -1L,
+                    storm.x(),
+                    storm.z(),
+                    storm.x(),
+                    storm.z(),
+                    lightningRiskRadius,
+                    heading,
+                    charge,
+                    severityForLightning(charge),
+                    now,
+                    config.lightningDurationSeconds,
+                    false);
+            }
+
             // Heavy rain/flash-flood index from current storm precipitation and optional grid surface rain rate.
             double rain = Math.max(clamp01(storm.precipitationRate01()), clamp01(gridRainRate01));
             if (rain >= config.floodMinRainRate01) {
@@ -176,6 +201,7 @@ public final class HazardMonitor {
                 if (strike.timeSeconds < 0.0D || strike.timeSeconds > now + 1.0E-9D) continue;
                 Storm strikeStorm = stormsById.get(Long.valueOf(strike.stormId));
                 if (strikeStorm != null && (!strikeStorm.active() || !strikeStorm.simulated())) continue;
+                if (strikeStorm != null && strikeStorm.isElectrified()) continue;
                 double radius = clamp(config.lightningRadiusMeters, 50.0D, config.maxRadiusMeters);
                 upsert(
                     HazardType.LIGHTNING_RISK,

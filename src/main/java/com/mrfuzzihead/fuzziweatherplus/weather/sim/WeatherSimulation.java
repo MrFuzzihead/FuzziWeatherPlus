@@ -9,6 +9,11 @@ import java.util.Map;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateTuning;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPoolField;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningFlashRequest;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningStrikeFactory;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningTargetProvider;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningType;
 
 /**
  * Headless, deterministic multi-storm lab.
@@ -39,6 +44,8 @@ public final class WeatherSimulation {
     private final WeatherField field;
     private final ColdPoolField coldPools;
     private final ClimateTuning.Storm stormTuning;
+    private final LightningConfig lightningConfig;
+    private final LightningTargetProvider lightningTargetProvider;
     private SeededRandom spawnRandom;
     private final List<SimulationEvent> events = new ArrayList<SimulationEvent>();
     private final List<LightningStrike> lightningStrikes = new ArrayList<LightningStrike>();
@@ -46,10 +53,14 @@ public final class WeatherSimulation {
 
     private volatile long nextStormId = 1L;
     private volatile long nextTornadoId = 1L;
+    private volatile long nextLightningId = 1L;
     private volatile double timeSeconds;
     private double secondsUntilSpawn;
     private double boundaryCollisionCooldownSeconds;
     private volatile long lightningCount;
+    private volatile long intraCloudCount;
+    private volatile long cloudToCloudCount;
+    private volatile long cloudToGroundCount;
 
     public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment) {
         this(seed, config, environment, ClimateTuning.Storm.defaults(), new ColdPoolField());
@@ -67,6 +78,12 @@ public final class WeatherSimulation {
 
     public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
         ClimateTuning.Storm stormTuning, ColdPoolField coldPools) {
+        this(seed, config, environment, stormTuning, coldPools, LightningConfig.defaults(), null);
+    }
+
+    public WeatherSimulation(long seed, SimulationConfig config, StormEnvironment environment,
+        ClimateTuning.Storm stormTuning, ColdPoolField coldPools, LightningConfig lightningConfig,
+        LightningTargetProvider lightningTargetProvider) {
         if (config == null) throw new IllegalArgumentException("config");
         if (environment == null) throw new IllegalArgumentException("environment");
         if (stormTuning == null) throw new IllegalArgumentException("stormTuning");
@@ -76,6 +93,9 @@ public final class WeatherSimulation {
         this.environment = environment;
         this.stormTuning = stormTuning;
         this.coldPools = coldPools;
+        this.lightningConfig = lightningConfig == null ? LightningConfig.defaults() : lightningConfig;
+        this.lightningTargetProvider = lightningTargetProvider == null ? LightningTargetProvider.PROPOSED
+            : lightningTargetProvider;
         this.field = new WeatherField(config.coreFraction());
         this.spawnRandom = new SeededRandom(SeededRandom.mix(seed, 0x5EED5EEDL));
         this.secondsUntilSpawn = config.initialSpawnDelaySeconds();
@@ -125,11 +145,15 @@ public final class WeatherSimulation {
             if (shouldSimulate(storm, observers)) {
                 storm.markInInterest();
                 ColdPool stormPool = coldPools.get(storm.id());
-                storm.tick(dtSeconds, environment, config, stormPool == null ? 0.0D : stormPool.strength01());
-                if (storm.consumeLightningStrike()) {
-                    lightningCount++;
-                    lightningStrikes
-                        .add(new LightningStrike(storm.id(), storm.x(), storm.z(), timeSeconds, storm.intensity()));
+                storm.tick(
+                    dtSeconds,
+                    environment,
+                    config,
+                    stormPool == null ? 0.0D : stormPool.strength01(),
+                    lightningConfig);
+                LightningFlashRequest flash = storm.consumeLightningFlash();
+                if (flash != null && lightningConfig.enabled) {
+                    emitLightningFlash(storm, flash);
                 }
                 storm.applyOutflowCutoff(
                     coldPools.inflowCutoffAt(storm.x(), storm.z(), storm.id(), storm.windXMps(), storm.windZMps()),
@@ -363,6 +387,33 @@ public final class WeatherSimulation {
             false,
             "");
         return Tornado.fromSnapshot(snapshot);
+    }
+
+    private void emitLightningFlash(Storm storm, LightningFlashRequest flash) {
+        long strikeId = nextLightningId++;
+        List<LightningStrike> created = LightningStrikeFactory.createFlash(
+            seed,
+            strikeId,
+            storm,
+            flash,
+            field.storms(),
+            lightningConfig,
+            lightningTargetProvider,
+            timeSeconds);
+        if (created == null || created.isEmpty()) {
+            nextLightningId = Math.max(1L, nextLightningId - 1L);
+            return;
+        }
+        for (LightningStrike strike : created) {
+            lightningStrikes.add(strike);
+            lightningCount++;
+            if (strike.type == LightningType.INTRA_CLOUD) intraCloudCount++;
+            else if (strike.type == LightningType.CLOUD_TO_CLOUD) cloudToCloudCount++;
+            else cloudToGroundCount++;
+        }
+        while (lightningStrikes.size() > lightningConfig.maxResidentStrikes) {
+            lightningStrikes.remove(0);
+        }
     }
 
     private void pruneLightning() {
@@ -746,6 +797,12 @@ public final class WeatherSimulation {
         return storm;
     }
 
+    private List<LightningStrike.Snapshot> lightningStrikeSnapshots() {
+        List<LightningStrike.Snapshot> snapshots = new ArrayList<LightningStrike.Snapshot>(lightningStrikes.size());
+        for (LightningStrike strike : lightningStrikes) snapshots.add(strike.snapshot());
+        return snapshots;
+    }
+
     public synchronized WeatherSnapshot snapshot() {
         List<StormSnapshot> stormSnapshots = new ArrayList<StormSnapshot>();
         for (Storm storm : field.storms()) {
@@ -765,7 +822,13 @@ public final class WeatherSimulation {
             stormSnapshots,
             coldPoolSnapshots,
             nextTornadoId,
-            tornadoSnapshots);
+            tornadoSnapshots,
+            nextLightningId,
+            lightningCount,
+            intraCloudCount,
+            cloudToCloudCount,
+            cloudToGroundCount,
+            lightningStrikeSnapshots());
     }
 
     /** Restores a snapshot produced by {@link #snapshot()}; the config and environment must be equivalent. */
@@ -778,11 +841,33 @@ public final class WeatherSimulation {
         lightningStrikes.clear();
         tornados.clear();
         lightningCount = 0L;
+        intraCloudCount = 0L;
+        cloudToCloudCount = 0L;
+        cloudToGroundCount = 0L;
+        nextLightningId = 1L;
         timeSeconds = snapshot.timeSeconds;
         nextStormId = snapshot.nextStormId;
         secondsUntilSpawn = snapshot.secondsUntilSpawn;
         boundaryCollisionCooldownSeconds = snapshot.boundaryCollisionCooldownSeconds;
         spawnRandom = new SeededRandom(snapshot.spawnRandomState);
+        lightningCount = snapshot.lightningCount;
+        intraCloudCount = snapshot.intraCloudCount;
+        cloudToCloudCount = snapshot.cloudToCloudCount;
+        cloudToGroundCount = snapshot.cloudToGroundCount;
+        long maxLightningId = 0L;
+        if (snapshot.lightningStrikes != null) {
+            for (LightningStrike.Snapshot strikeSnapshot : snapshot.lightningStrikes) {
+                if (strikeSnapshot == null) continue;
+                LightningStrike strike = LightningStrike.fromSnapshot(strikeSnapshot);
+                if (strike == null) continue;
+                lightningStrikes.add(strike);
+                maxLightningId = Math.max(maxLightningId, strike.id);
+            }
+        }
+        nextLightningId = Math.max(snapshot.nextLightningId, maxLightningId + 1L);
+        while (lightningStrikes.size() > lightningConfig.maxResidentStrikes) {
+            lightningStrikes.remove(0);
+        }
         for (StormSnapshot storm : snapshot.storms) {
             Storm restored = Storm.fromSnapshot(storm, config);
             restored.setInstabilityWeight(stormTuning.instabilityMaturityWeight);
@@ -866,6 +951,10 @@ public final class WeatherSimulation {
         lightningStrikes.clear();
         tornados.clear();
         lightningCount = 0L;
+        intraCloudCount = 0L;
+        cloudToCloudCount = 0L;
+        cloudToGroundCount = 0L;
+        nextLightningId = 1L;
         timeSeconds = 0.0D;
         nextStormId = 1L;
         nextTornadoId = 1L;
@@ -970,6 +1059,26 @@ public final class WeatherSimulation {
 
     public long lightningCount() {
         return lightningCount;
+    }
+
+    public long intraCloudCount() {
+        return intraCloudCount;
+    }
+
+    public long cloudToCloudCount() {
+        return cloudToCloudCount;
+    }
+
+    public long cloudToGroundCount() {
+        return cloudToGroundCount;
+    }
+
+    public long nextLightningId() {
+        return nextLightningId;
+    }
+
+    public LightningConfig lightningConfig() {
+        return lightningConfig;
     }
 
     public double timeSeconds() {

@@ -1,5 +1,7 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.ElectrificationState;
+
 /** Portable state of one storm for save/reload and deterministic resume tests. */
 public final class StormSnapshot {
 
@@ -38,6 +40,7 @@ public final class StormSnapshot {
     public StormRotation.Snapshot rotation;
     public StormKinematics.Snapshot kinematics;
     public final Tornadogenesis.Snapshot genesis;
+    public final ElectrificationState electrification;
 
     public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
         double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
@@ -246,6 +249,54 @@ public final class StormSnapshot {
         MoverHand moverHand, int splitGeneration, int splitsUsed, double splitCooldownSeconds,
         double kinematicsAgeSeconds, StormRotation.Snapshot rotation, StormKinematics.Snapshot kinematics,
         Tornadogenesis.Snapshot genesis) {
+        this(
+            id,
+            mode,
+            x,
+            z,
+            vxBlocksPerSecond,
+            vzBlocksPerSecond,
+            windXMps,
+            windZMps,
+            ageSeconds,
+            lifetimeSeconds,
+            targetRadiusMeters,
+            peakIntensity,
+            radiusMeters,
+            intensity,
+            moisture,
+            phaseOffset,
+            precipitationType,
+            stage,
+            mergeCount,
+            active,
+            mergedIntoId,
+            lowMoistureSeconds,
+            dryDissipationStarted,
+            offscreenSeconds,
+            instability,
+            evolution,
+            condensate,
+            moverHand,
+            splitGeneration,
+            splitsUsed,
+            splitCooldownSeconds,
+            kinematicsAgeSeconds,
+            rotation,
+            kinematics,
+            genesis,
+            ElectrificationState.initial());
+    }
+
+    public StormSnapshot(long id, StormMode mode, double x, double z, double vxBlocksPerSecond,
+        double vzBlocksPerSecond, double windXMps, double windZMps, double ageSeconds, double lifetimeSeconds,
+        double targetRadiusMeters, double peakIntensity, double radiusMeters, double intensity, double moisture,
+        double phaseOffset, PrecipitationType precipitationType, LifecycleStage stage, int mergeCount, boolean active,
+        long mergedIntoId, double lowMoistureSeconds, boolean dryDissipationStarted, double offscreenSeconds,
+        double instability, StormEvolution.Snapshot evolution, CondensateBudget.Snapshot condensate,
+        MoverHand moverHand, int splitGeneration, int splitsUsed, double splitCooldownSeconds,
+        double kinematicsAgeSeconds, StormRotation.Snapshot rotation, StormKinematics.Snapshot kinematics,
+        Tornadogenesis.Snapshot genesis, ElectrificationState electrification) {
         this.id = id;
         this.mode = mode;
         this.x = x;
@@ -285,5 +336,6 @@ public final class StormSnapshot {
         this.rotation = rotation;
         this.kinematics = kinematics;
         this.genesis = genesis == null ? Tornadogenesis.Snapshot.fresh() : genesis;
+        this.electrification = electrification == null ? ElectrificationState.initial() : electrification;
     }
 }

@@ -19,6 +19,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
 
 /**
@@ -104,6 +105,7 @@ public final class WeatherAppEffectiveConfig {
     private final HazardConfig hazardConfig;
     private final WarningConfig warningConfig;
     private final VerificationConfig verificationConfig;
+    private final LightningConfig lightningConfig;
     private final double sourceNormalizedTemperature;
     private final double sourceRelativeHumidity;
     private final double sourceElevationMeters;
@@ -413,6 +415,29 @@ public final class WeatherAppEffectiveConfig {
                 .uncertaintyRadiusFraction(d(values, "verification.uncertaintyRadiusFraction"))
                 .maxUncertaintyMeters(d(values, "verification.maxUncertaintyMeters"))
                 .build();
+            this.lightningConfig = LightningConfig.builder()
+                .enabled(b(values, "lightning.enabled"))
+                .chargeBuildRate(d(values, "lightning.chargeBuildRate"))
+                .chargeDecayRate(d(values, "lightning.chargeDecayRate"))
+                .onsetCharge01(d(values, "lightning.onsetCharge01"))
+                .shutdownCharge01(d(values, "lightning.shutdownCharge01"))
+                .minIntensity01(d(values, "lightning.minIntensity01"))
+                .minMoisture01(d(values, "lightning.minMoisture01"))
+                .updraftWeight(d(values, "lightning.updraftWeight"))
+                .iceWeight(d(values, "lightning.iceWeight"))
+                .instabilityWeight(d(values, "lightning.instabilityWeight"))
+                .icChance(d(values, "lightning.icChance"))
+                .ccChance(d(values, "lightning.ccChance"))
+                .cgChance(d(values, "lightning.cgChance"))
+                .minFlashIntervalSeconds(d(values, "lightning.minFlashIntervalSeconds"))
+                .maxFlashIntervalSeconds(d(values, "lightning.maxFlashIntervalSeconds"))
+                .groundStrikeRadiusFraction(d(values, "lightning.groundStrikeRadiusFraction"))
+                .cloudStrikeSpreadFactor(d(values, "lightning.cloudStrikeSpreadFactor"))
+                .leaderSegments(i(values, "lightning.leaderSegments"))
+                .maxBranches(i(values, "lightning.maxBranches"))
+                .branchLengthFraction(d(values, "lightning.branchLengthFraction"))
+                .maxResidentStrikes(i(values, "lightning.maxResidentStrikes"))
+                .build();
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
                 "Invalid effective configuration for preset '" + preset.flagName() + "': " + error.getMessage(),
@@ -478,6 +503,10 @@ public final class WeatherAppEffectiveConfig {
 
     public VerificationConfig verificationConfig() {
         return verificationConfig;
+    }
+
+    public LightningConfig lightningConfig() {
+        return lightningConfig;
     }
 
     public ConstantClimateSource climateSource() {
@@ -784,6 +813,30 @@ public final class WeatherAppEffectiveConfig {
         if ("verification.uncertaintyLateralMeters".equals(key)) return num(vc.uncertaintyLateralMeters);
         if ("verification.uncertaintyRadiusFraction".equals(key)) return num(vc.uncertaintyRadiusFraction);
         if ("verification.maxUncertaintyMeters".equals(key)) return num(vc.maxUncertaintyMeters);
+
+        LightningConfig lc = preset.lightningConfig();
+        if (lc == null) lc = LightningConfig.defaults();
+        if ("lightning.enabled".equals(key)) return Boolean.toString(lc.enabled);
+        if ("lightning.chargeBuildRate".equals(key)) return num(lc.chargeBuildRate);
+        if ("lightning.chargeDecayRate".equals(key)) return num(lc.chargeDecayRate);
+        if ("lightning.onsetCharge01".equals(key)) return num(lc.onsetCharge01);
+        if ("lightning.shutdownCharge01".equals(key)) return num(lc.shutdownCharge01);
+        if ("lightning.minIntensity01".equals(key)) return num(lc.minIntensity01);
+        if ("lightning.minMoisture01".equals(key)) return num(lc.minMoisture01);
+        if ("lightning.updraftWeight".equals(key)) return num(lc.updraftWeight);
+        if ("lightning.iceWeight".equals(key)) return num(lc.iceWeight);
+        if ("lightning.instabilityWeight".equals(key)) return num(lc.instabilityWeight);
+        if ("lightning.icChance".equals(key)) return num(lc.icChance);
+        if ("lightning.ccChance".equals(key)) return num(lc.ccChance);
+        if ("lightning.cgChance".equals(key)) return num(lc.cgChance);
+        if ("lightning.minFlashIntervalSeconds".equals(key)) return num(lc.minFlashIntervalSeconds);
+        if ("lightning.maxFlashIntervalSeconds".equals(key)) return num(lc.maxFlashIntervalSeconds);
+        if ("lightning.groundStrikeRadiusFraction".equals(key)) return num(lc.groundStrikeRadiusFraction);
+        if ("lightning.cloudStrikeSpreadFactor".equals(key)) return num(lc.cloudStrikeSpreadFactor);
+        if ("lightning.leaderSegments".equals(key)) return Integer.toString(lc.leaderSegments);
+        if ("lightning.maxBranches".equals(key)) return Integer.toString(lc.maxBranches);
+        if ("lightning.branchLengthFraction".equals(key)) return num(lc.branchLengthFraction);
+        if ("lightning.maxResidentStrikes".equals(key)) return Integer.toString(lc.maxResidentStrikes);
 
         throw new IllegalArgumentException("Unhandled override key '" + key + "'");
     }

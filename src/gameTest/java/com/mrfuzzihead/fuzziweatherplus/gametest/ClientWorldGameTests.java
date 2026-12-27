@@ -1,6 +1,7 @@
 package com.mrfuzzihead.fuzziweatherplus.gametest;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
@@ -17,6 +18,7 @@ import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientExposureState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientTornadoState;
 import com.mrfuzzihead.fuzziweatherplus.client.weather.ClientWeatherState;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWarningSync;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
 import com.mrfuzzihead.fuzziweatherplus.weather.DebugWeather;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
@@ -27,12 +29,21 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardType;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningState;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningBranch;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningPoint;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningType;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.ServerWeatherRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherRuntimeManager;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.CloudProxyGeometry;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationShaftGeometry;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedTornado;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
@@ -462,6 +473,104 @@ public final class ClientWorldGameTests {
             ClientWeatherState.activeWarnings()
                 .isEmpty()
                 && ClientWeatherState.activeHazards()
+                    .isEmpty(),
+            totals);
+        SyncedStorm electrifiedStorm = new SyncedStorm(
+            501L,
+            mc.thePlayer.posX,
+            mc.thePlayer.posZ,
+            120.0D,
+            0.85F,
+            PrecipitationType.RAIN,
+            StormMode.SUPERCELL,
+            0.4F,
+            1.0F,
+            0.0F,
+            LifecycleStage.MATURE,
+            0.0D,
+            0.0D,
+            400.0D,
+            0.8F,
+            true,
+            0.5F,
+            0.1F,
+            0.0F,
+            0.0D,
+            0.0D,
+            MoverHand.RIGHT,
+            StormRotation.Stage.MATURE,
+            0.75F,
+            260.0F,
+            0.0F,
+            0.0F,
+            0.3F,
+            0.2F,
+            0.4F,
+            0.5F,
+            0.4F,
+            0.2F,
+            0.3F,
+            true,
+            0.82F,
+            0.61F,
+            0.5F);
+        SyncedLightning syncedLightning = new SyncedLightning(
+            601L,
+            501L,
+            LightningType.INTRA_CLOUD,
+            mc.thePlayer.posX,
+            mc.thePlayer.posZ,
+            0.9D,
+            0.0D,
+            mc.thePlayer.posX - 20.0D,
+            mc.thePlayer.posZ,
+            0.2D,
+            mc.thePlayer.posX + 20.0D,
+            mc.thePlayer.posZ + 10.0D,
+            0.8D,
+            Arrays.asList(
+                new LightningPoint(mc.thePlayer.posX - 20.0D, mc.thePlayer.posZ, 0.2D),
+                new LightningPoint(mc.thePlayer.posX, mc.thePlayer.posZ + 5.0D, 0.5D),
+                new LightningPoint(mc.thePlayer.posX + 20.0D, mc.thePlayer.posZ + 10.0D, 0.8D)),
+            Collections.singletonList(
+                new LightningBranch(
+                    Arrays.asList(
+                        new LightningPoint(mc.thePlayer.posX, mc.thePlayer.posZ + 5.0D, 0.5D),
+                        new LightningPoint(mc.thePlayer.posX + 6.0D, mc.thePlayer.posZ + 8.0D, 0.6D)))));
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.SNAPSHOT,
+                mc.theWorld.provider.dimensionId,
+                0.55F,
+                Collections.singletonList(electrifiedStorm),
+                SyncedAtmosphere.empty(),
+                Collections.singletonList(syncedLightning)));
+        ClientWeatherState.tick();
+        check(
+            "client sync broadcasts thunder across an electrified storm radius and accepts detailed lightning geometry",
+            ClientWeatherState
+                .thunderStrengthAt(mc.theWorld.provider.dimensionId, mc.thePlayer.posX + 60.0D, mc.thePlayer.posZ)
+                == 1.0F
+                && ClientWeatherState.lightning()
+                    .size() == 1
+                && ClientWeatherState.lightning()
+                    .get(0).type == LightningType.INTRA_CLOUD
+                && ClientWeatherState.lightning()
+                    .get(0).channel.size() == 3
+                && ClientWeatherState.lightning()
+                    .get(0).branches.size() == 1,
+            totals);
+        ClientWeatherState.handle(
+            new MessageWeatherSync(
+                MessageWeatherSync.CLEAR,
+                mc.theWorld.provider.dimensionId,
+                0.55F,
+                Collections.<SyncedStorm>emptyList()));
+        check(
+            "client weather clear removes electrified thunder and lightning geometry",
+            ClientWeatherState.thunderStrengthAt(mc.theWorld.provider.dimensionId, mc.thePlayer.posX, mc.thePlayer.posZ)
+                == 0.0F
+                && ClientWeatherState.lightning()
                     .isEmpty(),
             totals);
         ServerDriver.requestClear = true;

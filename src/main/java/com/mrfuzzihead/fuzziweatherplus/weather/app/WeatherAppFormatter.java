@@ -23,7 +23,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.2f-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.3a-weather-app-1";
 
     private static final String NA = "n/a";
 
@@ -1014,6 +1014,7 @@ public final class WeatherAppFormatter {
         appendWarningsText(out, report);
         appendUncertaintyText(out, report);
         appendVerificationText(out, report);
+        appendLightningText(out, report);
 
         out.append("events (")
             .append(
@@ -2353,6 +2354,27 @@ public final class WeatherAppFormatter {
         json.endArray();
         json.endObject();
 
+        WeatherAppReport.LightningSummary ls = report.lightning();
+        json.name("lightning")
+            .beginObject();
+        json.name("totalStrikes")
+            .value(ls.totalStrikes);
+        json.name("intraCloudStrikes")
+            .value(ls.intraCloudStrikes);
+        json.name("cloudToCloudStrikes")
+            .value(ls.cloudToCloudStrikes);
+        json.name("cloudToGroundStrikes")
+            .value(ls.cloudToGroundStrikes);
+        json.name("electrifiedStorms")
+            .value(ls.electrifiedStorms);
+        json.name("maxCharge01")
+            .value(ls.maxCharge01);
+        json.name("maxChargeSeparation01")
+            .value(ls.maxChargeSeparation01);
+        json.name("maxFlashRatePerSecond")
+            .value(ls.maxFlashRatePerSecond);
+        json.endObject();
+
         json.name("notes")
             .beginArray();
         for (String note : report.notes()) json.value(note);
@@ -2360,6 +2382,27 @@ public final class WeatherAppFormatter {
 
         json.endObject();
         return json.finish();
+    }
+
+    private void appendLightningText(StringBuilder out, WeatherAppReport report) {
+        WeatherAppReport.LightningSummary ls = report.lightning();
+        out.append("lightning (total=")
+            .append(ls.totalStrikes)
+            .append(", ic=")
+            .append(ls.intraCloudStrikes)
+            .append(", cc=")
+            .append(ls.cloudToCloudStrikes)
+            .append(", cg=")
+            .append(ls.cloudToGroundStrikes)
+            .append(", electrifiedStorms=")
+            .append(ls.electrifiedStorms)
+            .append(", maxCharge=")
+            .append(number(ls.maxCharge01))
+            .append(", maxChargeSeparation=")
+            .append(number(ls.maxChargeSeparation01))
+            .append(", maxFlashRatePerSecond=")
+            .append(number(ls.maxFlashRatePerSecond))
+            .append("):\n");
     }
 
     private void appendHazardsText(StringBuilder out, WeatherAppReport report) {

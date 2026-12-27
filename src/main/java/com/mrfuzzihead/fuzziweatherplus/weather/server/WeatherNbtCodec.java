@@ -31,6 +31,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningState;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningType;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
@@ -78,6 +79,9 @@ final class WeatherNbtCodec {
     static final int MAX_COOLDOWN_ENTRIES = 8192;
     static final int MAX_ID_SET_SIZE = 65536;
     static final int MAX_POLYGON_POINTS = 4096;
+    static final int MAX_LIGHTNING_STRIKES = 256;
+    static final int MAX_LIGHTNING_POINTS = 32;
+    static final int MAX_LIGHTNING_BRANCHES = 12;
 
     private WeatherNbtCodec() {}
 
@@ -293,6 +297,65 @@ final class WeatherNbtCodec {
         for (int i = 0; i < tornadoes.tagCount(); i++) {
             validateTornado(tornadoes.getCompoundTagAt(i));
         }
+        String[] lightningLongs = new String[] { "nextLightningId", "lightningCount", "intraCloudCount",
+            "cloudToCloudCount", "cloudToGroundCount" };
+        for (String key : lightningLongs) {
+            if (tag.hasKey(key)) requireKeys(tag, context, TAG_LONG, key);
+        }
+        if (tag.hasKey("lightningStrikes")) {
+            NBTTagList strikes = requireCompoundList(tag, "lightningStrikes", MAX_LIGHTNING_STRIKES, context);
+            for (int i = 0; i < strikes.tagCount(); i++) validateLightningStrike(strikes.getCompoundTagAt(i));
+        }
+    }
+
+    private static void validateLightningStrike(NBTTagCompound tag) {
+        String context = "lightningStrike";
+        requireKeys(tag, context, TAG_LONG, "id", "stormId");
+        requireFiniteDoubles(
+            tag,
+            context,
+            "x",
+            "z",
+            "timeSeconds",
+            "power",
+            "startX",
+            "startZ",
+            "startAltitude01",
+            "endX",
+            "endZ",
+            "endAltitude01");
+        requireEnum(tag, "type", LightningType.class, context);
+        NBTTagList channel = requireCompoundList(tag, "channel", MAX_LIGHTNING_POINTS, context);
+        for (int i = 0; i < channel.tagCount(); i++) validateLightningPoint(channel.getCompoundTagAt(i));
+        NBTTagList branches = requireCompoundList(tag, "branches", MAX_LIGHTNING_BRANCHES, context);
+        for (int i = 0; i < branches.tagCount(); i++) {
+            NBTTagList points = requireCompoundList(
+                branches.getCompoundTagAt(i),
+                "points",
+                MAX_LIGHTNING_POINTS,
+                context);
+            for (int p = 0; p < points.tagCount(); p++) validateLightningPoint(points.getCompoundTagAt(p));
+        }
+    }
+
+    private static void validateLightningPoint(NBTTagCompound tag) {
+        requireFiniteDoubles(tag, "lightningPoint", "x", "z", "altitude01");
+    }
+
+    private static void validateElectrification(NBTTagCompound tag) {
+        String context = "stormLightning";
+        requireFiniteDoubles(
+            tag,
+            context,
+            "charge01",
+            "positiveCharge01",
+            "negativeCharge01",
+            "separation01",
+            "lastProduction01",
+            "flashTimerSeconds",
+            "flashRatePerSecond");
+        requireKeys(tag, context, TAG_BYTE, "electrified");
+        requireKeys(tag, context, TAG_LONG, "flashSequence", "pendingFlashSequence");
     }
 
     private static void validateStorm(NBTTagCompound tag) {
@@ -359,6 +422,7 @@ final class WeatherNbtCodec {
             validateKinematics(requireCompound(tag, "kinematics", context));
         }
         validateTornadogenesis(requireCompound(tag, "tornadoGenesis", context));
+        if (tag.hasKey("lightning")) validateElectrification(requireCompound(tag, "lightning", context));
     }
 
     private static void validateRotation(NBTTagCompound tag) {

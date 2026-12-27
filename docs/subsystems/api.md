@@ -46,7 +46,7 @@ ExposureReading preview = WeatherAPI.sampleExposure(world, x, y, z);
   never change ETA/hazard/confidence, and split or occlusion outcomes are not forecast. M6.2a adds no `WeatherAPI`
   method and no future tornadogenesis, path, ETA or EF prediction; paused/offscreen tornados and paused parents
   report `simulated=false` in internal reports/commands. The EF class is a wind-speed proxy, not a damage survey.
-  M6.3 adds non-destructive Minecraft server persistence/siren/command/client warning sync/HUD integration; block/entity damage and gameplay remain deferred. M6.2b adds a bounded jet-stream/synoptic backend and
+  M6.3 adds non-destructive Minecraft server persistence/siren/command/client warning sync/HUD integration; M6.3a adds deterministic storm electrification, IC/CC/CG lightning, storm-radius thunder truth and vanilla `EntityLightningBolt` CG gameplay effects. Other custom damage/gameplay remains deferred. M6.2b adds a bounded jet-stream/synoptic backend and
   the Minecraft-free headless `weatherApp` console; M6.2c adds an opt-in bounded multi-level atmosphere grid with
   boundary/CIN initiation and storm-environment feedback; M6.2d adds opt-in terrain/surface/radiation coupling on
   that grid. None adds a new `WeatherAPI` method or gameplay hazard;
@@ -69,3 +69,10 @@ ExposureReading preview = WeatherAPI.sampleExposure(world, x, y, z);
 Prefer this API over `world.isRaining()` if your code can ask a position. That gives correct behavior under
 localized weather without compatibility patches. Report issues with the API rather than relying on the internal
 debug classes.
+
+## M6.3a lightning and thunder truth
+
+M6.3a makes `WeatherAPI.isThunderingAt/getThunderStrengthAt` and `WeatherSample.thundering` report active thunder
+(`thunderStrength=1F`) throughout an active simulated electrified storm's radius for the whole electrified period (and
+via the client mirror on the client), including between individual strikes; disabled or paused/offscreen storms report
+no invented thunder. See `docs/subsystems/lightning.md`.

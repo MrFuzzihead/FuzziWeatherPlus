@@ -147,9 +147,16 @@ public class CommandFuzziWeatherTest {
         assertTrue(usage.contains("hazards [active]"));
         assertTrue(usage.contains("warnings [active]"));
         assertTrue(usage.contains("verification"));
+        assertTrue(usage.contains("lightning"));
         List<String> root = command.addTabCompletionOptions(sender, new String[] { "" });
         assertTrue(
-            root != null && root.contains("hazards") && root.contains("warnings") && root.contains("verification"));
+            root != null && root.contains("hazards")
+                && root.contains("warnings")
+                && root.contains("verification")
+                && root.contains("lightning"));
+        assertTrue(
+            CommandFuzziWeather.lightningStatus(null)
+                .contains("n/a"));
         List<String> actions = command.addTabCompletionOptions(sender, new String[] { "warnings", "" });
         assertTrue(actions != null && actions.contains("active") && actions.contains("history"));
     }

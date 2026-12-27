@@ -183,6 +183,19 @@ grief, crop/soil/hunger/fire gameplay, barometer/siren redesign or future tornad
 validation remains unrecorded. See [`docs/subsystems/minecraft-integration.md`](minecraft-integration.md) and
 [`docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md`](../M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md).
 
+## M6.3a lightning electrification extension
+
+M6.3a replaces the M6.2f-era storm-center lightning timer with deterministic electrification (`LightningModel`/
+`ElectrificationState`) driven by updraft, hail/grid-graupel, instability and moisture with onset/shutdown hysteresis,
+IC/CC/CG strike weighting, inside-storm CG target sampling and bounded leader/branch geometry. `HazardMonitor`
+derives the `LIGHTNING_RISK` footprint from the current electrified storm footprint for the whole active period (legacy
+strike-centered circles remain for standalone strikes), so warning geometry and thunder truth reflect current
+electrification across the storm radius rather than only the 3-second post-strike window. Warnings remain
+observed/current-hazard-only and never pre-strike predict or forecast tornadoes. Minecraft integration adds vanilla
+`EntityLightningBolt` CG effects under world rules, delayed custom thunder and client geometry rendering; see
+[`docs/subsystems/lightning.md`](lightning.md) and
+[`docs/M6.3a_LIGHTNING_BACKEND_CHECKLIST.md`](../M6.3a_LIGHTNING_BACKEND_CHECKLIST.md).
+
 ## Tests
 
 `HazardMonitorTest`, `WarningMonitorTest`, `ForecastUncertaintyEngineTest`, `VerificationMonitorTest`,

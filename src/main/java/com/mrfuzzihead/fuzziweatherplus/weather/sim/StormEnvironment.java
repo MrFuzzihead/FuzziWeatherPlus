@@ -28,6 +28,11 @@ public interface StormEnvironment {
         return 0.0D;
     }
 
+    /** Normalized grid graupel/hail proxy used by storm electrification; zero when unavailable. */
+    default double graupelProxyAt(double x, double z, double timeSeconds) {
+        return 0.0D;
+    }
+
     /** Optional environmental moisture sink for storm consumption. */
     default void consumeMoistureAt(double x, double z, double timeSeconds, double amount) {}
 

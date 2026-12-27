@@ -46,6 +46,8 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSurfaceProvider;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningTargetProvider;
 
 /**
  * Pure-core assembly for the M2 coherent atmosphere.
@@ -85,6 +87,7 @@ public final class AtmosphericRuntime {
     private final SurfaceConfig surfaceConfig;
     private final TerrainConfig terrainConfig;
     private final MicrophysicsConfig microphysicsConfig;
+    private final LightningConfig lightningConfig;
     private final AtmosphereGrid grid;
     private final GridBackground gridBackground;
     private final WindSource gridSteeringWind;
@@ -121,6 +124,7 @@ public final class AtmosphericRuntime {
         this.surfaceConfig = builder.surfaceConfig;
         this.terrainConfig = builder.terrainConfig;
         this.microphysicsConfig = builder.microphysicsConfig;
+        this.lightningConfig = builder.lightningConfig;
         this.maxStepSeconds = builder.maxStepSeconds;
         this.synopticJet = new SynopticJetWindSource(this.jetConfig, pressureSystems, this.seasonClock);
         boolean legacyDefaultJet = !builder.jetStreamConfigured && !builder.upperWindExplicit
@@ -283,7 +287,14 @@ public final class AtmosphericRuntime {
             mode,
             tuning.storm,
             this.grid);
-        this.simulation = new WeatherSimulation(seed, simulationConfig, environment, tuning.storm, coldPools);
+        this.simulation = new WeatherSimulation(
+            seed,
+            simulationConfig,
+            environment,
+            tuning.storm,
+            coldPools,
+            lightningConfig,
+            builder.lightningTargetProvider);
     }
 
     public static Builder builder(long seed, ClimateSource source, ClimateConfig climateConfig,
@@ -564,6 +575,10 @@ public final class AtmosphericRuntime {
         return microphysicsConfig;
     }
 
+    public LightningConfig lightningConfig() {
+        return lightningConfig;
+    }
+
     public ClimateProvider climate() {
         return climate;
     }
@@ -616,6 +631,8 @@ public final class AtmosphericRuntime {
         private SurfaceConfig surfaceConfig = SurfaceConfig.defaults();
         private TerrainConfig terrainConfig = TerrainConfig.defaults();
         private MicrophysicsConfig microphysicsConfig = MicrophysicsConfig.defaults();
+        private LightningConfig lightningConfig = LightningConfig.defaults();
+        private LightningTargetProvider lightningTargetProvider = LightningTargetProvider.PROPOSED;
         private GridSurfaceProvider surfaceProvider;
         private boolean gridOriginExplicit;
         private double gridOriginX;
@@ -719,6 +736,18 @@ public final class AtmosphericRuntime {
         public Builder microphysicsConfig(MicrophysicsConfig microphysicsConfig) {
             if (microphysicsConfig == null) throw new IllegalArgumentException("microphysicsConfig");
             this.microphysicsConfig = microphysicsConfig;
+            return this;
+        }
+
+        public Builder lightningConfig(LightningConfig lightningConfig) {
+            if (lightningConfig == null) throw new IllegalArgumentException("lightningConfig");
+            this.lightningConfig = lightningConfig;
+            return this;
+        }
+
+        public Builder lightningTargetProvider(LightningTargetProvider lightningTargetProvider) {
+            this.lightningTargetProvider = lightningTargetProvider == null ? LightningTargetProvider.PROPOSED
+                : lightningTargetProvider;
             return this;
         }
 

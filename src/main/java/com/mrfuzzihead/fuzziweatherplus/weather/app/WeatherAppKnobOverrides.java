@@ -1192,6 +1192,92 @@ public final class WeatherAppKnobOverrides {
             "m",
             "Hard cap on uncertainty lateral spread");
 
+        // M6.3a storm electrification and lightning strike tuning.
+        addBoolean(map, "lightning.enabled", true, "Enable storm electrification, lightning strikes and thunder truth");
+        addDouble(
+            map,
+            "lightning.chargeBuildRate",
+            0.12D,
+            0D,
+            2D,
+            "1/s",
+            "Electrification charge build rate multiplier");
+        addDouble(map, "lightning.chargeDecayRate", 0.08D, 0D, 2D, "1/s", "Electrification charge decay rate");
+        addDouble(
+            map,
+            "lightning.onsetCharge01",
+            0.30D,
+            0.05D,
+            0.95D,
+            "fraction",
+            "Charge threshold to begin lighting strikes");
+        addDouble(
+            map,
+            "lightning.shutdownCharge01",
+            0.15D,
+            0D,
+            0.94D,
+            "fraction",
+            "Charge threshold to stop electrified storm discharges");
+        addDouble(
+            map,
+            "lightning.minIntensity01",
+            0.35D,
+            0D,
+            1D,
+            "fraction",
+            "Minimum storm intensity for charge production");
+        addDouble(
+            map,
+            "lightning.minMoisture01",
+            0.20D,
+            0D,
+            1D,
+            "fraction",
+            "Minimum storm moisture for charge production");
+        addDouble(map, "lightning.updraftWeight", 0.45D, 0D, 1D, "factor", "Updraft weight in charge production");
+        addDouble(map, "lightning.iceWeight", 0.35D, 0D, 1D, "factor", "Hail/graupel ice weight in charge production");
+        addDouble(
+            map,
+            "lightning.instabilityWeight",
+            0.20D,
+            0D,
+            1D,
+            "factor",
+            "Instability weight in charge production");
+        addDouble(map, "lightning.icChance", 0.65D, 0D, 1D, "weight", "Relative intra-cloud flash weight");
+        addDouble(map, "lightning.ccChance", 0.20D, 0D, 1D, "weight", "Relative cloud-to-cloud flash weight");
+        addDouble(map, "lightning.cgChance", 0.15D, 0D, 1D, "weight", "Relative cloud-to-ground flash weight");
+        addDouble(map, "lightning.minFlashIntervalSeconds", 1.5D, 0.25D, 60D, "s", "Fastest storm flash interval");
+        addDouble(map, "lightning.maxFlashIntervalSeconds", 8D, 0.25D, 120D, "s", "Slowest storm flash interval");
+        addDouble(
+            map,
+            "lightning.groundStrikeRadiusFraction",
+            0.85D,
+            0.05D,
+            1D,
+            "fraction",
+            "Inside-storm cloud-to-ground target radius fraction");
+        addDouble(
+            map,
+            "lightning.cloudStrikeSpreadFactor",
+            0.65D,
+            0.05D,
+            1.5D,
+            "factor",
+            "Cloud-to-cloud reach factor for nearby storms");
+        addInt(map, "lightning.leaderSegments", 8, 3, 32, "count", "Deterministic leader segments per strike");
+        addInt(map, "lightning.maxBranches", 4, 0, 12, "count", "Maximum deterministic branches per strike");
+        addDouble(
+            map,
+            "lightning.branchLengthFraction",
+            0.35D,
+            0.05D,
+            1D,
+            "fraction",
+            "Branch reach as fraction of storm radius");
+        addInt(map, "lightning.maxResidentStrikes", 64, 8, 256, "count", "Maximum retained active lightning events");
+
         REGISTRY = Collections.unmodifiableMap(map);
     }
 

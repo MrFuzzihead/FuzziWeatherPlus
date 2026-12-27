@@ -46,6 +46,7 @@ public final class WeatherAppReport {
     private final VerificationSummary verification;
     private final List<VerificationMonitor.ForecastRecord> verificationForecasts;
     private final List<VerificationMonitor.WarningRecord> verificationWarnings;
+    private final LightningSummary lightning;
 
     public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
         CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
@@ -146,6 +147,45 @@ public final class WeatherAppReport {
         List<UncertaintyRow> uncertainty, VerificationSummary verification,
         List<VerificationMonitor.ForecastRecord> verificationForecasts,
         List<VerificationMonitor.WarningRecord> verificationWarnings) {
+        this(
+            scenario,
+            effectiveConfig,
+            current,
+            jet,
+            windProfile,
+            shear,
+            pressureSystems,
+            fronts,
+            storms,
+            tornadoes,
+            events,
+            timeline,
+            outlook,
+            notes,
+            weatherReport,
+            grid,
+            boundary,
+            gridProfile,
+            stormFeedback,
+            hazards,
+            warnings,
+            uncertainty,
+            verification,
+            verificationForecasts,
+            verificationWarnings,
+            LightningSummary.disabled());
+    }
+
+    /** Full constructor carrying M6.3a lightning summary as well. */
+    public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
+        CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
+        List<PressureRow> pressureSystems, List<FrontRow> fronts, List<StormRow> storms, List<TornadoRow> tornadoes,
+        List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
+        WeatherReport weatherReport, GridSummary grid, BoundarySummary boundary, List<GridLevelRow> gridProfile,
+        List<StormFeedbackRow> stormFeedback, List<HazardRow> hazards, List<WarningRow> warnings,
+        List<UncertaintyRow> uncertainty, VerificationSummary verification,
+        List<VerificationMonitor.ForecastRecord> verificationForecasts,
+        List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning) {
         if (scenario == null) throw new IllegalArgumentException("scenario");
         if (current == null) throw new IllegalArgumentException("current");
         if (jet == null) throw new IllegalArgumentException("jet");
@@ -178,6 +218,8 @@ public final class WeatherAppReport {
         this.verification = verification;
         this.verificationForecasts = copy(verificationForecasts, "verificationForecasts");
         this.verificationWarnings = copy(verificationWarnings, "verificationWarnings");
+        if (lightning == null) throw new IllegalArgumentException("lightning");
+        this.lightning = lightning;
     }
 
     private static <T> List<T> copy(List<T> source, String name) {
@@ -289,6 +331,10 @@ public final class WeatherAppReport {
 
     public List<VerificationMonitor.WarningRecord> verificationWarnings() {
         return verificationWarnings;
+    }
+
+    public LightningSummary lightning() {
+        return lightning;
     }
 
     /** Aggregate multi-level atmosphere-grid diagnostics plus effective grid and boundary settings. */
@@ -1711,6 +1757,40 @@ public final class WeatherAppReport {
             this.memberCount = memberCount;
             this.hasEtaWindow = hasEtaWindow;
             this.summary = summary == null ? "" : summary;
+        }
+    }
+
+    /** Final-state storm electrification and IC/CC/CG strike counters for the run. */
+    public static final class LightningSummary {
+
+        public final long totalStrikes;
+        public final long intraCloudStrikes;
+        public final long cloudToCloudStrikes;
+        public final long cloudToGroundStrikes;
+        public final int electrifiedStorms;
+        public final double maxCharge01;
+        public final double maxChargeSeparation01;
+        public final double maxFlashRatePerSecond;
+
+        public LightningSummary(long totalStrikes, long intraCloudStrikes, long cloudToCloudStrikes,
+            long cloudToGroundStrikes, int electrifiedStorms, double maxCharge01, double maxChargeSeparation01,
+            double maxFlashRatePerSecond) {
+            this.totalStrikes = Math.max(0L, totalStrikes);
+            this.intraCloudStrikes = Math.max(0L, intraCloudStrikes);
+            this.cloudToCloudStrikes = Math.max(0L, cloudToCloudStrikes);
+            this.cloudToGroundStrikes = Math.max(0L, cloudToGroundStrikes);
+            this.electrifiedStorms = Math.max(0, electrifiedStorms);
+            this.maxCharge01 = finiteOrZero(maxCharge01);
+            this.maxChargeSeparation01 = finiteOrZero(maxChargeSeparation01);
+            this.maxFlashRatePerSecond = finiteOrZero(maxFlashRatePerSecond);
+        }
+
+        public static LightningSummary disabled() {
+            return new LightningSummary(0L, 0L, 0L, 0L, 0, 0.0D, 0.0D, 0.0D);
+        }
+
+        private static double finiteOrZero(double value) {
+            return Double.isFinite(value) ? Math.max(0.0D, value) : 0.0D;
         }
     }
 }

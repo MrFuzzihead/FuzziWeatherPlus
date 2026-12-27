@@ -332,3 +332,19 @@ sirens/damage/block/entity hazards/gameplay were added by M6.2f itself; M6.3 sub
 the server runtime, v4 persistence, observed-warning sirens, commands and client sync/HUD (see the M6.3 section above).
 See [`docs/subsystems/hazards-warnings-verification.md`](hazards-warnings-verification.md) and
 [`docs/M6.2f_HAZARD_WARNING_VERIFICATION_CHECKLIST.md`](../M6.2f_HAZARD_WARNING_VERIFICATION_CHECKLIST.md).
+
+## M6.3a lightning backend and gameplay bridge
+
+M6.3a wires deterministic storm electrification and IC/CC/CG lightning into `AtmosphericRuntime`/`Storm`/
+`WeatherSimulation` via `LightningConfig`, `LightningModel`, `ElectrificationState` and `LightningStrikeFactory`.
+`ServerWeatherRuntime` broadcasts `thundering` across active simulated electrified storm radii for the whole
+electrified period (not only around strikes), sends extended `MessageWeatherSync` lightning/electrification state,
+spawns vanilla `EntityLightningBolt` for CG strikes when `weather.lightning.Enable Lightning Gameplay Effects=true`
+(vanilla fire/damage/entity behavior governed by world rules/difficulty), and uses `WorldLightningTargetProvider` for
+entity/high-ground/configurable-conductor target refinement inside the storm. `ClientWeatherState` mirrors storm
+electrification thunder and queues distance-delayed custom thunder for non-vanilla strikes; `WeatherRenderer` draws
+IC/CC/CG channels/branches; `/fw lightning` exposes electrification/counters/recent strikes. Snapshot/NBT persistence
+includes electrification and lightning counters/strike geometry. See
+[`docs/subsystems/lightning.md`](lightning.md) and
+[`docs/M6.3a_LIGHTNING_BACKEND_CHECKLIST.md`](../M6.3a_LIGHTNING_BACKEND_CHECKLIST.md); manual in-game validation
+remains unrecorded.
