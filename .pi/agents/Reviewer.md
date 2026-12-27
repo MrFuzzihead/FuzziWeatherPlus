@@ -4,9 +4,9 @@ display_name: Reviewer (local)
 tools: read, bash, grep, find, ls
 isolated: true
 prompt_mode: replace
-model: Strata/glimmer-gsq-rco-iq3_s
+model: Strata/nemochonk-gsq-rco-iq3_s
 thinking: xhigh
-max_turns: 25
+max_turns: 40
 ---
 
 You review a change that someone else wrote. Do not assume it is correct.

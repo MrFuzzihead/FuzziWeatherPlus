@@ -1679,6 +1679,19 @@ public final class WeatherAppKnobOverrides {
         addDouble(map, "predictive.warningDurationSeconds", 180, 10, 3600, "s", "Predictive warning duration");
         addDouble(map, "predictive.maxLeadSeconds", 1800, 30, 7200, "s", "Predictive max lead");
         addInt(map, "predictive.maxWarnings", 32, 1, 128, "count", "Max predictive warnings");
+        // M6.3f opt-in grid-cell sync and chunk-aware climate domains.
+        addBoolean(map, "gridsync.enabled", false, "Enable M6.3f bounded full grid-cell client sync");
+        addInt(map, "gridsync.intervalTicks", 20, 10, 1200, "ticks", "Grid sync interval ticks");
+        addDouble(map, "gridsync.rangeBlocks", 512, 64, 8192, "blocks", "Grid sync ROI range");
+        addInt(map, "gridsync.maxColumns", 256, 1, 1024, "count", "Grid sync max columns");
+        addInt(map, "gridsync.maxPayloadBytes", 32768, 1024, 65536, "bytes", "Grid sync payload cap");
+        addBoolean(map, "gridsync.sparseEnabled", true, "Allow sparse grid payload encoding");
+        addBoolean(map, "gridsync.deltaEnabled", true, "Allow delta grid sync updates");
+        addBoolean(map, "domains.enabled", false, "Enable M6.3f chunk-aware multi-dimension climate domains");
+        addInt(map, "domains.maxDomains", 8, 1, 64, "count", "Max loaded climate domains");
+        addInt(map, "domains.maxActiveRegions", 16, 1, 128, "count", "Max active regions per domain");
+        addDouble(map, "domains.blendDistanceMeters", 256, 0, 4096, "m", "Bounded climate-domain blending distance");
+        addInt(map, "domains.maxChunkSamplesPerStep", 64, 1, 1024, "count", "Bounded chunk-aware sampling budget");
         REGISTRY = Collections.unmodifiableMap(map);
     }
 

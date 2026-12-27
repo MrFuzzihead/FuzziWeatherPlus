@@ -10,16 +10,16 @@ increment the table and append a dated hit-log row with evidence.
 
 | ID | Candidate / pattern | Observed count | Evidence / source | Guidance to capture in SKILL.md |
 |---|---|---:|---|---|
-| SK-01 | WeatherApp schema bump requires updating tests hardcoded to previous `m6.3x-weather-app-1` | 3 transitions | M6.3b→c, c→d, d→e test schema updates (`WeatherApp*Test`) | Bump `SCHEMA_VERSION` and replace stale schema strings in all tests before running `check`; update docs/schema/CSV counts together. |
-| SK-02 | WeatherApp preset/report/config constructor overload chains | 4 milestones | `WeatherAppPreset`, `WeatherAppReport`, `WeatherAppEffectiveConfig`, `AtmosphericSnapshot`, `AtmosphereGrid.Snapshot` touched M6.3b–e | Add new final constructor overload delegating old signatures to defaults; never reorder existing params; update all delegating chains. |
+| SK-01 | WeatherApp schema bump requires updating tests hardcoded to previous `m6.3x-weather-app-1` | 4 transitions | M6.3b→c, c→d, d→e test schema updates (`WeatherApp*Test`) | Bump `SCHEMA_VERSION` and replace stale schema strings in all tests before running `check`; update docs/schema/CSV counts together. |
+| SK-02 | WeatherApp preset/report/config constructor overload chains | 5 milestones | `WeatherAppPreset`, `WeatherAppReport`, `WeatherAppEffectiveConfig`, `AtmosphericSnapshot`, `AtmosphereGrid.Snapshot` touched M6.3b–e | Add new final constructor overload delegating old signatures to defaults; never reorder existing params; update all delegating chains. |
 | SK-03 | Forge config final-field assignment during clamp breaks compile | 2 | M6.3d `HydrologyConfig` (`dryThreshold01`), M6.3e `AssimilationConfig` (`covarianceFloor01`) | Compute clamped values into locals before assigning `final` fields; keep cross-field clamps explicit. |
 | SK-04 | Formatter JSON section placement breaks outlook/honesty substring tests | 1 | M6.3c `m63c` containing `tornadoPropensity` inserted before `notes` made `outlookJson.contains("tornado")` fail; moved after notes | Add new JSON summary sections after `notes` (or keep outlook block free of new `tornado`-named fields); run paused/honesty WeatherApp tests. |
 | SK-05 | Dedicated weatherApp output directories needed for file counts | 1 | M6.3c root `build/reports/weather-app` overwritten by presets; switched to `--output=...` per preset | Always pass unique `--output` per preset when collecting file-count/summary evidence. |
 | SK-06 | `spotlessApply` leaves the working tree dirty/formatting churn | 3+ recorded gate runs | `spotlessApply check` runs M6.3c/M6.3d/M6.3e | Run `spotlessApply` before `check`; expect working-tree changes after `check`; commit formatted tree. |
 | SK-07 | Test assertion overload ambiguity (`assertEquals(int, double, double)`) | 2 | M6.3d `SeasonTrackerTest`, M6.3e `WeatherAppM63eTest`/JUnit compile failures | Use `assertEquals(expectedDouble, actual, delta)` or `assertTrue` for doubles; avoid three-arg int/double mix. |
-| SK-08 | Optional NBT/snapshot backward compatibility needs explicit legacy tests | 5 | M6.3b/c/d/e persistence tests (missing keys → zero/disabled/neutral defaults) | Every new optional NBT compound/array needs a read path that tolerates absence and a legacy-decode test; keep version 4 optional. |
-| SK-09 | Independent Reviewer catches production-path/boundary bugs | 7 findings across 3 reviews | M6.3c: production renderer not using fidelity boxes, split-child not copying fidelity, zero cap resurrected; M6.3d: ocean current hypot exceeded cap | Before review: check production call sites (not only tests), boundary vector magnitudes, inherited child state, zero/disable edge cases, and add regression tests at exact cap/edge. |
-| SK-10 | Game-test counts change when new status checks are added | 4 increments observed | M6.3b 182, M6.3c 184, M6.3d 185, M6.3e 186 | Record exact `passed/total` counts from logs; run `gameTestServer` before sequential `gameTestClientWorld`. |
+| SK-08 | Optional NBT/snapshot backward compatibility needs explicit legacy tests | 6 | M6.3b/c/d/e persistence tests (missing keys → zero/disabled/neutral defaults) | Every new optional NBT compound/array needs a read path that tolerates absence and a legacy-decode test; keep version 4 optional. |
+| SK-09 | Independent Reviewer catches production-path/boundary bugs | 17 findings across 5 reviews | M6.3c: production renderer not using fidelity boxes, split-child not copying fidelity, zero cap resurrected; M6.3d: ocean current hypot exceeded cap | Before review: check production call sites (not only tests), boundary vector magnitudes, inherited child state, zero/disable edge cases, and add regression tests at exact cap/edge. |
+| SK-10 | Game-test counts change when new status checks are added | 5 increments observed | M6.3b 182, M6.3c 184, M6.3d 185, M6.3e 186, M6.3f 187 | Record exact `passed/total` counts from logs; run `gameTestServer` before sequential `gameTestClientWorld`. |
 | SK-11 | New opt-in preset/domain geometry matters for approaching-storm forecasts | 1 | M6.3e `ensemble` preset at `+450` produced `impactProbability=0`; flipping to `-450` produced predictive warnings | For forecast/warning WeatherApp presets verify storm is approaching observer (position/wind sign) and set horizon/thresholds together; assert nonzero impact/probability. |
 | SK-12 | Current vector caps must be enforced on magnitude, not separately per component | 1 | M6.3d Reviewer finding in `AtmosphereGrid.applyOceanMemory`; fixed with `hypot` normalization + test | Whenever two components share `max*Mps`, clamp `hypot` after component clamps and test saturation case. |
 | SK-13 | Config knob key names must match effective-config extraction/builder keys | 1 | M6.3e `calibration.recordIntervalSeconds` vs `calibration.calibrationRecordIntervalSeconds` caused unhandled key failure | Generate knob registry, `extractPresetValue`, builder and CSV column names from one shared spec; run effective-config tests for every new key. |
@@ -45,6 +45,7 @@ increment the table and append a dated hit-log row with evidence.
 | 2026-12-27 | SK-01 | M6.3c | Schema `m6.3b`→`m6.3c` test string replacements across WeatherApp tests |
 | 2026-12-27 | SK-01 | M6.3d | Schema `m6.3c`→`m6.3d` test string replacements |
 | 2026-12-27 | SK-01 | M6.3e | Schema `m6.3d`→`m6.3e` test string replacements |
+| 2026-12-27 | SK-01 | M6.3f | Schema `m6.3e`→`m6.3f` test string replacements |
 | 2026-12-27 | SK-04 | M6.3c | WeatherAppGrid/Microphysics/SurfaceTerrain/Test paused outlook JSON assertions failed until m63c moved after notes |
 | 2026-12-27 | SK-05 | M6.3c | Root weatherApp output overwritten by baroclinic/lightning/climatology sequential runs |
 | 2026-12-27 | SK-09 | M6.3c | Reviewer findings: renderer path, split-child fidelity, zero tornado cap (3 findings) |
@@ -61,9 +62,14 @@ increment the table and append a dated hit-log row with evidence.
 | 2026-12-27 | SK-10 | M6.3b–d | Game-test counts 182→184→185 as new status checks were added |
 | 2026-12-27 | SK-14 | M6.3b–d | Checklists record final counts, Reviewer APPROVE and PR/CI evidence |
 | 2026-12-27 | SK-10 | M6.3e | `gameTestServer` increased to 186/186 after adding M6.3e status check |
+| 2026-12-27 | SK-10 | M6.3f | `gameTestServer` increased to 187/187 after adding M6.3f status check |
+| 2026-12-27 | SK-09 | M6.3f | Reviewer rounds found 10 issues (5 initial + 4 follow-up + 1 doc follow-up: per-player sync, v4 dense sidecar, payload header cap, domain budget, client delta recovery; sidecar nonfinite/bytes, raw edge, pruned maps, FML disconnect; subsystem sparse format wording) |
 | 2026-12-27 | SK-02 | M6.3b–e | Constructor overload/final-delegation updates across WeatherApp/report/snapshot classes |
+| 2026-12-27 | SK-02 | M6.3f | WeatherAppPreset/Report/EffectiveConfig constructor overload extensions |
+| 2026-12-27 | SK-09 | M6.3f | Game-test duplicate local variable collisions (`oldGrid`) after status-check blocks compressed/renamed; fixed with unique M6.3d/f names |
 | 2026-12-27 | SK-09 | M6.3e | Reviewer find: verifier NBT cap 512 < maxSamples 5000; unused ensemble knobs; legacy NBT test not invoking readFromNBT (3 findings) |
 | 2026-12-27 | SK-08 | M6.3e | Optional m63e NBT verifier record cap mismatch caused valid >512-record saves to be discarded; fixed + 600-record test |
+| 2026-12-27 | SK-08 | M6.3f | Sparse v4 grid encoding added with explicit dense legacy read compatibility test |
 | 2026-12-27 | SK-14 | M6.3e | New M6.3e checklist created with manual-validation NOT DONE and gate evidence |
 | 2026-12-27 | SK-14 | M6.3e | Checklist updated with PR #23 and CI passing run numbers 52150218305/52150218665 |
 

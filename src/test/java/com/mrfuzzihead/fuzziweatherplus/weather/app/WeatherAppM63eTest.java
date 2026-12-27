@@ -68,8 +68,8 @@ public class WeatherAppM63eTest {
             WeatherAppOptions.parse(new String[] { "--preset=ensemble", "--duration=45", "--format=all" }));
         String text = FORMATTER.toText(first);
         String json = FORMATTER.toJson(first);
-        assertTrue(text.contains("schemaVersion: m6.3e-weather-app-1"));
-        assertTrue(json.contains("\"schemaVersion\": \"m6.3e-weather-app-1\""));
+        assertTrue(text.contains("schemaVersion: m6.3f-weather-app-1"));
+        assertTrue(json.contains("\"schemaVersion\": \"m6.3f-weather-app-1\""));
         assertTrue(text.contains("M6.3e ensemble/assimilation/verification"));
         assertTrue(
             text.contains("boundary: no future tornado prediction") || text.contains("no future tornado prediction"));

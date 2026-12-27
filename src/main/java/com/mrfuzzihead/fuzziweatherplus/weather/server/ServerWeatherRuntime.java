@@ -26,7 +26,14 @@ import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureKind;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
+import com.mrfuzzihead.fuzziweatherplus.climate.domain.ChunkAwareClimateDomainAdapter;
+import com.mrfuzzihead.fuzziweatherplus.climate.domain.ClimateDomainConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.domain.ClimateDomainId;
+import com.mrfuzzihead.fuzziweatherplus.climate.domain.ClimateDomainManager;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridColumnSample;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSyncConfig;
+import com.mrfuzzihead.fuzziweatherplus.network.MessageGridSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageTornadoSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWarningSync;
 import com.mrfuzzihead.fuzziweatherplus.network.MessageWeatherSync;
@@ -43,6 +50,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericSnapshot;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.ClimateStormEnvironment;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.GridSyncPayloadBuilder;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
@@ -52,6 +60,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedAtmosphere;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedGrid;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedLightning;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedTornado;
@@ -78,6 +87,8 @@ public final class ServerWeatherRuntime {
     private final WorldServer world;
     private final AtmosphericRuntime atmosphere;
     private final ClimateStormEnvironment environment;
+    private ClimateDomainManager climateDomainManager;
+    private ChunkAwareClimateDomainAdapter climateDomainAdapter;
     private final WeatherSimulation simulation;
     private final WeatherSavedData savedData;
     private final List<WeatherObserver> observerBuffer = new ArrayList<WeatherObserver>();
@@ -87,6 +98,15 @@ public final class ServerWeatherRuntime {
     private int ticksSinceSave;
     private int ticksSinceSync;
     private long lastTickNanos;
+    private long serverTickCounter;
+    private final Map<Integer, Long> gridSyncNextTick = new LinkedHashMap<Integer, Long>();
+    private final Map<Integer, Long> gridSyncLastSentTick = new LinkedHashMap<Integer, Long>();
+    private long gridSyncSequence;
+    private long gridSyncSent;
+    private int gridSyncCellsLast;
+    private int gridSyncModeLast;
+    private boolean gridSyncTruncatedLast;
+    private final Map<Integer, Map<Integer, SyncedGrid.Cell>> gridSyncPrevious = new LinkedHashMap<Integer, Map<Integer, SyncedGrid.Cell>>();
 
     public ServerWeatherRuntime(WorldServer world) {
         this(world, null);
@@ -130,11 +150,62 @@ public final class ServerWeatherRuntime {
             .build();
         this.environment = atmosphere.stormClimate();
         this.simulation = atmosphere.simulation();
+        initializeClimateDomainAdapter();
         seedSynopticFields();
         resetMonitors();
         if (savedData != null) {
             restoreSavedState(savedData);
         }
+    }
+
+    private void initializeClimateDomainAdapter() {
+        ClimateDomainConfig domainConfig = Config.climateDomainConfig();
+        if (!domainConfig.enabled) {
+            this.climateDomainManager = null;
+            this.climateDomainAdapter = null;
+            return;
+        }
+        this.climateDomainManager = new ClimateDomainManager(domainConfig);
+        ClimateDomainId id = ClimateDomainId.of(world.provider.dimensionId);
+        ClimateSource edge = new ClimateSource() {
+
+            @Override
+            public ClimateSample sample(double x, double z, double timeSeconds) {
+                return atmosphere.climate()
+                    .sample(x, z, Math.round(atmosphere.timeSeconds() * 20.0D));
+            }
+        };
+        ClimateSource local = new ClimateSource() {
+
+            @Override
+            public ClimateSample sample(double x, double z, double timeSeconds) {
+                return atmosphere.sample(x, z);
+            }
+        };
+        climateDomainManager.registerDomain(id, edge);
+        double centerX = world.getWorldInfo()
+            .getSpawnX();
+        double centerZ = world.getWorldInfo()
+            .getSpawnZ();
+        double localRadius = Math.max(
+            512.0D,
+            atmosphere.gridConfig()
+                .extentMetersX() * 0.5D);
+        climateDomainManager.addRegion(id, 1L, centerX, centerZ, localRadius, local, true);
+        climateDomainManager.addRegion(id, 2L, centerX + localRadius + 1024.0D, centerZ, localRadius, local, false);
+        this.climateDomainAdapter = new ChunkAwareClimateDomainAdapter(
+            domainConfig,
+            climateDomainManager,
+            id,
+            new WorldChunkQuery(world));
+    }
+
+    /** Interface alias to avoid importing climate source internals into server field declarations. */
+    private interface ClimateSource extends ClimateDomainManager.ClimateSource {
+    }
+
+    public synchronized ChunkAwareClimateDomainAdapter climateDomainAdapter() {
+        return climateDomainAdapter;
     }
 
     private void resetMonitors() {
@@ -250,6 +321,8 @@ public final class ServerWeatherRuntime {
             if (observers != null) observerBuffer.addAll(observers);
         }
         long tickStart = System.nanoTime();
+        serverTickCounter++;
+        if (climateDomainAdapter != null) climateDomainAdapter.beginStep();
         atmosphere.advance(
             simulation.config()
                 .secondsPerTick(),
@@ -342,6 +415,7 @@ public final class ServerWeatherRuntime {
     }
 
     private void syncClients() {
+        pruneGridSyncPlayers();
         if (CommonProxy.NETWORK == null || world.playerEntities.isEmpty()) return;
         List<SyncedStorm> storms = new ArrayList<SyncedStorm>();
         for (Storm storm : simulation.field()
@@ -501,7 +575,96 @@ public final class ServerWeatherRuntime {
                     MessageWarningSync.snapshot(world.provider.dimensionId, now, visibleWarnings, visibleHazards),
                     (EntityPlayerMP) player);
             }
+            if (Config.gridSyncConfig().enabled) {
+                sendGridSync((EntityPlayerMP) player, Config.gridSyncConfig());
+            }
         }
+        pruneGridSyncPlayers();
+        if (!Config.gridSyncConfig().enabled) {
+            gridSyncPrevious.clear();
+            gridSyncNextTick.clear();
+            gridSyncLastSentTick.clear();
+        }
+    }
+
+    private void pruneGridSyncPlayers() {
+        java.util.Set<Integer> online = new LinkedHashSet<Integer>();
+        for (EntityPlayer player : world.playerEntities) {
+            if (player instanceof EntityPlayerMP) online.add(Integer.valueOf(player.getEntityId()));
+        }
+        gridSyncPrevious.keySet()
+            .retainAll(online);
+        gridSyncNextTick.keySet()
+            .retainAll(online);
+        gridSyncLastSentTick.keySet()
+            .retainAll(online);
+    }
+
+    private void sendGridSync(EntityPlayerMP player, GridSyncConfig config) {
+        if (atmosphere.grid() == null || !atmosphere.grid()
+            .isInitialized()) return;
+        Integer playerKey = Integer.valueOf(player.getEntityId());
+        Long due = gridSyncNextTick.get(playerKey);
+        if (due != null && serverTickCounter < due.longValue()) return;
+        int interval = Math.max(10, config.intervalTicks);
+        gridSyncNextTick.put(playerKey, Long.valueOf(serverTickCounter + interval));
+        Long lastSent = gridSyncLastSentTick.get(playerKey);
+        boolean staleBaseline = lastSent == null || serverTickCounter - lastSent.longValue() > interval * 2L;
+        com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid grid = atmosphere.grid();
+        com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig gc = grid.config();
+        List<SyncedGrid.Cell> cells = new ArrayList<SyncedGrid.Cell>();
+        for (int j = 0; j < gc.heightCells; j++) {
+            for (int i = 0; i < gc.widthCells; i++) {
+                double x = grid.originX() + (i + 0.5D) * gc.cellSizeMeters;
+                double z = grid.originZ() + (j + 0.5D) * gc.cellSizeMeters;
+                GridColumnSample sample = grid.sampleColumn(x, z);
+                cells.add(
+                    new SyncedGrid.Cell(
+                        j * gc.widthCells + i,
+                        sample.surfaceType == null ? 0 : sample.surfaceType.ordinal(),
+                        (float) sample.temperatureCelsius,
+                        (float) sample.relativeHumidity,
+                        (float) sample.pressurePerturbHpa,
+                        (float) sample.elevationMeters,
+                        (float) sample.windXMps,
+                        (float) sample.windZMps,
+                        (float) sample.cloud01,
+                        (float) sample.precipitationProxy01,
+                        (float) sample.surfaceMoisture01,
+                        (float) sample.reflectivityDbz,
+                        (float) sample.precipitationEfficiency01,
+                        (float) sample.snowDepthMeters));
+            }
+        }
+        Map<Integer, SyncedGrid.Cell> previous = staleBaseline ? null : gridSyncPrevious.get(playerKey);
+        long sequence = ++gridSyncSequence;
+        SyncedGrid payload = GridSyncPayloadBuilder.build(
+            world.provider.dimensionId,
+            sequence,
+            grid.originX(),
+            grid.originZ(),
+            gc.widthCells,
+            gc.heightCells,
+            gc.cellSizeMeters,
+            cells,
+            player.posX,
+            player.posZ,
+            simulation.timeSeconds(),
+            config,
+            previous);
+        Map<Integer, SyncedGrid.Cell> next = new LinkedHashMap<Integer, SyncedGrid.Cell>();
+        if (payload.mode == SyncedGrid.MODE_DELTA && previous != null) {
+            next.putAll(previous);
+            for (int removed : payload.removedIndices) next.remove(Integer.valueOf(removed));
+        }
+        for (SyncedGrid.Cell cell : payload.cells) next.put(Integer.valueOf(cell.index), cell);
+        gridSyncPrevious.put(playerKey, next);
+        gridSyncLastSentTick.put(playerKey, Long.valueOf(serverTickCounter));
+        gridSyncSent++;
+        gridSyncCellsLast = payload.cells.size();
+        gridSyncModeLast = payload.mode;
+        gridSyncTruncatedLast = payload.truncated;
+        CommonProxy.NETWORK.sendTo(MessageGridSync.snapshot(world.provider.dimensionId, payload), player);
     }
 
     private static boolean warningVisibleTo(WarningAlert warning, double x, double z) {
@@ -604,10 +767,13 @@ public final class ServerWeatherRuntime {
             new ArrayList<SyncedLightning>());
         MessageTornadoSync tornadoMessage = MessageTornadoSync.clear(world.provider.dimensionId);
         boolean sendWarningClear = monitors.hazardsEnabled() || monitors.warningsEnabled();
+        boolean sendGridClear = Config.gridSyncConfig().enabled;
+        MessageGridSync gridClear = sendGridClear ? MessageGridSync.clear(world.provider.dimensionId) : null;
         for (EntityPlayer player : world.playerEntities) {
             if (player instanceof EntityPlayerMP) {
                 CommonProxy.NETWORK.sendTo(message, (EntityPlayerMP) player);
                 CommonProxy.NETWORK.sendTo(tornadoMessage, (EntityPlayerMP) player);
+                if (sendGridClear) CommonProxy.NETWORK.sendTo(gridClear, (EntityPlayerMP) player);
                 if (sendWarningClear) {
                     CommonProxy.NETWORK
                         .sendTo(MessageWarningSync.clear(world.provider.dimensionId), (EntityPlayerMP) player);
@@ -832,6 +998,31 @@ public final class ServerWeatherRuntime {
                 atmosphere.grid() == null ? 0
                     : atmosphere.grid()
                         .resolvedConvectionTriggerCount())
+            .append(" domains=")
+            .append(climateDomainAdapter == null ? "off" : "on")
+            .append("/")
+            .append(climateDomainAdapter == null ? "loaded=0" : climateDomainAdapter.summary())
+            .append(" gridSync=")
+            .append(Config.gridSyncConfig().enabled ? "on" : "off")
+            .append("/seq=")
+            .append(gridSyncSequence)
+            .append("/sent=")
+            .append(gridSyncSent)
+            .append("/cells=")
+            .append(gridSyncCellsLast)
+            .append("/mode=")
+            .append(gridSyncModeLast)
+            .append("/truncated=")
+            .append(gridSyncTruncatedLast)
+            .append(" gridPersist=")
+            .append(
+                Math.round(
+                    com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastWriteNanos() / 10_000.0D)
+                    / 100.0D)
+            .append("ms/")
+            .append(com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastEncodedBytes())
+            .append("B/sparse=")
+            .append(com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastSparseArrays())
             .append(" ensemble=")
             .append(
                 monitors.m63eRuntime()
@@ -1048,6 +1239,9 @@ public final class ServerWeatherRuntime {
     }
 
     public synchronized ClimateSample climateAt(double x, double z) {
+        if (climateDomainAdapter != null) {
+            return climateDomainAdapter.sample(x, z, simulation.timeSeconds());
+        }
         return environment.climateAt(x, z);
     }
 
@@ -1129,6 +1323,10 @@ public final class ServerWeatherRuntime {
         vanillaLightningIds.clear();
         resetMonitors();
         clearClients();
+        gridSyncPrevious.clear();
+        gridSyncNextTick.clear();
+        gridSyncLastSentTick.clear();
+        gridSyncSequence = 0L;
         apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
     }
 
@@ -1150,6 +1348,10 @@ public final class ServerWeatherRuntime {
         simulation.clear();
         vanillaLightningIds.clear();
         resetMonitors();
+        gridSyncPrevious.clear();
+        gridSyncNextTick.clear();
+        gridSyncLastSentTick.clear();
+        gridSyncSequence = 0L;
         apply(new TruthSnapshot(false, false, 0.0D, 0.0D, -1L));
     }
 }

@@ -813,10 +813,17 @@ public final class WeatherRenderer {
     }
 
     @SubscribeEvent
+    public void onClientDisconnect(
+        cpw.mods.fml.common.network.FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+        ClientGridState.clearAll();
+    }
+
+    @SubscribeEvent
     public void onWorldUnload(WorldEvent.Unload event) {
         ClientWeatherState.clear();
         ClientTornadoState.clear();
         ClientExposureState.clear();
+        ClientGridState.clearAll();
         ClientExposureEffectHandler.clearLocalPlayer();
     }
 }

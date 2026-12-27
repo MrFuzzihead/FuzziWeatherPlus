@@ -399,3 +399,11 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
    sequential `gameTestClientWorld`). Manual M6.3e in-game validation is **not done** and must not be claimed until
    recorded.
+
+### 20. M6.3f grid-cell sync, chunk-aware climate domains and grid persistence scale (server/client; manual in-game not done)
+
+1. Defaults: confirm `/fw weather status` shows `gridSync=off` and `domains=off`, legacy behaviors and WeatherApp preset counts unchanged.
+2. Enable grid + `weather.gridsync.Enable Grid Sync=true`; verify bounded ROI grid-cell sync in client debug state, FULL/SPARSE/DELTA updates under caps, stale-sequence/dimension/clear/disconnect cleanup and no unbounded payloads.
+3. Enable `weather.domains.Enable Climate Domains=true`; verify status `domains=on` summary, lazy activation/blending/edge fallback with loaded chunks/world border/budget and legacy fixed-grid behavior with it off.
+4. Save/reload large grids; verify `gridPersist=` byte/timing telemetry bounded, dense v4 saves remain readable and sparse round-trips have no data loss.
+5. Run WeatherApp with `--set gridsync.enabled=true --set domains.enabled=true`; verify schema `m6.3f-weather-app-1`, `m63f` summary/notes, `world_scale.csv` and preserved legacy preset counts. Run all gates. Manual M6.3f in-game validation is **not done**.

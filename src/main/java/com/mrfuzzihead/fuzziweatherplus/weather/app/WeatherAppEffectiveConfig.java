@@ -13,9 +13,11 @@ import com.mrfuzzihead.fuzziweatherplus.climate.ConstantClimateSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.SynopticDynamicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
+import com.mrfuzzihead.fuzziweatherplus.climate.domain.ClimateDomainConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.ConservationConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSyncConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.HydrologyConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.OceanMemoryConfig;
@@ -130,6 +132,8 @@ public final class WeatherAppEffectiveConfig {
     private final ClimateRegimeConfig climateRegimeConfig;
     private final OceanMemoryConfig oceanMemoryConfig;
     private final HydrologyConfig hydrologyConfig;
+    private final GridSyncConfig gridSyncConfig;
+    private final ClimateDomainConfig climateDomainConfig;
     private final double sourceNormalizedTemperature;
     private final double sourceRelativeHumidity;
     private final double sourceElevationMeters;
@@ -664,6 +668,22 @@ public final class WeatherAppEffectiveConfig {
                 .maxLeadSeconds(d(values, "predictive.maxLeadSeconds"))
                 .maxWarnings(i(values, "predictive.maxWarnings"))
                 .build();
+            this.gridSyncConfig = GridSyncConfig.builder()
+                .enabled(b(values, "gridsync.enabled"))
+                .intervalTicks(i(values, "gridsync.intervalTicks"))
+                .rangeBlocks(d(values, "gridsync.rangeBlocks"))
+                .maxColumns(i(values, "gridsync.maxColumns"))
+                .maxPayloadBytes(i(values, "gridsync.maxPayloadBytes"))
+                .sparseEnabled(b(values, "gridsync.sparseEnabled"))
+                .deltaEnabled(b(values, "gridsync.deltaEnabled"))
+                .build();
+            this.climateDomainConfig = ClimateDomainConfig.builder()
+                .enabled(b(values, "domains.enabled"))
+                .maxDomains(i(values, "domains.maxDomains"))
+                .maxActiveRegions(i(values, "domains.maxActiveRegions"))
+                .blendDistanceMeters(d(values, "domains.blendDistanceMeters"))
+                .maxChunkSamplesPerStep(i(values, "domains.maxChunkSamplesPerStep"))
+                .build();
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
                 "Invalid effective configuration for preset '" + preset.flagName() + "': " + error.getMessage(),
@@ -745,6 +765,14 @@ public final class WeatherAppEffectiveConfig {
 
     public PredictiveWarningConfig predictiveWarningConfig() {
         return predictiveWarningConfig;
+    }
+
+    public GridSyncConfig gridSyncConfig() {
+        return gridSyncConfig;
+    }
+
+    public ClimateDomainConfig climateDomainConfig() {
+        return climateDomainConfig;
     }
 
     public LightningConfig lightningConfig() {
@@ -1321,6 +1349,23 @@ public final class WeatherAppEffectiveConfig {
         if ("predictive.warningDurationSeconds".equals(key)) return num(pw.warningDurationSeconds);
         if ("predictive.maxLeadSeconds".equals(key)) return num(pw.maxLeadSeconds);
         if ("predictive.maxWarnings".equals(key)) return Integer.toString(pw.maxWarnings);
+
+        GridSyncConfig gs = preset.gridSyncConfig();
+        if (gs == null) gs = GridSyncConfig.defaults();
+        if ("gridsync.enabled".equals(key)) return Boolean.toString(gs.enabled);
+        if ("gridsync.intervalTicks".equals(key)) return Integer.toString(gs.intervalTicks);
+        if ("gridsync.rangeBlocks".equals(key)) return num(gs.rangeBlocks);
+        if ("gridsync.maxColumns".equals(key)) return Integer.toString(gs.maxColumns);
+        if ("gridsync.maxPayloadBytes".equals(key)) return Integer.toString(gs.maxPayloadBytes);
+        if ("gridsync.sparseEnabled".equals(key)) return Boolean.toString(gs.sparseEnabled);
+        if ("gridsync.deltaEnabled".equals(key)) return Boolean.toString(gs.deltaEnabled);
+        ClimateDomainConfig dm = preset.climateDomainConfig();
+        if (dm == null) dm = ClimateDomainConfig.defaults();
+        if ("domains.enabled".equals(key)) return Boolean.toString(dm.enabled);
+        if ("domains.maxDomains".equals(key)) return Integer.toString(dm.maxDomains);
+        if ("domains.maxActiveRegions".equals(key)) return Integer.toString(dm.maxActiveRegions);
+        if ("domains.blendDistanceMeters".equals(key)) return num(dm.blendDistanceMeters);
+        if ("domains.maxChunkSamplesPerStep".equals(key)) return Integer.toString(dm.maxChunkSamplesPerStep);
 
         throw new IllegalArgumentException("Unhandled override key '" + key + "'");
     }

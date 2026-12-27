@@ -61,8 +61,8 @@ public class WeatherAppM63cTest {
             WeatherAppOptions.parse(new String[] { "--preset=climatology", "--duration=12", "--format=all" }));
         String text = FORMATTER.toText(first);
         String json = FORMATTER.toJson(first);
-        assertTrue(text.contains("schemaVersion: m6.3e-weather-app-1"));
-        assertTrue(json.contains("\"schemaVersion\": \"m6.3e-weather-app-1\""));
+        assertTrue(text.contains("schemaVersion: m6.3f-weather-app-1"));
+        assertTrue(json.contains("\"schemaVersion\": \"m6.3f-weather-app-1\""));
         assertTrue(text.contains("M6.3c fidelity/climatology"));
         assertTrue(text.contains("climatology:"));
         assertTrue(json.contains("\"m63c\""));

@@ -424,7 +424,7 @@ public final class ServerRuntimeGameTests {
                 Config.stormClimatologyEnabled = oldClimatology;
                 Config.microphysicsFidelityEnabled = oldMicroFidelity;
             }
-            boolean oldGrid = Config.gridEnabled;
+            boolean oldGridM63d = Config.gridEnabled;
             boolean oldSurface = Config.surfaceEnabled;
             boolean oldMicro = Config.microphysicsEnabled;
             boolean oldRegimes = Config.climateRegimeEnabled;
@@ -472,7 +472,7 @@ public final class ServerRuntimeGameTests {
                     totals);
             } finally {
                 if (m63dRuntime != null) m63dRuntime.shutdown();
-                Config.gridEnabled = oldGrid;
+                Config.gridEnabled = oldGridM63d;
                 Config.surfaceEnabled = oldSurface;
                 Config.microphysicsEnabled = oldMicro;
                 Config.climateRegimeEnabled = oldRegimes;
@@ -528,6 +528,36 @@ public final class ServerRuntimeGameTests {
                 Config.selfCalibrationEnabled = oldSelfCal;
                 Config.predictiveWarningsEnabled = oldPredictive;
                 Config.verificationEnabled = oldVerification;
+            }
+            boolean oldGridM63f = Config.gridEnabled;
+            boolean oldSyncM63f = Config.gridSyncEnabled;
+            boolean oldDomainsM63f = Config.climateDomainsEnabled;
+            ServerWeatherRuntime m63fRuntime = null;
+            try {
+                Config.gridEnabled = true;
+                Config.gridSyncEnabled = true;
+                Config.climateDomainsEnabled = true;
+                m63fRuntime = new ServerWeatherRuntime(world);
+                m63fRuntime.spawnTestStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+                m63fRuntime.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+                m63fRuntime.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+                String status = m63fRuntime.status();
+                check(
+                    "M6.3f opt-in grid sync/chunk-aware domains expose bounded status diagnostics",
+                    status.contains("gridSync=on") && status.contains("domains=on")
+                        && status.contains("/seq=")
+                        && m63fRuntime.climateDomainAdapter() != null
+                        && m63fRuntime.climateDomainAdapter()
+                            .manager()
+                            .domainCount() >= 1
+                        && m63fRuntime.climateDomainAdapter()
+                            .budgetRemaining() <= Config.climateDomainMaxChunkSamplesPerStep,
+                    totals);
+            } finally {
+                if (m63fRuntime != null) m63fRuntime.shutdown();
+                Config.gridEnabled = oldGridM63f;
+                Config.gridSyncEnabled = oldSyncM63f;
+                Config.climateDomainsEnabled = oldDomainsM63f;
             }
         } finally {
             Config.lightningChargeBuildRate = oldLightningBuild;
