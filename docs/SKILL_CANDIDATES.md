@@ -83,6 +83,7 @@ increment the table and append a dated hit-log row with evidence.
 | 2026-12-27 | SK-09 | M6.3g | 6 review rounds found 16 issues (flush-before-spatial-sample, optional-field NaN/flags, verification-rate denominators, seed-independent digest/overrides, paused slots, fuzz/sentinel/tautology/doc accuracy); fixed all |
 | 2026-12-27 | SK-06 | M6.3g | Final gate sequence `spotlessApply check` passed with 871 tests/200 classes; standalone client-world game test passed 28/28 after clearing stale local fixture |
 | 2026-12-27 | SK-14 | M6.3g | Checklist records 871 tests, app file counts/spatial rows, 187/187 server + 28/28 client checks and Reviewer APPROVE; PR/CI evidence to append after CI |
+| 2026-12-27 | SK-14 | M6.3g | PR #25 CI PASS: Tests 871 passed, build-and-test, Dedicated server boot, In-game server assertions |
 
 Counts in the candidate table are initialized from these observed log families; future additions must increment the
 table and add a dated log row.
