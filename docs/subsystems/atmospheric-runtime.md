@@ -201,3 +201,15 @@ M6.3a adds `AtmosphericRuntime.Builder.lightningConfig(...)` and `lightningTarge
 `weather.lightning` model into `WeatherSimulation`; storms build electrification from updraft/hail/grid graupel,
 produce deterministic IC/CC/CG strikes and expose electrified/charge/rate state for server truth, hazards, client sync
 and WeatherApp. See [`docs/subsystems/lightning.md`](lightning.md).
+
+## M6.3b coupled baroclinic dynamics and resolved-convection handoff
+
+`AtmosphericRuntime` accepts opt-in `SynopticDynamicsConfig`, `ConservationConfig` and
+`ResolvedConvectionConfig`. When synoptic dynamics are enabled, `BaroclinicModel.advance(...)` runs before synoptic
+advection and mutates bounded pressure/front/air-mass anomalies through a deterministic wave/cyclone lifecycle;
+`SynopticCoupledWindSource` adds bounded thermal-wind feedback to the runtime wind. `AtmosphericSnapshot` carries an
+optional `BaroclinicModel.Snapshot` persisted by `WeatherNbtCodec` (`baroclinic` compound). The atmosphere grid receives
+the conservation and resolved-convection configs; resolved candidates flow through `ClimateConvectiveEnvironment` to
+`WeatherSimulation` and consumption debits the grid ledger. Disabled configs preserve legacy behavior. See
+`docs/subsystems/baroclinic-conservation.md` for budget/closure and lifecycle details and
+`docs/M6.3b_SYNOPTIC_BAROCLINIC_CONSERVATION_CHECKLIST.md` for tracked manual validation (not done).

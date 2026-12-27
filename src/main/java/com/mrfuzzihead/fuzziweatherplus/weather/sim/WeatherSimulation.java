@@ -9,6 +9,7 @@ import java.util.Map;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateTuning;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPool;
 import com.mrfuzzihead.fuzziweatherplus.climate.ColdPoolField;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionCandidate;
 import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningFlashRequest;
 import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningStrikeFactory;
@@ -583,6 +584,10 @@ public final class WeatherSimulation {
     private void maybeSpawn(double dtSeconds, List<WeatherObserver> observers) {
         if (!config.autoSpawn()) return;
         if (observers != null && observers.isEmpty()) return;
+        if (environment.resolvedConvectionInitiationEnabled()) {
+            maybeSpawnResolved();
+            return;
+        }
         boundaryCollisionCooldownSeconds = Math.max(0.0D, boundaryCollisionCooldownSeconds - dtSeconds);
         if (boundaryCollisionCooldownSeconds <= 0.0D && field.size() < config.maxStorms()
             && trySpawnAtBoundaryCollision()) {
@@ -600,6 +605,54 @@ public final class WeatherSimulation {
         }
         if (field.size() >= config.maxStorms() && secondsUntilSpawn <= 0.0D) {
             secondsUntilSpawn = config.spawnIntervalSeconds();
+        }
+    }
+
+    /**
+     * Opt-in resolved-convection initiation: deterministic candidates come from resolved grid CAPE/CIN, low-level
+     * convergence, moisture-flux convergence, moisture and lift. Timer/random candidate selection is bypassed while
+     * this path is enabled, and the grid ledger receives the moisture/thermal handoff for each spawned storm.
+     */
+    private void maybeSpawnResolved() {
+        if (field.size() >= config.maxStorms()) return;
+        int maxTriggers = Math.max(1, environment.resolvedConvectionMaxTriggersPerStep());
+        List<ResolvedConvectionCandidate> candidates = environment
+            .resolvedConvectionCandidates(timeSeconds, Math.max(maxTriggers * 2, maxTriggers));
+        if (candidates == null || candidates.isEmpty()) return;
+        int spawned = 0;
+        for (ResolvedConvectionCandidate candidate : candidates) {
+            if (spawned >= maxTriggers || field.size() >= config.maxStorms()) break;
+            if (candidate == null) continue;
+            StormMode mode = environment.preferredStormMode(candidate.x, candidate.z, timeSeconds);
+            if (mode == null) mode = StormMode.SINGLE_CELL;
+            StormProfile profile = config.profileForMode(mode);
+            if (!hasRoom(candidate.x, candidate.z, profile)) continue;
+            if (!environment.canConsumeResolvedConvectionInitiation(candidate, timeSeconds)) continue;
+            Storm storm = spawnStormFromResolvedCandidate(mode, candidate.x, candidate.z, candidate.score01);
+            if (storm == null) continue;
+            if (!environment.consumeResolvedConvectionInitiation(candidate, timeSeconds)) {
+                storm.deactivate(-1L);
+                continue;
+            }
+            if (storm != null) {
+                log(
+                    new SimulationEvent(
+                        SimulationEvent.Type.SPAWNED,
+                        timeSeconds,
+                        storm.id(),
+                        -1L,
+                        candidate.x,
+                        candidate.z,
+                        mode.name() + " resolved score="
+                            + round(candidate.score01)
+                            + " cape="
+                            + round(candidate.capeJPerKg)
+                            + " conv="
+                            + round(candidate.convergence01)
+                            + " mfc="
+                            + round(candidate.moistureFluxConvergence01)));
+                spawned++;
+            }
         }
     }
 
@@ -721,6 +774,14 @@ public final class WeatherSimulation {
      * radius and intensity are drawn from its profile using a seed derived from the simulation seed and storm id.
      */
     public synchronized Storm spawnStorm(StormMode mode, double x, double z) {
+        return spawnStormInternal(mode, x, z, -1.0D);
+    }
+
+    private Storm spawnStormFromResolvedCandidate(StormMode mode, double x, double z, double resolvedScore01) {
+        return spawnStormInternal(mode, x, z, clamp01(resolvedScore01));
+    }
+
+    private synchronized Storm spawnStormInternal(StormMode mode, double x, double z, double resolvedScore01) {
         if (mode == null) throw new IllegalArgumentException("mode");
         if (Double.isNaN(x) || Double.isInfinite(x) || Double.isNaN(z) || Double.isInfinite(z)) {
             throw new IllegalArgumentException("storm position must be finite");
@@ -755,6 +816,17 @@ public final class WeatherSimulation {
             profile.maxRadiusMeters(),
             climateBias,
             stormTuning.instabilitySpawnBias * 0.6D);
+        if (resolvedScore01 >= 0.0D) {
+            double score = clamp01(resolvedScore01);
+            double intensityFraction = 0.35D + 0.65D * score;
+            peakIntensity = Math.max(
+                profile.minPeakIntensity(),
+                Math.min(
+                    profile.maxPeakIntensity(),
+                    profile.minPeakIntensity()
+                        + (profile.maxPeakIntensity() - profile.minPeakIntensity()) * intensityFraction));
+            moisture = Math.max(0.0D, Math.min(1.0D, 0.45D + 0.45D * score));
+        }
         PrecipitationType precipitationType = PrecipitationType
             .fromTemperature(environment.temperatureAt(x, z, timeSeconds));
 

@@ -108,6 +108,9 @@ public final class ServerWeatherRuntime {
             .surfaceConfig(Config.surfaceConfig())
             .terrainConfig(Config.terrainConfig())
             .microphysicsConfig(Config.microphysicsConfig())
+            .synopticDynamicsConfig(Config.synopticDynamicsConfig())
+            .conservationConfig(Config.conservationConfig())
+            .resolvedConvectionConfig(Config.resolvedConvectionConfig())
             .lightningConfig(Config.lightningConfig())
             .lightningTargetProvider(new WorldLightningTargetProvider(world))
             .surfaceProvider(new WorldSurfaceProvider(world))
@@ -763,6 +766,39 @@ public final class ServerWeatherRuntime {
             .append(simulation.cloudToGroundCount())
             .append(") electrified=")
             .append(countElectrifiedStorms())
+            .append(" synoptic=")
+            .append(atmosphere.synopticDynamicsConfig().enabled ? "on" : "off")
+            .append("/waves=")
+            .append(
+                atmosphere.baroclinicModel()
+                    .waveCount())
+            .append("/occluded=")
+            .append(
+                atmosphere.baroclinicModel()
+                    .occludedSystemCount())
+            .append("/dP=")
+            .append(
+                Math.round(
+                    atmosphere.baroclinicModel()
+                        .totalAbsolutePressureChangeHpa() * 1000.0D)
+                    / 1000.0D)
+            .append(" conservation=")
+            .append(atmosphere.conservationConfig().enabled ? "on" : "off")
+            .append("/closure=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .budgetLedger()
+                            .maxAbsoluteClosureError() * 1.0E6D)
+                        / 1.0E6D)
+            .append(" resolved=")
+            .append(atmosphere.resolvedConvectionConfig().enabled ? "on" : "off")
+            .append("/triggers=")
+            .append(
+                atmosphere.grid() == null ? 0
+                    : atmosphere.grid()
+                        .resolvedConvectionTriggerCount())
             .append(" s/tick last=")
             .append(lastTickNanos / 1_000_000.0D)
             .append("ms");

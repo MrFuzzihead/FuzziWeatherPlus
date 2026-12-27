@@ -361,6 +361,15 @@ public final class ServerRuntimeGameTests {
                     && lightningRuntime.status()
                         .contains("CG="),
                 totals);
+            check(
+                "M6.3b server status reports synoptic, conservation and resolved-convection diagnostics",
+                lightningRuntime.status()
+                    .contains("synoptic=")
+                    && lightningRuntime.status()
+                        .contains("conservation=")
+                    && lightningRuntime.status()
+                        .contains("resolved="),
+                totals);
             lightningRuntime.shutdown();
         } finally {
             Config.lightningChargeBuildRate = oldLightningBuild;

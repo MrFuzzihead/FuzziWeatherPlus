@@ -9,14 +9,17 @@ import java.util.TreeSet;
 
 import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericLevel;
 import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfile;
+import com.mrfuzzihead.fuzziweatherplus.climate.BaroclinicModel;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
 import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridBudgetLedger;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridColumnSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridDiagnostics;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionDiagnostics;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastEngine;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrack;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
@@ -88,6 +91,9 @@ public final class WeatherApp {
             .surfaceConfig(effective.surfaceConfig())
             .terrainConfig(effective.terrainConfig())
             .microphysicsConfig(effective.microphysicsConfig())
+            .synopticDynamicsConfig(effective.synopticDynamicsConfig())
+            .conservationConfig(effective.conservationConfig())
+            .resolvedConvectionConfig(effective.resolvedConvectionConfig())
             .lightningConfig(effective.lightningConfig())
             .surfaceProvider(preset.surfaceProvider())
             .gridOrigin(observerX - gridConfig.extentMetersX() / 2.0D, observerZ - gridConfig.extentMetersZ() / 2.0D)
@@ -743,6 +749,75 @@ public final class WeatherApp {
             maxChargeSeparation01,
             maxFlashRatePerSecond);
 
+        BaroclinicModel baroclinicModel = runtime.baroclinicModel();
+        List<WeatherAppReport.BaroclinicWaveRow> baroclinicWaveRows = new ArrayList<WeatherAppReport.BaroclinicWaveRow>();
+        for (BaroclinicModel.WaveDiagnostics wave : baroclinicModel.diagnostics()) {
+            baroclinicWaveRows.add(
+                new WeatherAppReport.BaroclinicWaveRow(
+                    wave.pressureSystemId,
+                    wave.kind == null ? "" : wave.kind.name(),
+                    wave.stage == null ? "" : wave.stage.name(),
+                    finiteOrZero(wave.strength01),
+                    finiteOrZero(wave.occlusion01),
+                    finiteOrZero(wave.ageSeconds),
+                    finiteOrZero(wave.frontStrength01),
+                    finiteOrZero(wave.thermalAdvection01),
+                    finiteOrZero(wave.frontogenesis01),
+                    finiteOrZero(wave.thermalWindMps),
+                    finiteOrZero(wave.jetCoupling01),
+                    finiteOrZero(wave.baroclinicPotential01),
+                    finiteOrZero(wave.pressureTendencyHpaPerSecond),
+                    finiteOrZero(wave.lastPressureDeltaHpa),
+                    wave.dissipated));
+        }
+        GridBudgetLedger ledger = grid == null ? GridBudgetLedger.disabled() : grid.budgetLedger();
+        GridDiagnostics m63bGridDiagnostics = grid == null ? null : grid.diagnostics();
+        ResolvedConvectionDiagnostics observerResolved = grid != null && grid.isInitialized()
+            ? grid.resolvedConvectionAt(observerX, observerZ)
+            : ResolvedConvectionDiagnostics.disabled(0.0D, 0.0D);
+        WeatherAppReport.M63bSummary m63bSummary = new WeatherAppReport.M63bSummary(
+            effective.synopticDynamicsConfig().enabled,
+            effective.conservationConfig().enabled,
+            effective.resolvedConvectionConfig().enabled,
+            baroclinicModel.waveCount(),
+            baroclinicModel.coupledSystemCount(),
+            baroclinicModel.occludedSystemCount(),
+            baroclinicModel.dissipatedSystemCount(),
+            baroclinicModel.totalAbsolutePressureChangeHpa(),
+            baroclinicModel.maxWaveStrength01(),
+            baroclinicModel.lastStepMaxThermalAdvection01(),
+            baroclinicModel.lastStepMaxFrontogenesis01(),
+            baroclinicModel.lastStepMaxThermalWindMps(),
+            ledger.dryAirMass,
+            ledger.moisture,
+            ledger.thermalEnergy,
+            ledger.massClosureError,
+            ledger.moistureClosureError,
+            ledger.thermalEnergyClosureError,
+            ledger.boundaryMassFlux,
+            ledger.boundaryMoistureFlux,
+            ledger.boundaryThermalEnergyFlux,
+            ledger.surfaceMoistureFlux,
+            ledger.surfaceThermalEnergyFlux,
+            ledger.microphysicsMoistureSource,
+            ledger.stormHandoffMoisture,
+            ledger.synopticExchangeMoisture,
+            ledger.resolvedConvectionMoisture,
+            ledger.numericalDissipationMoisture,
+            m63bGridDiagnostics == null ? 0 : m63bGridDiagnostics.resolvedConvectionCandidateCount,
+            m63bGridDiagnostics == null ? 0 : m63bGridDiagnostics.resolvedConvectionTriggerCount,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.resolvedConvectionConsumedMoisture,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.resolvedConvectionConsumedEnergyC,
+            observerResolved.capeJPerKg,
+            observerResolved.cinJPerKg,
+            observerResolved.convergence01,
+            observerResolved.moistureFluxConvergence01,
+            observerResolved.moisture01,
+            observerResolved.lift01,
+            observerResolved.score01,
+            observerResolved.triggerable,
+            baroclinicWaveRows);
+
         List<String> notes = new ArrayList<String>();
         notes.add("Preset " + preset.flagName() + ": " + preset.description());
         notes.add(
@@ -779,6 +854,49 @@ public final class WeatherApp {
                 + ", maxFlashRate="
                 + fmt(lightningSummary.maxFlashRatePerSecond)
                 + "/s; electrification drives thundering across the storm radius for its whole active period.");
+        notes.add(
+            "M6.3b coupled dynamics: synopticDynamics=" + (effective.synopticDynamicsConfig().enabled ? "on" : "off")
+                + ", waves="
+                + m63bSummary.baroclinicWaveCount
+                + ", occluded="
+                + m63bSummary.occludedSystemCount
+                + ", dissipated="
+                + m63bSummary.dissipatedSystemCount
+                + ", pressureChange="
+                + fmt(m63bSummary.totalAbsolutePressureChangeHpa)
+                + " hPa, maxStrength="
+                + fmt(m63bSummary.maxWaveStrength01)
+                + ", maxThermalWind="
+                + fmt(m63bSummary.maxThermalWindMps)
+                + " m/s.");
+        notes.add(
+            "M6.3b conservation: conservation=" + (effective.conservationConfig().enabled ? "on" : "off")
+                + ", closureMass="
+                + fmt(m63bSummary.massClosureError)
+                + ", closureMoisture="
+                + fmt(m63bSummary.moistureClosureError)
+                + ", closureThermal="
+                + fmt(m63bSummary.thermalEnergyClosureError)
+                + ", boundaryMoistureFlux="
+                + fmt(m63bSummary.boundaryMoistureFlux)
+                + ", numericalDissipationMoisture="
+                + fmt(m63bSummary.numericalDissipationMoisture)
+                + "; normalized mean-column grid inventory units.");
+        notes.add(
+            "M6.3b resolved convection: enabled=" + (effective.resolvedConvectionConfig().enabled ? "on" : "off")
+                + ", candidates="
+                + m63bSummary.resolvedCandidateCount
+                + ", triggers="
+                + m63bSummary.resolvedTriggerCount
+                + ", observerCape="
+                + fmt(m63bSummary.observerCapeJPerKg)
+                + " J/kg, convergence="
+                + fmt(m63bSummary.observerConvergence01)
+                + ", moistureFluxConvergence="
+                + fmt(m63bSummary.observerMoistureFluxConvergence01)
+                + ", observerTriggerable="
+                + m63bSummary.observerTriggerable
+                + "; resolved cells consume grid moisture/thermal energy with ledger handoff.");
         if (!effective.seedSynoptic()) {
             notes.add("Preset synoptic fields were not seeded (weather.seedSynoptic=false).");
         } else {
@@ -923,7 +1041,8 @@ public final class WeatherApp {
             verificationSummary,
             verificationForecasts,
             verificationWarnings,
-            lightningSummary);
+            lightningSummary,
+            m63bSummary);
     }
 
     /**

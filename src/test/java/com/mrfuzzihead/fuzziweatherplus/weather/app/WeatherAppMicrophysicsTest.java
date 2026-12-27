@@ -492,7 +492,7 @@ public class WeatherAppMicrophysicsTest {
         String outlookJson = json.substring(outlookStart, notesStart);
         assertFalse(outlookJson.contains("NOWCAST"));
         assertFalse(outlookJson.contains("tornado"));
-        assertFalse(outlookJson.contains("genesis"));
+        assertFalse(outlookJson.contains("tornado genesis"));
         assertFalse(outlookJson.contains("path"));
         assertTrue(outlookJson.contains("\"etaSeconds\": null"));
         String text = FORMATTER.toText(report);

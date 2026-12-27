@@ -44,12 +44,18 @@ public final class AtmosphereGrid {
     private static final double THERMAL_WIND_SHEAR_CAP = 0.015D;
     private static final double MAX_SNOW_DEPTH_M = 2.0D;
     private static final double MAX_RADIATION_WM2 = 2500.0D;
+    /** Fixed layer thickness weights used by the conservative mass/moisture/thermal ledger (meters). */
+    private static final double[] LAYER_THICKNESS_M = { 100.0D, 250.0D, 400.0D, 750.0D, 1250.0D, 2000.0D, 2750.0D,
+        3000.0D };
+    private static final double DIVERGENCE_SCALE_MOISTURE_FLUX = 0.04D * 0.6D;
 
     private final AtmosphereGridConfig config;
     private final BoundaryLayerConfig boundary;
     private final SurfaceConfig surface;
     private final TerrainConfig terrain;
     private final MicrophysicsConfig microphysics;
+    private final ConservationConfig conservation;
+    private final ResolvedConvectionConfig resolvedConvection;
     private final double originX;
     private final double originZ;
 
@@ -61,6 +67,28 @@ public final class AtmosphereGrid {
     private final double[] windZMps;
     private final double[] verticalMps;
     private final double[] cloud01;
+    /** Normalized cell dry-air density for opt-in conservative transport (1.0 at initialization). */
+    private final double[] airMass;
+    private final double[] airMassNext;
+    private final double[] massFluxX;
+    private final double[] massFluxZ;
+    private final double[] massFluxV;
+    private final double[] advectScalarNext;
+    private final double[] advectRawMass;
+    private final GridBudgetLedger.Accumulator budgetLedger = new GridBudgetLedger.Accumulator();
+    private final double[] resolvedConvectionCooldownUntil;
+    private List<ResolvedConvectionCandidate> resolvedConvectionCache = java.util.Collections.emptyList();
+    private double lastResolvedConvectionEvaluationSeconds = Double.NEGATIVE_INFINITY;
+    private int resolvedConvectionCandidateCount;
+    private int resolvedConvectionTriggerCount;
+    private double resolvedConvectionConsumedMoisture;
+    private double resolvedConvectionConsumedEnergyC;
+    private double lastAdvectBoundaryMassFlux;
+    private double lastAdvectBoundaryMoistureFlux;
+    private double lastAdvectBoundaryThermalFlux;
+    private double lastAdvectDissipationMass;
+    private double lastAdvectDissipationMoisture;
+    private double lastAdvectDissipationThermal;
 
     // Per-column arrays: index = zIndex * widthCells + xIndex.
     private final double[] basePressureHpa;
@@ -129,12 +157,30 @@ public final class AtmosphereGrid {
     private double feedbackWindPeakMps;
 
     public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, double originX, double originZ) {
-        this(config, boundary, SurfaceConfig.defaults(), TerrainConfig.defaults(), mixDefault(), originX, originZ);
+        this(
+            config,
+            boundary,
+            SurfaceConfig.defaults(),
+            TerrainConfig.defaults(),
+            mixDefault(),
+            ConservationConfig.defaults(),
+            ResolvedConvectionConfig.defaults(),
+            originX,
+            originZ);
     }
 
     public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, SurfaceConfig surface,
         TerrainConfig terrain, double originX, double originZ) {
-        this(config, boundary, surface, terrain, MicrophysicsConfig.defaults(), originX, originZ);
+        this(
+            config,
+            boundary,
+            surface,
+            terrain,
+            MicrophysicsConfig.defaults(),
+            ConservationConfig.defaults(),
+            ResolvedConvectionConfig.defaults(),
+            originX,
+            originZ);
     }
 
     private static MicrophysicsConfig mixDefault() {
@@ -143,11 +189,28 @@ public final class AtmosphereGrid {
 
     public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, SurfaceConfig surface,
         TerrainConfig terrain, MicrophysicsConfig microphysics, double originX, double originZ) {
+        this(
+            config,
+            boundary,
+            surface,
+            terrain,
+            microphysics,
+            ConservationConfig.defaults(),
+            ResolvedConvectionConfig.defaults(),
+            originX,
+            originZ);
+    }
+
+    public AtmosphereGrid(AtmosphereGridConfig config, BoundaryLayerConfig boundary, SurfaceConfig surface,
+        TerrainConfig terrain, MicrophysicsConfig microphysics, ConservationConfig conservation,
+        ResolvedConvectionConfig resolvedConvection, double originX, double originZ) {
         if (config == null) throw new IllegalArgumentException("config");
         if (boundary == null) throw new IllegalArgumentException("boundary");
         if (surface == null) throw new IllegalArgumentException("surface");
         if (terrain == null) throw new IllegalArgumentException("terrain");
         if (microphysics == null) throw new IllegalArgumentException("microphysics");
+        if (conservation == null) throw new IllegalArgumentException("conservation");
+        if (resolvedConvection == null) throw new IllegalArgumentException("resolvedConvection");
         if (!Double.isFinite(originX) || !Double.isFinite(originZ)) {
             throw new IllegalArgumentException("grid origin must be finite");
         }
@@ -156,6 +219,8 @@ public final class AtmosphereGrid {
         this.surface = surface;
         this.terrain = terrain;
         this.microphysics = microphysics;
+        this.conservation = conservation;
+        this.resolvedConvection = resolvedConvection;
         this.originX = originX;
         this.originZ = originZ;
         int points = config.pointCount();
@@ -167,6 +232,15 @@ public final class AtmosphereGrid {
         this.windZMps = new double[points];
         this.verticalMps = new double[points];
         this.cloud01 = new double[points];
+        this.airMass = new double[points];
+        java.util.Arrays.fill(this.airMass, 1.0D);
+        this.airMassNext = new double[points];
+        this.massFluxX = new double[AtmosphereGridConfig.LEVEL_COUNT * config.heightCells * (config.widthCells + 1)];
+        this.massFluxZ = new double[AtmosphereGridConfig.LEVEL_COUNT * (config.heightCells + 1) * config.widthCells];
+        this.massFluxV = new double[(AtmosphereGridConfig.LEVEL_COUNT + 1) * config.heightCells * config.widthCells];
+        this.advectScalarNext = new double[points];
+        this.advectRawMass = new double[points];
+        this.resolvedConvectionCooldownUntil = new double[columns];
         this.basePressureHpa = new double[columns];
         this.elevationMeters = new double[columns];
         this.normalizedTemperature = new double[columns];
@@ -233,6 +307,18 @@ public final class AtmosphereGrid {
 
     public MicrophysicsConfig microphysicsConfig() {
         return microphysics;
+    }
+
+    public ConservationConfig conservationConfig() {
+        return conservation;
+    }
+
+    public ResolvedConvectionConfig resolvedConvectionConfig() {
+        return resolvedConvection;
+    }
+
+    public GridBudgetLedger budgetLedger() {
+        return budgetLedger.build();
     }
 
     public double originX() {
@@ -432,7 +518,21 @@ public final class AtmosphereGrid {
         this.feedbackEvapReturn = 0.0D;
         this.feedbackColdPoolAddedMeters = 0.0D;
         this.feedbackWindPeakMps = 0.0D;
+        java.util.Arrays.fill(this.airMass, 1.0D);
+        java.util.Arrays.fill(this.resolvedConvectionCooldownUntil, Double.NEGATIVE_INFINITY);
+        this.resolvedConvectionCache = java.util.Collections.emptyList();
+        this.lastResolvedConvectionEvaluationSeconds = Double.NEGATIVE_INFINITY;
+        this.resolvedConvectionCandidateCount = 0;
+        this.resolvedConvectionTriggerCount = 0;
+        this.resolvedConvectionConsumedMoisture = 0.0D;
+        this.resolvedConvectionConsumedEnergyC = 0.0D;
         this.initialized = true;
+        if (this.conservation.enabled) {
+            double[] inventory = computeInventory();
+            budgetLedger.reset(true, inventory[0], inventory[1], inventory[2]);
+        } else {
+            budgetLedger.reset(false, 0.0D, 0.0D, 0.0D);
+        }
         stateVersion++;
     }
 
@@ -464,6 +564,15 @@ public final class AtmosphereGrid {
         feedbackEvapReturn = 0.0D;
         feedbackColdPoolAddedMeters = 0.0D;
         feedbackWindPeakMps = 0.0D;
+        java.util.Arrays.fill(airMass, 1.0D);
+        java.util.Arrays.fill(resolvedConvectionCooldownUntil, Double.NEGATIVE_INFINITY);
+        resolvedConvectionCache = java.util.Collections.emptyList();
+        lastResolvedConvectionEvaluationSeconds = Double.NEGATIVE_INFINITY;
+        resolvedConvectionCandidateCount = 0;
+        resolvedConvectionTriggerCount = 0;
+        resolvedConvectionConsumedMoisture = 0.0D;
+        resolvedConvectionConsumedEnergyC = 0.0D;
+        budgetLedger.reset(false, 0.0D, 0.0D, 0.0D);
     }
 
     /** Advances the grid by one bounded update interval using the current forcing and storm feedback inputs. */
@@ -477,31 +586,395 @@ public final class AtmosphereGrid {
         int nx = config.widthCells;
         int nz = config.heightCells;
 
-        advect(dt);
+        boolean audited = conservation.enabled;
+        if (audited) advectConservatively(dt);
+        else advect(dt);
+        double[] inventory = audited ? computeInventory() : null;
+        if (audited) {
+            double scale = inventoryScale();
+            budgetLedger.addBoundaryFlux(
+                lastAdvectBoundaryMassFlux * scale,
+                lastAdvectBoundaryMoistureFlux * scale,
+                lastAdvectBoundaryThermalFlux * scale);
+            budgetLedger.addDissipation(
+                lastAdvectDissipationMass * scale,
+                lastAdvectDissipationMoisture * scale,
+                lastAdvectDissipationThermal * scale);
+        }
         diffuse(dt, nx, nz);
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.DISSIPATION);
         if (this.surface.enabled) {
             applySurfaceRadiationAndEnergy(dt, dayFraction, forcingTimeSeconds, background, nx, nz);
         }
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.SURFACE);
         applyBoundaryLayer(dt, dayFraction, background, nx, nz);
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.SURFACE);
         applyFrontogenesisAndJetLift(dt, forcingTimeSeconds, background, nx, nz);
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.SYNOPTIC);
         if (terrain.enabled) {
             applyTerrainEffects(dt, nx, nz);
         }
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.SURFACE);
         applyThermalWind(nx, nz);
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.SYNOPTIC);
         applyClouds(dt, nx, nz);
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.MICROPHYSICS);
         applyPressureRelaxation(dt, forcingTimeSeconds, background, nx, nz);
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.SYNOPTIC);
         applyStormFeedback(dt, storms, nx, nz);
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.STORM);
         if (microphysics.enabled) {
             applyMicrophysics(dt, nx, nz);
         }
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.MICROPHYSICS);
         if (this.surface.enabled) {
             applySurfaceHydrology(dt, forcingTimeSeconds, nx, nz);
         }
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.SURFACE);
         recoverColumns(dt, forcingTimeSeconds, background, nx, nz);
+        if (audited) inventory = recordDelta(inventory, DeltaCategory.SYNOPTIC);
         updatePrecipitationProxy(nx, nz);
-        clampAll(nx, nz);
+        if (audited) {
+            double[] beforeClamp = computeInventory();
+            clampAll(nx, nz);
+            double[] afterClamp = computeInventory();
+            budgetLedger.addDissipation(
+                beforeClamp[0] - afterClamp[0],
+                beforeClamp[1] - afterClamp[1],
+                beforeClamp[2] - afterClamp[2]);
+            budgetLedger.setCurrent(afterClamp[0], afterClamp[1], afterClamp[2]);
+        } else {
+            clampAll(nx, nz);
+        }
         updateCount++;
         stateVersion++;
+    }
+
+    private enum DeltaCategory {
+        SURFACE,
+        MICROPHYSICS,
+        STORM,
+        SYNOPTIC,
+        DISSIPATION
+    }
+
+    private double[] recordDelta(double[] before, DeltaCategory category) {
+        if (!conservation.enabled || before == null) return before;
+        double[] after = computeInventory();
+        double deltaMass = after[0] - before[0];
+        double deltaMoisture = after[1] - before[1];
+        double deltaThermal = after[2] - before[2];
+        switch (category) {
+            case SURFACE:
+                budgetLedger.addSurfaceFlux(deltaMoisture, deltaThermal);
+                break;
+            case MICROPHYSICS:
+                budgetLedger.addMicrophysicsSource(deltaMoisture, deltaThermal);
+                break;
+            case STORM:
+                budgetLedger.addStormHandoff(deltaMoisture, deltaThermal);
+                break;
+            case SYNOPTIC:
+                budgetLedger.addSynopticExchange(deltaMoisture, deltaThermal);
+                break;
+            case DISSIPATION:
+                budgetLedger.addDissipation(-deltaMass, -deltaMoisture, -deltaThermal);
+                break;
+            default:
+                break;
+        }
+        return after;
+    }
+
+    /** Normalized grid inventory: dry-air mass, moisture (vapor/cloud/hydrometeor proxies), thermal energy. */
+    private double[] computeInventory() {
+        int nx = config.widthCells;
+        int nz = config.heightCells;
+        double area = config.cellSizeMeters * config.cellSizeMeters;
+        double mass = 0.0D;
+        double moisture = 0.0D;
+        double thermal = 0.0D;
+        for (int k = 0; k < LEVELS; k++) {
+            double volume = area * LAYER_THICKNESS_M[k];
+            for (int j = 0; j < nz; j++) {
+                for (int i = 0; i < nx; i++) {
+                    int p = point(i, j, k);
+                    double cellMass = airMass[p] * volume;
+                    mass += cellMass;
+                    moisture += cellMass * (humidity01[p] + cloud01[p] + rain01[p] + snow01[p] + graupel01[p]);
+                    thermal += cellMass * temperatureC[p];
+                }
+            }
+        }
+        double scale = inventoryScale();
+        return new double[] { mass * scale, moisture * scale, thermal * scale };
+    }
+
+    /** Converts total-domain inventories to normalized mean column inventories per unit cell area. */
+    private double inventoryScale() {
+        double denominator = config.widthCells * config.heightCells * config.cellSizeMeters * config.cellSizeMeters;
+        return denominator > 0.0D ? 1.0D / denominator : 0.0D;
+    }
+
+    private void advectConservatively(double dt) {
+        int nx = config.widthCells;
+        int nz = config.heightCells;
+        int points = config.pointCount();
+        lastAdvectBoundaryMassFlux = 0.0D;
+        lastAdvectBoundaryMoistureFlux = 0.0D;
+        lastAdvectBoundaryThermalFlux = 0.0D;
+        lastAdvectDissipationMass = 0.0D;
+        lastAdvectDissipationMoisture = 0.0D;
+        lastAdvectDissipationThermal = 0.0D;
+
+        double maxSpeed = 0.0D;
+        double maxW = 0.0D;
+        for (int p = 0; p < points; p++) {
+            double speed = Math.hypot(windXMps[p], windZMps[p]);
+            if (speed > maxSpeed) maxSpeed = speed;
+            double w = Math.abs(verticalMps[p]);
+            if (w > maxW) maxW = w;
+        }
+        double cflHorizontal = maxSpeed * dt / config.cellSizeMeters;
+        double cflVertical = maxW * dt / 200.0D;
+        int substeps = (int) Math.ceil(Math.max(cflHorizontal, cflVertical));
+        substeps = Math.max(1, Math.min(config.maxAdvectionSubsteps, substeps));
+        double subDt = dt / substeps;
+
+        for (int step = 0; step < substeps; step++) {
+            computeConservativeMassFluxes(nx, nz);
+            double stepMassBoundary = boundaryMassFlux(nx, nz, subDt);
+            lastAdvectBoundaryMassFlux += stepMassBoundary;
+            updateConservativeDensity(nx, nz, subDt);
+            lastAdvectDissipationMass += accumulateDensityClampLoss(nx, nz);
+
+            double moistureBoundary = 0.0D;
+            double thermalBoundary = 0.0D;
+            double moistureDissipation = 0.0D;
+            double thermalDissipation = 0.0D;
+
+            // Temperature (thermal energy proxy). Boundary flux uses the pre-update boundary donor values.
+            thermalBoundary += scalarBoundaryFlux(temperatureC, nx, nz, subDt);
+            double[] fieldLoss = advectConservedScalar(temperatureC, MIN_TEMP_C, MAX_TEMP_C, nx, nz, subDt);
+            thermalDissipation += fieldLoss[0];
+
+            // Moisture: vapor and condensate proxies share the same mass flux and are checked in two groups so
+            // cloud01 + hydrometeors remain consistent with the moisture ledger.
+            double maxHydrometeor = Math.max(1.0D, microphysics.maxHydrometeor01);
+            moistureBoundary += scalarBoundaryFlux(humidity01, nx, nz, subDt);
+            double[] humidityLoss = advectConservedScalar(humidity01, 0.0D, 1.0D, nx, nz, subDt);
+            moistureDissipation += humidityLoss[0];
+            moistureBoundary += scalarBoundaryFlux(cloud01, nx, nz, subDt);
+            double[] cloudLoss = advectConservedScalar(cloud01, 0.0D, 1.0D, nx, nz, subDt);
+            moistureDissipation += cloudLoss[0];
+            moistureBoundary += scalarBoundaryFlux(rain01, nx, nz, subDt);
+            double[] rainLoss = advectConservedScalar(rain01, 0.0D, maxHydrometeor, nx, nz, subDt);
+            moistureDissipation += rainLoss[0];
+            moistureBoundary += scalarBoundaryFlux(snow01, nx, nz, subDt);
+            double[] snowLoss = advectConservedScalar(snow01, 0.0D, maxHydrometeor, nx, nz, subDt);
+            moistureDissipation += snowLoss[0];
+            moistureBoundary += scalarBoundaryFlux(graupel01, nx, nz, subDt);
+            double[] graupelLoss = advectConservedScalar(graupel01, 0.0D, maxHydrometeor, nx, nz, subDt);
+            moistureDissipation += graupelLoss[0];
+            // Keep derived hydrometeor partition fields bounded and consistent.
+            for (int p = 0; p < points; p++) {
+                cloudLiquid01[p] = clamp01(cloudLiquid01[p]);
+                cloudIce01[p] = clamp01(cloudIce01[p]);
+            }
+
+            lastAdvectBoundaryMoistureFlux += moistureBoundary;
+            lastAdvectBoundaryThermalFlux += thermalBoundary;
+            lastAdvectDissipationMoisture += moistureDissipation;
+            lastAdvectDissipationThermal += thermalDissipation;
+            copy(airMassNext, airMass);
+        }
+    }
+
+    private int xFaceIndex(int i, int j, int k, int nz, int nx) {
+        return (k * nz + j) * (nx + 1) + i;
+    }
+
+    private int zFaceIndex(int i, int j, int k, int nz, int nx) {
+        return (k * (nz + 1) + j) * nx + i;
+    }
+
+    private int vFaceIndex(int i, int j, int k, int nz, int nx) {
+        return (k * nz + j) * nx + i;
+    }
+
+    private void computeConservativeMassFluxes(int nx, int nz) {
+        double dx = config.cellSizeMeters;
+        for (int k = 0; k < LEVELS; k++) {
+            double areaX = dx * LAYER_THICKNESS_M[k];
+            for (int j = 0; j < nz; j++) {
+                for (int i = 0; i <= nx; i++) {
+                    int left = Math.max(0, i - 1);
+                    int right = Math.min(nx - 1, i);
+                    double u = 0.5D * (windXMps[point(left, j, k)] + windXMps[point(right, j, k)]);
+                    u = clamp(u, -config.maxWindMps, config.maxWindMps);
+                    double rho = u >= 0.0D ? airMass[point(left, j, k)] : airMass[point(right, j, k)];
+                    massFluxX[xFaceIndex(i, j, k, nz, nx)] = rho * u * areaX;
+                }
+            }
+            for (int j = 0; j <= nz; j++) {
+                for (int i = 0; i < nx; i++) {
+                    int south = Math.max(0, j - 1);
+                    int north = Math.min(nz - 1, j);
+                    double v = 0.5D * (windZMps[point(i, south, k)] + windZMps[point(i, north, k)]);
+                    v = clamp(v, -config.maxWindMps, config.maxWindMps);
+                    double rho = v >= 0.0D ? airMass[point(i, south, k)] : airMass[point(i, north, k)];
+                    massFluxZ[zFaceIndex(i, j, k, nz, nx)] = rho * v * areaX;
+                }
+            }
+        }
+        double areaV = dx * dx;
+        for (int k = 0; k <= LEVELS; k++) {
+            int lower = Math.max(0, k - 1);
+            int upper = Math.min(LEVELS - 1, k);
+            for (int j = 0; j < nz; j++) {
+                for (int i = 0; i < nx; i++) {
+                    double w = 0.5D * (verticalMps[point(i, j, lower)] + verticalMps[point(i, j, upper)]);
+                    w = clamp(w, -config.maxVerticalMps, config.maxVerticalMps);
+                    double rho = w >= 0.0D ? airMass[point(i, j, lower)] : airMass[point(i, j, upper)];
+                    massFluxV[vFaceIndex(i, j, k, nz, nx)] = rho * w * areaV;
+                }
+            }
+        }
+    }
+
+    private double boundaryMassFlux(int nx, int nz, double subDt) {
+        double flux = 0.0D;
+        for (int k = 0; k < LEVELS; k++) {
+            for (int j = 0; j < nz; j++) {
+                flux += massFluxX[xFaceIndex(0, j, k, nz, nx)] - massFluxX[xFaceIndex(nx, j, k, nz, nx)];
+            }
+            for (int i = 0; i < nx; i++) {
+                flux += massFluxZ[zFaceIndex(i, 0, k, nz, nx)] - massFluxZ[zFaceIndex(i, nz, k, nz, nx)];
+            }
+        }
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                flux += massFluxV[vFaceIndex(i, j, 0, nz, nx)] - massFluxV[vFaceIndex(i, j, LEVELS, nz, nx)];
+            }
+        }
+        return flux * subDt;
+    }
+
+    private void updateConservativeDensity(int nx, int nz, double subDt) {
+        double area = config.cellSizeMeters * config.cellSizeMeters;
+        for (int k = 0; k < LEVELS; k++) {
+            double volume = area * LAYER_THICKNESS_M[k];
+            for (int j = 0; j < nz; j++) {
+                for (int i = 0; i < nx; i++) {
+                    int p = point(i, j, k);
+                    double div = massFluxX[xFaceIndex(i + 1, j, k, nz, nx)] - massFluxX[xFaceIndex(i, j, k, nz, nx)]
+                        + massFluxZ[zFaceIndex(i, j + 1, k, nz, nx)]
+                        - massFluxZ[zFaceIndex(i, j, k, nz, nx)]
+                        + massFluxV[vFaceIndex(i, j, k + 1, nz, nx)]
+                        - massFluxV[vFaceIndex(i, j, k, nz, nx)];
+                    double rawCellMass = airMass[p] * volume - subDt * div;
+                    advectRawMass[p] = rawCellMass;
+                    double minCell = conservation.minNormalizedDensity * volume;
+                    double maxCell = conservation.maxNormalizedDensity * volume;
+                    double clampedCell = rawCellMass < minCell ? minCell
+                        : (rawCellMass > maxCell ? maxCell : rawCellMass);
+                    airMassNext[p] = clampedCell / volume;
+                }
+            }
+        }
+    }
+
+    private double accumulateDensityClampLoss(int nx, int nz) {
+        double area = config.cellSizeMeters * config.cellSizeMeters;
+        double loss = 0.0D;
+        for (int k = 0; k < LEVELS; k++) {
+            double volume = area * LAYER_THICKNESS_M[k];
+            for (int j = 0; j < nz; j++) {
+                for (int i = 0; i < nx; i++) {
+                    int p = point(i, j, k);
+                    double clamped = airMassNext[p] * volume;
+                    loss += advectRawMass[p] - clamped;
+                }
+            }
+        }
+        return loss;
+    }
+
+    private double[] advectConservedScalar(double[] field, double minValue, double maxValue, int nx, int nz,
+        double subDt) {
+        double area = config.cellSizeMeters * config.cellSizeMeters;
+        for (int k = 0; k < LEVELS; k++) {
+            double volume = area * LAYER_THICKNESS_M[k];
+            for (int j = 0; j < nz; j++) {
+                for (int i = 0; i < nx; i++) {
+                    int p = point(i, j, k);
+                    double cellMq = airMass[p] * volume * field[p];
+                    double div = 0.0D;
+                    double f = massFluxX[xFaceIndex(i + 1, j, k, nz, nx)];
+                    double qDonor = f >= 0.0D ? field[point(i, j, k)] : field[point(Math.min(nx - 1, i + 1), j, k)];
+                    div += f * qDonor;
+                    f = massFluxX[xFaceIndex(i, j, k, nz, nx)];
+                    qDonor = f >= 0.0D ? field[point(Math.max(0, i - 1), j, k)] : field[point(i, j, k)];
+                    div -= f * qDonor;
+                    f = massFluxZ[zFaceIndex(i, j + 1, k, nz, nx)];
+                    qDonor = f >= 0.0D ? field[point(i, j, k)] : field[point(i, Math.min(nz - 1, j + 1), k)];
+                    div += f * qDonor;
+                    f = massFluxZ[zFaceIndex(i, j, k, nz, nx)];
+                    qDonor = f >= 0.0D ? field[point(i, Math.max(0, j - 1), k)] : field[point(i, j, k)];
+                    div -= f * qDonor;
+                    f = massFluxV[vFaceIndex(i, j, k + 1, nz, nx)];
+                    qDonor = f >= 0.0D ? field[point(i, j, k)] : field[point(i, j, Math.min(LEVELS - 1, k + 1))];
+                    div += f * qDonor;
+                    f = massFluxV[vFaceIndex(i, j, k, nz, nx)];
+                    qDonor = f >= 0.0D ? field[point(i, j, Math.max(0, k - 1))] : field[point(i, j, k)];
+                    div -= f * qDonor;
+                    double rawMq = cellMq - subDt * div;
+                    double rawCellMass = advectRawMass[p];
+                    double rawQ = rawCellMass > 1.0E-12D ? rawMq / rawCellMass : 0.0D;
+                    if (!Double.isFinite(rawQ)) rawQ = 0.0D;
+                    pressureNext[p] = rawMq;
+                    advectScalarNext[p] = clamp(rawQ, minValue, maxValue);
+                }
+            }
+        }
+        double dissipation = 0.0D;
+        for (int k = 0; k < LEVELS; k++) {
+            double volume = area * LAYER_THICKNESS_M[k];
+            for (int j = 0; j < nz; j++) {
+                for (int i = 0; i < nx; i++) {
+                    int p = point(i, j, k);
+                    double finalMq = airMassNext[p] * volume * advectScalarNext[p];
+                    dissipation += pressureNext[p] - finalMq;
+                    field[p] = advectScalarNext[p];
+                }
+            }
+        }
+        return new double[] { dissipation };
+    }
+
+    private double scalarBoundaryFlux(double[] field, int nx, int nz, double subDt) {
+        double flux = 0.0D;
+        for (int k = 0; k < LEVELS; k++) {
+            for (int j = 0; j < nz; j++) {
+                double west = massFluxX[xFaceIndex(0, j, k, nz, nx)];
+                double east = massFluxX[xFaceIndex(nx, j, k, nz, nx)];
+                flux += (west >= 0.0D ? west * field[point(0, j, k)] : west * field[point(0, j, k)])
+                    - (east >= 0.0D ? east * field[point(nx - 1, j, k)] : east * field[point(nx - 1, j, k)]);
+            }
+            for (int i = 0; i < nx; i++) {
+                double south = massFluxZ[zFaceIndex(i, 0, k, nz, nx)];
+                double north = massFluxZ[zFaceIndex(i, nz, k, nz, nx)];
+                flux += south * field[point(i, 0, k)] - north * field[point(i, nz - 1, k)];
+            }
+        }
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                double bottom = massFluxV[vFaceIndex(i, j, 0, nz, nx)];
+                double top = massFluxV[vFaceIndex(i, j, LEVELS, nz, nx)];
+                flux += bottom * field[point(i, j, 0)] - top * field[point(i, j, LEVELS - 1)];
+            }
+        }
+        return flux * subDt;
     }
 
     private void advect(double dt) {
@@ -1957,12 +2430,314 @@ public final class AtmosphereGrid {
     /** Removes storm-consumed moisture from the nearest surface column and records the sink diagnostic. */
     public void consumeMoistureAt(double x, double z, double amount) {
         if (!initialized || !(amount > 0.0D) || !Double.isFinite(amount)) return;
+        double[] before = conservation.enabled ? computeInventory() : null;
         int i = clampInt((int) Math.floor((x - originX) / config.cellSizeMeters), 0, config.widthCells - 1);
         int j = clampInt((int) Math.floor((z - originZ) / config.cellSizeMeters), 0, config.heightCells - 1);
         int surface = point(i, j, 0);
         humidity01[surface] = clamp01(humidity01[surface] - amount);
         feedbackMoistureSink += amount;
+        if (conservation.enabled) {
+            double[] after = computeInventory();
+            budgetLedger.addStormHandoff(after[1] - before[1], after[2] - before[2]);
+            budgetLedger.setCurrent(after[0], after[1], after[2]);
+        }
         stateVersion++;
+    }
+
+    // ---------------------------------------------------------------------
+    // Resolved convection initiation (M6.3b)
+    // ---------------------------------------------------------------------
+
+    private double convergence01AtCell(int i, int j) {
+        int nx = config.widthCells;
+        int nz = config.heightCells;
+        int west = Math.max(0, i - 1);
+        int east = Math.min(nx - 1, i + 1);
+        int south = Math.max(0, j - 1);
+        int north = Math.min(nz - 1, j + 1);
+        double dxSpan = Math.max(1.0D, (east - west) * config.cellSizeMeters);
+        double dzSpan = Math.max(1.0D, (north - south) * config.cellSizeMeters);
+        double dudx = (windXMps[point(east, j, 0)] - windXMps[point(west, j, 0)]) / dxSpan;
+        double dvdz = (windZMps[point(i, north, 0)] - windZMps[point(i, south, 0)]) / dzSpan;
+        double divergence = dudx + dvdz;
+        return clamp01(-divergence / DIVERGENCE_SCALE);
+    }
+
+    private double moistureFluxConvergence01AtCell(int i, int j) {
+        int nx = config.widthCells;
+        int nz = config.heightCells;
+        int west = Math.max(0, i - 1);
+        int east = Math.min(nx - 1, i + 1);
+        int south = Math.max(0, j - 1);
+        int north = Math.min(nz - 1, j + 1);
+        double dxSpan = Math.max(1.0D, (east - west) * config.cellSizeMeters);
+        double dzSpan = Math.max(1.0D, (north - south) * config.cellSizeMeters);
+        double q = clamp01(humidity01[point(i, j, 0)]);
+        double westFlux = windXMps[point(west, j, 0)] * clamp01(humidity01[point(west, j, 0)]);
+        double eastFlux = windXMps[point(east, j, 0)] * clamp01(humidity01[point(east, j, 0)]);
+        double southFlux = windZMps[point(i, south, 0)] * clamp01(humidity01[point(i, south, 0)]);
+        double northFlux = windZMps[point(i, north, 0)] * clamp01(humidity01[point(i, north, 0)]);
+        double dqdx = (eastFlux - westFlux) / dxSpan;
+        double dqdz = (northFlux - southFlux) / dzSpan;
+        return clamp01(-(dqdx + dqdz) / DIVERGENCE_SCALE_MOISTURE_FLUX);
+    }
+
+    private double lift01AtCell(int i, int j) {
+        int col = column(i, j);
+        double lift = Math.max(frontLift01[col], Math.max(jetLift01[col], orographicLift01[col]));
+        double vertical = verticalMps[point(i, j, 1)] + verticalMps[point(i, j, 2)];
+        if (vertical > 0.0D) {
+            lift = Math.max(lift, clamp01(vertical / Math.max(0.1D, config.maxVerticalMps * 0.5D)));
+        }
+        return clamp01(lift);
+    }
+
+    public double lowLevelConvergence01At(double x, double z) {
+        if (!initialized) return 0.0D;
+        int i = clampInt(
+            (int) Math.floor((clamp(x, originX, originX + extentMetersX()) - originX) / config.cellSizeMeters),
+            0,
+            config.widthCells - 1);
+        int j = clampInt(
+            (int) Math.floor((clamp(z, originZ, originZ + extentMetersZ()) - originZ) / config.cellSizeMeters),
+            0,
+            config.heightCells - 1);
+        return convergence01AtCell(i, j);
+    }
+
+    public double moistureFluxConvergence01At(double x, double z) {
+        if (!initialized) return 0.0D;
+        int i = clampInt(
+            (int) Math.floor((clamp(x, originX, originX + extentMetersX()) - originX) / config.cellSizeMeters),
+            0,
+            config.widthCells - 1);
+        int j = clampInt(
+            (int) Math.floor((clamp(z, originZ, originZ + extentMetersZ()) - originZ) / config.cellSizeMeters),
+            0,
+            config.heightCells - 1);
+        return moistureFluxConvergence01AtCell(i, j);
+    }
+
+    public double lowLevelMoistureTransport01At(double x, double z) {
+        if (!initialized) return 0.0D;
+        int i = clampInt(
+            (int) Math.floor((clamp(x, originX, originX + extentMetersX()) - originX) / config.cellSizeMeters),
+            0,
+            config.widthCells - 1);
+        int j = clampInt(
+            (int) Math.floor((clamp(z, originZ, originZ + extentMetersZ()) - originZ) / config.cellSizeMeters),
+            0,
+            config.heightCells - 1);
+        double q = clamp01(humidity01[point(i, j, 0)]);
+        return clamp01(Math.hypot(windXMps[point(i, j, 0)] * q, windZMps[point(i, j, 0)] * q) / 25.0D);
+    }
+
+    public ResolvedConvectionDiagnostics resolvedConvectionAt(double x, double z) {
+        if (!initialized) {
+            return ResolvedConvectionDiagnostics.disabled(0.0D, 0.0D);
+        }
+        int i = clampInt(
+            (int) Math.floor((clamp(x, originX, originX + extentMetersX()) - originX) / config.cellSizeMeters),
+            0,
+            config.widthCells - 1);
+        int j = clampInt(
+            (int) Math.floor((clamp(z, originZ, originZ + extentMetersZ()) - originZ) / config.cellSizeMeters),
+            0,
+            config.heightCells - 1);
+        GridColumnSample column = sampleColumn(cellCenterX(i), cellCenterZ(j));
+        double convergence = convergence01AtCell(i, j);
+        double fluxConvergence = moistureFluxConvergence01AtCell(i, j);
+        double moisture = clamp01(humidity01[point(i, j, 0)]);
+        double lift = lift01AtCell(i, j);
+        double capeTerm = clamp01(column.capeJPerKg / 3000.0D);
+        double cinMagnitude = Math.max(0.0D, -column.cinJPerKg);
+        double cinFactor = 1.0D - clamp01(cinMagnitude / Math.max(1.0D, resolvedConvection.maxCinJPerKg));
+        double score = clamp01(
+            0.30D * capeTerm * cinFactor + 0.25D * convergence
+                + 0.25D * fluxConvergence
+                + 0.10D * moisture
+                + 0.10D * lift);
+        boolean triggerable = resolvedConvection.enabled && column.capeJPerKg >= resolvedConvection.minCapeJPerKg
+            && cinMagnitude <= resolvedConvection.maxCinJPerKg
+            && convergence >= resolvedConvection.minConvergence01
+            && fluxConvergence >= resolvedConvection.minMoistureFluxConvergence01
+            && moisture >= resolvedConvection.minMoisture01
+            && lift >= resolvedConvection.minLift01
+            && score >= resolvedConvection.minScore01;
+        return new ResolvedConvectionDiagnostics(
+            resolvedConvection.enabled,
+            column.capeJPerKg,
+            column.cinJPerKg,
+            convergence,
+            fluxConvergence,
+            moisture,
+            lift,
+            score,
+            triggerable);
+    }
+
+    /**
+     * Deterministic resolved-convection candidates sorted by score then grid order. Evaluation is throttled by
+     * {@link ResolvedConvectionConfig#evaluationIntervalSeconds}; cached candidates remain stable between updates and
+     * are removed immediately when consumed by storm initiation.
+     */
+    public List<ResolvedConvectionCandidate> resolvedConvectionCandidates(double timeSeconds, int maxCandidates) {
+        if (!resolvedConvection.enabled || !initialized) return java.util.Collections.emptyList();
+        double now = Double.isFinite(timeSeconds) ? timeSeconds : this.timeSeconds;
+        if (lastResolvedConvectionEvaluationSeconds == Double.NEGATIVE_INFINITY
+            || now < lastResolvedConvectionEvaluationSeconds
+            || now - lastResolvedConvectionEvaluationSeconds >= resolvedConvection.evaluationIntervalSeconds) {
+            evaluateResolvedConvectionCandidates(now);
+        }
+        int limit = Math.max(1, Math.min(maxCandidates, resolvedConvectionCache.size()));
+        if (limit >= resolvedConvectionCache.size())
+            return new java.util.ArrayList<ResolvedConvectionCandidate>(resolvedConvectionCache);
+        return new java.util.ArrayList<ResolvedConvectionCandidate>(resolvedConvectionCache.subList(0, limit));
+    }
+
+    private void evaluateResolvedConvectionCandidates(double now) {
+        int nx = config.widthCells;
+        int nz = config.heightCells;
+        List<ResolvedConvectionCandidate> found = new ArrayList<ResolvedConvectionCandidate>();
+        for (int j = 0; j < nz; j++) {
+            for (int i = 0; i < nx; i++) {
+                int col = column(i, j);
+                if (now < resolvedConvectionCooldownUntil[col]) continue;
+                double moisture = clamp01(humidity01[point(i, j, 0)]);
+                if (moisture < resolvedConvection.minMoisture01) continue;
+                double convergence = convergence01AtCell(i, j);
+                if (convergence < resolvedConvection.minConvergence01) continue;
+                double fluxConvergence = moistureFluxConvergence01AtCell(i, j);
+                if (fluxConvergence < resolvedConvection.minMoistureFluxConvergence01) continue;
+                double lift = lift01AtCell(i, j);
+                if (lift < resolvedConvection.minLift01) continue;
+                double x = cellCenterX(i);
+                double z = cellCenterZ(j);
+                GridColumnSample column = sampleColumn(x, z);
+                double cinMagnitude = Math.max(0.0D, -column.cinJPerKg);
+                if (column.capeJPerKg < resolvedConvection.minCapeJPerKg
+                    || cinMagnitude > resolvedConvection.maxCinJPerKg) continue;
+                double capeTerm = clamp01(column.capeJPerKg / 3000.0D);
+                double cinFactor = 1.0D - clamp01(cinMagnitude / Math.max(1.0D, resolvedConvection.maxCinJPerKg));
+                double score = clamp01(
+                    0.30D * capeTerm * cinFactor + 0.25D * convergence
+                        + 0.25D * fluxConvergence
+                        + 0.10D * moisture
+                        + 0.10D * lift);
+                if (score < resolvedConvection.minScore01) continue;
+                found.add(
+                    new ResolvedConvectionCandidate(
+                        i,
+                        j,
+                        x,
+                        z,
+                        score,
+                        column.capeJPerKg,
+                        column.cinJPerKg,
+                        convergence,
+                        fluxConvergence,
+                        moisture,
+                        lift,
+                        resolvedConvection.consumeMoisture01,
+                        resolvedConvection.consumeEnergyC));
+            }
+        }
+        java.util.Collections.sort(found, new java.util.Comparator<ResolvedConvectionCandidate>() {
+
+            @Override
+            public int compare(ResolvedConvectionCandidate left, ResolvedConvectionCandidate right) {
+                int score = Double.compare(right.score01, left.score01);
+                if (score != 0) return score;
+                int row = Integer.compare(left.cellZ, right.cellZ);
+                if (row != 0) return row;
+                return Integer.compare(left.cellX, right.cellX);
+            }
+        });
+        int limit = Math.min(resolvedConvection.maxCandidatesPerEvaluation, found.size());
+        List<ResolvedConvectionCandidate> limited = new ArrayList<ResolvedConvectionCandidate>(limit);
+        for (int index = 0; index < limit; index++) limited.add(found.get(index));
+        resolvedConvectionCache = java.util.Collections.unmodifiableList(limited);
+        resolvedConvectionCandidateCount += limited.size();
+        lastResolvedConvectionEvaluationSeconds = now;
+    }
+
+    /** True when resolved-convection consumption is enabled and this grid column is off cooldown. */
+    public boolean canConsumeResolvedConvectionInitiation(double x, double z, double timeSeconds) {
+        if (!resolvedConvection.enabled || !initialized) return false;
+        int i = clampInt(
+            (int) Math.floor((clamp(x, originX, originX + extentMetersX()) - originX) / config.cellSizeMeters),
+            0,
+            config.widthCells - 1);
+        int j = clampInt(
+            (int) Math.floor((clamp(z, originZ, originZ + extentMetersZ()) - originZ) / config.cellSizeMeters),
+            0,
+            config.heightCells - 1);
+        double now = Double.isFinite(timeSeconds) ? timeSeconds : this.timeSeconds;
+        return now >= resolvedConvectionCooldownUntil[column(i, j)];
+    }
+
+    /** Applies a resolved-convection initiation moisture/energy handoff to one grid cell. */
+    public boolean consumeResolvedConvectionInitiation(double x, double z, double timeSeconds, double moistureAmount,
+        double energyAmount) {
+        if (!resolvedConvection.enabled || !initialized) return false;
+        int i = clampInt(
+            (int) Math.floor((clamp(x, originX, originX + extentMetersX()) - originX) / config.cellSizeMeters),
+            0,
+            config.widthCells - 1);
+        int j = clampInt(
+            (int) Math.floor((clamp(z, originZ, originZ + extentMetersZ()) - originZ) / config.cellSizeMeters),
+            0,
+            config.heightCells - 1);
+        int col = column(i, j);
+        double now = Double.isFinite(timeSeconds) ? timeSeconds : this.timeSeconds;
+        if (now < resolvedConvectionCooldownUntil[col]) return false;
+        double moisture = clamp01(Double.isFinite(moistureAmount) ? moistureAmount : 0.0D);
+        double energy = Math.max(0.0D, Double.isFinite(energyAmount) ? energyAmount : 0.0D);
+        double[] before = conservation.enabled ? computeInventory() : null;
+        int surface = point(i, j, 0);
+        int aloft = point(i, j, 1);
+        humidity01[surface] = clamp01(humidity01[surface] - moisture * 0.65D);
+        humidity01[aloft] = clamp01(humidity01[aloft] - moisture * 0.35D);
+        temperatureC[surface] = clamp(temperatureC[surface] - energy * 0.6D, MIN_TEMP_C, MAX_TEMP_C);
+        temperatureC[aloft] = clamp(temperatureC[aloft] - energy * 0.4D, MIN_TEMP_C, MAX_TEMP_C);
+        resolvedConvectionCooldownUntil[col] = now + resolvedConvection.cooldownSeconds;
+        resolvedConvectionTriggerCount++;
+        resolvedConvectionConsumedMoisture += moisture;
+        resolvedConvectionConsumedEnergyC += energy;
+        removeCachedCandidate(i, j);
+        if (conservation.enabled) {
+            double[] after = computeInventory();
+            budgetLedger.addResolvedConvection(after[1] - before[1], after[2] - before[2]);
+            budgetLedger.setCurrent(after[0], after[1], after[2]);
+        }
+        stateVersion++;
+        return true;
+    }
+
+    private void removeCachedCandidate(int cellX, int cellZ) {
+        if (resolvedConvectionCache.isEmpty()) return;
+        List<ResolvedConvectionCandidate> remaining = new ArrayList<ResolvedConvectionCandidate>(
+            resolvedConvectionCache.size());
+        for (ResolvedConvectionCandidate candidate : resolvedConvectionCache) {
+            if (candidate.cellX != cellX || candidate.cellZ != cellZ) remaining.add(candidate);
+        }
+        resolvedConvectionCache = java.util.Collections.unmodifiableList(remaining);
+    }
+
+    public int resolvedConvectionCandidateCount() {
+        return resolvedConvectionCandidateCount;
+    }
+
+    public int resolvedConvectionTriggerCount() {
+        return resolvedConvectionTriggerCount;
+    }
+
+    public double resolvedConvectionConsumedMoisture() {
+        return resolvedConvectionConsumedMoisture;
+    }
+
+    public double resolvedConvectionConsumedEnergyC() {
+        return resolvedConvectionConsumedEnergyC;
     }
 
     public GridDiagnostics diagnostics() {
@@ -2279,7 +3054,14 @@ public final class AtmosphereGrid {
             freezingLevelMeters.clone(),
             snowLevelMeters.clone(),
             subCloudEvaporation01.clone(),
-            precipitationEfficiency01.clone());
+            precipitationEfficiency01.clone(),
+            airMass.clone(),
+            budgetLedger.build(),
+            resolvedConvectionCooldownUntil.clone(),
+            resolvedConvectionCandidateCount,
+            resolvedConvectionTriggerCount,
+            resolvedConvectionConsumedMoisture,
+            resolvedConvectionConsumedEnergyC);
     }
 
     public void restore(Snapshot snapshot) {
@@ -2400,6 +3182,16 @@ public final class AtmosphereGrid {
         requireFinite(snapshot.snowLevelMeters, "snowLevelMeters");
         requireFinite(snapshot.subCloudEvaporation01, "subCloudEvaporation01");
         requireFinite(snapshot.precipitationEfficiency01, "precipitationEfficiency01");
+        if (snapshot.airMass != null) {
+            requireLength(snapshot.airMass, config.pointCount(), "airMass");
+            requireFinite(snapshot.airMass, "airMass");
+        }
+        if (snapshot.resolvedConvectionCooldownUntil != null) {
+            requireLength(
+                snapshot.resolvedConvectionCooldownUntil,
+                config.columnCount(),
+                "resolvedConvectionCooldownUntil");
+        }
 
         System.arraycopy(snapshot.temperatureC, 0, temperatureC, 0, temperatureC.length);
         System.arraycopy(snapshot.humidity01, 0, humidity01, 0, humidity01.length);
@@ -2462,8 +3254,48 @@ public final class AtmosphereGrid {
         this.feedbackEvapReturn = snapshot.feedbackEvapReturn;
         this.feedbackColdPoolAddedMeters = snapshot.feedbackColdPoolAddedMeters;
         this.feedbackWindPeakMps = snapshot.feedbackWindPeakMps;
+        if (snapshot.airMass == null) java.util.Arrays.fill(airMass, 1.0D);
+        else System.arraycopy(snapshot.airMass, 0, airMass, 0, airMass.length);
+        if (snapshot.resolvedConvectionCooldownUntil == null) {
+            java.util.Arrays.fill(resolvedConvectionCooldownUntil, Double.NEGATIVE_INFINITY);
+        } else {
+            System.arraycopy(
+                snapshot.resolvedConvectionCooldownUntil,
+                0,
+                resolvedConvectionCooldownUntil,
+                0,
+                resolvedConvectionCooldownUntil.length);
+        }
+        resolvedConvectionCandidateCount = Math.max(0, snapshot.resolvedConvectionCandidateCount);
+        resolvedConvectionTriggerCount = Math.max(0, snapshot.resolvedConvectionTriggerCount);
+        resolvedConvectionConsumedMoisture = nonNegativeSnapshot(snapshot.resolvedConvectionConsumedMoisture);
+        resolvedConvectionConsumedEnergyC = nonNegativeSnapshot(snapshot.resolvedConvectionConsumedEnergyC);
+        resolvedConvectionCache = java.util.Collections.emptyList();
+        lastResolvedConvectionEvaluationSeconds = Double.NEGATIVE_INFINITY;
+        double[] beforeClamp = conservation.enabled ? computeInventory() : null;
         clampAll(config.widthCells, config.heightCells);
+        double[] afterClamp = conservation.enabled ? computeInventory() : null;
+        if (conservation.enabled) {
+            if (snapshot.budgetLedger != null && snapshot.budgetLedger.enabled) {
+                budgetLedger.restore(snapshot.budgetLedger);
+                if (beforeClamp != null && afterClamp != null) {
+                    budgetLedger.addDissipation(
+                        beforeClamp[0] - afterClamp[0],
+                        beforeClamp[1] - afterClamp[1],
+                        beforeClamp[2] - afterClamp[2]);
+                    budgetLedger.setCurrent(afterClamp[0], afterClamp[1], afterClamp[2]);
+                }
+            } else if (afterClamp != null) {
+                budgetLedger.reset(true, afterClamp[0], afterClamp[1], afterClamp[2]);
+            }
+        } else {
+            budgetLedger.reset(false, 0.0D, 0.0D, 0.0D);
+        }
         stateVersion++;
+    }
+
+    private static double nonNegativeSnapshot(double value) {
+        return Double.isFinite(value) && value > 0.0D ? value : 0.0D;
     }
 
     private static void requireLength(double[] values, int expected, String name) {
@@ -2626,6 +3458,13 @@ public final class AtmosphereGrid {
         public final double[] snowLevelMeters;
         public final double[] subCloudEvaporation01;
         public final double[] precipitationEfficiency01;
+        public final double[] airMass;
+        public final GridBudgetLedger budgetLedger;
+        public final double[] resolvedConvectionCooldownUntil;
+        public final int resolvedConvectionCandidateCount;
+        public final int resolvedConvectionTriggerCount;
+        public final double resolvedConvectionConsumedMoisture;
+        public final double resolvedConvectionConsumedEnergyC;
 
         /** Legacy M6.2c snapshot constructor; new surface/terrain microphysics state is initialized safely. */
         public Snapshot(int widthCells, int heightCells, double cellSizeMeters, double originX, double originZ,
@@ -2781,6 +3620,97 @@ public final class AtmosphereGrid {
             double[] surfaceRainRate01, double[] surfaceSnowRate01, double[] reflectivityDbz,
             double[] freezingLevelMeters, double[] snowLevelMeters, double[] subCloudEvaporation01,
             double[] precipitationEfficiency01) {
+            this(
+                widthCells,
+                heightCells,
+                cellSizeMeters,
+                originX,
+                originZ,
+                initialized,
+                timeSeconds,
+                pendingSeconds,
+                updateCount,
+                feedbackStormCount,
+                feedbackMoistureSink,
+                feedbackCoolingC,
+                feedbackEvapReturn,
+                feedbackColdPoolAddedMeters,
+                feedbackWindPeakMps,
+                temperatureC,
+                humidity01,
+                pressurePerturbHpa,
+                windXMps,
+                windZMps,
+                verticalMps,
+                cloud01,
+                basePressureHpa,
+                elevationMeters,
+                normalizedTemperature,
+                pblDepthMeters,
+                coldPoolDepthMeters,
+                coldPoolStrength01,
+                frontogenesis01,
+                jetLift01,
+                frontLift01,
+                surfaceTypeOrdinal,
+                vegetation01,
+                terrainSlope01,
+                surfaceMoisture01,
+                rootZoneMoisture01,
+                snowDepthMeters,
+                snowAlbedo01,
+                surfaceAlbedo01,
+                absorbedSolarWm2,
+                longwaveLossWm2,
+                netRadiationWm2,
+                sensibleHeatFluxWm2,
+                latentHeatFluxWm2,
+                orographicLift01,
+                rainShadow01,
+                terrainBlocking01,
+                precipitationProxy01,
+                cloudLiquid01,
+                cloudIce01,
+                rain01,
+                snow01,
+                graupel01,
+                precipitationFlux01,
+                surfaceRainRate01,
+                surfaceSnowRate01,
+                reflectivityDbz,
+                freezingLevelMeters,
+                snowLevelMeters,
+                subCloudEvaporation01,
+                precipitationEfficiency01,
+                null,
+                null,
+                null,
+                0,
+                0,
+                0.0D,
+                0.0D);
+        }
+
+        /** Full M6.3b snapshot including conservative air-mass density, ledger and resolved-convection state. */
+        public Snapshot(int widthCells, int heightCells, double cellSizeMeters, double originX, double originZ,
+            boolean initialized, double timeSeconds, double pendingSeconds, long updateCount, int feedbackStormCount,
+            double feedbackMoistureSink, double feedbackCoolingC, double feedbackEvapReturn,
+            double feedbackColdPoolAddedMeters, double feedbackWindPeakMps, double[] temperatureC, double[] humidity01,
+            double[] pressurePerturbHpa, double[] windXMps, double[] windZMps, double[] verticalMps, double[] cloud01,
+            double[] basePressureHpa, double[] elevationMeters, double[] normalizedTemperature, double[] pblDepthMeters,
+            double[] coldPoolDepthMeters, double[] coldPoolStrength01, double[] frontogenesis01, double[] jetLift01,
+            double[] frontLift01, int[] surfaceTypeOrdinal, double[] vegetation01, double[] terrainSlope01,
+            double[] surfaceMoisture01, double[] rootZoneMoisture01, double[] snowDepthMeters, double[] snowAlbedo01,
+            double[] surfaceAlbedo01, double[] absorbedSolarWm2, double[] longwaveLossWm2, double[] netRadiationWm2,
+            double[] sensibleHeatFluxWm2, double[] latentHeatFluxWm2, double[] orographicLift01, double[] rainShadow01,
+            double[] terrainBlocking01, double[] precipitationProxy01, double[] cloudLiquid01, double[] cloudIce01,
+            double[] rain01, double[] snow01, double[] graupel01, double[] precipitationFlux01,
+            double[] surfaceRainRate01, double[] surfaceSnowRate01, double[] reflectivityDbz,
+            double[] freezingLevelMeters, double[] snowLevelMeters, double[] subCloudEvaporation01,
+            double[] precipitationEfficiency01, double[] airMass, GridBudgetLedger budgetLedger,
+            double[] resolvedConvectionCooldownUntil, int resolvedConvectionCandidateCount,
+            int resolvedConvectionTriggerCount, double resolvedConvectionConsumedMoisture,
+            double resolvedConvectionConsumedEnergyC) {
             this.widthCells = widthCells;
             this.heightCells = heightCells;
             this.cellSizeMeters = cellSizeMeters;
@@ -2843,6 +3773,29 @@ public final class AtmosphereGrid {
             this.subCloudEvaporation01 = subCloudEvaporation01 == null ? null : subCloudEvaporation01.clone();
             this.precipitationEfficiency01 = precipitationEfficiency01 == null ? null
                 : precipitationEfficiency01.clone();
+            int columns = widthCells * heightCells;
+            int points = columns * AtmosphereGridConfig.LEVEL_COUNT;
+            this.airMass = airMass == null ? defaultOnes(points) : airMass.clone();
+            this.budgetLedger = budgetLedger;
+            this.resolvedConvectionCooldownUntil = resolvedConvectionCooldownUntil == null
+                ? defaultNegativeInfinity(columns)
+                : resolvedConvectionCooldownUntil.clone();
+            this.resolvedConvectionCandidateCount = Math.max(0, resolvedConvectionCandidateCount);
+            this.resolvedConvectionTriggerCount = Math.max(0, resolvedConvectionTriggerCount);
+            this.resolvedConvectionConsumedMoisture = nonNegativeSnapshot(resolvedConvectionConsumedMoisture);
+            this.resolvedConvectionConsumedEnergyC = nonNegativeSnapshot(resolvedConvectionConsumedEnergyC);
+        }
+
+        private static double[] defaultOnes(int length) {
+            double[] values = new double[length];
+            java.util.Arrays.fill(values, 1.0D);
+            return values;
+        }
+
+        private static double[] defaultNegativeInfinity(int length) {
+            double[] values = new double[length];
+            java.util.Arrays.fill(values, Double.NEGATIVE_INFINITY);
+            return values;
         }
 
         private static int[] defaultSurfaceTypes(int columns) {

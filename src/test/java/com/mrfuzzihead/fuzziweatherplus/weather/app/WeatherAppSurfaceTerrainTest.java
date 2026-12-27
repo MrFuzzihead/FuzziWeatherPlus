@@ -128,8 +128,8 @@ public class WeatherAppSurfaceTerrainTest {
 
             String text = FORMATTER.toText(first);
             String json = FORMATTER.toJson(first);
-            assertTrue(text.contains("schemaVersion: m6.3a-weather-app-1"));
-            assertTrue(json.contains("\"schemaVersion\": \"m6.3a-weather-app-1\""));
+            assertTrue(text.contains("schemaVersion: m6.3b-weather-app-1"));
+            assertTrue(json.contains("\"schemaVersion\": \"m6.3b-weather-app-1\""));
             assertTrue(text.contains("surface (" + (g.surfaceEnabled ? "enabled" : "disabled") + "):"));
             assertTrue(text.contains("terrain (" + (g.terrainEnabled ? "enabled" : "disabled") + "):"));
             assertFalse(text.contains("NaN"));
@@ -673,7 +673,7 @@ public class WeatherAppSurfaceTerrainTest {
         assertTrue(outlookStart > 0 && notesStart > outlookStart);
         String outlookJson = json.substring(outlookStart, notesStart);
         assertFalse(outlookJson.contains("tornado"));
-        assertFalse(outlookJson.contains("genesis"));
+        assertFalse(outlookJson.contains("tornado genesis"));
         assertFalse(outlookJson.contains("path"));
         assertFalse(outlookJson.contains("NOWCAST"));
         assertTrue(outlookJson.contains("\"etaSeconds\": null"));

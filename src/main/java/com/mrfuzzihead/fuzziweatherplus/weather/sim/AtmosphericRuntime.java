@@ -7,6 +7,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMassField;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMassFrontField;
 import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfileFactory;
+import com.mrfuzzihead.fuzziweatherplus.climate.BaroclinicModel;
 import com.mrfuzzihead.fuzziweatherplus.climate.BoundaryLayer;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
@@ -34,16 +35,20 @@ import com.mrfuzzihead.fuzziweatherplus.climate.PressureWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.SeasonClock;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.StandardAtmosphericProfileFactory;
+import com.mrfuzzihead.fuzziweatherplus.climate.SynopticCoupledWindSource;
+import com.mrfuzzihead.fuzziweatherplus.climate.SynopticDynamicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.SynopticJetWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.Temperature;
 import com.mrfuzzihead.fuzziweatherplus.climate.WindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.ConservationConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridBackground;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridStormInput;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSurfaceProvider;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
@@ -78,8 +83,12 @@ public final class AtmosphericRuntime {
     private final WindSource baseWind;
     private final WindSource upperWind;
     private final WindSource surfaceWind;
-    private final WindSource wind;
+    private WindSource wind;
     private final JetStreamConfig jetConfig;
+    private final SynopticDynamicsConfig synopticDynamicsConfig;
+    private final ConservationConfig conservationConfig;
+    private final ResolvedConvectionConfig resolvedConvectionConfig;
+    private final BaroclinicModel baroclinicModel;
     private final SynopticJetWindSource synopticJet;
     private final boolean jetCoupled;
     private final AtmosphereGridConfig gridConfig;
@@ -124,6 +133,10 @@ public final class AtmosphericRuntime {
         this.surfaceConfig = builder.surfaceConfig;
         this.terrainConfig = builder.terrainConfig;
         this.microphysicsConfig = builder.microphysicsConfig;
+        this.synopticDynamicsConfig = builder.synopticDynamicsConfig;
+        this.conservationConfig = builder.conservationConfig;
+        this.resolvedConvectionConfig = builder.resolvedConvectionConfig;
+        this.baroclinicModel = new BaroclinicModel(this.synopticDynamicsConfig);
         this.lightningConfig = builder.lightningConfig;
         this.maxStepSeconds = builder.maxStepSeconds;
         this.synopticJet = new SynopticJetWindSource(this.jetConfig, pressureSystems, this.seasonClock);
@@ -162,6 +175,9 @@ public final class AtmosphericRuntime {
             this.wind = surfaceWind;
         } else {
             this.wind = new LayeredWindSource(surfaceWind, upperWind, tuning.pressure.jetUpperWeight);
+        }
+        if (this.synopticDynamicsConfig.enabled && this.mode != ClimateMode.SIMPLE) {
+            this.wind = new SynopticCoupledWindSource(this.wind, explicitFronts, this.baroclinicModel);
         }
 
         this.moisture = builder.moistureGrid == null
@@ -259,6 +275,8 @@ public final class AtmosphericRuntime {
                 this.surfaceConfig,
                 this.terrainConfig,
                 this.microphysicsConfig,
+                this.conservationConfig,
+                this.resolvedConvectionConfig,
                 gridOriginX,
                 gridOriginZ)
             : null;
@@ -330,6 +348,10 @@ public final class AtmosphericRuntime {
         worldTimeTicks = Math.round(timeSeconds * 20.0D);
         ensureGridInitialized();
 
+        // Coupled baroclinic feedback mutates bounded pressure/front/air-mass anomalies before advection and uses
+        // the jet/thermal wind and surface flow sampled from the current step. Disabled configs are a no-op.
+        baroclinicModel
+            .advance(dtSeconds, timeSeconds, airMasses, explicitFronts, pressureSystems, synopticJet, surfaceWind);
         // Move the synoptic fields before sampling the new step. The wind field itself is derived from pressure, so
         // the order is deliberate: advect the masses/fronts, rebuild boundaries, then move the pressure systems.
         if (jetCoupled) {
@@ -424,7 +446,8 @@ public final class AtmosphericRuntime {
             pressureSnapshots,
             moisture.snapshot(),
             simulation.snapshot(),
-            grid == null ? null : grid.snapshot());
+            grid == null ? null : grid.snapshot(),
+            synopticDynamicsConfig.enabled ? baroclinicModel.snapshot() : null);
     }
 
     public synchronized void restore(AtmosphericSnapshot snapshot) {
@@ -449,6 +472,7 @@ public final class AtmosphericRuntime {
                 grid.reset();
             }
         }
+        baroclinicModel.restore(snapshot.baroclinic);
         environment.invalidateCache();
     }
 
@@ -579,6 +603,22 @@ public final class AtmosphericRuntime {
         return lightningConfig;
     }
 
+    public SynopticDynamicsConfig synopticDynamicsConfig() {
+        return synopticDynamicsConfig;
+    }
+
+    public ConservationConfig conservationConfig() {
+        return conservationConfig;
+    }
+
+    public ResolvedConvectionConfig resolvedConvectionConfig() {
+        return resolvedConvectionConfig;
+    }
+
+    public BaroclinicModel baroclinicModel() {
+        return baroclinicModel;
+    }
+
     public ClimateProvider climate() {
         return climate;
     }
@@ -631,6 +671,9 @@ public final class AtmosphericRuntime {
         private SurfaceConfig surfaceConfig = SurfaceConfig.defaults();
         private TerrainConfig terrainConfig = TerrainConfig.defaults();
         private MicrophysicsConfig microphysicsConfig = MicrophysicsConfig.defaults();
+        private SynopticDynamicsConfig synopticDynamicsConfig = SynopticDynamicsConfig.defaults();
+        private ConservationConfig conservationConfig = ConservationConfig.defaults();
+        private ResolvedConvectionConfig resolvedConvectionConfig = ResolvedConvectionConfig.defaults();
         private LightningConfig lightningConfig = LightningConfig.defaults();
         private LightningTargetProvider lightningTargetProvider = LightningTargetProvider.PROPOSED;
         private GridSurfaceProvider surfaceProvider;
@@ -736,6 +779,24 @@ public final class AtmosphericRuntime {
         public Builder microphysicsConfig(MicrophysicsConfig microphysicsConfig) {
             if (microphysicsConfig == null) throw new IllegalArgumentException("microphysicsConfig");
             this.microphysicsConfig = microphysicsConfig;
+            return this;
+        }
+
+        public Builder synopticDynamicsConfig(SynopticDynamicsConfig synopticDynamicsConfig) {
+            if (synopticDynamicsConfig == null) throw new IllegalArgumentException("synopticDynamicsConfig");
+            this.synopticDynamicsConfig = synopticDynamicsConfig;
+            return this;
+        }
+
+        public Builder conservationConfig(ConservationConfig conservationConfig) {
+            if (conservationConfig == null) throw new IllegalArgumentException("conservationConfig");
+            this.conservationConfig = conservationConfig;
+            return this;
+        }
+
+        public Builder resolvedConvectionConfig(ResolvedConvectionConfig resolvedConvectionConfig) {
+            if (resolvedConvectionConfig == null) throw new IllegalArgumentException("resolvedConvectionConfig");
+            this.resolvedConvectionConfig = resolvedConvectionConfig;
             return this;
         }
 
