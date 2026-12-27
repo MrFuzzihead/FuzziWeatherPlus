@@ -49,6 +49,7 @@ public final class WeatherAppReport {
     private final LightningSummary lightning;
     private final M63bSummary m63b;
     private final M63cSummary m63c;
+    private final M63dSummary m63d;
 
     public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
         CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
@@ -270,6 +271,48 @@ public final class WeatherAppReport {
         List<VerificationMonitor.ForecastRecord> verificationForecasts,
         List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b,
         M63cSummary m63c) {
+        this(
+            scenario,
+            effectiveConfig,
+            current,
+            jet,
+            windProfile,
+            shear,
+            pressureSystems,
+            fronts,
+            storms,
+            tornadoes,
+            events,
+            timeline,
+            outlook,
+            notes,
+            weatherReport,
+            grid,
+            boundary,
+            gridProfile,
+            stormFeedback,
+            hazards,
+            warnings,
+            uncertainty,
+            verification,
+            verificationForecasts,
+            verificationWarnings,
+            lightning,
+            m63b,
+            m63c,
+            M63dSummary.disabled());
+    }
+
+    public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
+        CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
+        List<PressureRow> pressureSystems, List<FrontRow> fronts, List<StormRow> storms, List<TornadoRow> tornadoes,
+        List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
+        WeatherReport weatherReport, GridSummary grid, BoundarySummary boundary, List<GridLevelRow> gridProfile,
+        List<StormFeedbackRow> stormFeedback, List<HazardRow> hazards, List<WarningRow> warnings,
+        List<UncertaintyRow> uncertainty, VerificationSummary verification,
+        List<VerificationMonitor.ForecastRecord> verificationForecasts,
+        List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b,
+        M63cSummary m63c, M63dSummary m63d) {
         if (scenario == null) throw new IllegalArgumentException("scenario");
         if (current == null) throw new IllegalArgumentException("current");
         if (jet == null) throw new IllegalArgumentException("jet");
@@ -308,6 +351,7 @@ public final class WeatherAppReport {
         this.m63b = m63b;
         if (m63c == null) throw new IllegalArgumentException("m63c");
         this.m63c = m63c;
+        this.m63d = m63d == null ? M63dSummary.disabled() : m63d;
     }
 
     private static <T> List<T> copy(List<T> source, String name) {
@@ -431,6 +475,10 @@ public final class WeatherAppReport {
 
     public M63cSummary m63c() {
         return m63c;
+    }
+
+    public M63dSummary m63d() {
+        return m63d;
     }
 
     /** Aggregate multi-level atmosphere-grid diagnostics plus effective grid and boundary settings. */
@@ -2238,6 +2286,154 @@ public final class WeatherAppReport {
                 0L,
                 0,
                 0);
+        }
+    }
+
+    /** M6.3d backend season, multi-day climate-regime, ocean-memory and land-hydrology diagnostics. */
+    public static final class M63dSummary {
+
+        public final String seasonName;
+        public final int seasonIndex;
+        public final double seasonProgress01;
+        public final double seasonalPhase01;
+        public final long yearIndex;
+        public final String hemisphere;
+        public final boolean regimesEnabled;
+        public final double ensoIndex;
+        public final double naoIndex;
+        public final double monsoonIndex;
+        public final double blocking01;
+        public final double jetRegimeIndex;
+        public final double jetSpeedFactor;
+        public final double stormTrackShiftX;
+        public final double stormTrackShiftZ;
+        public final double stormFrequencyMultiplier;
+        public final double wetDryIndex;
+        public final double temperatureAnomalyC;
+        public final double moistureAnomaly01;
+        public final double wetSpellSeconds;
+        public final double drySpellSeconds;
+        public final boolean oceanEnabled;
+        public final double meanSstAnomalyC;
+        public final double maxAbsSstAnomalyC;
+        public final double meanOceanHeatTransport01;
+        public final double maxOceanCurrentMps;
+        public final double meanLandOceanRecycling01;
+        public final double maxLandOceanRecycling01;
+        public final double oceanRecycledMoistureTotal01;
+        public final boolean hydrologyEnabled;
+        public final double meanRunoff01;
+        public final double maxRunoff01;
+        public final double meanRiverFlow01;
+        public final double maxRiverFlow01;
+        public final double meanFloodStorage01;
+        public final double maxFloodStorage01;
+        public final double maxWetSpellSeconds;
+        public final double maxDrySpellSeconds;
+        public final double meanWetDryMemory01;
+        public final double hydrologyRoutedTotal01;
+        public final double hydrologyLateralTotal01;
+        public final double hydrologyFloodSpillTotal01;
+
+        public M63dSummary(String seasonName, int seasonIndex, double seasonProgress01, double seasonalPhase01,
+            long yearIndex, String hemisphere, boolean regimesEnabled, double ensoIndex, double naoIndex,
+            double monsoonIndex, double blocking01, double jetRegimeIndex, double jetSpeedFactor,
+            double stormTrackShiftX, double stormTrackShiftZ, double stormFrequencyMultiplier, double wetDryIndex,
+            double temperatureAnomalyC, double moistureAnomaly01, double wetSpellSeconds, double drySpellSeconds,
+            boolean oceanEnabled, double meanSstAnomalyC, double maxAbsSstAnomalyC, double meanOceanHeatTransport01,
+            double maxOceanCurrentMps, double meanLandOceanRecycling01, double maxLandOceanRecycling01,
+            double oceanRecycledMoistureTotal01, boolean hydrologyEnabled, double meanRunoff01, double maxRunoff01,
+            double meanRiverFlow01, double maxRiverFlow01, double meanFloodStorage01, double maxFloodStorage01,
+            double maxWetSpellSeconds, double maxDrySpellSeconds, double meanWetDryMemory01,
+            double hydrologyRoutedTotal01, double hydrologyLateralTotal01, double hydrologyFloodSpillTotal01) {
+            this.seasonName = seasonName == null ? "Fall" : seasonName;
+            this.seasonIndex = seasonIndex;
+            this.seasonProgress01 = seasonProgress01;
+            this.seasonalPhase01 = seasonalPhase01;
+            this.yearIndex = yearIndex;
+            this.hemisphere = hemisphere == null ? "NORTHERN" : hemisphere;
+            this.regimesEnabled = regimesEnabled;
+            this.ensoIndex = ensoIndex;
+            this.naoIndex = naoIndex;
+            this.monsoonIndex = monsoonIndex;
+            this.blocking01 = blocking01;
+            this.jetRegimeIndex = jetRegimeIndex;
+            this.jetSpeedFactor = jetSpeedFactor;
+            this.stormTrackShiftX = stormTrackShiftX;
+            this.stormTrackShiftZ = stormTrackShiftZ;
+            this.stormFrequencyMultiplier = stormFrequencyMultiplier;
+            this.wetDryIndex = wetDryIndex;
+            this.temperatureAnomalyC = temperatureAnomalyC;
+            this.moistureAnomaly01 = moistureAnomaly01;
+            this.wetSpellSeconds = wetSpellSeconds;
+            this.drySpellSeconds = drySpellSeconds;
+            this.oceanEnabled = oceanEnabled;
+            this.meanSstAnomalyC = meanSstAnomalyC;
+            this.maxAbsSstAnomalyC = maxAbsSstAnomalyC;
+            this.meanOceanHeatTransport01 = meanOceanHeatTransport01;
+            this.maxOceanCurrentMps = maxOceanCurrentMps;
+            this.meanLandOceanRecycling01 = meanLandOceanRecycling01;
+            this.maxLandOceanRecycling01 = maxLandOceanRecycling01;
+            this.oceanRecycledMoistureTotal01 = oceanRecycledMoistureTotal01;
+            this.hydrologyEnabled = hydrologyEnabled;
+            this.meanRunoff01 = meanRunoff01;
+            this.maxRunoff01 = maxRunoff01;
+            this.meanRiverFlow01 = meanRiverFlow01;
+            this.maxRiverFlow01 = maxRiverFlow01;
+            this.meanFloodStorage01 = meanFloodStorage01;
+            this.maxFloodStorage01 = maxFloodStorage01;
+            this.maxWetSpellSeconds = maxWetSpellSeconds;
+            this.maxDrySpellSeconds = maxDrySpellSeconds;
+            this.meanWetDryMemory01 = meanWetDryMemory01;
+            this.hydrologyRoutedTotal01 = hydrologyRoutedTotal01;
+            this.hydrologyLateralTotal01 = hydrologyLateralTotal01;
+            this.hydrologyFloodSpillTotal01 = hydrologyFloodSpillTotal01;
+        }
+
+        public static M63dSummary disabled() {
+            return new M63dSummary(
+                "Fall",
+                2,
+                0.0D,
+                0.0D,
+                0L,
+                "NORTHERN",
+                false,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                1.0D,
+                0.0D,
+                0.0D,
+                1.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                false,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                false,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D);
         }
     }
 }

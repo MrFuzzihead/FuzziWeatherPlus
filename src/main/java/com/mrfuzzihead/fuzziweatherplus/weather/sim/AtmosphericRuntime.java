@@ -12,6 +12,8 @@ import com.mrfuzzihead.fuzziweatherplus.climate.BoundaryLayer;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateProvider;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeModel;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateTuning;
@@ -33,6 +35,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.PressureField;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.SeasonClock;
+import com.mrfuzzihead.fuzziweatherplus.climate.SeasonTracker;
 import com.mrfuzzihead.fuzziweatherplus.climate.SinusoidalWindSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.StandardAtmosphericProfileFactory;
 import com.mrfuzzihead.fuzziweatherplus.climate.SynopticCoupledWindSource;
@@ -47,7 +50,9 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.ConservationConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridBackground;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridStormInput;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSurfaceProvider;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.HydrologyConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.OceanMemoryConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
@@ -90,6 +95,12 @@ public final class AtmosphericRuntime {
     private final ResolvedConvectionConfig resolvedConvectionConfig;
     private final StormFidelityConfig stormFidelityConfig;
     private final StormClimatologyConfig stormClimatologyConfig;
+    private final ClimateRegimeConfig climateRegimeConfig;
+    private final ClimateRegimeModel climateRegimeModel;
+    private final OceanMemoryConfig oceanMemoryConfig;
+    private final HydrologyConfig hydrologyConfig;
+    private final SeasonTracker seasonTracker;
+    private ClimateRegimeModel.Envelope lastRegimeEnvelope = ClimateRegimeModel.DISABLED;
     private final BaroclinicModel baroclinicModel;
     private final SynopticJetWindSource synopticJet;
     private final boolean jetCoupled;
@@ -140,6 +151,11 @@ public final class AtmosphericRuntime {
         this.resolvedConvectionConfig = builder.resolvedConvectionConfig;
         this.stormFidelityConfig = builder.stormFidelityConfig;
         this.stormClimatologyConfig = builder.stormClimatologyConfig;
+        this.climateRegimeConfig = builder.climateRegimeConfig;
+        this.climateRegimeModel = new ClimateRegimeModel(this.climateRegimeConfig, seed);
+        this.oceanMemoryConfig = builder.oceanMemoryConfig;
+        this.hydrologyConfig = builder.hydrologyConfig;
+        this.seasonTracker = SeasonTracker.from(this.seasonClock, climateConfig);
         this.baroclinicModel = new BaroclinicModel(this.synopticDynamicsConfig);
         this.lightningConfig = builder.lightningConfig;
         this.maxStepSeconds = builder.maxStepSeconds;
@@ -281,9 +297,12 @@ public final class AtmosphericRuntime {
                 this.microphysicsConfig,
                 this.conservationConfig,
                 this.resolvedConvectionConfig,
+                this.oceanMemoryConfig,
+                this.hydrologyConfig,
                 gridOriginX,
                 gridOriginZ)
             : null;
+        if (this.grid != null) this.grid.setClimateSeed(seed);
         final WindSource legacyWind = this.wind;
         this.gridSteeringWind = this.grid == null ? legacyWind : new WindSource() {
 
@@ -353,6 +372,15 @@ public final class AtmosphericRuntime {
         timeSeconds += dtSeconds;
         worldTimeTicks = Math.round(timeSeconds * 20.0D);
         ensureGridInitialized();
+        SeasonTracker.SeasonState seasonState = seasonTracker.sample(worldTimeTicks);
+        ClimateRegimeModel.Envelope regime = climateRegimeConfig.enabled
+            ? climateRegimeModel.advance(dtSeconds, timeSeconds, seasonState)
+            : ClimateRegimeModel.DISABLED;
+        lastRegimeEnvelope = regime;
+        simulation.setClimateRegimeForcing(
+            regime.stormTrackShiftX * 1.5D,
+            regime.stormTrackShiftZ * 1.5D,
+            regime.stormFrequencyMultiplier);
 
         // Coupled baroclinic feedback mutates bounded pressure/front/air-mass anomalies before advection and uses
         // the jet/thermal wind and surface flow sampled from the current step. Disabled configs are a no-op.
@@ -391,7 +419,8 @@ public final class AtmosphericRuntime {
                     timeSeconds,
                     ClimateProvider.dayFraction(worldTimeTicks),
                     gridBackground,
-                    stormInputs());
+                    stormInputs(),
+                    climateRegimeConfig.enabled ? lastRegimeEnvelope : null);
             }
         }
     }
@@ -436,7 +465,8 @@ public final class AtmosphericRuntime {
                 timeSeconds,
                 ClimateProvider.dayFraction(worldTimeTicks),
                 gridBackground,
-                stormInputs());
+                stormInputs(),
+                climateRegimeConfig.enabled ? lastRegimeEnvelope : null);
         }
     }
 
@@ -457,7 +487,8 @@ public final class AtmosphericRuntime {
             moisture.snapshot(),
             simulation.snapshot(),
             grid == null ? null : grid.snapshot(),
-            synopticDynamicsConfig.enabled ? baroclinicModel.snapshot() : null);
+            synopticDynamicsConfig.enabled ? baroclinicModel.snapshot() : null,
+            climateRegimeConfig.enabled ? climateRegimeModel.snapshot() : null);
     }
 
     public synchronized void restore(AtmosphericSnapshot snapshot) {
@@ -483,6 +514,13 @@ public final class AtmosphericRuntime {
             }
         }
         baroclinicModel.restore(snapshot.baroclinic);
+        if (climateRegimeConfig.enabled) {
+            climateRegimeModel.restore(snapshot.climateRegime);
+            lastRegimeEnvelope = climateRegimeModel.current();
+        } else {
+            climateRegimeModel.reset();
+            lastRegimeEnvelope = ClimateRegimeModel.DISABLED;
+        }
         environment.invalidateCache();
     }
 
@@ -511,6 +549,35 @@ public final class AtmosphericRuntime {
 
     public synchronized GridStormInput[] gridStormInputs() {
         return stormInputs().toArray(new GridStormInput[0]);
+    }
+
+    public SeasonTracker seasonTracker() {
+        return seasonTracker;
+    }
+
+    public synchronized SeasonTracker.SeasonState seasonState() {
+        return seasonTracker.sample(worldTimeTicks);
+    }
+
+    public ClimateRegimeConfig climateRegimeConfig() {
+        return climateRegimeConfig;
+    }
+
+    public synchronized ClimateRegimeModel climateRegimeModel() {
+        return climateRegimeModel;
+    }
+
+    public synchronized ClimateRegimeModel.Envelope climateRegimeEnvelope() {
+        if (!climateRegimeConfig.enabled) return ClimateRegimeModel.DISABLED;
+        return climateRegimeModel.initialized() ? climateRegimeModel.current() : lastRegimeEnvelope;
+    }
+
+    public OceanMemoryConfig oceanMemoryConfig() {
+        return oceanMemoryConfig;
+    }
+
+    public HydrologyConfig hydrologyConfig() {
+        return hydrologyConfig;
     }
 
     public synchronized void addAirMass(AirMass mass) {
@@ -694,6 +761,9 @@ public final class AtmosphericRuntime {
         private ResolvedConvectionConfig resolvedConvectionConfig = ResolvedConvectionConfig.defaults();
         private StormFidelityConfig stormFidelityConfig = StormFidelityConfig.defaults();
         private StormClimatologyConfig stormClimatologyConfig = StormClimatologyConfig.defaults();
+        private ClimateRegimeConfig climateRegimeConfig = ClimateRegimeConfig.defaults();
+        private OceanMemoryConfig oceanMemoryConfig = OceanMemoryConfig.defaults();
+        private HydrologyConfig hydrologyConfig = HydrologyConfig.defaults();
         private LightningConfig lightningConfig = LightningConfig.defaults();
         private LightningTargetProvider lightningTargetProvider = LightningTargetProvider.PROPOSED;
         private GridSurfaceProvider surfaceProvider;
@@ -829,6 +899,24 @@ public final class AtmosphericRuntime {
         public Builder stormClimatologyConfig(StormClimatologyConfig stormClimatologyConfig) {
             if (stormClimatologyConfig == null) throw new IllegalArgumentException("stormClimatologyConfig");
             this.stormClimatologyConfig = stormClimatologyConfig;
+            return this;
+        }
+
+        public Builder climateRegimeConfig(ClimateRegimeConfig climateRegimeConfig) {
+            if (climateRegimeConfig == null) throw new IllegalArgumentException("climateRegimeConfig");
+            this.climateRegimeConfig = climateRegimeConfig;
+            return this;
+        }
+
+        public Builder oceanMemoryConfig(OceanMemoryConfig oceanMemoryConfig) {
+            if (oceanMemoryConfig == null) throw new IllegalArgumentException("oceanMemoryConfig");
+            this.oceanMemoryConfig = oceanMemoryConfig;
+            return this;
+        }
+
+        public Builder hydrologyConfig(HydrologyConfig hydrologyConfig) {
+            if (hydrologyConfig == null) throw new IllegalArgumentException("hydrologyConfig");
+            this.hydrologyConfig = hydrologyConfig;
             return this;
         }
 

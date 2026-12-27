@@ -9,6 +9,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMassType;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
+import com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.FrontKind;
@@ -22,7 +23,9 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.ConservationConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSurfaceProperties;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSurfaceProvider;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.HydrologyConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.OceanMemoryConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceType;
@@ -1472,6 +1475,87 @@ public enum WeatherAppPreset {
             .preferredMotionBearingDegrees(70.0D)
             .preferredMotionSpeedMps(10.0D)
             .motionSpreadDegrees(40.0D)
+            .build()),
+
+    REGIMES("regimes", 180L,
+        "Multi-day climate regimes (ENSO/NAO-like, monsoon, blocking, jet/storm-track, wet/dry spells), ocean SST/current/heat-transport/recycling memory and bounded runoff/river/flood/spell hydrology proxies.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(50.0D)
+            .widthMeters(2600.0D)
+            .wavelengthMeters(10000.0D)
+            .waveAmplitude(0.25D)
+            .phaseSpeedMps(22.0D)
+            .meanderAmplitudeMeters(1400.0D)
+            .meanderWavelengthMeters(14000.0D)
+            .lowPressureCoupling(0.8D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.10D)
+            .intensityScale(1.05D)
+            .verticalCoupling(0.70D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.60D)
+            .crossFlowFraction(0.10D)
+            .build(),
+        new ClimateConfig(
+            0.0D,
+            45.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            4.0D,
+            14.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1008.0D,
+            0.08D,
+            false),
+        0.78D, 0.86D, 64.0D, 0.62D, 0.35D, climatologySimulation(),
+        new AirMassSpec[] { new AirMassSpec(AirMassType.TROPICAL_MARITIME, -1800.0D, 100.0D, 8000.0D, -16.0D, 0.0D) },
+        new PressureSpec[] { new PressureSpec(PressureKind.LOW, 1000.0D, 0.0D, 3000.0D, -12.0D, 0.03D, 0.0D) },
+        new FrontSpec[] { new FrontSpec(
+            -100.0D,
+            90.0D,
+            1.0D,
+            0.0D,
+            2400.0D,
+            4.0D,
+            -6.0D,
+            0.15D,
+            4.0D,
+            -8.0D,
+            -0.4D,
+            0.80D,
+            0.0D,
+            FrontKind.COLD,
+            24000.0D) },
+        new StormPlan[] { new StormPlan(StormMode.SUPERCELL, 450.0D, 20.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .build(),
+        TerrainConfig.defaults(), new CoastSurfaceProvider(), MicrophysicsConfig.builder()
+            .enabled(true)
+            .build(),
+        HazardConfig.defaults(), WarningConfig.defaults(), VerificationConfig.defaults(), LightningConfig.builder()
+            .enabled(false)
+            .build(),
+        SynopticDynamicsConfig.defaults(), ConservationConfig.defaults(), ResolvedConvectionConfig.defaults(),
+        StormFidelityConfig.defaults(), StormClimatologyConfig.defaults(), ClimateRegimeConfig.builder()
+            .enabled(true)
+            .regimeRelaxationSeconds(1800.0D)
+            .build(),
+        OceanMemoryConfig.builder()
+            .enabled(true)
+            .currentSpeedMps(0.35D)
+            .recyclingGain(0.45D)
+            .recyclingDistanceMeters(1024.0D)
+            .build(),
+        HydrologyConfig.builder()
+            .enabled(true)
+            .runoffFraction(0.40D)
+            .lateralTransportPerHour(0.20D)
+            .riverRoutingGain(0.50D)
             .build());
 
     private final String flagName;
@@ -1504,6 +1588,9 @@ public enum WeatherAppPreset {
     private final ResolvedConvectionConfig resolvedConvectionConfig;
     private final StormFidelityConfig stormFidelityConfig;
     private final StormClimatologyConfig stormClimatologyConfig;
+    private final ClimateRegimeConfig climateRegimeConfig;
+    private final OceanMemoryConfig oceanMemoryConfig;
+    private final HydrologyConfig hydrologyConfig;
 
     WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
         ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
@@ -1754,6 +1841,54 @@ public enum WeatherAppPreset {
         SynopticDynamicsConfig synopticDynamicsConfig, ConservationConfig conservationConfig,
         ResolvedConvectionConfig resolvedConvectionConfig, StormFidelityConfig stormFidelityConfig,
         StormClimatologyConfig stormClimatologyConfig) {
+        this(
+            flagName,
+            defaultDurationSeconds,
+            description,
+            jetConfig,
+            climateConfig,
+            sourceNormalizedTemperature,
+            sourceRelativeHumidity,
+            sourceElevationMeters,
+            initialMoisture,
+            moistureFrontGain,
+            simulationConfig,
+            airMasses,
+            pressures,
+            fronts,
+            stormPlans,
+            gridConfig,
+            boundaryConfig,
+            surfaceConfig,
+            terrainConfig,
+            surfaceProvider,
+            microphysicsConfig,
+            hazardConfig,
+            warningConfig,
+            verificationConfig,
+            lightningConfig,
+            synopticDynamicsConfig,
+            conservationConfig,
+            resolvedConvectionConfig,
+            stormFidelityConfig,
+            stormClimatologyConfig,
+            ClimateRegimeConfig.defaults(),
+            OceanMemoryConfig.defaults(),
+            HydrologyConfig.defaults());
+    }
+
+    WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
+        ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
+        double sourceElevationMeters, double initialMoisture, double moistureFrontGain,
+        SimulationConfig simulationConfig, AirMassSpec[] airMasses, PressureSpec[] pressures, FrontSpec[] fronts,
+        StormPlan[] stormPlans, AtmosphereGridConfig gridConfig, BoundaryLayerConfig boundaryConfig,
+        SurfaceConfig surfaceConfig, TerrainConfig terrainConfig, GridSurfaceProvider surfaceProvider,
+        MicrophysicsConfig microphysicsConfig, HazardConfig hazardConfig, WarningConfig warningConfig,
+        VerificationConfig verificationConfig, LightningConfig lightningConfig,
+        SynopticDynamicsConfig synopticDynamicsConfig, ConservationConfig conservationConfig,
+        ResolvedConvectionConfig resolvedConvectionConfig, StormFidelityConfig stormFidelityConfig,
+        StormClimatologyConfig stormClimatologyConfig, ClimateRegimeConfig climateRegimeConfig,
+        OceanMemoryConfig oceanMemoryConfig, HydrologyConfig hydrologyConfig) {
         this.flagName = flagName;
         this.defaultDurationSeconds = defaultDurationSeconds;
         this.description = description;
@@ -1787,6 +1922,9 @@ public enum WeatherAppPreset {
         this.stormFidelityConfig = stormFidelityConfig == null ? StormFidelityConfig.defaults() : stormFidelityConfig;
         this.stormClimatologyConfig = stormClimatologyConfig == null ? StormClimatologyConfig.defaults()
             : stormClimatologyConfig;
+        this.climateRegimeConfig = climateRegimeConfig == null ? ClimateRegimeConfig.defaults() : climateRegimeConfig;
+        this.oceanMemoryConfig = oceanMemoryConfig == null ? OceanMemoryConfig.defaults() : oceanMemoryConfig;
+        this.hydrologyConfig = hydrologyConfig == null ? HydrologyConfig.defaults() : hydrologyConfig;
     }
 
     public String flagName() {
@@ -1905,6 +2043,18 @@ public enum WeatherAppPreset {
 
     public StormClimatologyConfig stormClimatologyConfig() {
         return stormClimatologyConfig;
+    }
+
+    public ClimateRegimeConfig climateRegimeConfig() {
+        return climateRegimeConfig;
+    }
+
+    public OceanMemoryConfig oceanMemoryConfig() {
+        return oceanMemoryConfig;
+    }
+
+    public HydrologyConfig hydrologyConfig() {
+        return hydrologyConfig;
     }
 
     /** Parses a case-insensitive preset flag name. */

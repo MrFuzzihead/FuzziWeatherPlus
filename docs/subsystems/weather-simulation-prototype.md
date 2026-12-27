@@ -313,3 +313,11 @@ candidate/boundary-collision selector, requests deterministic scored candidates 
 score-scaled peak intensity from each triggered cell, and consumes grid moisture/thermal energy with a ledger handoff.
 Disabled configs keep legacy timer spawning and existing tests unchanged. See
 `docs/subsystems/baroclinic-conservation.md` and `docs/M6.3b_SYNOPTIC_BAROCLINIC_CONSERVATION_CHECKLIST.md`.
+
+## M6.3d storm frequency/motion regime coupling
+
+`WeatherSimulation` accepts optional bounded climate-regime forcing from `AtmosphericRuntime`
+(`setClimateRegimeForcing(...)`): a bounded storm-frequency multiplier scales spawn intervals and bounded storm-track
+shift offsets preferred storm motion when regimes are enabled; disabled/neutral defaults leave legacy spawning and
+motion unchanged. Backend seasons and regime/ocean/hydrology proxies are documented in
+`docs/subsystems/climate-regimes-ocean-hydrology.md`; no gameplay/crop/block/Serene Seasons integration is added.

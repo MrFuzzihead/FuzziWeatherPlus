@@ -15,6 +15,7 @@ public final class ClimateProvider {
     private final ClimateConfig config;
     private final SeasonClock seasonClock;
     private final SeasonService seasonService;
+    private final SeasonTracker seasonTracker;
     private final WindSource windSource;
     private final FrontSource frontSource;
     private final AirMassSource airMassSource;
@@ -115,6 +116,7 @@ public final class ClimateProvider {
             config.seasonAmplitudeCelsius(),
             config.seasonHumidityAmplitude(),
             config.southernHemisphere());
+        this.seasonTracker = SeasonTracker.from(seasonClock, config);
         this.windSource = windSource;
         this.frontSource = frontSource;
         this.airMassSource = airMassSource;
@@ -198,6 +200,14 @@ public final class ClimateProvider {
 
     public SeasonService seasonService() {
         return seasonService;
+    }
+
+    public SeasonTracker seasonTracker() {
+        return seasonTracker;
+    }
+
+    public SeasonTracker.SeasonState seasonState(long worldTimeTicks) {
+        return seasonTracker.sample(worldTimeTicks);
     }
 
     private static double clamp01(double value) {

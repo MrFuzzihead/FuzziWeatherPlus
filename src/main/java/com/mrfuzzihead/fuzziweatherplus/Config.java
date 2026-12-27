@@ -77,6 +77,9 @@ public class Config {
     public static final String CATEGORY_WEATHER_CONVECTION = "weather.convection";
     public static final String CATEGORY_WEATHER_FIDELITY = "weather.fidelity";
     public static final String CATEGORY_WEATHER_CLIMATOLOGY = "weather.climatology";
+    public static final String CATEGORY_WEATHER_REGIMES = "weather.regimes";
+    public static final String CATEGORY_WEATHER_OCEAN = "weather.ocean";
+    public static final String CATEGORY_WEATHER_HYDROLOGY = "weather.hydrology";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -472,6 +475,59 @@ public class Config {
     public static double stormClimatologyPreferredMotionBearingDegrees = 70.0D;
     public static double stormClimatologyPreferredMotionSpeedMps = 10.0D;
     public static double stormClimatologyMotionSpreadDegrees = 40.0D;
+
+    // M6.3d opt-in multi-day climate regimes (ENSO/NAO-like, monsoon, blocking, jet regimes, storm-track/spells).
+    public static boolean climateRegimeEnabled = false;
+    public static double climateRegimeEnsoPeriodDays = 1400.0D;
+    public static double climateRegimeNaoPeriodDays = 28.0D;
+    public static double climateRegimeMonsoonPeriodDays = 180.0D;
+    public static double climateRegimeBlockingPeriodDays = 20.0D;
+    public static double climateRegimeJetRegimePeriodDays = 12.0D;
+    public static double climateRegimeStormTrackShiftPeriodDays = 45.0D;
+    public static double climateRegimeWetDrySpellPeriodDays = 18.0D;
+    public static double climateRegimeEnsoAmplitude = 0.80D;
+    public static double climateRegimeNaoAmplitude = 0.70D;
+    public static double climateRegimeMonsoonAmplitude = 0.75D;
+    public static double climateRegimeBlockingAmplitude = 0.60D;
+    public static double climateRegimeJetRegimeAmplitude = 0.60D;
+    public static double climateRegimeStormTrackShiftAmplitude = 0.50D;
+    public static double climateRegimeWetDryMemoryAmplitude = 0.60D;
+    public static double climateRegimeStormFrequencyModulation = 0.35D;
+    public static double climateRegimeTemperatureAnomalyScaleC = 2.5D;
+    public static double climateRegimeMoistureAnomalyScale01 = 0.25D;
+    public static double climateRegimeRelaxationSeconds = 1800.0D;
+    public static double climateRegimeWetDryMemoryTauSeconds = 86400.0D;
+    public static double climateRegimeMaxSpellSeconds = 5184000.0D;
+
+    // M6.3d opt-in ocean memory/coupling proxies.
+    public static boolean oceanMemoryEnabled = false;
+    public static double oceanMemoryMixedLayerDepthMeters = 50.0D;
+    public static double oceanMemorySstRelaxPerHour = 0.02D;
+    public static double oceanMemoryMaxSstAnomalyC = 4.0D;
+    public static double oceanMemorySstSeedAmplitudeC = 1.5D;
+    public static double oceanMemoryHeatTransportGain = 0.15D;
+    public static double oceanMemoryCurrentSpeedMps = 0.25D;
+    public static double oceanMemoryMaxCurrentMps = 1.0D;
+    public static double oceanMemoryCurrentMeanderGain = 0.30D;
+    public static double oceanMemoryCurrentPeriodDays = 40.0D;
+    public static double oceanMemoryRecyclingGain = 0.40D;
+    public static double oceanMemoryRecyclingDistanceMeters = 1024.0D;
+    public static double oceanMemoryRecyclingMoisturePerSecond = 0.0004D;
+    public static double oceanMemoryMaxRecycling01 = 0.50D;
+
+    // M6.3d opt-in land memory/surface hydrology proxies.
+    public static boolean hydrologyEnabled = false;
+    public static double hydrologyRunoffFraction = 0.35D;
+    public static double hydrologyLateralTransportPerHour = 0.15D;
+    public static double hydrologyRiverRoutingGain = 0.40D;
+    public static double hydrologyFloodThreshold01 = 0.75D;
+    public static double hydrologyFloodSpillPerHour = 0.20D;
+    public static double hydrologyFloodDrainPerHour = 0.05D;
+    public static double hydrologyWetDryMemoryPerHour = 0.03D;
+    public static double hydrologySpellMemoryPerHour = 0.05D;
+    public static double hydrologyWetThreshold01 = 0.55D;
+    public static double hydrologyDryThreshold01 = 0.35D;
+    public static double hydrologyMaxSpellSeconds = 2592000.0D;
 
     // M6.2f observed hazards, warning lifecycle and forecast/warning verification. Disabled by default.
     public static boolean hazardsEnabled = false;
@@ -879,6 +935,9 @@ public class Config {
         loadMicrophysicsConfig(configuration);
         loadStormFidelityConfig(configuration);
         loadStormClimatologyConfig(configuration);
+        loadClimateRegimeConfig(configuration);
+        loadOceanMemoryConfig(configuration);
+        loadHydrologyConfig(configuration);
         loadHazardConfig(configuration);
         loadWarningConfig(configuration);
         loadVerificationConfig(configuration);
@@ -3030,6 +3089,338 @@ public class Config {
             "Comma-separated lowercase block-name/class tokens treated as lightning conductors/rods during target weighting; vanilla 1.7.10 has no lightning rod block.");
     }
 
+    private static void loadClimateRegimeConfig(Configuration configuration) {
+        climateRegimeEnabled = configuration.getBoolean(
+            "Enable Climate Regimes",
+            CATEGORY_WEATHER_REGIMES,
+            climateRegimeEnabled,
+            "Enables opt-in bounded deterministic multi-day climate-regime envelopes and wet/dry spell memory; false preserves legacy/M6.3c behavior. Restart required.");
+        climateRegimeEnsoPeriodDays = configuration.getFloat(
+            "Enso Period Days",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeEnsoPeriodDays,
+            180.0F,
+            3650.0F,
+            "ENSO-like mode period in days (180..3650).");
+        climateRegimeNaoPeriodDays = configuration.getFloat(
+            "Nao Period Days",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeNaoPeriodDays,
+            3.0F,
+            180.0F,
+            "NAO-like mode period in days (3..180).");
+        climateRegimeMonsoonPeriodDays = configuration.getFloat(
+            "Monsoon Period Days",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeMonsoonPeriodDays,
+            30.0F,
+            365.0F,
+            "Monsoon seasonal cycle period in days (30..365).");
+        climateRegimeBlockingPeriodDays = configuration.getFloat(
+            "Blocking Period Days",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeBlockingPeriodDays,
+            3.0F,
+            90.0F,
+            "Blocking regime persistence period in days (3..90).");
+        climateRegimeJetRegimePeriodDays = configuration.getFloat(
+            "Jet Regime Period Days",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeJetRegimePeriodDays,
+            2.0F,
+            60.0F,
+            "Jet-regime persistence period in days (2..60).");
+        climateRegimeStormTrackShiftPeriodDays = configuration.getFloat(
+            "Storm Track Shift Period Days",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeStormTrackShiftPeriodDays,
+            7.0F,
+            180.0F,
+            "Storm-track shift period in days (7..180).");
+        climateRegimeWetDrySpellPeriodDays = configuration.getFloat(
+            "Wet Dry Spell Period Days",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeWetDrySpellPeriodDays,
+            3.0F,
+            90.0F,
+            "Wet/dry spell memory period in days (3..90).");
+        climateRegimeEnsoAmplitude = configuration.getFloat(
+            "Enso Amplitude",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeEnsoAmplitude,
+            0.0F,
+            1.0F,
+            "ENSO-like mode amplitude (0..1).");
+        climateRegimeNaoAmplitude = configuration.getFloat(
+            "Nao Amplitude",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeNaoAmplitude,
+            0.0F,
+            1.0F,
+            "NAO-like mode amplitude (0..1).");
+        climateRegimeMonsoonAmplitude = configuration.getFloat(
+            "Monsoon Amplitude",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeMonsoonAmplitude,
+            0.0F,
+            1.0F,
+            "Monsoon wet/dry amplitude (0..1).");
+        climateRegimeBlockingAmplitude = configuration.getFloat(
+            "Blocking Amplitude",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeBlockingAmplitude,
+            0.0F,
+            1.0F,
+            "Blocking regime amplitude (0..1).");
+        climateRegimeJetRegimeAmplitude = configuration.getFloat(
+            "Jet Regime Amplitude",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeJetRegimeAmplitude,
+            0.0F,
+            1.0F,
+            "Jet-regime amplitude (0..1).");
+        climateRegimeStormTrackShiftAmplitude = configuration.getFloat(
+            "Storm Track Shift Amplitude",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeStormTrackShiftAmplitude,
+            0.0F,
+            1.0F,
+            "Storm-track shift amplitude (0..1).");
+        climateRegimeWetDryMemoryAmplitude = configuration.getFloat(
+            "Wet Dry Memory Amplitude",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeWetDryMemoryAmplitude,
+            0.0F,
+            1.0F,
+            "Wet/dry spell memory amplitude (0..1).");
+        climateRegimeStormFrequencyModulation = configuration.getFloat(
+            "Storm Frequency Modulation",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeStormFrequencyModulation,
+            0.0F,
+            0.9F,
+            "Seasonal storm-frequency modulation (0..0.9).");
+        climateRegimeTemperatureAnomalyScaleC = configuration.getFloat(
+            "Temperature Anomaly Scale C",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeTemperatureAnomalyScaleC,
+            0.0F,
+            8.0F,
+            "Bounded regime temperature anomaly scale C (0..8).");
+        climateRegimeMoistureAnomalyScale01 = configuration.getFloat(
+            "Moisture Anomaly Scale 01",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeMoistureAnomalyScale01,
+            0.0F,
+            1.0F,
+            "Bounded regime moisture anomaly scale (0..1).");
+        climateRegimeRelaxationSeconds = configuration.getFloat(
+            "Regime Relaxation Seconds",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeRelaxationSeconds,
+            60.0F,
+            86400.0F,
+            "Regime relaxation timescale seconds (60..86400).");
+        climateRegimeWetDryMemoryTauSeconds = configuration.getFloat(
+            "Wet Dry Memory Tau Seconds",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeWetDryMemoryTauSeconds,
+            3600.0F,
+            604800.0F,
+            "Wet/dry memory timescale seconds (3600..604800).");
+        climateRegimeMaxSpellSeconds = configuration.getFloat(
+            "Max Spell Seconds",
+            CATEGORY_WEATHER_REGIMES,
+            (float) climateRegimeMaxSpellSeconds,
+            3600.0F,
+            31536000.0F,
+            "Hard cap on wet/dry spell memory seconds.");
+    }
+
+    private static void loadOceanMemoryConfig(Configuration configuration) {
+        oceanMemoryEnabled = configuration.getBoolean(
+            "Enable Ocean Memory",
+            CATEGORY_WEATHER_OCEAN,
+            oceanMemoryEnabled,
+            "Enables opt-in bounded ocean SST-anomaly, current/heat-transport and land-ocean moisture recycling proxies; false preserves legacy/M6.3c behavior. Restart required.");
+        oceanMemoryMixedLayerDepthMeters = configuration.getFloat(
+            "Mixed Layer Depth Meters",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryMixedLayerDepthMeters,
+            5.0F,
+            500.0F,
+            "Ocean mixed-layer depth proxy in meters (5..500).");
+        oceanMemorySstRelaxPerHour = configuration.getFloat(
+            "Sst Relax Per Hour",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemorySstRelaxPerHour,
+            0.0F,
+            0.5F,
+            "SST anomaly relaxation per hour (0..0.5).");
+        oceanMemoryMaxSstAnomalyC = configuration.getFloat(
+            "Max Sst Anomaly C",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryMaxSstAnomalyC,
+            0.05F,
+            12.0F,
+            "Hard cap on SST anomaly in C (0.05..12).");
+        oceanMemorySstSeedAmplitudeC = configuration.getFloat(
+            "Sst Seed Amplitude C",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemorySstSeedAmplitudeC,
+            0.0F,
+            8.0F,
+            "Seeded spatial SST anomaly amplitude C (0..8).");
+        oceanMemoryHeatTransportGain = configuration.getFloat(
+            "Heat Transport Gain",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryHeatTransportGain,
+            0.0F,
+            1.0F,
+            "Ocean heat-transport coupling gain (0..1).");
+        oceanMemoryCurrentSpeedMps = configuration.getFloat(
+            "Current Speed Mps",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryCurrentSpeedMps,
+            0.0F,
+            3.0F,
+            "Ocean surface current speed in m/s (0..3).");
+        oceanMemoryMaxCurrentMps = configuration.getFloat(
+            "Max Current Mps",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryMaxCurrentMps,
+            0.0F,
+            10.0F,
+            "Hard cap on ocean current speed m/s (0..10).");
+        oceanMemoryCurrentMeanderGain = configuration.getFloat(
+            "Current Meander Gain",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryCurrentMeanderGain,
+            0.0F,
+            1.0F,
+            "Regime-coupled current meander gain (0..1).");
+        oceanMemoryCurrentPeriodDays = configuration.getFloat(
+            "Current Period Days",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryCurrentPeriodDays,
+            2.0F,
+            365.0F,
+            "Ocean current/gyre period in days (2..365).");
+        oceanMemoryRecyclingGain = configuration.getFloat(
+            "Recycling Gain",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryRecyclingGain,
+            0.0F,
+            1.0F,
+            "Large-scale land-ocean moisture recycling gain (0..1).");
+        oceanMemoryRecyclingDistanceMeters = configuration.getFloat(
+            "Recycling Distance Meters",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryRecyclingDistanceMeters,
+            128.0F,
+            8192.0F,
+            "Land-ocean recycling radius meters (128..8192).");
+        oceanMemoryRecyclingMoisturePerSecond = configuration.getFloat(
+            "Recycling Moisture Per Second",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryRecyclingMoisturePerSecond,
+            0.0F,
+            0.01F,
+            "Recycled land moisture gain per second (0..0.01).");
+        oceanMemoryMaxRecycling01 = configuration.getFloat(
+            "Max Recycling 01",
+            CATEGORY_WEATHER_OCEAN,
+            (float) oceanMemoryMaxRecycling01,
+            0.0F,
+            1.0F,
+            "Hard cap on land-ocean recycling proxy (0..1).");
+    }
+
+    private static void loadHydrologyConfig(Configuration configuration) {
+        hydrologyEnabled = configuration.getBoolean(
+            "Enable Hydrology",
+            CATEGORY_WEATHER_HYDROLOGY,
+            hydrologyEnabled,
+            "Enables opt-in bounded runoff, lateral soil-water/river routing, flood-storage and wet/dry spell memory proxies; false preserves legacy/M6.3c behavior. Restart required.");
+        hydrologyRunoffFraction = configuration.getFloat(
+            "Runoff Fraction",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologyRunoffFraction,
+            0.0F,
+            1.0F,
+            "Runoff generation fraction (0..1).");
+        hydrologyLateralTransportPerHour = configuration.getFloat(
+            "Lateral Transport Per Hour",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologyLateralTransportPerHour,
+            0.0F,
+            2.0F,
+            "Lateral soil-water transport rate per hour (0..2).");
+        hydrologyRiverRoutingGain = configuration.getFloat(
+            "River Routing Gain",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologyRiverRoutingGain,
+            0.0F,
+            2.0F,
+            "River routing gain (0..2).");
+        hydrologyFloodThreshold01 = configuration.getFloat(
+            "Flood Threshold 01",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologyFloodThreshold01,
+            0.05F,
+            1.0F,
+            "River/flood threshold proxy (0.05..1).");
+        hydrologyFloodSpillPerHour = configuration.getFloat(
+            "Flood Spill Per Hour",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologyFloodSpillPerHour,
+            0.0F,
+            2.0F,
+            "Flood spill rate per hour (0..2).");
+        hydrologyFloodDrainPerHour = configuration.getFloat(
+            "Flood Drain Per Hour",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologyFloodDrainPerHour,
+            0.0F,
+            1.0F,
+            "Flood storage drain/infiltration rate per hour (0..1).");
+        hydrologyWetDryMemoryPerHour = configuration.getFloat(
+            "Wet Dry Memory Per Hour",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologyWetDryMemoryPerHour,
+            0.0F,
+            0.5F,
+            "Wet/dry memory relaxation per hour (0..0.5).");
+        hydrologySpellMemoryPerHour = configuration.getFloat(
+            "Spell Memory Per Hour",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologySpellMemoryPerHour,
+            0.0F,
+            0.5F,
+            "Opposite-spell decay per hour (0..0.5).");
+        hydrologyWetThreshold01 = configuration.getFloat(
+            "Wet Threshold 01",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologyWetThreshold01,
+            0.2F,
+            0.95F,
+            "Wet-spell moisture threshold (0.2..0.95).");
+        hydrologyDryThreshold01 = configuration.getFloat(
+            "Dry Threshold 01",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologyDryThreshold01,
+            0.05F,
+            0.8F,
+            "Dry-spell moisture threshold (0.05..0.8).");
+        hydrologyMaxSpellSeconds = configuration.getFloat(
+            "Max Spell Seconds",
+            CATEGORY_WEATHER_HYDROLOGY,
+            (float) hydrologyMaxSpellSeconds,
+            3600.0F,
+            31536000.0F,
+            "Hard cap on local wet/dry spell memory seconds.");
+    }
+
     private static void loadHazardConfig(Configuration configuration) {
         hazardsEnabled = configuration.getBoolean(
             "Enable Hazard Observations",
@@ -3758,6 +4149,86 @@ public class Config {
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid storm climatology config; using defaults", e);
             return StormClimatologyConfig.defaults();
+        }
+    }
+
+    /** Builds M6.3d opt-in multi-day climate-regime config; disabled by default. */
+    public static com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeConfig climateRegimeConfig() {
+        try {
+            return com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeConfig.builder()
+                .enabled(climateRegimeEnabled)
+                .ensoPeriodDays(climateRegimeEnsoPeriodDays)
+                .naoPeriodDays(climateRegimeNaoPeriodDays)
+                .monsoonPeriodDays(climateRegimeMonsoonPeriodDays)
+                .blockingPeriodDays(climateRegimeBlockingPeriodDays)
+                .jetRegimePeriodDays(climateRegimeJetRegimePeriodDays)
+                .stormTrackShiftPeriodDays(climateRegimeStormTrackShiftPeriodDays)
+                .wetDrySpellPeriodDays(climateRegimeWetDrySpellPeriodDays)
+                .ensoAmplitude(climateRegimeEnsoAmplitude)
+                .naoAmplitude(climateRegimeNaoAmplitude)
+                .monsoonAmplitude(climateRegimeMonsoonAmplitude)
+                .blockingAmplitude(climateRegimeBlockingAmplitude)
+                .jetRegimeAmplitude(climateRegimeJetRegimeAmplitude)
+                .stormTrackShiftAmplitude(climateRegimeStormTrackShiftAmplitude)
+                .wetDryMemoryAmplitude(climateRegimeWetDryMemoryAmplitude)
+                .stormFrequencyModulation(climateRegimeStormFrequencyModulation)
+                .temperatureAnomalyScaleC(climateRegimeTemperatureAnomalyScaleC)
+                .moistureAnomalyScale01(climateRegimeMoistureAnomalyScale01)
+                .regimeRelaxationSeconds(climateRegimeRelaxationSeconds)
+                .wetDryMemoryTauSeconds(climateRegimeWetDryMemoryTauSeconds)
+                .maxSpellSeconds(climateRegimeMaxSpellSeconds)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid climate regime config; using defaults", e);
+            return com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeConfig.defaults();
+        }
+    }
+
+    /** Builds M6.3d opt-in ocean-memory/coupling config; disabled by default. */
+    public static com.mrfuzzihead.fuzziweatherplus.climate.grid.OceanMemoryConfig oceanMemoryConfig() {
+        try {
+            return com.mrfuzzihead.fuzziweatherplus.climate.grid.OceanMemoryConfig.builder()
+                .enabled(oceanMemoryEnabled)
+                .mixedLayerDepthMeters(oceanMemoryMixedLayerDepthMeters)
+                .sstRelaxPerHour(oceanMemorySstRelaxPerHour)
+                .maxSstAnomalyC(oceanMemoryMaxSstAnomalyC)
+                .sstSeedAmplitudeC(oceanMemorySstSeedAmplitudeC)
+                .heatTransportGain(oceanMemoryHeatTransportGain)
+                .currentSpeedMps(oceanMemoryCurrentSpeedMps)
+                .maxCurrentMps(oceanMemoryMaxCurrentMps)
+                .currentMeanderGain(oceanMemoryCurrentMeanderGain)
+                .currentPeriodDays(oceanMemoryCurrentPeriodDays)
+                .recyclingGain(oceanMemoryRecyclingGain)
+                .recyclingDistanceMeters(oceanMemoryRecyclingDistanceMeters)
+                .recyclingMoisturePerSecond(oceanMemoryRecyclingMoisturePerSecond)
+                .maxRecycling01(oceanMemoryMaxRecycling01)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid ocean memory config; using defaults", e);
+            return com.mrfuzzihead.fuzziweatherplus.climate.grid.OceanMemoryConfig.defaults();
+        }
+    }
+
+    /** Builds M6.3d opt-in land-memory/surface-hydrology config; disabled by default. */
+    public static com.mrfuzzihead.fuzziweatherplus.climate.grid.HydrologyConfig hydrologyConfig() {
+        try {
+            return com.mrfuzzihead.fuzziweatherplus.climate.grid.HydrologyConfig.builder()
+                .enabled(hydrologyEnabled)
+                .runoffFraction(hydrologyRunoffFraction)
+                .lateralTransportPerHour(hydrologyLateralTransportPerHour)
+                .riverRoutingGain(hydrologyRiverRoutingGain)
+                .floodThreshold01(hydrologyFloodThreshold01)
+                .floodSpillPerHour(hydrologyFloodSpillPerHour)
+                .floodDrainPerHour(hydrologyFloodDrainPerHour)
+                .wetDryMemoryPerHour(hydrologyWetDryMemoryPerHour)
+                .spellMemoryPerHour(hydrologySpellMemoryPerHour)
+                .wetThreshold01(hydrologyWetThreshold01)
+                .dryThreshold01(hydrologyDryThreshold01)
+                .maxSpellSeconds(hydrologyMaxSpellSeconds)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid hydrology config; using defaults", e);
+            return com.mrfuzzihead.fuzziweatherplus.climate.grid.HydrologyConfig.defaults();
         }
     }
 

@@ -357,3 +357,24 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant new/existing presets,
    `gameTestServer`, sequential `gameTestClientWorld`). Manual M6.3c in-game validation is **not done** and must not
    be claimed until recorded.
+
+### 18. M6.3d multi-day climate regimes, ocean/land memory and backend seasons (headless/server/client; manual in-game not done)
+
+1. With default configs confirm legacy/M6.3c behavior, WeatherApp preset file counts and gameplay are unchanged;
+   confirm core `SeasonTracker` values follow world time/hemisphere in diagnostics without affecting crops, blocks,
+   HUD, commands or Serene Seasons.
+2. Enable `weather.regimes.Enable Climate Regimes=true`; confirm `/fw weather status` reports seasons/regimes
+   indices (ENSO/NAO/monsoon/blocking/jet/wet-dry/storm-frequency), save/reload restores regime memory, and legacy
+   saves without optional keys decode to neutral/off defaults.
+3. Enable grid+surface+`weather.ocean.Enable Ocean Memory=true` in a disposable coastal world; confirm bounded
+   SST/current/heat-transport/land-ocean recycling diagnostics, coastal land moisture effects, persistence and no
+   full-ocean/block/gameplay claims.
+4. Enable grid+surface+`weather.hydrology.Enable Hydrology=true`; confirm bounded runoff/lateral/river/flood and
+   local wet/dry spell diagnostics, deterministic repeats, persistence, and no Minecraft block/fluid/damage/crop/soil
+   gameplay effects.
+5. Run `./gradlew weatherApp --args="--preset=regimes --format=all"`; confirm schema `m6.3d-weather-app-1`, `m63d`
+   text/JSON summary/notes, 15 files including `regimes.csv`/`ocean.csv`/`hydrology.csv`, deterministic repeat
+   output, overrides and preserved legacy/other preset file counts.
+6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
+   sequential `gameTestClientWorld`). Manual M6.3d in-game validation is **not done** and must not be claimed until
+   recorded.

@@ -1586,6 +1586,61 @@ public final class WeatherAppKnobOverrides {
         addDouble(map, "resolved.consumeMoisture01", 0.08, 0D, 1D, "value", "resolved consumeMoisture01");
         addDouble(map, "resolved.consumeEnergyC", 0.4, 0D, 20D, "value", "resolved consumeEnergyC");
 
+        // M6.3d opt-in multi-day climate regimes, ocean memory and land hydrology.
+        addBoolean(map, "regimes.enabled", false, "Enable M6.3d multi-day climate regimes");
+        addDouble(map, "regimes.ensoPeriodDays", 1400, 180, 3650, "days", "ENSO-like mode period");
+        addDouble(map, "regimes.naoPeriodDays", 28, 3, 180, "days", "NAO-like mode period");
+        addDouble(map, "regimes.monsoonPeriodDays", 180, 30, 365, "days", "Monsoon seasonal cycle period");
+        addDouble(map, "regimes.blockingPeriodDays", 20, 3, 90, "days", "Blocking persistence period");
+        addDouble(map, "regimes.jetRegimePeriodDays", 12, 2, 60, "days", "Jet-regime persistence period");
+        addDouble(map, "regimes.stormTrackShiftPeriodDays", 45, 7, 180, "days", "Storm-track shift period");
+        addDouble(map, "regimes.wetDrySpellPeriodDays", 18, 3, 90, "days", "Wet/dry spell memory period");
+        addDouble(map, "regimes.ensoAmplitude", 0.8, 0, 1, "fraction", "ENSO-like amplitude");
+        addDouble(map, "regimes.naoAmplitude", 0.7, 0, 1, "fraction", "NAO-like amplitude");
+        addDouble(map, "regimes.monsoonAmplitude", 0.75, 0, 1, "fraction", "Monsoon amplitude");
+        addDouble(map, "regimes.blockingAmplitude", 0.6, 0, 1, "fraction", "Blocking amplitude");
+        addDouble(map, "regimes.jetRegimeAmplitude", 0.6, 0, 1, "fraction", "Jet-regime amplitude");
+        addDouble(map, "regimes.stormTrackShiftAmplitude", 0.5, 0, 1, "fraction", "Storm-track shift amplitude");
+        addDouble(map, "regimes.wetDryMemoryAmplitude", 0.6, 0, 1, "fraction", "Wet/dry memory amplitude");
+        addDouble(
+            map,
+            "regimes.stormFrequencyModulation",
+            0.35,
+            0,
+            0.9,
+            "fraction",
+            "Seasonal storm-frequency modulation");
+        addDouble(map, "regimes.temperatureAnomalyScaleC", 2.5, 0, 8, "C", "Regime temperature anomaly scale");
+        addDouble(map, "regimes.moistureAnomalyScale01", 0.25, 0, 1, "fraction", "Regime moisture anomaly scale");
+        addDouble(map, "regimes.regimeRelaxationSeconds", 1800, 60, 86400, "s", "Regime relaxation timescale");
+        addDouble(map, "regimes.wetDryMemoryTauSeconds", 86400, 3600, 604800, "s", "Wet/dry memory timescale");
+        addDouble(map, "regimes.maxSpellSeconds", 5184000, 3600, 31536000, "s", "Max wet/dry spell memory");
+        addBoolean(map, "ocean.enabled", false, "Enable M6.3d ocean memory/coupling");
+        addDouble(map, "ocean.mixedLayerDepthMeters", 50, 5, 500, "m", "Ocean mixed-layer depth proxy");
+        addDouble(map, "ocean.sstRelaxPerHour", 0.02, 0, 0.5, "1/h", "SST anomaly relaxation per hour");
+        addDouble(map, "ocean.maxSstAnomalyC", 4, 0.05, 12, "C", "Max SST anomaly");
+        addDouble(map, "ocean.sstSeedAmplitudeC", 1.5, 0, 8, "C", "Seeded SST anomaly amplitude");
+        addDouble(map, "ocean.heatTransportGain", 0.15, 0, 1, "value", "Ocean heat-transport coupling gain");
+        addDouble(map, "ocean.currentSpeedMps", 0.25, 0, 3, "m/s", "Ocean surface current speed");
+        addDouble(map, "ocean.maxCurrentMps", 1, 0, 10, "m/s", "Max ocean current speed");
+        addDouble(map, "ocean.currentMeanderGain", 0.3, 0, 1, "value", "Regime-coupled current meander gain");
+        addDouble(map, "ocean.currentPeriodDays", 40, 2, 365, "days", "Ocean current/gyre period");
+        addDouble(map, "ocean.recyclingGain", 0.4, 0, 1, "value", "Land-ocean moisture recycling gain");
+        addDouble(map, "ocean.recyclingDistanceMeters", 1024, 128, 8192, "m", "Land-ocean recycling radius");
+        addDouble(map, "ocean.recyclingMoisturePerSecond", 0.0004, 0, 0.01, "1/s", "Recycled land moisture gain");
+        addDouble(map, "ocean.maxRecycling01", 0.5, 0, 1, "fraction", "Max land-ocean recycling proxy");
+        addBoolean(map, "hydrology.enabled", false, "Enable M6.3d land-memory/surface hydrology");
+        addDouble(map, "hydrology.runoffFraction", 0.35, 0, 1, "fraction", "Runoff generation fraction");
+        addDouble(map, "hydrology.lateralTransportPerHour", 0.15, 0, 2, "1/h", "Lateral soil-water transport rate");
+        addDouble(map, "hydrology.riverRoutingGain", 0.4, 0, 2, "value", "River routing gain");
+        addDouble(map, "hydrology.floodThreshold01", 0.75, 0.05, 1, "fraction", "Flood threshold proxy");
+        addDouble(map, "hydrology.floodSpillPerHour", 0.2, 0, 2, "1/h", "Flood spill rate");
+        addDouble(map, "hydrology.floodDrainPerHour", 0.05, 0, 1, "1/h", "Flood drain/infiltration rate");
+        addDouble(map, "hydrology.wetDryMemoryPerHour", 0.03, 0, 0.5, "1/h", "Wet/dry memory relaxation");
+        addDouble(map, "hydrology.spellMemoryPerHour", 0.05, 0, 0.5, "1/h", "Opposite-spell decay");
+        addDouble(map, "hydrology.wetThreshold01", 0.55, 0.2, 0.95, "fraction", "Wet-spell moisture threshold");
+        addDouble(map, "hydrology.dryThreshold01", 0.35, 0.05, 0.8, "fraction", "Dry-spell moisture threshold");
+        addDouble(map, "hydrology.maxSpellSeconds", 2592000, 3600, 31536000, "s", "Max local wet/dry spell memory");
         REGISTRY = Collections.unmodifiableMap(map);
     }
 

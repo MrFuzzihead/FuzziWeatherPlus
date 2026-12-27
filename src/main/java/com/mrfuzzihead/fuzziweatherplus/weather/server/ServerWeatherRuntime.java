@@ -113,6 +113,9 @@ public final class ServerWeatherRuntime {
             .resolvedConvectionConfig(Config.resolvedConvectionConfig())
             .stormFidelityConfig(Config.stormFidelityConfig())
             .stormClimatologyConfig(Config.stormClimatologyConfig())
+            .climateRegimeConfig(Config.climateRegimeConfig())
+            .oceanMemoryConfig(Config.oceanMemoryConfig())
+            .hydrologyConfig(Config.hydrologyConfig())
             .lightningConfig(Config.lightningConfig())
             .lightningTargetProvider(new WorldLightningTargetProvider(world))
             .surfaceProvider(new WorldSurfaceProvider(world))
@@ -826,6 +829,81 @@ public final class ServerWeatherRuntime {
             .append(Math.round(simulation.climatologyEnvelopeAt(simulation.timeSeconds()).season01 * 100.0D) / 100.0D)
             .append("/regime=")
             .append(Math.round(simulation.climatologyEnvelopeAt(simulation.timeSeconds()).regime01 * 100.0D) / 100.0D)
+            .append(" seasons=")
+            .append(atmosphere.seasonState().seasonName)
+            .append("/")
+            .append(atmosphere.seasonState().seasonIndex)
+            .append("/")
+            .append(Math.round(atmosphere.seasonState().seasonProgress01 * 100.0D) / 100.0D)
+            .append("/year=")
+            .append(atmosphere.seasonState().yearIndex)
+            .append("/")
+            .append(atmosphere.seasonState().hemisphere)
+            .append(" regimes=")
+            .append(atmosphere.climateRegimeConfig().enabled ? "on" : "off")
+            .append("/enso=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().ensoIndex * 1000.0D) / 1000.0D)
+            .append("/nao=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().naoIndex * 1000.0D) / 1000.0D)
+            .append("/monsoon=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().monsoonIndex * 1000.0D) / 1000.0D)
+            .append("/blocking=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().blocking01 * 1000.0D) / 1000.0D)
+            .append("/wetDry=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().wetDryIndex * 1000.0D) / 1000.0D)
+            .append("/stormFreq=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().stormFrequencyMultiplier * 1000.0D) / 1000.0D)
+            .append(" ocean=")
+            .append(atmosphere.oceanMemoryConfig().enabled ? "on" : "off")
+            .append("/sst=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .meanSstAnomalyC() * 1000.0D)
+                        / 1000.0D)
+            .append("/recycling=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxLandOceanRecycling01() * 1000.0D)
+                        / 1000.0D)
+            .append(" hydrology=")
+            .append(atmosphere.hydrologyConfig().enabled ? "on" : "off")
+            .append("/runoff=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxRunoff01() * 1000.0D)
+                        / 1000.0D)
+            .append("/river=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxRiverFlow01() * 1000.0D)
+                        / 1000.0D)
+            .append("/flood=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxFloodStorage01() * 1000.0D)
+                        / 1000.0D)
+            .append("/spellWet=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxWetSpellSeconds()))
+            .append("/spellDry=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxDrySpellSeconds()))
             .append(" s/tick last=")
             .append(lastTickNanos / 1_000_000.0D)
             .append("ms");

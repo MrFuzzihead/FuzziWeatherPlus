@@ -99,6 +99,9 @@ public final class WeatherApp {
             .resolvedConvectionConfig(effective.resolvedConvectionConfig())
             .stormFidelityConfig(effective.stormFidelityConfig())
             .stormClimatologyConfig(effective.stormClimatologyConfig())
+            .climateRegimeConfig(effective.climateRegimeConfig())
+            .oceanMemoryConfig(effective.oceanMemoryConfig())
+            .hydrologyConfig(effective.hydrologyConfig())
             .lightningConfig(effective.lightningConfig())
             .surfaceProvider(preset.surfaceProvider())
             .gridOrigin(observerX - gridConfig.extentMetersX() / 2.0D, observerZ - gridConfig.extentMetersZ() / 2.0D)
@@ -915,6 +918,53 @@ public final class WeatherApp {
                 .tornados()
                 .size());
 
+        com.mrfuzzihead.fuzziweatherplus.climate.SeasonTracker.SeasonState seasonState = runtime.seasonState();
+        com.mrfuzzihead.fuzziweatherplus.climate.ClimateRegimeModel.Envelope regimeEnvelope = runtime
+            .climateRegimeEnvelope();
+        WeatherAppReport.M63dSummary m63dSummary = new WeatherAppReport.M63dSummary(
+            seasonState.seasonName,
+            seasonState.seasonIndex,
+            seasonState.seasonProgress01,
+            seasonState.seasonalPhase01,
+            seasonState.yearIndex,
+            seasonState.hemisphere,
+            effective.climateRegimeConfig().enabled,
+            regimeEnvelope.ensoIndex,
+            regimeEnvelope.naoIndex,
+            regimeEnvelope.monsoonIndex,
+            regimeEnvelope.blocking01,
+            regimeEnvelope.jetRegimeIndex,
+            regimeEnvelope.jetSpeedFactor,
+            regimeEnvelope.stormTrackShiftX,
+            regimeEnvelope.stormTrackShiftZ,
+            regimeEnvelope.stormFrequencyMultiplier,
+            regimeEnvelope.wetDryIndex,
+            regimeEnvelope.temperatureAnomalyC,
+            regimeEnvelope.moistureAnomaly01,
+            regimeEnvelope.wetSpellSeconds,
+            regimeEnvelope.drySpellSeconds,
+            effective.oceanMemoryConfig().enabled,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanSstAnomalyC,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxAbsSstAnomalyC,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanOceanHeatTransport01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxOceanCurrentMps,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanLandOceanRecycling01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxLandOceanRecycling01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.oceanRecycledMoistureTotal01,
+            effective.hydrologyConfig().enabled,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanRunoff01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxRunoff01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanRiverFlow01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxRiverFlow01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanFloodStorage01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxFloodStorage01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxWetSpellSeconds,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxDrySpellSeconds,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanWetDryMemory01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.hydrologyRoutedTotal01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.hydrologyLateralTotal01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.hydrologyFloodSpillTotal01);
+
         List<String> notes = new ArrayList<String>();
         notes.add("Preset " + preset.flagName() + ": " + preset.description());
         notes.add(
@@ -1047,6 +1097,70 @@ public final class WeatherApp {
                 + "m, maxTornadoCycle="
                 + m63cSummary.maxTornadoCycleIndex
                 + "; deterministic design-level proxy only, not historical storm-track data or operational forecast skill.");
+        notes.add(
+            "M6.3d backend seasons/regimes/ocean/hydrology: season=" + m63dSummary.seasonName
+                + " index="
+                + m63dSummary.seasonIndex
+                + " progress="
+                + fmt(m63dSummary.seasonProgress01)
+                + " year="
+                + m63dSummary.yearIndex
+                + " hemisphere="
+                + m63dSummary.hemisphere
+                + " (time-based backend foundation only; no gameplay/crop/HUD/Serene Seasons effect).");
+        notes.add(
+            "M6.3d multi-day regimes: enabled=" + (effective.climateRegimeConfig().enabled ? "on" : "off")
+                + ", enso="
+                + fmt(m63dSummary.ensoIndex)
+                + ", nao="
+                + fmt(m63dSummary.naoIndex)
+                + ", monsoon="
+                + fmt(m63dSummary.monsoonIndex)
+                + ", blocking="
+                + fmt(m63dSummary.blocking01)
+                + ", jetRegime="
+                + fmt(m63dSummary.jetRegimeIndex)
+                + ", stormFrequencyMultiplier="
+                + fmt(m63dSummary.stormFrequencyMultiplier)
+                + ", wetDry="
+                + fmt(m63dSummary.wetDryIndex)
+                + ", wetSpellSeconds="
+                + fmt(m63dSummary.wetSpellSeconds)
+                + ", drySpellSeconds="
+                + fmt(m63dSummary.drySpellSeconds)
+                + "; deterministic design proxy only, no observational data, data assimilation or operational NWP skill.");
+        notes.add(
+            "M6.3d ocean memory: enabled=" + (effective.oceanMemoryConfig().enabled ? "on" : "off")
+                + ", meanSstAnomalyC="
+                + fmt(m63dSummary.meanSstAnomalyC)
+                + ", maxAbsSstAnomalyC="
+                + fmt(m63dSummary.maxAbsSstAnomalyC)
+                + ", meanHeatTransport="
+                + fmt(m63dSummary.meanOceanHeatTransport01)
+                + ", maxCurrentMps="
+                + fmt(m63dSummary.maxOceanCurrentMps)
+                + ", meanRecycling="
+                + fmt(m63dSummary.meanLandOceanRecycling01)
+                + ", maxRecycling="
+                + fmt(m63dSummary.maxLandOceanRecycling01)
+                + "; coarse bounded ocean/land moisture proxy, not a full ocean PDE/GCM.");
+        notes.add(
+            "M6.3d land hydrology: enabled=" + (effective.hydrologyConfig().enabled ? "on" : "off")
+                + ", meanRunoff="
+                + fmt(m63dSummary.meanRunoff01)
+                + ", maxRunoff="
+                + fmt(m63dSummary.maxRunoff01)
+                + ", meanRiverFlow="
+                + fmt(m63dSummary.meanRiverFlow01)
+                + ", maxRiverFlow="
+                + fmt(m63dSummary.maxRiverFlow01)
+                + ", maxFloodStorage="
+                + fmt(m63dSummary.maxFloodStorage01)
+                + ", maxWetSpellSeconds="
+                + fmt(m63dSummary.maxWetSpellSeconds)
+                + ", maxDrySpellSeconds="
+                + fmt(m63dSummary.maxDrySpellSeconds)
+                + "; bounded single-column/lateral proxy only, no Minecraft block/fluid placement or damage/crop/soil gameplay.");
         if (!effective.seedSynoptic()) {
             notes.add("Preset synoptic fields were not seeded (weather.seedSynoptic=false).");
         } else {
@@ -1193,7 +1307,8 @@ public final class WeatherApp {
             verificationWarnings,
             lightningSummary,
             m63bSummary,
-            m63cSummary);
+            m63cSummary,
+            m63dSummary);
     }
 
     private static int countNonSupercellActive(List<Storm> storms) {

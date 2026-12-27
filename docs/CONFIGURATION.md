@@ -903,6 +903,64 @@ defaults/clamps live in `StormClimatologyConfig`. See `docs/subsystems/convectio
 | `Preferred Motion Speed Mps` | `10` | 0..40 | Preferred track speed (m/s). |
 | `Motion Spread Degrees` | `40` | 0..180 | Deterministic bearing spread. |
 
+### 5.15 Multi-day climate-regime knobs (`weather.regimes`)
+
+M6.3d adds opt-in bounded deterministic multi-day/seasonal regime envelopes and wet/dry spell memory. Disabled by
+default; pure defaults/clamps live in `ClimateRegimeConfig`. These are design-level deterministic proxies — no
+observational ENSO/NAO/monsoon datasets, assimilation or NWP/operational skill. See
+`docs/subsystems/climate-regimes-ocean-hydrology.md`.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Climate Regimes` | `false` | boolean | Opt in to M6.3d multi-day regime envelopes, wet/dry spell memory and storm frequency/motion coupling (restart required). |
+| `Enso Period Days` / `Nao Period Days` | `1400 / 28` | 180..3650 / 3..180 | ENSO-like / NAO-like mode periods. |
+| `Monsoon Period Days` / `Blocking Period Days` | `180 / 20` | 30..365 / 3..90 | Monsoon seasonal cycle and blocking persistence periods. |
+| `Jet Regime Period Days` / `Storm Track Shift Period Days` | `12 / 45` | 2..60 / 7..180 | Jet-regime persistence and storm-track shift periods. |
+| `Wet Dry Spell Period Days` | `18` | 3..90 | Wet/dry spell envelope period. |
+| `Enso Amplitude` / `Nao Amplitude` | `0.80 / 0.70` | 0..1 each | Mode amplitudes. |
+| `Monsoon Amplitude` / `Blocking Amplitude` / `Jet Regime Amplitude` | `0.75 / 0.60 / 0.60` | 0..1 each | Seasonal/blocking/jet amplitudes. |
+| `Storm Track Shift Amplitude` / `Wet Dry Memory Amplitude` | `0.50 / 0.60` | 0..1 each | Track shift and wet/dry memory amplitudes. |
+| `Storm Frequency Modulation` | `0.35` | 0..0.9 | Seasonal storm-frequency envelope modulation. |
+| `Temperature Anomaly Scale C` / `Moisture Anomaly Scale 01` | `2.5 / 0.25` | 0..8 / 0..1 | Bounded regime anomaly scales. |
+| `Regime Relaxation Seconds` / `Wet Dry Memory Tau Seconds` | `1800 / 86400` | 60..86400 / 3600..604800 | State relaxation and wet/dry memory timescales. |
+| `Max Spell Seconds` | `5184000` | 3600..31536000 | Hard cap on wet/dry spell memory. |
+
+### 5.16 Ocean-memory and land-ocean coupling knobs (`weather.ocean`)
+
+M6.3d adds opt-in bounded per-column SST anomalies, current/heat-transport and land-ocean moisture recycling proxies
+with the atmosphere grid enabled. Disabled by default; coarse proxy only, not a full ocean PDE/GCM. See
+`docs/subsystems/climate-regimes-ocean-hydrology.md`.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Ocean Memory` | `false` | boolean | Opt in to ocean memory/coupling proxies (restart required). |
+| `Mixed Layer Depth Meters` | `50` | 5..500 | Mixed-layer depth proxy. |
+| `Sst Relax Per Hour` | `0.02` | 0..0.5 | SST anomaly relaxation rate per hour. |
+| `Max Sst Anomaly C` / `Sst Seed Amplitude C` | `4 / 1.5` | 0.05..12 / 0..8 | SST anomaly hard cap and seeded spatial amplitude. |
+| `Heat Transport Gain` | `0.15` | 0..1 | Neighbor-gradient ocean heat-transport coupling. |
+| `Current Speed Mps` / `Max Current Mps` | `0.25 / 1.0` | 0..3 / 0..10 | Ocean surface current speed and hard cap. |
+| `Current Meander Gain` / `Current Period Days` | `0.30 / 40` | 0..1 / 2..365 | Regime-coupled current meander and period. |
+| `Recycling Gain` / `Recycling Distance Meters` | `0.40 / 1024` | 0..1 / 128..8192 | Land-ocean recycling coupling and radius. |
+| `Recycling Moisture Per Second` / `Max Recycling 01` | `0.0004 / 0.50` | 0..0.01 / 0..1 | Recycled land moisture rate and hard cap. |
+
+### 5.17 Land-memory/surface-hydrology knobs (`weather.hydrology`)
+
+M6.3d adds opt-in bounded runoff generation, lateral soil-water transport, deterministic river routing, flood
+storage/spill and local wet/dry spell memory to the surface hydrology proxy. Disabled by default; requires surface
+physics; no Minecraft block/fluid/damage/crop/soil gameplay. See `docs/subsystems/climate-regimes-ocean-hydrology.md`.
+
+| Forge key | Default | Range | What it does |
+|---|---:|---|---|
+| `Enable Hydrology` | `false` | boolean | Opt in to M6.3d bounded hydrology/land-memory proxies (restart required). |
+| `Runoff Fraction` | `0.35` | 0..1 | Runoff generation fraction. |
+| `Lateral Transport Per Hour` | `0.15` | 0..2 | Lateral soil-water transport rate. |
+| `River Routing Gain` | `0.40` | 0..2 | River routing gain. |
+| `Flood Threshold 01` / `Flood Spill Per Hour` | `0.75 / 0.20` | 0.05..1 / 0..2 | Flood threshold and spill rate. |
+| `Flood Drain Per Hour` | `0.05` | 0..1 | Flood storage drain/infiltration rate. |
+| `Wet Dry Memory Per Hour` / `Spell Memory Per Hour` | `0.03 / 0.05` | 0..0.5 each | Wet/dry memory relaxation and opposite-spell decay. |
+| `Wet Threshold 01` / `Dry Threshold 01` | `0.55 / 0.35` | 0.2..0.95 / 0.05..0.8 | Local wet/dry spell moisture thresholds (dry kept below wet). |
+| `Max Spell Seconds` | `2592000` | 3600..31536000 | Hard cap on local spell memory. |
+
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.
@@ -1103,6 +1161,10 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
 - `synoptic.*`, `conservation.*`, `resolved.*` — M6.3b coupled baroclinic, conservative budget and resolved-convection
   knobs matching the Forge categories in §5.10-§5.12 (e.g. `synoptic.enabled`, `synoptic.thermalWindCoupling`,
   `conservation.enabled`, `conservation.maxNormalizedDensity`, `resolved.enabled`, `resolved.minCapeJPerKg`).
+- `regimes.*`, `ocean.*`, `hydrology.*` — M6.3d multi-day climate-regime envelopes/spells, ocean SST/current/heat-
+  transport/recycling and surface-hydrology runoff/river/flood/spell knobs matching `weather.regimes`/`weather.ocean`/
+  `weather.hydrology` (e.g. `regimes.enabled`, `regimes.ensoPeriodDays`, `ocean.enabled`, `ocean.currentSpeedMps`,
+  `hydrology.enabled`, `hydrology.runoffFraction`).
 - `weather.*` — `weather.mode`, climate fields (`minTemperatureCelsius`, `maxTemperatureCelsius`,
   `referenceElevationMeters`, `lapseRate`, `diurnalAmplitudeCelsius`, `seasonAmplitudeCelsius`, `daysPerSeason`,
   `seasonHumidityAmplitude`, `southernHemisphere`, `seaLevelPressureHpa`, `temperatureUnit`), `initialMoisture`,
@@ -1149,6 +1211,17 @@ existing presets keep their file counts when the new switches remain off. Climat
 envelope, not historical storm-track data, NWP or operational forecast skill. See
 `docs/M6.3c_CONVECTIVE_MICROPHYSICS_CLIMATOLOGY_CHECKLIST.md` and
 `docs/subsystems/convection-microphysics-climatology.md`.
+
+M6.3d bumps the JSON schema to `m6.3d-weather-app-1`, adding `m63d` text/JSON summary/notes for backend seasons,
+multi-day regimes, ocean memory/recycling and land hydrology plus conditional `regimes.csv`/`ocean.csv`/
+`hydrology.csv` (when `regimes.enabled`/`ocean.enabled`/`hydrology.enabled`). New `regimes`, `ocean` and `hydrology`
+preset/overrides are opt-in; legacy smoke (7 files), climatology (14), baroclinic (14), lightning (15) and other
+presets keep their existing file counts and disabled diagnostics when new switches stay off. The `regimes` preset
+enables grid/surface/microphysics + regimes + ocean + hydrology and writes 15 files with `--format=all`. Backend
+seasons are a pure-time core foundation only (no gameplay/crop/HUD/Serene Seasons effect); regime/ocean/hydrology
+outputs are deterministic design proxies without observational data/NWP/operational-skill claims. See
+`docs/M6.3d_CLIMATE_REGIMES_OCEAN_LAND_MEMORY_CHECKLIST.md` and
+`docs/subsystems/climate-regimes-ocean-hydrology.md`.
 
 M6.3 does not change the headless app schema, presets, CSV counts or overrides. Its Minecraft integration surface
 uses the same `weather.hazards`/`weather.warnings`/`weather.verification` knobs and existing siren/awareness settings;
