@@ -86,6 +86,7 @@ public final class PlayerExposureManager {
             data = new PlayerExposureData(world.provider.dimensionId);
             players.put(key, data);
         }
+        if (forceSample) data.testProbe = true;
         if (data.dimension != world.provider.dimensionId) {
             ExposureEffectApplier.removeMovement(player);
             data.reset(world.provider.dimensionId);
@@ -251,8 +252,9 @@ public final class PlayerExposureManager {
         Iterator<Map.Entry<String, PlayerExposureData>> iterator = INSTANCE.players.entrySet()
             .iterator();
         while (iterator.hasNext()) {
-            if (iterator.next()
-                .getValue().dimension == dimension) iterator.remove();
+            PlayerExposureData data = iterator.next()
+                .getValue();
+            if (data.dimension == dimension && !data.testProbe) iterator.remove();
         }
     }
 
@@ -297,6 +299,7 @@ public final class PlayerExposureManager {
         private double lastX = Double.NaN;
         private double lastY = Double.NaN;
         private double lastZ = Double.NaN;
+        private boolean testProbe;
 
         private PlayerExposureData(int dimension) {
             this.dimension = dimension;
