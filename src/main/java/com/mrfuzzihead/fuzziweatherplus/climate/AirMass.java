@@ -6,9 +6,9 @@ public final class AirMass {
     private final long id;
     private final AirMassType type;
     private final double radiusMeters;
-    private final double temperatureOffsetCelsius;
-    private final double humidityOffset;
-    private final double pressureOffsetHpa;
+    private double temperatureOffsetCelsius;
+    private double humidityOffset;
+    private double pressureOffsetHpa;
     private final double velocityXMps;
     private final double velocityZMps;
 
@@ -58,6 +58,23 @@ public final class AirMass {
     public void advance(double seconds, WindSource wind, double windScale, double timeSeconds) {
         x += (velocityXMps + wind.windXMps(x, z, timeSeconds) * windScale) * seconds;
         z += (velocityZMps + wind.windZMps(x, z, timeSeconds) * windScale) * seconds;
+    }
+
+    /** Applies bounded baroclinic mixing/advection changes while preserving finite air-mass offsets. */
+    public void adjustOffsets(double temperatureDeltaC, double humidityDelta01, double pressureDeltaHpa,
+        double maxAbsTemperatureC, double maxAbsHumidity01, double maxAbsPressureHpa) {
+        double maxT = Math.max(0.0D, maxAbsTemperatureC);
+        double maxH = Math.max(0.0D, maxAbsHumidity01);
+        double maxP = Math.max(0.0D, maxAbsPressureHpa);
+        double t = temperatureOffsetCelsius + (Double.isFinite(temperatureDeltaC) ? temperatureDeltaC : 0.0D);
+        double h = humidityOffset + (Double.isFinite(humidityDelta01) ? humidityDelta01 : 0.0D);
+        double p = pressureOffsetHpa + (Double.isFinite(pressureDeltaHpa) ? pressureDeltaHpa : 0.0D);
+        if (!Double.isFinite(t)) t = temperatureOffsetCelsius;
+        if (!Double.isFinite(h)) h = humidityOffset;
+        if (!Double.isFinite(p)) p = pressureOffsetHpa;
+        temperatureOffsetCelsius = Math.max(-maxT, Math.min(maxT, t));
+        humidityOffset = Math.max(-maxH, Math.min(maxH, h));
+        pressureOffsetHpa = Math.max(-maxP, Math.min(maxP, p));
     }
 
     public double influenceAt(double sampleX, double sampleZ) {

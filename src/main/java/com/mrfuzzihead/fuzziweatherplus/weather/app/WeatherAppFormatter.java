@@ -23,7 +23,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.3a-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.3b-weather-app-1";
 
     private static final String NA = "n/a";
 
@@ -69,6 +69,17 @@ public final class WeatherAppFormatter {
         + "transitions,polygon_vertices,summary";
     public static final String VERIFICATION_HEADER = "record_type,id,source_id,basis_or_type,outcome,issued_at_seconds,"
         + "resolved_at_seconds,lead_seconds,eta_error_seconds,range_error_meters,brier_component,confidence01,metric,value";
+    public static final String BAROCLINIC_HEADER = "pressure_system_id,kind,stage,strength01,occlusion01,age_seconds,"
+        + "front_strength01,thermal_advection01,frontogenesis01,thermal_wind_mps,jet_coupling01,baroclinic_potential01,"
+        + "pressure_tendency_hpa_per_s,last_pressure_delta_hpa,dissipated";
+    public static final String CONSERVATION_HEADER = "enabled,synoptic_enabled,resolved_enabled,dry_air_mass,moisture,"
+        + "thermal_energy,mass_closure_error,moisture_closure_error,thermal_closure_error,boundary_mass_flux,"
+        + "boundary_moisture_flux,boundary_thermal_flux,surface_moisture_flux,surface_thermal_flux,"
+        + "microphysics_moisture_source,storm_handoff_moisture,synoptic_exchange_moisture,resolved_convection_moisture,"
+        + "numerical_dissipation_moisture,candidate_count,trigger_count,resolved_consumed_moisture,"
+        + "resolved_consumed_energy_c,observer_cape_j_per_kg,observer_cin_j_per_kg,observer_convergence01,"
+        + "observer_moisture_flux_convergence01,observer_moisture01,observer_lift01,observer_score01,"
+        + "observer_triggerable";
 
     /** Renders a human-readable dashboard report. */
     public String toText(WeatherAppReport report) {
@@ -1015,6 +1026,7 @@ public final class WeatherAppFormatter {
         appendUncertaintyText(out, report);
         appendVerificationText(out, report);
         appendLightningText(out, report);
+        appendM63bText(out, report);
 
         out.append("events (")
             .append(
@@ -2375,6 +2387,128 @@ public final class WeatherAppFormatter {
             .value(ls.maxFlashRatePerSecond);
         json.endObject();
 
+        WeatherAppReport.M63bSummary m = report.m63b();
+        json.name("m63b")
+            .beginObject();
+        json.name("synopticEnabled")
+            .value(m.synopticEnabled);
+        json.name("conservationEnabled")
+            .value(m.conservationEnabled);
+        json.name("resolvedConvectionEnabled")
+            .value(m.resolvedConvectionEnabled);
+        json.name("baroclinicWaveCount")
+            .value(m.baroclinicWaveCount);
+        json.name("coupledSystemCount")
+            .value(m.coupledSystemCount);
+        json.name("occludedSystemCount")
+            .value(m.occludedSystemCount);
+        json.name("dissipatedSystemCount")
+            .value(m.dissipatedSystemCount);
+        json.name("totalAbsolutePressureChangeHpa")
+            .value(m.totalAbsolutePressureChangeHpa);
+        json.name("maxWaveStrength01")
+            .value(m.maxWaveStrength01);
+        json.name("maxThermalAdvection01")
+            .value(m.maxThermalAdvection01);
+        json.name("maxFrontogenesis01")
+            .value(m.maxFrontogenesis01);
+        json.name("maxThermalWindMps")
+            .value(m.maxThermalWindMps);
+        json.name("dryAirMass")
+            .value(m.dryAirMass);
+        json.name("moisture")
+            .value(m.moisture);
+        json.name("thermalEnergy")
+            .value(m.thermalEnergy);
+        json.name("massClosureError")
+            .value(m.massClosureError);
+        json.name("moistureClosureError")
+            .value(m.moistureClosureError);
+        json.name("thermalEnergyClosureError")
+            .value(m.thermalEnergyClosureError);
+        json.name("boundaryMassFlux")
+            .value(m.boundaryMassFlux);
+        json.name("boundaryMoistureFlux")
+            .value(m.boundaryMoistureFlux);
+        json.name("boundaryThermalEnergyFlux")
+            .value(m.boundaryThermalEnergyFlux);
+        json.name("surfaceMoistureFlux")
+            .value(m.surfaceMoistureFlux);
+        json.name("surfaceThermalEnergyFlux")
+            .value(m.surfaceThermalEnergyFlux);
+        json.name("microphysicsMoistureSource")
+            .value(m.microphysicsMoistureSource);
+        json.name("stormHandoffMoisture")
+            .value(m.stormHandoffMoisture);
+        json.name("synopticExchangeMoisture")
+            .value(m.synopticExchangeMoisture);
+        json.name("resolvedConvectionMoisture")
+            .value(m.resolvedConvectionMoisture);
+        json.name("numericalDissipationMoisture")
+            .value(m.numericalDissipationMoisture);
+        json.name("resolvedCandidateCount")
+            .value(m.resolvedCandidateCount);
+        json.name("resolvedTriggerCount")
+            .value(m.resolvedTriggerCount);
+        json.name("resolvedConsumedMoisture")
+            .value(m.resolvedConsumedMoisture);
+        json.name("resolvedConsumedEnergyC")
+            .value(m.resolvedConsumedEnergyC);
+        json.name("observerCapeJPerKg")
+            .value(m.observerCapeJPerKg);
+        json.name("observerCinJPerKg")
+            .value(m.observerCinJPerKg);
+        json.name("observerConvergence01")
+            .value(m.observerConvergence01);
+        json.name("observerMoistureFluxConvergence01")
+            .value(m.observerMoistureFluxConvergence01);
+        json.name("observerMoisture01")
+            .value(m.observerMoisture01);
+        json.name("observerLift01")
+            .value(m.observerLift01);
+        json.name("observerScore01")
+            .value(m.observerScore01);
+        json.name("observerTriggerable")
+            .value(m.observerTriggerable);
+        json.name("baroclinicWaves")
+            .beginArray();
+        for (WeatherAppReport.BaroclinicWaveRow row : m.baroclinicWaves) {
+            json.beginObject();
+            json.name("pressureSystemId")
+                .value(row.pressureSystemId);
+            json.name("kind")
+                .value(row.kind);
+            json.name("stage")
+                .value(row.stage);
+            json.name("strength01")
+                .value(row.strength01);
+            json.name("occlusion01")
+                .value(row.occlusion01);
+            json.name("ageSeconds")
+                .value(row.ageSeconds);
+            json.name("frontStrength01")
+                .value(row.frontStrength01);
+            json.name("thermalAdvection01")
+                .value(row.thermalAdvection01);
+            json.name("frontogenesis01")
+                .value(row.frontogenesis01);
+            json.name("thermalWindMps")
+                .value(row.thermalWindMps);
+            json.name("jetCoupling01")
+                .value(row.jetCoupling01);
+            json.name("baroclinicPotential01")
+                .value(row.baroclinicPotential01);
+            json.name("pressureTendencyHpaPerSecond")
+                .value(row.pressureTendencyHpaPerSecond);
+            json.name("lastPressureDeltaHpa")
+                .value(row.lastPressureDeltaHpa);
+            json.name("dissipated")
+                .value(row.dissipated);
+            json.endObject();
+        }
+        json.endArray();
+        json.endObject();
+
         json.name("notes")
             .beginArray();
         for (String note : report.notes()) json.value(note);
@@ -2403,6 +2537,118 @@ public final class WeatherAppFormatter {
             .append(", maxFlashRatePerSecond=")
             .append(number(ls.maxFlashRatePerSecond))
             .append("):\n");
+    }
+
+    private void appendM63bText(StringBuilder out, WeatherAppReport report) {
+        WeatherAppReport.M63bSummary m = report.m63b();
+        out.append("M6.3b coupled dynamics (synoptic=")
+            .append(m.synopticEnabled ? "on" : "off")
+            .append(", conservation=")
+            .append(m.conservationEnabled ? "on" : "off")
+            .append(", resolvedConvection=")
+            .append(m.resolvedConvectionEnabled ? "on" : "off")
+            .append(", waves=")
+            .append(m.baroclinicWaveCount)
+            .append(", coupled=")
+            .append(m.coupledSystemCount)
+            .append(", occluded=")
+            .append(m.occludedSystemCount)
+            .append(", dissipated=")
+            .append(m.dissipatedSystemCount)
+            .append(", pressureChangeHpa=")
+            .append(number(m.totalAbsolutePressureChangeHpa))
+            .append(", maxWaveStrength=")
+            .append(number(m.maxWaveStrength01))
+            .append(", maxThermalAdvection=")
+            .append(number(m.maxThermalAdvection01))
+            .append(", maxFrontogenesis=")
+            .append(number(m.maxFrontogenesis01))
+            .append(", maxThermalWindMps=")
+            .append(number(m.maxThermalWindMps))
+            .append("):\n");
+        for (WeatherAppReport.BaroclinicWaveRow row : m.baroclinicWaves) {
+            out.append("  wave=")
+                .append(row.pressureSystemId)
+                .append(" kind=")
+                .append(oneLine(row.kind))
+                .append(" stage=")
+                .append(oneLine(row.stage))
+                .append(" strength=")
+                .append(number(row.strength01))
+                .append(" occlusion=")
+                .append(number(row.occlusion01))
+                .append(" thermalAdvection=")
+                .append(number(row.thermalAdvection01))
+                .append(" frontogenesis=")
+                .append(number(row.frontogenesis01))
+                .append(" thermalWind=")
+                .append(number(row.thermalWindMps))
+                .append(" jetCoupling=")
+                .append(number(row.jetCoupling01))
+                .append(" pressureTendency=")
+                .append(number(row.pressureTendencyHpaPerSecond))
+                .append(" dissipated=")
+                .append(row.dissipated)
+                .append('\n');
+        }
+        out.append("  conservation: mass=")
+            .append(number(m.dryAirMass))
+            .append(" moisture=")
+            .append(number(m.moisture))
+            .append(" thermal=")
+            .append(number(m.thermalEnergy))
+            .append(" closureError(mass/moisture/thermal)=")
+            .append(number(m.massClosureError))
+            .append('/')
+            .append(number(m.moistureClosureError))
+            .append('/')
+            .append(number(m.thermalEnergyClosureError))
+            .append(" boundaryFlux(mass/moisture/thermal)=")
+            .append(number(m.boundaryMassFlux))
+            .append('/')
+            .append(number(m.boundaryMoistureFlux))
+            .append('/')
+            .append(number(m.boundaryThermalEnergyFlux))
+            .append(" surfaceFlux(moisture/thermal)=")
+            .append(number(m.surfaceMoistureFlux))
+            .append('/')
+            .append(number(m.surfaceThermalEnergyFlux))
+            .append(" microphysicsMoisture=")
+            .append(number(m.microphysicsMoistureSource))
+            .append(" stormHandoffMoisture=")
+            .append(number(m.stormHandoffMoisture))
+            .append(" synopticExchangeMoisture=")
+            .append(number(m.synopticExchangeMoisture))
+            .append(" resolvedHandoffMoisture=")
+            .append(number(m.resolvedConvectionMoisture))
+            .append(" numericalDissipationMoisture=")
+            .append(number(m.numericalDissipationMoisture))
+            .append('\n');
+        out.append("  resolvedConvection: candidates=")
+            .append(m.resolvedCandidateCount)
+            .append(" triggers=")
+            .append(m.resolvedTriggerCount)
+            .append(" consumedMoisture=")
+            .append(number(m.resolvedConsumedMoisture))
+            .append(" consumedEnergyC=")
+            .append(number(m.resolvedConsumedEnergyC))
+            .append(" observer(cape=")
+            .append(number(m.observerCapeJPerKg))
+            .append(", cin=")
+            .append(number(m.observerCinJPerKg))
+            .append(", convergence=")
+            .append(number(m.observerConvergence01))
+            .append(", moistureFluxConvergence=")
+            .append(number(m.observerMoistureFluxConvergence01))
+            .append(", moisture=")
+            .append(number(m.observerMoisture01))
+            .append(", lift=")
+            .append(number(m.observerLift01))
+            .append(", score=")
+            .append(number(m.observerScore01))
+            .append(", triggerable=")
+            .append(m.observerTriggerable)
+            .append(")\n");
     }
 
     private void appendHazardsText(StringBuilder out, WeatherAppReport report) {
@@ -3385,6 +3631,120 @@ public final class WeatherAppFormatter {
             .toText(report.weatherReport());
     }
 
+    /** Renders baroclinic wave/cyclone lifecycle diagnostics as CSV. */
+    public String toBaroclinicCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63bSummary m = report.m63b();
+        StringBuilder out = new StringBuilder();
+        out.append(BAROCLINIC_HEADER)
+            .append('\n');
+        for (WeatherAppReport.BaroclinicWaveRow row : m.baroclinicWaves) {
+            out.append(row.pressureSystemId)
+                .append(',')
+                .append(oneLine(row.kind))
+                .append(',')
+                .append(oneLine(row.stage))
+                .append(',')
+                .append(number(row.strength01))
+                .append(',')
+                .append(number(row.occlusion01))
+                .append(',')
+                .append(number(row.ageSeconds))
+                .append(',')
+                .append(number(row.frontStrength01))
+                .append(',')
+                .append(number(row.thermalAdvection01))
+                .append(',')
+                .append(number(row.frontogenesis01))
+                .append(',')
+                .append(number(row.thermalWindMps))
+                .append(',')
+                .append(number(row.jetCoupling01))
+                .append(',')
+                .append(number(row.baroclinicPotential01))
+                .append(',')
+                .append(number(row.pressureTendencyHpaPerSecond))
+                .append(',')
+                .append(number(row.lastPressureDeltaHpa))
+                .append(',')
+                .append(row.dissipated)
+                .append('\n');
+        }
+        return out.toString();
+    }
+
+    /** Renders mass/moisture/thermal budget and resolved-convection diagnostics as one summary CSV row. */
+    public String toConservationCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63bSummary m = report.m63b();
+        StringBuilder out = new StringBuilder();
+        out.append(CONSERVATION_HEADER)
+            .append('\n');
+        out.append(m.conservationEnabled)
+            .append(',')
+            .append(m.synopticEnabled)
+            .append(',')
+            .append(m.resolvedConvectionEnabled)
+            .append(',')
+            .append(number(m.dryAirMass))
+            .append(',')
+            .append(number(m.moisture))
+            .append(',')
+            .append(number(m.thermalEnergy))
+            .append(',')
+            .append(number(m.massClosureError))
+            .append(',')
+            .append(number(m.moistureClosureError))
+            .append(',')
+            .append(number(m.thermalEnergyClosureError))
+            .append(',')
+            .append(number(m.boundaryMassFlux))
+            .append(',')
+            .append(number(m.boundaryMoistureFlux))
+            .append(',')
+            .append(number(m.boundaryThermalEnergyFlux))
+            .append(',')
+            .append(number(m.surfaceMoistureFlux))
+            .append(',')
+            .append(number(m.surfaceThermalEnergyFlux))
+            .append(',')
+            .append(number(m.microphysicsMoistureSource))
+            .append(',')
+            .append(number(m.stormHandoffMoisture))
+            .append(',')
+            .append(number(m.synopticExchangeMoisture))
+            .append(',')
+            .append(number(m.resolvedConvectionMoisture))
+            .append(',')
+            .append(number(m.numericalDissipationMoisture))
+            .append(',')
+            .append(m.resolvedCandidateCount)
+            .append(',')
+            .append(m.resolvedTriggerCount)
+            .append(',')
+            .append(number(m.resolvedConsumedMoisture))
+            .append(',')
+            .append(number(m.resolvedConsumedEnergyC))
+            .append(',')
+            .append(number(m.observerCapeJPerKg))
+            .append(',')
+            .append(number(m.observerCinJPerKg))
+            .append(',')
+            .append(number(m.observerConvergence01))
+            .append(',')
+            .append(number(m.observerMoistureFluxConvergence01))
+            .append(',')
+            .append(number(m.observerMoisture01))
+            .append(',')
+            .append(number(m.observerLift01))
+            .append(',')
+            .append(number(m.observerScore01))
+            .append(',')
+            .append(m.observerTriggerable)
+            .append('\n');
+        return out.toString();
+    }
+
     /**
      * Writes the selected output files into {@code outputDir}, creating directories as needed. File order is fixed:
      * report.txt, weather-report.txt (shared WeatherReport text), report.json, effective-config.csv, timeline.csv,
@@ -3463,6 +3823,23 @@ public final class WeatherAppFormatter {
                 path = directory.resolve("verification.csv");
                 writeUtf8(path, toVerificationCsv(report));
                 written.add(path);
+            }
+            if (cfgBool(report, "synoptic.enabled")) {
+                path = directory.resolve("baroclinic.csv");
+                writeUtf8(path, toBaroclinicCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "conservation.enabled")) {
+                path = directory.resolve("conservation.csv");
+                writeUtf8(path, toConservationCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "resolved.enabled")) {
+                path = directory.resolve("conservation.csv");
+                if (!Files.exists(path)) {
+                    writeUtf8(path, toConservationCsv(report));
+                    written.add(path);
+                }
             }
         }
         return written;

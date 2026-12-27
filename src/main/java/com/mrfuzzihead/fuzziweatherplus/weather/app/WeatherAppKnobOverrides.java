@@ -1278,6 +1278,168 @@ public final class WeatherAppKnobOverrides {
             "Branch reach as fraction of storm radius");
         addInt(map, "lightning.maxResidentStrikes", 64, 8, 256, "count", "Maximum retained active lightning events");
 
+        // M6.3b coupled synoptic/baroclinic dynamics tuning.
+        addBoolean(map, "synoptic.enabled", false, "synoptic enabled");
+        addDouble(
+            map,
+            "synoptic.pressureTendencyHpaPerSecond",
+            0.0025,
+            0D,
+            0.05,
+            "value",
+            "synoptic pressureTendencyHpaPerSecond");
+        addDouble(
+            map,
+            "synoptic.maxPressureChangeHpaPerStep",
+            1.5,
+            0D,
+            20D,
+            "value",
+            "synoptic maxPressureChangeHpaPerStep");
+        addDouble(
+            map,
+            "synoptic.maxPeakDeltaMagnitudeHpa",
+            140D,
+            10D,
+            300D,
+            "value",
+            "synoptic maxPeakDeltaMagnitudeHpa");
+        addDouble(map, "synoptic.thermalWindCoupling", 0.25, 0D, 1D, "value", "synoptic thermalWindCoupling");
+        addDouble(map, "synoptic.maxThermalWindMps", 20D, 0D, 80D, "value", "synoptic maxThermalWindMps");
+        addDouble(
+            map,
+            "synoptic.frontogenesisGainPerSecond",
+            0.0015,
+            0D,
+            0.05,
+            "value",
+            "synoptic frontogenesisGainPerSecond");
+        addDouble(
+            map,
+            "synoptic.cycloneGrowthGainPerSecond",
+            0.0025,
+            0D,
+            0.05,
+            "value",
+            "synoptic cycloneGrowthGainPerSecond");
+        addDouble(
+            map,
+            "synoptic.cycloneDecayGainPerSecond",
+            0.0005,
+            0D,
+            0.05,
+            "value",
+            "synoptic cycloneDecayGainPerSecond");
+        addDouble(map, "synoptic.occlusionGainPerSecond", 0.0012, 0D, 0.05, "value", "synoptic occlusionGainPerSecond");
+        addDouble(map, "synoptic.occlusionThreshold01", 0.65, 0.2, 0.95, "value", "synoptic occlusionThreshold01");
+        addDouble(
+            map,
+            "synoptic.occludedDecayGainPerSecond",
+            0.003,
+            0D,
+            0.05,
+            "value",
+            "synoptic occludedDecayGainPerSecond");
+        addDouble(
+            map,
+            "synoptic.dissipationRatePerSecond",
+            0.002,
+            0D,
+            0.05,
+            "value",
+            "synoptic dissipationRatePerSecond");
+        addDouble(
+            map,
+            "synoptic.airMassExchangeGainPerSecond",
+            0.0008,
+            0D,
+            0.05,
+            "value",
+            "synoptic airMassExchangeGainPerSecond");
+        addDouble(
+            map,
+            "synoptic.maxAirMassTemperatureOffsetC",
+            18D,
+            5D,
+            40D,
+            "value",
+            "synoptic maxAirMassTemperatureOffsetC");
+        addDouble(
+            map,
+            "synoptic.maxAirMassHumidityOffset01",
+            0.4,
+            0.05,
+            1D,
+            "value",
+            "synoptic maxAirMassHumidityOffset01");
+        addDouble(
+            map,
+            "synoptic.maxAirMassPressureOffsetHpa",
+            25D,
+            5D,
+            100D,
+            "value",
+            "synoptic maxAirMassPressureOffsetHpa");
+        addDouble(map, "synoptic.jetCouplingGain", 0.5, 0D, 2D, "value", "synoptic jetCouplingGain");
+        addDouble(map, "synoptic.initialLowStrength01", 0.35, 0.05, 1D, "value", "synoptic initialLowStrength01");
+        addDouble(map, "synoptic.initialHighStrength01", 0.2, 0.05, 1D, "value", "synoptic initialHighStrength01");
+        // M6.3b conservative grid transport and budget ledger tuning.
+        addBoolean(map, "conservation.enabled", false, "conservation enabled");
+        addDouble(
+            map,
+            "conservation.minNormalizedDensity",
+            0.25,
+            0.05,
+            0.9,
+            "value",
+            "conservation minNormalizedDensity");
+        addDouble(
+            map,
+            "conservation.maxNormalizedDensity",
+            1.75,
+            0.26,
+            5D,
+            "value",
+            "conservation maxNormalizedDensity");
+        addDouble(map, "conservation.closureTolerance", 1e-06, 1e-12, 0.01, "value", "conservation closureTolerance");
+        addDouble(
+            map,
+            "conservation.dissipationTolerance",
+            1e-06,
+            0D,
+            0.01,
+            "value",
+            "conservation dissipationTolerance");
+        // M6.3b resolved-convection initiation tuning.
+        addBoolean(map, "resolved.enabled", false, "resolved enabled");
+        addDouble(map, "resolved.minCapeJPerKg", 600D, 0D, 6000D, "value", "resolved minCapeJPerKg");
+        addDouble(map, "resolved.maxCinJPerKg", 100D, 0D, 2000D, "value", "resolved maxCinJPerKg");
+        addDouble(map, "resolved.minConvergence01", 0.15, 0D, 1D, "value", "resolved minConvergence01");
+        addDouble(
+            map,
+            "resolved.minMoistureFluxConvergence01",
+            0.1,
+            0D,
+            1D,
+            "value",
+            "resolved minMoistureFluxConvergence01");
+        addDouble(map, "resolved.minMoisture01", 0.5, 0D, 1D, "value", "resolved minMoisture01");
+        addDouble(map, "resolved.minLift01", 0.05, 0D, 1D, "value", "resolved minLift01");
+        addDouble(map, "resolved.minScore01", 0.3, 0D, 1D, "value", "resolved minScore01");
+        addDouble(
+            map,
+            "resolved.evaluationIntervalSeconds",
+            5D,
+            0D,
+            120D,
+            "value",
+            "resolved evaluationIntervalSeconds");
+        addInt(map, "resolved.maxCandidatesPerEvaluation", 8, 1, 32, "count", "resolved maxCandidatesPerEvaluation");
+        addInt(map, "resolved.maxTriggersPerStep", 2, 1, 8, "count", "resolved maxTriggersPerStep");
+        addDouble(map, "resolved.cooldownSeconds", 60D, 0D, 3600D, "value", "resolved cooldownSeconds");
+        addDouble(map, "resolved.consumeMoisture01", 0.08, 0D, 1D, "value", "resolved consumeMoisture01");
+        addDouble(map, "resolved.consumeEnergyC", 0.4, 0D, 20D, "value", "resolved consumeEnergyC");
+
         REGISTRY = Collections.unmodifiableMap(map);
     }
 

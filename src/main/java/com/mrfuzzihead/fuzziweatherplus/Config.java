@@ -8,10 +8,13 @@ import net.minecraftforge.common.config.Configuration;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.SynopticDynamicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.ConservationConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.exposure.ExposureConfig;
@@ -67,6 +70,9 @@ public class Config {
     public static final String CATEGORY_WEATHER_WARNINGS = "weather.warnings";
     public static final String CATEGORY_WEATHER_VERIFICATION = "weather.verification";
     public static final String CATEGORY_WEATHER_LIGHTNING = "weather.lightning";
+    public static final String CATEGORY_WEATHER_SYNOPTIC = "weather.synoptic";
+    public static final String CATEGORY_WEATHER_CONSERVATION = "weather.conservation";
+    public static final String CATEGORY_WEATHER_CONVECTION = "weather.convection";
     public static final String CATEGORY_DEBUG = "debug";
 
     public static final String OWNERSHIP_OUR_SYSTEM = "OUR_SYSTEM";
@@ -281,6 +287,51 @@ public class Config {
     public static double gridStormColdPoolRelaxSeconds = 600.0D;
     public static double gridStormFeedbackRadiusFactor = 1.25D;
     public static int gridStormFeedbackMax = 16;
+
+    // M6.3b opt-in coupled synoptic/baroclinic dynamics tuning.
+    public static boolean synopticDynamicsEnabled = false;
+    public static double synopticPressureTendencyHpaPerSecond = 0.0025D;
+    public static double synopticMaxPressureChangeHpaPerStep = 1.5D;
+    public static double synopticMaxPeakDeltaMagnitudeHpa = 140.0D;
+    public static double synopticThermalWindCoupling = 0.25D;
+    public static double synopticMaxThermalWindMps = 20.0D;
+    public static double synopticFrontogenesisGainPerSecond = 0.0015D;
+    public static double synopticCycloneGrowthGainPerSecond = 0.0025D;
+    public static double synopticCycloneDecayGainPerSecond = 0.0005D;
+    public static double synopticOcclusionGainPerSecond = 0.0012D;
+    public static double synopticOcclusionThreshold01 = 0.65D;
+    public static double synopticOccludedDecayGainPerSecond = 0.003D;
+    public static double synopticDissipationRatePerSecond = 0.002D;
+    public static double synopticAirMassExchangeGainPerSecond = 0.0008D;
+    public static double synopticMaxAirMassTemperatureOffsetC = 18.0D;
+    public static double synopticMaxAirMassHumidityOffset01 = 0.4D;
+    public static double synopticMaxAirMassPressureOffsetHpa = 25.0D;
+    public static double synopticJetCouplingGain = 0.5D;
+    public static double synopticInitialLowStrength01 = 0.35D;
+    public static double synopticInitialHighStrength01 = 0.20D;
+
+    // M6.3b opt-in conservative grid transport and budget ledger tuning.
+    public static boolean conservationEnabled = false;
+    public static double conservationMinNormalizedDensity = 0.25D;
+    public static double conservationMaxNormalizedDensity = 1.75D;
+    public static double conservationClosureTolerance = 1.0E-6D;
+    public static double conservationDissipationTolerance = 1.0E-6D;
+
+    // M6.3b opt-in resolved-convection initiation tuning.
+    public static boolean resolvedConvectionEnabled = false;
+    public static double resolvedConvectionMinCapeJPerKg = 600.0D;
+    public static double resolvedConvectionMaxCinJPerKg = 100.0D;
+    public static double resolvedConvectionMinConvergence01 = 0.15D;
+    public static double resolvedConvectionMinMoistureFluxConvergence01 = 0.10D;
+    public static double resolvedConvectionMinMoisture01 = 0.50D;
+    public static double resolvedConvectionMinLift01 = 0.05D;
+    public static double resolvedConvectionMinScore01 = 0.30D;
+    public static double resolvedConvectionEvaluationIntervalSeconds = 5.0D;
+    public static int resolvedConvectionMaxCandidatesPerEvaluation = 8;
+    public static int resolvedConvectionMaxTriggersPerStep = 2;
+    public static double resolvedConvectionCooldownSeconds = 60.0D;
+    public static double resolvedConvectionConsumeMoisture01 = 0.08D;
+    public static double resolvedConvectionConsumeEnergyC = 0.4D;
     public static double boundaryPblMinMeters = 150.0D;
     public static double boundaryPblMaxMeters = 1800.0D;
     public static double boundaryHeatingCPerHour = 2.0D;
@@ -754,6 +805,9 @@ public class Config {
         loadClimateConfig(configuration);
         loadJetConfig(configuration);
         loadGridConfig(configuration);
+        loadSynopticDynamicsConfig(configuration);
+        loadConservationConfig(configuration);
+        loadResolvedConvectionConfig(configuration);
         loadBoundaryConfig(configuration);
         loadSurfaceConfig(configuration);
         loadTerrainConfig(configuration);
@@ -1587,6 +1641,282 @@ public class Config {
             1,
             32,
             "Maximum storms contributing to one grid update (1..32).");
+    }
+
+    private static void loadSynopticDynamicsConfig(Configuration configuration) {
+        synopticDynamicsEnabled = configuration.getBoolean(
+            "Enable Synoptic Dynamics",
+            CATEGORY_WEATHER_SYNOPTIC,
+            synopticDynamicsEnabled,
+            "Enables the opt-in bounded coupled synoptic/baroclinic lifecycle; false preserves legacy analytic synoptic behavior. Restart required.");
+        synopticPressureTendencyHpaPerSecond = configuration.getFloat(
+            "Pressure Tendency Hpa Per Second",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticPressureTendencyHpaPerSecond,
+            0.0F,
+            0.05F,
+            "Baroclinic pressure tendency magnitude hPa/s (0..0.05).");
+        synopticMaxPressureChangeHpaPerStep = configuration.getFloat(
+            "Max Pressure Change Hpa Per Step",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticMaxPressureChangeHpaPerStep,
+            0.0F,
+            20.0F,
+            "Hard cap on pressure anomaly change per model step in hPa (0..20).");
+        synopticMaxPeakDeltaMagnitudeHpa = configuration.getFloat(
+            "Max Peak Delta Magnitude Hpa",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticMaxPeakDeltaMagnitudeHpa,
+            10.0F,
+            300.0F,
+            "Hard cap on pressure-system peak anomaly magnitude in hPa (10..300).");
+        synopticThermalWindCoupling = configuration.getFloat(
+            "Thermal Wind Coupling",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticThermalWindCoupling,
+            0.0F,
+            1.0F,
+            "Thermal-wind feedback gain into the coupled wind field (0..1).");
+        synopticMaxThermalWindMps = configuration.getFloat(
+            "Max Thermal Wind Mps",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticMaxThermalWindMps,
+            0.0F,
+            80.0F,
+            "Cap on thermal-wind contribution in m/s (0..80).");
+        synopticFrontogenesisGainPerSecond = configuration.getFloat(
+            "Frontogenesis Gain Per Second",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticFrontogenesisGainPerSecond,
+            0.0F,
+            0.05F,
+            "Frontogenesis strength gain per second (0..0.05).");
+        synopticCycloneGrowthGainPerSecond = configuration.getFloat(
+            "Cyclone Growth Gain Per Second",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticCycloneGrowthGainPerSecond,
+            0.0F,
+            0.05F,
+            "Baroclinic wave/cyclone growth gain per second (0..0.05).");
+        synopticCycloneDecayGainPerSecond = configuration.getFloat(
+            "Cyclone Decay Gain Per Second",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticCycloneDecayGainPerSecond,
+            0.0F,
+            0.05F,
+            "Weak/decoupled cyclone decay gain per second (0..0.05).");
+        synopticOcclusionGainPerSecond = configuration.getFloat(
+            "Occlusion Gain Per Second",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticOcclusionGainPerSecond,
+            0.0F,
+            0.05F,
+            "Cyclone occlusion progress gain per second (0..0.05).");
+        synopticOcclusionThreshold01 = configuration.getFloat(
+            "Occlusion Threshold 01",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticOcclusionThreshold01,
+            0.2F,
+            0.95F,
+            "Occlusion fraction that transitions a cyclone to occluded (0.2..0.95).");
+        synopticOccludedDecayGainPerSecond = configuration.getFloat(
+            "Occluded Decay Gain Per Second",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticOccludedDecayGainPerSecond,
+            0.0F,
+            0.05F,
+            "Occluded/dissipating cyclone decay gain per second (0..0.05).");
+        synopticDissipationRatePerSecond = configuration.getFloat(
+            "Dissipation Rate Per Second",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticDissipationRatePerSecond,
+            0.0F,
+            0.05F,
+            "Residual pressure-anomaly relaxation rate per second (0..0.05).");
+        synopticAirMassExchangeGainPerSecond = configuration.getFloat(
+            "Air Mass Exchange Gain Per Second",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticAirMassExchangeGainPerSecond,
+            0.0F,
+            0.05F,
+            "Bounded air-mass thermal/humidity/pressure mixing gain per second (0..0.05).");
+        synopticMaxAirMassTemperatureOffsetC = configuration.getFloat(
+            "Max Air Mass Temperature Offset C",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticMaxAirMassTemperatureOffsetC,
+            5.0F,
+            40.0F,
+            "Cap on absolute air-mass temperature offset in Celsius (5..40).");
+        synopticMaxAirMassHumidityOffset01 = configuration.getFloat(
+            "Max Air Mass Humidity Offset 01",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticMaxAirMassHumidityOffset01,
+            0.05F,
+            1.0F,
+            "Cap on absolute air-mass humidity offset (0.05..1).");
+        synopticMaxAirMassPressureOffsetHpa = configuration.getFloat(
+            "Max Air Mass Pressure Offset Hpa",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticMaxAirMassPressureOffsetHpa,
+            5.0F,
+            100.0F,
+            "Cap on absolute air-mass pressure offset in hPa (5..100).");
+        synopticJetCouplingGain = configuration.getFloat(
+            "Jet Coupling Gain",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticJetCouplingGain,
+            0.0F,
+            2.0F,
+            "Gain of jet/streak coupling into baroclinic growth potential (0..2).");
+        synopticInitialLowStrength01 = configuration.getFloat(
+            "Initial Low Strength 01",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticInitialLowStrength01,
+            0.05F,
+            1.0F,
+            "Initial low-pressure wave strength (0.05..1).");
+        synopticInitialHighStrength01 = configuration.getFloat(
+            "Initial High Strength 01",
+            CATEGORY_WEATHER_SYNOPTIC,
+            (float) synopticInitialHighStrength01,
+            0.05F,
+            1.0F,
+            "Initial high-pressure wave strength (0.05..1).");
+    }
+
+    private static void loadConservationConfig(Configuration configuration) {
+        conservationEnabled = configuration.getBoolean(
+            "Enable Conservative Transport",
+            CATEGORY_WEATHER_CONSERVATION,
+            conservationEnabled,
+            "Enables M6.3b flux-form mass-conservative grid transport and the auditable budget ledger; false preserves legacy semi-Lagrangian behavior. Requires atmosphere grid. Restart required.");
+        conservationMinNormalizedDensity = configuration.getFloat(
+            "Min Normalized Density",
+            CATEGORY_WEATHER_CONSERVATION,
+            (float) conservationMinNormalizedDensity,
+            0.05F,
+            0.9F,
+            "Lower bound on normalized cell air density before explicit dissipation is recorded (0.05..0.9).");
+        conservationMaxNormalizedDensity = configuration.getFloat(
+            "Max Normalized Density",
+            CATEGORY_WEATHER_CONSERVATION,
+            (float) conservationMaxNormalizedDensity,
+            0.26F,
+            5.0F,
+            "Upper bound on normalized cell air density before explicit dissipation is recorded (0.26..5).");
+        conservationClosureTolerance = configuration.getFloat(
+            "Closure Tolerance",
+            CATEGORY_WEATHER_CONSERVATION,
+            (float) conservationClosureTolerance,
+            1.0E-12F,
+            1.0E-2F,
+            "Absolute normalized closure tolerance used by budget diagnostics (1e-12..1e-2).");
+        conservationDissipationTolerance = configuration.getFloat(
+            "Dissipation Tolerance",
+            CATEGORY_WEATHER_CONSERVATION,
+            (float) conservationDissipationTolerance,
+            0.0F,
+            1.0E-2F,
+            "Absolute normalized numerical-dissipation tolerance (0..1e-2).");
+    }
+
+    private static void loadResolvedConvectionConfig(Configuration configuration) {
+        resolvedConvectionEnabled = configuration.getBoolean(
+            "Enable Resolved Convection",
+            CATEGORY_WEATHER_CONVECTION,
+            resolvedConvectionEnabled,
+            "Enables opt-in resolved-convection storm initiation from grid CAPE/CIN, convergence/lift and moisture-flux convergence instead of timer/random spawning; false preserves legacy spawning. Requires atmosphere grid. Restart required.");
+        resolvedConvectionMinCapeJPerKg = configuration.getFloat(
+            "Min Cape J Per Kg",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionMinCapeJPerKg,
+            0.0F,
+            6000.0F,
+            "Minimum grid CAPE in J/kg for resolved initiation (0..6000).");
+        resolvedConvectionMaxCinJPerKg = configuration.getFloat(
+            "Max Cin J Per Kg",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionMaxCinJPerKg,
+            0.0F,
+            2000.0F,
+            "Maximum inhibition magnitude in J/kg (0..2000).");
+        resolvedConvectionMinConvergence01 = configuration.getFloat(
+            "Min Convergence 01",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionMinConvergence01,
+            0.0F,
+            1.0F,
+            "Minimum low-level convergence fraction (0..1).");
+        resolvedConvectionMinMoistureFluxConvergence01 = configuration.getFloat(
+            "Min Moisture Flux Convergence 01",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionMinMoistureFluxConvergence01,
+            0.0F,
+            1.0F,
+            "Minimum moisture-flux convergence fraction (0..1).");
+        resolvedConvectionMinMoisture01 = configuration.getFloat(
+            "Min Moisture 01",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionMinMoisture01,
+            0.0F,
+            1.0F,
+            "Minimum surface relative humidity for resolved initiation (0..1).");
+        resolvedConvectionMinLift01 = configuration.getFloat(
+            "Min Lift 01",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionMinLift01,
+            0.0F,
+            1.0F,
+            "Minimum resolved lift fraction (0..1).");
+        resolvedConvectionMinScore01 = configuration.getFloat(
+            "Min Score 01",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionMinScore01,
+            0.0F,
+            1.0F,
+            "Minimum combined resolved-convection score (0..1).");
+        resolvedConvectionEvaluationIntervalSeconds = configuration.getFloat(
+            "Evaluation Interval Seconds",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionEvaluationIntervalSeconds,
+            0.0F,
+            120.0F,
+            "Seconds between bounded grid candidate scans (0..120).");
+        resolvedConvectionMaxCandidatesPerEvaluation = configuration.getInt(
+            "Max Candidates Per Evaluation",
+            CATEGORY_WEATHER_CONVECTION,
+            resolvedConvectionMaxCandidatesPerEvaluation,
+            1,
+            32,
+            "Maximum resolved-convection candidates retained per scan (1..32).");
+        resolvedConvectionMaxTriggersPerStep = configuration.getInt(
+            "Max Triggers Per Step",
+            CATEGORY_WEATHER_CONVECTION,
+            resolvedConvectionMaxTriggersPerStep,
+            1,
+            8,
+            "Maximum resolved-convection storms allowed per simulation step (1..8).");
+        resolvedConvectionCooldownSeconds = configuration.getFloat(
+            "Cooldown Seconds",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionCooldownSeconds,
+            0.0F,
+            3600.0F,
+            "Per-cell initiation cooldown in seconds (0..3600).");
+        resolvedConvectionConsumeMoisture01 = configuration.getFloat(
+            "Consume Moisture 01",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionConsumeMoisture01,
+            0.0F,
+            1.0F,
+            "Grid moisture consumed by one resolved storm handoff (0..1).");
+        resolvedConvectionConsumeEnergyC = configuration.getFloat(
+            "Consume Energy C",
+            CATEGORY_WEATHER_CONVECTION,
+            (float) resolvedConvectionConsumeEnergyC,
+            0.0F,
+            20.0F,
+            "Grid thermal energy consumed by one resolved storm handoff in Celsius proxy (0..20).");
     }
 
     private static void loadBoundaryConfig(Configuration configuration) {
@@ -2837,6 +3167,78 @@ public class Config {
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Invalid microphysics config; using defaults", e);
             return MicrophysicsConfig.defaults();
+        }
+    }
+
+    /** Builds the opt-in coupled synoptic/baroclinic dynamics config; disabled by default. */
+    public static SynopticDynamicsConfig synopticDynamicsConfig() {
+        try {
+            return SynopticDynamicsConfig.builder()
+                .enabled(synopticDynamicsEnabled)
+                .pressureTendencyHpaPerSecond(synopticPressureTendencyHpaPerSecond)
+                .maxPressureChangeHpaPerStep(synopticMaxPressureChangeHpaPerStep)
+                .maxPeakDeltaMagnitudeHpa(synopticMaxPeakDeltaMagnitudeHpa)
+                .thermalWindCoupling(synopticThermalWindCoupling)
+                .maxThermalWindMps(synopticMaxThermalWindMps)
+                .frontogenesisGainPerSecond(synopticFrontogenesisGainPerSecond)
+                .cycloneGrowthGainPerSecond(synopticCycloneGrowthGainPerSecond)
+                .cycloneDecayGainPerSecond(synopticCycloneDecayGainPerSecond)
+                .occlusionGainPerSecond(synopticOcclusionGainPerSecond)
+                .occlusionThreshold01(synopticOcclusionThreshold01)
+                .occludedDecayGainPerSecond(synopticOccludedDecayGainPerSecond)
+                .dissipationRatePerSecond(synopticDissipationRatePerSecond)
+                .airMassExchangeGainPerSecond(synopticAirMassExchangeGainPerSecond)
+                .maxAirMassTemperatureOffsetC(synopticMaxAirMassTemperatureOffsetC)
+                .maxAirMassHumidityOffset01(synopticMaxAirMassHumidityOffset01)
+                .maxAirMassPressureOffsetHpa(synopticMaxAirMassPressureOffsetHpa)
+                .jetCouplingGain(synopticJetCouplingGain)
+                .initialLowStrength01(synopticInitialLowStrength01)
+                .initialHighStrength01(synopticInitialHighStrength01)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid synoptic dynamics config; using defaults", e);
+            return SynopticDynamicsConfig.defaults();
+        }
+    }
+
+    /** Builds the opt-in conservative grid transport/budget config; disabled by default. */
+    public static ConservationConfig conservationConfig() {
+        try {
+            return ConservationConfig.builder()
+                .enabled(conservationEnabled)
+                .minNormalizedDensity(conservationMinNormalizedDensity)
+                .maxNormalizedDensity(conservationMaxNormalizedDensity)
+                .closureTolerance(conservationClosureTolerance)
+                .dissipationTolerance(conservationDissipationTolerance)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid conservation config; using defaults", e);
+            return ConservationConfig.defaults();
+        }
+    }
+
+    /** Builds the opt-in resolved-convection initiation config; disabled by default. */
+    public static ResolvedConvectionConfig resolvedConvectionConfig() {
+        try {
+            return ResolvedConvectionConfig.builder()
+                .enabled(resolvedConvectionEnabled)
+                .minCapeJPerKg(resolvedConvectionMinCapeJPerKg)
+                .maxCinJPerKg(resolvedConvectionMaxCinJPerKg)
+                .minConvergence01(resolvedConvectionMinConvergence01)
+                .minMoistureFluxConvergence01(resolvedConvectionMinMoistureFluxConvergence01)
+                .minMoisture01(resolvedConvectionMinMoisture01)
+                .minLift01(resolvedConvectionMinLift01)
+                .minScore01(resolvedConvectionMinScore01)
+                .evaluationIntervalSeconds(resolvedConvectionEvaluationIntervalSeconds)
+                .maxCandidatesPerEvaluation(resolvedConvectionMaxCandidatesPerEvaluation)
+                .maxTriggersPerStep(resolvedConvectionMaxTriggersPerStep)
+                .cooldownSeconds(resolvedConvectionCooldownSeconds)
+                .consumeMoisture01(resolvedConvectionConsumeMoisture01)
+                .consumeEnergyC(resolvedConvectionConsumeEnergyC)
+                .build();
+        } catch (RuntimeException e) {
+            FuzziWeatherPlus.LOG.warn("Invalid resolved convection config; using defaults", e);
+            return ResolvedConvectionConfig.defaults();
         }
     }
 

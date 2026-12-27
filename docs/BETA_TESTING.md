@@ -314,3 +314,22 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
    `--set lightning.enabled=false` (zero strikes) and pause window (zero fabricated strikes/electrified storms).
 7. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + `lightning`, `gameTestServer`, sequential
    `gameTestClientWorld`). Manual M6.3a in-game validation is **not done** and must not be claimed until recorded.
+
+### 16. M6.3b coupled synoptic/baroclinic dynamics, conservation and resolved convection (headless/server/client; manual in-game not done)
+
+1. Enable `weather.synoptic.Enable Synoptic Dynamics=true` in a disposable world/server; seed an interacting
+   low/high/front system and confirm `/fw weather status` reports synoptic on, wave/occluded counts and evolving
+   pressure change; verify lifecycle progression/occlusion over time and no NaN/unbounded pressure/front values.
+2. Enable `weather.grid.Enable Atmosphere Grid=true` and `weather.conservation.Enable Conservative Transport=true`;
+   confirm `/fw weather status` reports conservation on and closure near zero, and inspect WeatherApp
+   `baroclinic.csv`/`conservation.csv` summaries against observed diagnostics; pause/clear/reload and confirm no
+   invented handoffs and ledger/snapshot restoration.
+3. Enable `weather.convection.Enable Resolved Convection=true`; confirm storms initiate from resolved grid cells with
+   candidate/trigger diagnostics, consume grid moisture/thermal energy with ledger handoff, remain deterministic and
+   bounded, and legacy timer behavior returns when disabled.
+4. Run `./gradlew weatherApp --args="--preset=baroclinic --format=all"`; confirm schema `m6.3b-weather-app-1`,
+   `m63b` text/JSON summary, 14 files including conditional `baroclinic.csv` and `conservation.csv`, deterministic
+   repeat output, knob overrides (`synoptic.*`, `conservation.*`, `resolved.*`) and preserved legacy/M6.3a presets.
+5. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
+   sequential `gameTestClientWorld`). Manual M6.3b in-game validation is **not done** and must not be claimed until
+   recorded.

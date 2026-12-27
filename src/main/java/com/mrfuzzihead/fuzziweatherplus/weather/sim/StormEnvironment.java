@@ -1,5 +1,10 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 
+import java.util.Collections;
+import java.util.List;
+
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionCandidate;
+
 /**
  * Minimal environment inputs for the headless prototype. A Minecraft adapter will eventually supply these from
  * climate/biome/terrain data; the core deliberately does not know about worlds or biomes.
@@ -75,5 +80,30 @@ public interface StormEnvironment {
     /** True when automatic or boundary-collision initiation is allowed at this point. */
     default boolean allowsInitiationAt(double x, double z, double timeSeconds) {
         return true;
+    }
+
+    /** True when opt-in M6.3b resolved-convection initiation replaces timer/candidate spawning. */
+    default boolean resolvedConvectionInitiationEnabled() {
+        return false;
+    }
+
+    /** Deterministic resolved-convection candidates from grid cells; empty when disabled/unavailable. */
+    default List<ResolvedConvectionCandidate> resolvedConvectionCandidates(double timeSeconds, int maxCandidates) {
+        return Collections.emptyList();
+    }
+
+    /** True when a resolved candidate could currently be consumed (initialized grid and no active cooldown). */
+    default boolean canConsumeResolvedConvectionInitiation(ResolvedConvectionCandidate candidate, double timeSeconds) {
+        return false;
+    }
+
+    /** Consumes grid moisture/thermal energy for a resolved candidate and records the ledger handoff. */
+    default boolean consumeResolvedConvectionInitiation(ResolvedConvectionCandidate candidate, double timeSeconds) {
+        return false;
+    }
+
+    /** Maximum resolved-convection storms allowed to initiate in one simulation step. */
+    default int resolvedConvectionMaxTriggersPerStep() {
+        return 1;
     }
 }

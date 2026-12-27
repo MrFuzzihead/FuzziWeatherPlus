@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMassFrontField;
+import com.mrfuzzihead.fuzziweatherplus.climate.BaroclinicModel;
 import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.MoistureGrid;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
@@ -24,6 +25,8 @@ public final class AtmosphericSnapshot {
     public final WeatherSnapshot simulation;
     /** Optional M6.2c multi-level grid snapshot; null for the legacy/disabled path or old snapshots. */
     public final AtmosphereGrid.Snapshot grid;
+    /** Optional M6.3b baroclinic coupling snapshot; null for disabled/legacy paths or old snapshots. */
+    public final BaroclinicModel.Snapshot baroclinic;
 
     public AtmosphericSnapshot(double timeSeconds, long worldTimeTicks, List<AirMass.Snapshot> airMasses,
         List<Front.Snapshot> fronts, List<AirMassFrontField.Snapshot> derivedFronts,
@@ -44,6 +47,23 @@ public final class AtmosphericSnapshot {
         List<Front.Snapshot> fronts, List<AirMassFrontField.Snapshot> derivedFronts,
         List<PressureSystem.Snapshot> pressureSystems, MoistureGrid.Snapshot moisture, WeatherSnapshot simulation,
         AtmosphereGrid.Snapshot grid) {
+        this(
+            timeSeconds,
+            worldTimeTicks,
+            airMasses,
+            fronts,
+            derivedFronts,
+            pressureSystems,
+            moisture,
+            simulation,
+            grid,
+            null);
+    }
+
+    public AtmosphericSnapshot(double timeSeconds, long worldTimeTicks, List<AirMass.Snapshot> airMasses,
+        List<Front.Snapshot> fronts, List<AirMassFrontField.Snapshot> derivedFronts,
+        List<PressureSystem.Snapshot> pressureSystems, MoistureGrid.Snapshot moisture, WeatherSnapshot simulation,
+        AtmosphereGrid.Snapshot grid, BaroclinicModel.Snapshot baroclinic) {
         if (moisture == null) throw new IllegalArgumentException("moisture");
         if (simulation == null) throw new IllegalArgumentException("simulation");
         this.timeSeconds = timeSeconds;
@@ -55,5 +75,6 @@ public final class AtmosphericSnapshot {
         this.moisture = moisture;
         this.simulation = simulation;
         this.grid = grid;
+        this.baroclinic = baroclinic;
     }
 }

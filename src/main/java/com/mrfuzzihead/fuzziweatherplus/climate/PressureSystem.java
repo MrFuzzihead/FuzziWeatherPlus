@@ -6,7 +6,7 @@ public final class PressureSystem {
     private final long id;
     private final PressureKind kind;
     private final double radiusMeters;
-    private final double peakDeltaHpa;
+    private double peakDeltaHpa;
     private final double velocityXMps;
     private final double velocityZMps;
 
@@ -65,6 +65,21 @@ public final class PressureSystem {
         if (!(value > 0.0D)) return 0.0D;
         if (value > 1.0D) return 1.0D;
         return value;
+    }
+
+    /** Applies bounded baroclinic deepening/filling (hPa) while keeping the sign of the pressure anomaly. */
+    public void adjustPeakDeltaHpa(double deltaHpa, double maxAbsHpa) {
+        if (!Double.isFinite(deltaHpa)) return;
+        double cap = Math.max(0.0D, maxAbsHpa);
+        double next = peakDeltaHpa + deltaHpa;
+        if (!Double.isFinite(next)) return;
+        if (cap > 0.0D) {
+            if (next > cap) next = cap;
+            else if (next < -cap) next = -cap;
+            if (kind == PressureKind.LOW && next > 0.0D) next = -Math.abs(next);
+            if (kind == PressureKind.HIGH && next < 0.0D) next = Math.abs(next);
+        }
+        peakDeltaHpa = next;
     }
 
     public double pressureOffsetHpa(double sampleX, double sampleZ) {

@@ -304,3 +304,12 @@ vanilla `EntityLightningBolt` CG gameplay effects under world rules. `StormSnaps
 persistence include electrification state, lightning counters and active strike geometry; WeatherApp adds the
 `lightning` preset/knobs/summary and schema `m6.3a-weather-app-1`. See `docs/subsystems/lightning.md` and
 `docs/M6.3a_LIGHTNING_BACKEND_CHECKLIST.md`. Manual in-game validation remains unrecorded.
+
+## M6.3b resolved-convection initiation
+
+`WeatherSimulation` supports opt-in resolved-convection spawning through `StormEnvironment` default hooks. When
+`ResolvedConvectionConfig.enabled` is active on an initialized grid, `maybeSpawn` bypasses the legacy timer/random
+candidate/boundary-collision selector, requests deterministic scored candidates from the grid, selects bounded mode and
+score-scaled peak intensity from each triggered cell, and consumes grid moisture/thermal energy with a ledger handoff.
+Disabled configs keep legacy timer spawning and existing tests unchanged. See
+`docs/subsystems/baroclinic-conservation.md` and `docs/M6.3b_SYNOPTIC_BAROCLINIC_CONSERVATION_CHECKLIST.md`.

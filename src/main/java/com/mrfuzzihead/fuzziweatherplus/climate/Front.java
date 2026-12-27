@@ -238,6 +238,21 @@ public final class Front {
         return velocityZMps;
     }
 
+    /** Bounded baroclinic frontogenesis/occlusion adjustment. */
+    public void adjustStrength(double delta) {
+        if (!Double.isFinite(delta)) return;
+        double next = strength + delta;
+        if (!Double.isFinite(next)) return;
+        strength = Math.max(0.0D, Math.min(1.0D, next));
+    }
+
+    /** Moves the frontal boundary by a bounded displacement for coupled wave propagation. */
+    public void shift(double dx, double dz) {
+        if (!Double.isFinite(dx) || !Double.isFinite(dz)) return;
+        x += dx;
+        z += dz;
+    }
+
     public double strength() {
         return strength;
     }

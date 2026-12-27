@@ -13,6 +13,7 @@ import net.minecraft.nbt.NBTTagList;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMass;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMassFrontField;
 import com.mrfuzzihead.fuzziweatherplus.climate.AirMassType;
+import com.mrfuzzihead.fuzziweatherplus.climate.BaroclinicModel;
 import com.mrfuzzihead.fuzziweatherplus.climate.Front;
 import com.mrfuzzihead.fuzziweatherplus.climate.FrontKind;
 import com.mrfuzzihead.fuzziweatherplus.climate.MoistureGrid;
@@ -20,6 +21,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.PressureKind;
 import com.mrfuzzihead.fuzziweatherplus.climate.PressureSystem;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridBudgetLedger;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceType;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.ForecastBasis;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.HazardLevel;
@@ -572,6 +574,7 @@ final class WeatherNbtCodec {
         tag.setTag("simulation", simulationTag);
 
         if (snapshot.grid != null) tag.setTag("grid", writeGrid(snapshot.grid));
+        if (snapshot.baroclinic != null) tag.setTag("baroclinic", writeBaroclinic(snapshot.baroclinic));
         return tag;
     }
 
@@ -611,6 +614,8 @@ final class WeatherNbtCodec {
 
         AtmosphereGrid.Snapshot grid = null;
         if (tag.hasKey("grid")) grid = readGrid(requireCompound(tag, "grid", context));
+        BaroclinicModel.Snapshot baroclinic = null;
+        if (tag.hasKey("baroclinic")) baroclinic = readBaroclinic(requireCompound(tag, "baroclinic", context));
 
         return new AtmosphericSnapshot(
             timeSeconds,
@@ -621,7 +626,8 @@ final class WeatherNbtCodec {
             pressureSystems,
             moisture,
             simulation,
-            grid);
+            grid,
+            baroclinic);
     }
 
     private static NBTTagCompound writeAirMass(AirMass.Snapshot mass) {
@@ -854,7 +860,229 @@ final class WeatherNbtCodec {
         putDoubleArray(tag, "snowLevelMeters", grid.snowLevelMeters);
         putDoubleArray(tag, "subCloudEvaporation01", grid.subCloudEvaporation01);
         putDoubleArray(tag, "precipitationEfficiency01", grid.precipitationEfficiency01);
+        putDoubleArray(tag, "airMass", grid.airMass);
+        putDoubleArray(tag, "resolvedConvectionCooldownUntil", grid.resolvedConvectionCooldownUntil);
+        tag.setInteger("resolvedConvectionCandidateCount", grid.resolvedConvectionCandidateCount);
+        tag.setInteger("resolvedConvectionTriggerCount", grid.resolvedConvectionTriggerCount);
+        tag.setDouble("resolvedConvectionConsumedMoisture", grid.resolvedConvectionConsumedMoisture);
+        tag.setDouble("resolvedConvectionConsumedEnergyC", grid.resolvedConvectionConsumedEnergyC);
+        if (grid.budgetLedger != null) tag.setTag("budgetLedger", writeBudgetLedger(grid.budgetLedger));
         return tag;
+    }
+
+    private static NBTTagCompound writeBudgetLedger(GridBudgetLedger ledger) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setBoolean("enabled", ledger.enabled);
+        tag.setBoolean("initialized", ledger.initialized);
+        tag.setDouble("dryAirMass", ledger.dryAirMass);
+        tag.setDouble("moisture", ledger.moisture);
+        tag.setDouble("thermalEnergy", ledger.thermalEnergy);
+        tag.setDouble("initialDryAirMass", ledger.initialDryAirMass);
+        tag.setDouble("initialMoisture", ledger.initialMoisture);
+        tag.setDouble("initialThermalEnergy", ledger.initialThermalEnergy);
+        tag.setDouble("boundaryMassFlux", ledger.boundaryMassFlux);
+        tag.setDouble("boundaryMoistureFlux", ledger.boundaryMoistureFlux);
+        tag.setDouble("boundaryThermalEnergyFlux", ledger.boundaryThermalEnergyFlux);
+        tag.setDouble("surfaceMoistureFlux", ledger.surfaceMoistureFlux);
+        tag.setDouble("surfaceThermalEnergyFlux", ledger.surfaceThermalEnergyFlux);
+        tag.setDouble("microphysicsMoistureSource", ledger.microphysicsMoistureSource);
+        tag.setDouble("microphysicsThermalEnergySource", ledger.microphysicsThermalEnergySource);
+        tag.setDouble("stormHandoffMoisture", ledger.stormHandoffMoisture);
+        tag.setDouble("stormHandoffThermalEnergy", ledger.stormHandoffThermalEnergy);
+        tag.setDouble("synopticExchangeMoisture", ledger.synopticExchangeMoisture);
+        tag.setDouble("synopticExchangeThermalEnergy", ledger.synopticExchangeThermalEnergy);
+        tag.setDouble("resolvedConvectionMoisture", ledger.resolvedConvectionMoisture);
+        tag.setDouble("resolvedConvectionThermalEnergy", ledger.resolvedConvectionThermalEnergy);
+        tag.setDouble("numericalDissipationMass", ledger.numericalDissipationMass);
+        tag.setDouble("numericalDissipationMoisture", ledger.numericalDissipationMoisture);
+        tag.setDouble("numericalDissipationThermalEnergy", ledger.numericalDissipationThermalEnergy);
+        return tag;
+    }
+
+    private static GridBudgetLedger readBudgetLedger(NBTTagCompound tag) {
+        String context = "budgetLedger";
+        GridBudgetLedger ledger = GridBudgetLedger.disabled();
+        // Build a ledger through the public snapshot fields by reusing the accumulator through reflection-free
+        // constructor surface: the grid restores optional ledger fields through a lightweight snapshot rebuild below.
+        double dryAirMass = optionalFiniteDouble(tag, "dryAirMass", 0.0D, context);
+        double moisture = optionalFiniteDouble(tag, "moisture", 0.0D, context);
+        double thermalEnergy = optionalFiniteDouble(tag, "thermalEnergy", 0.0D, context);
+        double initialDryAirMass = optionalFiniteDouble(tag, "initialDryAirMass", dryAirMass, context);
+        double initialMoisture = optionalFiniteDouble(tag, "initialMoisture", moisture, context);
+        double initialThermalEnergy = optionalFiniteDouble(tag, "initialThermalEnergy", thermalEnergy, context);
+        double boundaryMassFlux = optionalFiniteDouble(tag, "boundaryMassFlux", 0.0D, context);
+        double boundaryMoistureFlux = optionalFiniteDouble(tag, "boundaryMoistureFlux", 0.0D, context);
+        double boundaryThermalEnergyFlux = optionalFiniteDouble(tag, "boundaryThermalEnergyFlux", 0.0D, context);
+        double surfaceMoistureFlux = optionalFiniteDouble(tag, "surfaceMoistureFlux", 0.0D, context);
+        double surfaceThermalEnergyFlux = optionalFiniteDouble(tag, "surfaceThermalEnergyFlux", 0.0D, context);
+        double microphysicsMoistureSource = optionalFiniteDouble(tag, "microphysicsMoistureSource", 0.0D, context);
+        double microphysicsThermalEnergySource = optionalFiniteDouble(
+            tag,
+            "microphysicsThermalEnergySource",
+            0.0D,
+            context);
+        double stormHandoffMoisture = optionalFiniteDouble(tag, "stormHandoffMoisture", 0.0D, context);
+        double stormHandoffThermalEnergy = optionalFiniteDouble(tag, "stormHandoffThermalEnergy", 0.0D, context);
+        double synopticExchangeMoisture = optionalFiniteDouble(tag, "synopticExchangeMoisture", 0.0D, context);
+        double synopticExchangeThermalEnergy = optionalFiniteDouble(
+            tag,
+            "synopticExchangeThermalEnergy",
+            0.0D,
+            context);
+        double resolvedConvectionMoisture = optionalFiniteDouble(tag, "resolvedConvectionMoisture", 0.0D, context);
+        double resolvedConvectionThermalEnergy = optionalFiniteDouble(
+            tag,
+            "resolvedConvectionThermalEnergy",
+            0.0D,
+            context);
+        double dissipationMass = optionalFiniteDouble(tag, "numericalDissipationMass", 0.0D, context);
+        double dissipationMoisture = optionalFiniteDouble(tag, "numericalDissipationMoisture", 0.0D, context);
+        double dissipationThermal = optionalFiniteDouble(tag, "numericalDissipationThermalEnergy", 0.0D, context);
+        return GridBudgetLedger.restoreFromSnapshot(
+            tag.getBoolean("enabled"),
+            tag.getBoolean("initialized"),
+            dryAirMass,
+            moisture,
+            thermalEnergy,
+            initialDryAirMass,
+            initialMoisture,
+            initialThermalEnergy,
+            boundaryMassFlux,
+            boundaryMoistureFlux,
+            boundaryThermalEnergyFlux,
+            surfaceMoistureFlux,
+            surfaceThermalEnergyFlux,
+            microphysicsMoistureSource,
+            microphysicsThermalEnergySource,
+            stormHandoffMoisture,
+            stormHandoffThermalEnergy,
+            synopticExchangeMoisture,
+            synopticExchangeThermalEnergy,
+            resolvedConvectionMoisture,
+            resolvedConvectionThermalEnergy,
+            dissipationMass,
+            dissipationMoisture,
+            dissipationThermal);
+    }
+
+    private static NBTTagCompound writeBaroclinic(BaroclinicModel.Snapshot snapshot) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("stepCount", snapshot.stepCount);
+        tag.setInteger("coupledSystemCount", snapshot.coupledSystemCount);
+        tag.setInteger("occludedSystemCount", snapshot.occludedSystemCount);
+        tag.setInteger("dissipatedSystemCount", snapshot.dissipatedSystemCount);
+        tag.setDouble("totalAbsolutePressureChangeHpa", snapshot.totalAbsolutePressureChangeHpa);
+        tag.setDouble("maxWaveStrength01", snapshot.maxWaveStrength01);
+        tag.setDouble("lastStepMaxThermalAdvection01", snapshot.lastStepMaxThermalAdvection01);
+        tag.setDouble("lastStepMaxFrontogenesis01", snapshot.lastStepMaxFrontogenesis01);
+        tag.setDouble("lastStepMaxThermalWindMps", snapshot.lastStepMaxThermalWindMps);
+        NBTTagList waves = new NBTTagList();
+        for (BaroclinicModel.WaveSnapshot wave : snapshot.waves) {
+            NBTTagCompound w = new NBTTagCompound();
+            w.setLong("id", wave.id);
+            w.setString("kind", wave.kind == null ? PressureKind.LOW.name() : wave.kind.name());
+            w.setDouble("strength01", wave.strength01);
+            w.setDouble("occlusion01", wave.occlusion01);
+            w.setString("stage", wave.stage == null ? BaroclinicModel.CycloneStage.WAVE.name() : wave.stage.name());
+            w.setDouble("ageSeconds", wave.ageSeconds);
+            w.setDouble("frontStrength01", wave.frontStrength01);
+            w.setDouble("thermalAdvection01", wave.thermalAdvection01);
+            w.setDouble("frontogenesis01", wave.frontogenesis01);
+            w.setDouble("thermalWindMps", wave.thermalWindMps);
+            w.setDouble("jetCoupling01", wave.jetCoupling01);
+            w.setDouble("baroclinicPotential01", wave.baroclinicPotential01);
+            w.setDouble("lastPressureTendencyHpa", wave.lastPressureTendencyHpa);
+            w.setDouble("lastPressureDeltaHpa", wave.lastPressureDeltaHpa);
+            w.setBoolean("dissipated", wave.dissipated);
+            waves.appendTag(w);
+        }
+        tag.setTag("waves", waves);
+        return tag;
+    }
+
+    private static BaroclinicModel.Snapshot readBaroclinic(NBTTagCompound tag) {
+        String context = "baroclinic";
+        long stepCount = Math.max(0L, tag.getLong("stepCount"));
+        int coupled = Math.max(0, tag.getInteger("coupledSystemCount"));
+        int occluded = Math.max(0, tag.getInteger("occludedSystemCount"));
+        int dissipated = Math.max(0, tag.getInteger("dissipatedSystemCount"));
+        double totalPressure = optionalFiniteNonNegative(tag, "totalAbsolutePressureChangeHpa", context);
+        double maxStrength = clamp01(optionalFiniteDouble(tag, "maxWaveStrength01", 0.0D, context));
+        double maxAdvection = clamp01(optionalFiniteDouble(tag, "lastStepMaxThermalAdvection01", 0.0D, context));
+        double maxFrontogenesis = clamp01(optionalFiniteDouble(tag, "lastStepMaxFrontogenesis01", 0.0D, context));
+        double maxThermalWind = optionalFiniteNonNegative(tag, "lastStepMaxThermalWindMps", context);
+        List<BaroclinicModel.WaveSnapshot> waves = new ArrayList<BaroclinicModel.WaveSnapshot>();
+        if (tag.hasKey("waves", TAG_LIST)) {
+            NBTTagList list = tag.getTagList("waves", TAG_COMPOUND);
+            int count = Math.min(list.tagCount(), 128);
+            for (int i = 0; i < count; i++) {
+                NBTTagCompound w = list.getCompoundTagAt(i);
+                if (w == null) continue;
+                PressureKind kind = parseEnum(PressureKind.class, w.getString("kind"), PressureKind.LOW);
+                BaroclinicModel.CycloneStage stage = parseEnum(
+                    BaroclinicModel.CycloneStage.class,
+                    w.getString("stage"),
+                    BaroclinicModel.CycloneStage.WAVE);
+                waves.add(
+                    new BaroclinicModel.WaveSnapshot(
+                        w.getLong("id"),
+                        kind,
+                        clamp01(optionalFiniteDouble(w, "strength01", 0.0D, context)),
+                        clamp01(optionalFiniteDouble(w, "occlusion01", 0.0D, context)),
+                        stage,
+                        optionalFiniteNonNegative(w, "ageSeconds", context),
+                        clamp01(optionalFiniteDouble(w, "frontStrength01", 0.0D, context)),
+                        clamp(optionalFiniteDouble(w, "thermalAdvection01", 0.0D, context), -1.0D, 1.0D),
+                        clamp01(optionalFiniteDouble(w, "frontogenesis01", 0.0D, context)),
+                        optionalFiniteNonNegative(w, "thermalWindMps", context),
+                        clamp01(optionalFiniteDouble(w, "jetCoupling01", 0.0D, context)),
+                        clamp01(optionalFiniteDouble(w, "baroclinicPotential01", 0.0D, context)),
+                        optionalFiniteDouble(w, "lastPressureTendencyHpa", 0.0D, context),
+                        optionalFiniteDouble(w, "lastPressureDeltaHpa", 0.0D, context),
+                        w.getBoolean("dissipated") || stage == BaroclinicModel.CycloneStage.DISSIPATED));
+            }
+        }
+        return new BaroclinicModel.Snapshot(
+            waves,
+            stepCount,
+            coupled,
+            occluded,
+            dissipated,
+            totalPressure,
+            maxStrength,
+            maxAdvection,
+            maxFrontogenesis,
+            maxThermalWind);
+    }
+
+    private static double optionalFiniteDouble(NBTTagCompound tag, String key, double fallback, String context) {
+        if (!tag.hasKey(key, TAG_DOUBLE)) return fallback;
+        double value = tag.getDouble(key);
+        if (!Double.isFinite(value)) throw corrupt(context, "field '" + key + "' must be finite");
+        return value;
+    }
+
+    private static double optionalFiniteNonNegative(NBTTagCompound tag, String key, String context) {
+        double value = optionalFiniteDouble(tag, key, 0.0D, context);
+        if (value < 0.0D) throw corrupt(context, "field '" + key + "' must be non-negative");
+        return value;
+    }
+
+    private static double clamp01(double value) {
+        return Math.max(0.0D, Math.min(1.0D, value));
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static <E extends Enum<E>> E parseEnum(Class<E> type, String name, E fallback) {
+        if (name == null) return fallback;
+        try {
+            return Enum.valueOf(type, name);
+        } catch (IllegalArgumentException ignored) {
+            return fallback;
+        }
     }
 
     private static AtmosphereGrid.Snapshot readGrid(NBTTagCompound tag) {
@@ -1124,6 +1352,42 @@ final class WeatherNbtCodec {
             true,
             context);
 
+        double[] airMass = null;
+        if (tag.hasKey("airMass")) {
+            airMass = requireDoubleArray(tag, "airMass", pointCount, MAX_GRID_POINTS, true, context);
+        }
+        double[] resolvedConvectionCooldownUntil = null;
+        if (tag.hasKey("resolvedConvectionCooldownUntil")) {
+            resolvedConvectionCooldownUntil = requireDoubleArray(
+                tag,
+                "resolvedConvectionCooldownUntil",
+                columnCount,
+                MAX_GRID_COLUMNS,
+                false,
+                context);
+        }
+        int resolvedConvectionCandidateCount = tag.hasKey("resolvedConvectionCandidateCount")
+            ? requireInt(tag, "resolvedConvectionCandidateCount", context)
+            : 0;
+        int resolvedConvectionTriggerCount = tag.hasKey("resolvedConvectionTriggerCount")
+            ? requireInt(tag, "resolvedConvectionTriggerCount", context)
+            : 0;
+        if (resolvedConvectionCandidateCount < 0 || resolvedConvectionTriggerCount < 0) {
+            throw corrupt(context, "resolved convection counters must be non-negative");
+        }
+        double resolvedConvectionConsumedMoisture = tag.hasKey("resolvedConvectionConsumedMoisture")
+            ? requireFiniteDouble(tag, "resolvedConvectionConsumedMoisture", context)
+            : 0.0D;
+        double resolvedConvectionConsumedEnergyC = tag.hasKey("resolvedConvectionConsumedEnergyC")
+            ? requireFiniteDouble(tag, "resolvedConvectionConsumedEnergyC", context)
+            : 0.0D;
+        if (resolvedConvectionConsumedMoisture < 0.0D || resolvedConvectionConsumedEnergyC < 0.0D) {
+            throw corrupt(context, "resolved convection consumed totals must be non-negative");
+        }
+        GridBudgetLedger budgetLedger = null;
+        if (tag.hasKey("budgetLedger")) {
+            budgetLedger = readBudgetLedger(requireCompound(tag, "budgetLedger", context));
+        }
         return new AtmosphereGrid.Snapshot(
             widthCells,
             heightCells,
@@ -1185,7 +1449,14 @@ final class WeatherNbtCodec {
             freezingLevelMeters,
             snowLevelMeters,
             subCloudEvaporation01,
-            precipitationEfficiency01);
+            precipitationEfficiency01,
+            airMass,
+            budgetLedger,
+            resolvedConvectionCooldownUntil,
+            resolvedConvectionCandidateCount,
+            resolvedConvectionTriggerCount,
+            resolvedConvectionConsumedMoisture,
+            resolvedConvectionConsumedEnergyC);
     }
 
     // ---------------------------------------------------------------------

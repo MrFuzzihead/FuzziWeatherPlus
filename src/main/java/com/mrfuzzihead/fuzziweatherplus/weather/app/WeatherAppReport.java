@@ -47,6 +47,7 @@ public final class WeatherAppReport {
     private final List<VerificationMonitor.ForecastRecord> verificationForecasts;
     private final List<VerificationMonitor.WarningRecord> verificationWarnings;
     private final LightningSummary lightning;
+    private final M63bSummary m63b;
 
     public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
         CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
@@ -186,6 +187,46 @@ public final class WeatherAppReport {
         List<UncertaintyRow> uncertainty, VerificationSummary verification,
         List<VerificationMonitor.ForecastRecord> verificationForecasts,
         List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning) {
+        this(
+            scenario,
+            effectiveConfig,
+            current,
+            jet,
+            windProfile,
+            shear,
+            pressureSystems,
+            fronts,
+            storms,
+            tornadoes,
+            events,
+            timeline,
+            outlook,
+            notes,
+            weatherReport,
+            grid,
+            boundary,
+            gridProfile,
+            stormFeedback,
+            hazards,
+            warnings,
+            uncertainty,
+            verification,
+            verificationForecasts,
+            verificationWarnings,
+            lightning,
+            M63bSummary.disabled());
+    }
+
+    /** Full constructor carrying M6.3b coupled synoptic, conservation and resolved-convection diagnostics. */
+    public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
+        CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
+        List<PressureRow> pressureSystems, List<FrontRow> fronts, List<StormRow> storms, List<TornadoRow> tornadoes,
+        List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
+        WeatherReport weatherReport, GridSummary grid, BoundarySummary boundary, List<GridLevelRow> gridProfile,
+        List<StormFeedbackRow> stormFeedback, List<HazardRow> hazards, List<WarningRow> warnings,
+        List<UncertaintyRow> uncertainty, VerificationSummary verification,
+        List<VerificationMonitor.ForecastRecord> verificationForecasts,
+        List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b) {
         if (scenario == null) throw new IllegalArgumentException("scenario");
         if (current == null) throw new IllegalArgumentException("current");
         if (jet == null) throw new IllegalArgumentException("jet");
@@ -220,6 +261,8 @@ public final class WeatherAppReport {
         this.verificationWarnings = copy(verificationWarnings, "verificationWarnings");
         if (lightning == null) throw new IllegalArgumentException("lightning");
         this.lightning = lightning;
+        if (m63b == null) throw new IllegalArgumentException("m63b");
+        this.m63b = m63b;
     }
 
     private static <T> List<T> copy(List<T> source, String name) {
@@ -335,6 +378,10 @@ public final class WeatherAppReport {
 
     public LightningSummary lightning() {
         return lightning;
+    }
+
+    public M63bSummary m63b() {
+        return m63b;
     }
 
     /** Aggregate multi-level atmosphere-grid diagnostics plus effective grid and boundary settings. */
@@ -1791,6 +1838,198 @@ public final class WeatherAppReport {
 
         private static double finiteOrZero(double value) {
             return Double.isFinite(value) ? Math.max(0.0D, value) : 0.0D;
+        }
+    }
+
+    /** M6.3b coupled baroclinic, conservative-budget and resolved-convection diagnostics. */
+    public static final class M63bSummary {
+
+        public final boolean synopticEnabled;
+        public final boolean conservationEnabled;
+        public final boolean resolvedConvectionEnabled;
+        public final int baroclinicWaveCount;
+        public final int coupledSystemCount;
+        public final int occludedSystemCount;
+        public final int dissipatedSystemCount;
+        public final double totalAbsolutePressureChangeHpa;
+        public final double maxWaveStrength01;
+        public final double maxThermalAdvection01;
+        public final double maxFrontogenesis01;
+        public final double maxThermalWindMps;
+        public final double dryAirMass;
+        public final double moisture;
+        public final double thermalEnergy;
+        public final double massClosureError;
+        public final double moistureClosureError;
+        public final double thermalEnergyClosureError;
+        public final double boundaryMassFlux;
+        public final double boundaryMoistureFlux;
+        public final double boundaryThermalEnergyFlux;
+        public final double surfaceMoistureFlux;
+        public final double surfaceThermalEnergyFlux;
+        public final double microphysicsMoistureSource;
+        public final double stormHandoffMoisture;
+        public final double synopticExchangeMoisture;
+        public final double resolvedConvectionMoisture;
+        public final double numericalDissipationMoisture;
+        public final int resolvedCandidateCount;
+        public final int resolvedTriggerCount;
+        public final double resolvedConsumedMoisture;
+        public final double resolvedConsumedEnergyC;
+        public final double observerCapeJPerKg;
+        public final double observerCinJPerKg;
+        public final double observerConvergence01;
+        public final double observerMoistureFluxConvergence01;
+        public final double observerMoisture01;
+        public final double observerLift01;
+        public final double observerScore01;
+        public final boolean observerTriggerable;
+        public final List<BaroclinicWaveRow> baroclinicWaves;
+
+        public M63bSummary(boolean synopticEnabled, boolean conservationEnabled, boolean resolvedConvectionEnabled,
+            int baroclinicWaveCount, int coupledSystemCount, int occludedSystemCount, int dissipatedSystemCount,
+            double totalAbsolutePressureChangeHpa, double maxWaveStrength01, double maxThermalAdvection01,
+            double maxFrontogenesis01, double maxThermalWindMps, double dryAirMass, double moisture,
+            double thermalEnergy, double massClosureError, double moistureClosureError,
+            double thermalEnergyClosureError, double boundaryMassFlux, double boundaryMoistureFlux,
+            double boundaryThermalEnergyFlux, double surfaceMoistureFlux, double surfaceThermalEnergyFlux,
+            double microphysicsMoistureSource, double stormHandoffMoisture, double synopticExchangeMoisture,
+            double resolvedConvectionMoisture, double numericalDissipationMoisture, int resolvedCandidateCount,
+            int resolvedTriggerCount, double resolvedConsumedMoisture, double resolvedConsumedEnergyC,
+            double observerCapeJPerKg, double observerCinJPerKg, double observerConvergence01,
+            double observerMoistureFluxConvergence01, double observerMoisture01, double observerLift01,
+            double observerScore01, boolean observerTriggerable, List<BaroclinicWaveRow> baroclinicWaves) {
+            this.synopticEnabled = synopticEnabled;
+            this.conservationEnabled = conservationEnabled;
+            this.resolvedConvectionEnabled = resolvedConvectionEnabled;
+            this.baroclinicWaveCount = Math.max(0, baroclinicWaveCount);
+            this.coupledSystemCount = Math.max(0, coupledSystemCount);
+            this.occludedSystemCount = Math.max(0, occludedSystemCount);
+            this.dissipatedSystemCount = Math.max(0, dissipatedSystemCount);
+            this.totalAbsolutePressureChangeHpa = finite(totalAbsolutePressureChangeHpa);
+            this.maxWaveStrength01 = finite(maxWaveStrength01);
+            this.maxThermalAdvection01 = finite(maxThermalAdvection01);
+            this.maxFrontogenesis01 = finite(maxFrontogenesis01);
+            this.maxThermalWindMps = finite(maxThermalWindMps);
+            this.dryAirMass = finite(dryAirMass);
+            this.moisture = finite(moisture);
+            this.thermalEnergy = finite(thermalEnergy);
+            this.massClosureError = finite(massClosureError);
+            this.moistureClosureError = finite(moistureClosureError);
+            this.thermalEnergyClosureError = finite(thermalEnergyClosureError);
+            this.boundaryMassFlux = finite(boundaryMassFlux);
+            this.boundaryMoistureFlux = finite(boundaryMoistureFlux);
+            this.boundaryThermalEnergyFlux = finite(boundaryThermalEnergyFlux);
+            this.surfaceMoistureFlux = finite(surfaceMoistureFlux);
+            this.surfaceThermalEnergyFlux = finite(surfaceThermalEnergyFlux);
+            this.microphysicsMoistureSource = finite(microphysicsMoistureSource);
+            this.stormHandoffMoisture = finite(stormHandoffMoisture);
+            this.synopticExchangeMoisture = finite(synopticExchangeMoisture);
+            this.resolvedConvectionMoisture = finite(resolvedConvectionMoisture);
+            this.numericalDissipationMoisture = finite(numericalDissipationMoisture);
+            this.resolvedCandidateCount = Math.max(0, resolvedCandidateCount);
+            this.resolvedTriggerCount = Math.max(0, resolvedTriggerCount);
+            this.resolvedConsumedMoisture = finite(resolvedConsumedMoisture);
+            this.resolvedConsumedEnergyC = finite(resolvedConsumedEnergyC);
+            this.observerCapeJPerKg = finite(observerCapeJPerKg);
+            this.observerCinJPerKg = finite(observerCinJPerKg);
+            this.observerConvergence01 = finite(observerConvergence01);
+            this.observerMoistureFluxConvergence01 = finite(observerMoistureFluxConvergence01);
+            this.observerMoisture01 = finite(observerMoisture01);
+            this.observerLift01 = finite(observerLift01);
+            this.observerScore01 = finite(observerScore01);
+            this.observerTriggerable = observerTriggerable;
+            this.baroclinicWaves = copy(baroclinicWaves, "baroclinicWaves");
+        }
+
+        public static M63bSummary disabled() {
+            return new M63bSummary(
+                false,
+                false,
+                false,
+                0,
+                0,
+                0,
+                0,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0,
+                0,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                false,
+                Collections.<BaroclinicWaveRow>emptyList());
+        }
+
+        private static double finite(double value) {
+            return Double.isFinite(value) ? value : 0.0D;
+        }
+    }
+
+    /** One deterministic baroclinic wave/cyclone row for weather-app diagnostics. */
+    public static final class BaroclinicWaveRow {
+
+        public final long pressureSystemId;
+        public final String kind;
+        public final String stage;
+        public final double strength01;
+        public final double occlusion01;
+        public final double ageSeconds;
+        public final double frontStrength01;
+        public final double thermalAdvection01;
+        public final double frontogenesis01;
+        public final double thermalWindMps;
+        public final double jetCoupling01;
+        public final double baroclinicPotential01;
+        public final double pressureTendencyHpaPerSecond;
+        public final double lastPressureDeltaHpa;
+        public final boolean dissipated;
+
+        public BaroclinicWaveRow(long pressureSystemId, String kind, String stage, double strength01,
+            double occlusion01, double ageSeconds, double frontStrength01, double thermalAdvection01,
+            double frontogenesis01, double thermalWindMps, double jetCoupling01, double baroclinicPotential01,
+            double pressureTendencyHpaPerSecond, double lastPressureDeltaHpa, boolean dissipated) {
+            this.pressureSystemId = pressureSystemId;
+            this.kind = kind == null ? "" : kind;
+            this.stage = stage == null ? "" : stage;
+            this.strength01 = strength01;
+            this.occlusion01 = occlusion01;
+            this.ageSeconds = ageSeconds;
+            this.frontStrength01 = frontStrength01;
+            this.thermalAdvection01 = thermalAdvection01;
+            this.frontogenesis01 = frontogenesis01;
+            this.thermalWindMps = thermalWindMps;
+            this.jetCoupling01 = jetCoupling01;
+            this.baroclinicPotential01 = baroclinicPotential01;
+            this.pressureTendencyHpaPerSecond = pressureTendencyHpaPerSecond;
+            this.lastPressureDeltaHpa = lastPressureDeltaHpa;
+            this.dissipated = dissipated;
         }
     }
 }

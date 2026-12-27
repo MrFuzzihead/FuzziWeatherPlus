@@ -140,3 +140,15 @@ M6.3 persists the full bounded `AtmosphereGrid.Snapshot` (topology, scalars and 
 array) inside `WeatherSavedData` version-4 NBT through compact bounded `WeatherNbtCodec`. The grid itself is not sent
 to clients; the client continues to receive bounded storm/atmosphere summaries plus M6.3 observed warning/hazard
 snapshots. Manual in-game validation remains unrecorded; see `docs/subsystems/minecraft-integration.md`.
+
+## M6.3b conservative transport, budget ledger and resolved convection
+
+Opt-in `ConservationConfig` switches scalar advection to mass-conserving flux-form finite-volume transport using a
+normalized dry-air density array and fixed layer thickness weights, and maintains `GridBudgetLedger` with normalized
+mean-column mass/moisture/thermal-energy inventories, explicit boundary flux, surface/microphysics/storm/synoptic/
+resolved handoff terms, signed numerical dissipation and closure errors. `AtmosphereGrid.Snapshot` optionally carries
+air-mass density, ledger and resolved-convection state; NBT keys are optional for legacy saves. Opt-in
+`ResolvedConvectionConfig` exposes deterministic `resolvedConvectionAt`/`resolvedConvectionCandidates` diagnostics and
+`consumeResolvedConvectionInitiation` handoff from grid CAPE/CIN, convergence, moisture-flux convergence, moisture and
+lift, with throttling/cooldown/caps. See `docs/subsystems/baroclinic-conservation.md`; ledger inventories are normalized
+grid-model units, not calibrated SI mass/joules.

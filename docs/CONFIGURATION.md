@@ -767,6 +767,71 @@ M6.3a adds deterministic storm electrification/lightning tuning. The existing `w
 | `Prefer High Ground` | `true` | bool | boolean | Bias CG targeting toward highest loaded terrain candidate inside the storm. |
 | `Conductor Block Tokens` | `lightning_rod,lightningrod` | tokens | comma list | Lowercase block-name/class tokens treated as conductor/lightning-rod targets (vanilla 1.7.10 has no rod block). |
 
+### 5.10 Coupled synoptic/baroclinic dynamics knobs (`weather.synoptic`)
+
+M6.3b adds an opt-in bounded coupled baroclinic lifecycle. Disabled by default; legacy analytic synoptic behavior is
+preserved. Pure defaults/clamps live in `SynopticDynamicsConfig`. See `docs/subsystems/baroclinic-conservation.md`.
+
+| Forge key | Default | Unit | Range | What it does |
+|---|---:|---|---|---|
+| `Enable Synoptic Dynamics` | `false` | bool | boolean | Enables coupled baroclinic wave/cyclone lifecycle (restart required). |
+| `Pressure Tendency Hpa Per Second` | `0.0025` | hPa/s | 0..0.05 | Baroclinic pressure tendency magnitude. |
+| `Max Pressure Change Hpa Per Step` | `1.5` | hPa | 0..20 | Per-step pressure anomaly change cap. |
+| `Max Peak Delta Magnitude Hpa` | `140` | hPa | 10..300 | Cap on pressure-system peak anomaly magnitude. |
+| `Thermal Wind Coupling` | `0.25` | factor | 0..1 | Thermal-wind feedback into the coupled wind field. |
+| `Max Thermal Wind Mps` | `20` | m/s | 0..80 | Cap on thermal-wind contribution. |
+| `Frontogenesis Gain Per Second` | `0.0015` | 1/s | 0..0.05 | Front strength gain. |
+| `Cyclone Growth Gain Per Second` | `0.0025` | 1/s | 0..0.05 | Wave/cyclone strength growth rate. |
+| `Cyclone Decay Gain Per Second` | `0.0005` | 1/s | 0..0.05 | Weak/decoupled cyclone decay rate. |
+| `Occlusion Gain Per Second` | `0.0012` | 1/s | 0..0.05 | Occlusion progress rate. |
+| `Occlusion Threshold 01` | `0.65` | fraction | 0.2..0.95 | Occlusion fraction for `OCCLUDED` transition. |
+| `Occluded Decay Gain Per Second` | `0.003` | 1/s | 0..0.05 | Occluded/dissipating strength decay rate. |
+| `Dissipation Rate Per Second` | `0.002` | 1/s | 0..0.05 | Residual pressure-anomaly relaxation rate. |
+| `Air Mass Exchange Gain Per Second` | `0.0008` | 1/s | 0..0.05 | Bounded air-mass temperature/humidity/pressure mixing rate. |
+| `Max Air Mass Temperature Offset C` | `18` | C | 5..40 | Cap on absolute air-mass temperature offset. |
+| `Max Air Mass Humidity Offset 01` | `0.4` | fraction | 0.05..1 | Cap on absolute air-mass humidity offset. |
+| `Max Air Mass Pressure Offset Hpa` | `25` | hPa | 5..100 | Cap on absolute air-mass pressure offset. |
+| `Jet Coupling Gain` | `0.5` | factor | 0..2 | Jet/streak coupling gain into baroclinic potential. |
+| `Initial Low Strength 01` | `0.35` | fraction | 0.05..1 | Initial low-pressure wave strength. |
+| `Initial High Strength 01` | `0.20` | fraction | 0.05..1 | Initial high-pressure wave strength. |
+
+### 5.11 Conservative grid transport and budget ledger knobs (`weather.conservation`)
+
+M6.3b adds opt-in mass-conserving flux-form grid transport and an auditable normalized mass/moisture/thermal-energy
+ledger. Disabled by default; requires the atmosphere grid. Inventories are normalized mean-column grid-model units,
+not calibrated SI mass/joules. See `docs/subsystems/baroclinic-conservation.md`.
+
+| Forge key | Default | Unit | Range | What it does |
+|---|---:|---|---|---|
+| `Enable Conservative Transport` | `false` | bool | boolean | Enables flux-form transport and the budget ledger (restart required). |
+| `Min Normalized Density` | `0.25` | factor | 0.05..0.9 | Lower density bound before explicit dissipation is recorded. |
+| `Max Normalized Density` | `1.75` | factor | 0.26..5 | Upper density bound before explicit dissipation is recorded. |
+| `Closure Tolerance` | `1e-6` | normalized | 1e-12..1e-2 | Absolute normalized closure tolerance. |
+| `Dissipation Tolerance` | `1e-6` | normalized | 0..1e-2 | Absolute normalized dissipation tolerance. |
+
+### 5.12 Resolved-convection initiation knobs (`weather.convection`)
+
+M6.3b adds opt-in resolved-convection spawning from grid CAPE/CIN, low-level convergence/lift and moisture-flux
+convergence. Disabled by default; requires the atmosphere grid. See
+`docs/subsystems/baroclinic-conservation.md`.
+
+| Forge key | Default | Unit | Range | What it does |
+|---|---:|---|---|---|
+| `Enable Resolved Convection` | `false` | bool | boolean | Replaces legacy timer/random spawning with resolved grid candidates (restart required). |
+| `Min Cape J Per Kg` | `600` | J/kg | 0..6000 | Minimum grid CAPE for trigger. |
+| `Max Cin J Per Kg` | `100` | J/kg | 0..2000 | Maximum inhibition magnitude. |
+| `Min Convergence 01` | `0.15` | fraction | 0..1 | Minimum low-level convergence. |
+| `Min Moisture Flux Convergence 01` | `0.10` | fraction | 0..1 | Minimum moisture-flux convergence. |
+| `Min Moisture 01` | `0.50` | fraction | 0..1 | Minimum surface relative humidity. |
+| `Min Lift 01` | `0.05` | fraction | 0..1 | Minimum resolved lift. |
+| `Min Score 01` | `0.30` | fraction | 0..1 | Minimum combined score. |
+| `Evaluation Interval Seconds` | `5` | s | 0..120 | Seconds between bounded candidate scans. |
+| `Max Candidates Per Evaluation` | `8` | count | 1..32 | Maximum retained candidates per scan. |
+| `Max Triggers Per Step` | `2` | count | 1..8 | Maximum storms initiated per simulation step. |
+| `Cooldown Seconds` | `60` | s | 0..3600 | Per-cell cooldown after consumption. |
+| `Consume Moisture 01` | `0.08` | fraction | 0..1 | Grid moisture debit per trigger. |
+| `Consume Energy C` | `0.4` | C | 0..20 | Grid thermal-energy debit proxy per trigger. |
+
 ### Profile caveats
 
 - The radius and intensity ranges are DESIGN values, not observations.
@@ -925,7 +990,7 @@ M6.2b adds a Minecraft-agnostic console that drives the same `AtmosphericRuntime
 ./gradlew weatherApp --args="--list-presets"
 ```
 
-Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke|grid|capped|front|feedback|terrain|landsea|snow|radiation|warmrain|snowice|graupel|evaporation|hazards|verify|lightning`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
+Options: `--preset=baseline|synoptic|seasonal|supercell|tornado|smoke|grid|capped|front|feedback|terrain|landsea|snow|radiation|warmrain|snowice|graupel|evaporation|hazards|verify|lightning|baroclinic`, `--seed`, `--position=X,Z` (or `--x`/`--z`),
 `--duration`, `--step`, `--horizon`, `--timeline=hourly|daily|none`, `--slot-seconds`, `--pause-at`, `--resume-at`,
 `--format=text|json|csv|all`, `--output`, repeatable `--set key=value` (bare `key=value` also accepted), `--help` and
 `--list-presets`. Pause timestamps are whole seconds: `0 <= pauseAt < resumeAt <= duration` (resume equal to duration
@@ -964,6 +1029,9 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
   `warning.maxWarnings`, `warning.issueCooldownSeconds`, `warning.updateCooldownSeconds`,
   `warning.warningDurationSeconds`, confidence/intensity/padding/weights; `verification.enabled`,
   `verification.forecastRecordIntervalSeconds`, max records, tolerances and uncertainty perturbations.
+- `synoptic.*`, `conservation.*`, `resolved.*` — M6.3b coupled baroclinic, conservative budget and resolved-convection
+  knobs matching the Forge categories in §5.10-§5.12 (e.g. `synoptic.enabled`, `synoptic.thermalWindCoupling`,
+  `conservation.enabled`, `conservation.maxNormalizedDensity`, `resolved.enabled`, `resolved.minCapeJPerKg`).
 - `weather.*` — `weather.mode`, climate fields (`minTemperatureCelsius`, `maxTemperatureCelsius`,
   `referenceElevationMeters`, `lapseRate`, `diurnalAmplitudeCelsius`, `seasonAmplitudeCelsius`, `daysPerSeason`,
   `seasonHumidityAmplitude`, `southernHemisphere`, `seaLevelPressureHpa`, `temperatureUnit`), `initialMoisture`,
@@ -973,12 +1041,15 @@ Supported override prefixes (exact keys, ranges, units and defaults are printed 
 Precedence is default → preset → CLI override. Unknown keys, malformed values or out-of-range overrides fail with
 exit code `2`; successful runs print `FUZZIWEATHERPLUS_WEATHER_APP_OK <output>` and write `report.txt`,
 `weather-report.txt` (shared `WeatherReportFormatter` view), `report.json`, `effective-config.csv`, `timeline.csv`,
-`wind-profile.csv` and `tracks.csv` according to `--format`. M6.3a bumps the JSON schema version to
-`m6.3a-weather-app-1`: M6.2f `hazards`, `warnings`, `uncertainty` and `verification` sections remain, and a
-`lightning` summary section/notes add total/IC/CC/CG strike counters, electrified storm count, max charge/separation
-and max flash rate; observed lightning risk warnings come from active electrification/current footprints. M6.3a adds
-the `lightning` preset (full grid/surface/terrain/microphysics + hazards/warnings/verification, 15 files with
-`--format=all`) and `lightning.*` overrides. M6.2e fields (`microphysics` summary, hydrometeor/precipitation/reflectivity/freezing/snow-level/
+`wind-profile.csv` and `tracks.csv` according to `--format`. M6.3b bumps the JSON schema version to
+`m6.3b-weather-app-1`: M6.2f `hazards`, `warnings`, `uncertainty`, `verification`, M6.3a `lightning`, and M6.3b
+`m63b` summary sections/notes add baroclinic wave/cyclone diagnostics, normalized conservation ledger/closure terms
+and resolved-convection candidate/trigger/observer diagnostics; observed lightning risk warnings remain sourced from
+active electrification/current footprints. M6.3b adds the `baroclinic` preset (coupled lifecycle + conservative grid
+ledger + resolved initiation, 14 files with `--format=all`, adding conditional `baroclinic.csv` and
+`conservation.csv`) plus `synoptic.*`, `conservation.*` and `resolved.*` overrides; legacy/M6.3a presets keep their
+disabled defaults and file counts. M6.3a `lightning` preset remains (full grid/surface/terrain/microphysics +
+hazards/warnings/verification, 15 files with `--format=all`) and `lightning.*` overrides. M6.2e fields (`microphysics` summary, hydrometeor/precipitation/reflectivity/freezing/snow-level/
 evaporation/efficiency) remain in grid/microphysics/profile/timeline output. M6.2f presets `hazards` and `verify`
 demonstrate observed hazard footprints, warning issue/update/expire, storm-only uncertainty windows and
 verification/hindcast metrics. Each M6.2f CSV is conditional on its matching backend: `hazards.csv` with `hazard.enabled`, `warnings.csv` with
@@ -993,7 +1064,9 @@ outlooks never forecast future tornado genesis/path/EF/ETA. See
 `docs/M6.2e_MICROPHYSICS_PRECIPITATION_CHECKLIST.md` for M6.2e microphysics presets and manual steps,
 `docs/M6.2d_SURFACE_TERRAIN_RADIATION_CHECKLIST.md` for M6.2d surface/terrain/radiation presets and manual steps,
 `docs/M6.2c_ATMOSPHERE_GRID_CHECKLIST.md` for the M6.2c knob provenance/presets/manual steps and
-`docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` for the base app CLI/outputs.
+`docs/M6.2b_JETSTREAM_WEATHER_APP_CHECKLIST.md` for the base app CLI/outputs,
+`docs/M6.3b_SYNOPTIC_BAROCLINIC_CONSERVATION_CHECKLIST.md` for M6.3b presets/manual steps and
+`docs/subsystems/baroclinic-conservation.md` for the coupled dynamics/conservation/resolved-convection model.
 
 M6.3 does not change the headless app schema, presets, CSV counts or overrides. Its Minecraft integration surface
 uses the same `weather.hazards`/`weather.warnings`/`weather.verification` knobs and existing siren/awareness settings;

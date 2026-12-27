@@ -10,10 +10,13 @@ import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConstantClimateSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.JetStreamConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.SynopticDynamicsConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.TemperatureUnit;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGridConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.ConservationConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.SurfaceConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardConfig;
@@ -106,6 +109,9 @@ public final class WeatherAppEffectiveConfig {
     private final WarningConfig warningConfig;
     private final VerificationConfig verificationConfig;
     private final LightningConfig lightningConfig;
+    private final SynopticDynamicsConfig synopticDynamicsConfig;
+    private final ConservationConfig conservationConfig;
+    private final ResolvedConvectionConfig resolvedConvectionConfig;
     private final double sourceNormalizedTemperature;
     private final double sourceRelativeHumidity;
     private final double sourceElevationMeters;
@@ -438,6 +444,51 @@ public final class WeatherAppEffectiveConfig {
                 .branchLengthFraction(d(values, "lightning.branchLengthFraction"))
                 .maxResidentStrikes(i(values, "lightning.maxResidentStrikes"))
                 .build();
+            this.synopticDynamicsConfig = SynopticDynamicsConfig.builder()
+                .enabled(b(values, "synoptic.enabled"))
+                .pressureTendencyHpaPerSecond(d(values, "synoptic.pressureTendencyHpaPerSecond"))
+                .maxPressureChangeHpaPerStep(d(values, "synoptic.maxPressureChangeHpaPerStep"))
+                .maxPeakDeltaMagnitudeHpa(d(values, "synoptic.maxPeakDeltaMagnitudeHpa"))
+                .thermalWindCoupling(d(values, "synoptic.thermalWindCoupling"))
+                .maxThermalWindMps(d(values, "synoptic.maxThermalWindMps"))
+                .frontogenesisGainPerSecond(d(values, "synoptic.frontogenesisGainPerSecond"))
+                .cycloneGrowthGainPerSecond(d(values, "synoptic.cycloneGrowthGainPerSecond"))
+                .cycloneDecayGainPerSecond(d(values, "synoptic.cycloneDecayGainPerSecond"))
+                .occlusionGainPerSecond(d(values, "synoptic.occlusionGainPerSecond"))
+                .occlusionThreshold01(d(values, "synoptic.occlusionThreshold01"))
+                .occludedDecayGainPerSecond(d(values, "synoptic.occludedDecayGainPerSecond"))
+                .dissipationRatePerSecond(d(values, "synoptic.dissipationRatePerSecond"))
+                .airMassExchangeGainPerSecond(d(values, "synoptic.airMassExchangeGainPerSecond"))
+                .maxAirMassTemperatureOffsetC(d(values, "synoptic.maxAirMassTemperatureOffsetC"))
+                .maxAirMassHumidityOffset01(d(values, "synoptic.maxAirMassHumidityOffset01"))
+                .maxAirMassPressureOffsetHpa(d(values, "synoptic.maxAirMassPressureOffsetHpa"))
+                .jetCouplingGain(d(values, "synoptic.jetCouplingGain"))
+                .initialLowStrength01(d(values, "synoptic.initialLowStrength01"))
+                .initialHighStrength01(d(values, "synoptic.initialHighStrength01"))
+                .build();
+            this.conservationConfig = ConservationConfig.builder()
+                .enabled(b(values, "conservation.enabled"))
+                .minNormalizedDensity(d(values, "conservation.minNormalizedDensity"))
+                .maxNormalizedDensity(d(values, "conservation.maxNormalizedDensity"))
+                .closureTolerance(d(values, "conservation.closureTolerance"))
+                .dissipationTolerance(d(values, "conservation.dissipationTolerance"))
+                .build();
+            this.resolvedConvectionConfig = ResolvedConvectionConfig.builder()
+                .enabled(b(values, "resolved.enabled"))
+                .minCapeJPerKg(d(values, "resolved.minCapeJPerKg"))
+                .maxCinJPerKg(d(values, "resolved.maxCinJPerKg"))
+                .minConvergence01(d(values, "resolved.minConvergence01"))
+                .minMoistureFluxConvergence01(d(values, "resolved.minMoistureFluxConvergence01"))
+                .minMoisture01(d(values, "resolved.minMoisture01"))
+                .minLift01(d(values, "resolved.minLift01"))
+                .minScore01(d(values, "resolved.minScore01"))
+                .evaluationIntervalSeconds(d(values, "resolved.evaluationIntervalSeconds"))
+                .maxCandidatesPerEvaluation(i(values, "resolved.maxCandidatesPerEvaluation"))
+                .maxTriggersPerStep(i(values, "resolved.maxTriggersPerStep"))
+                .cooldownSeconds(d(values, "resolved.cooldownSeconds"))
+                .consumeMoisture01(d(values, "resolved.consumeMoisture01"))
+                .consumeEnergyC(d(values, "resolved.consumeEnergyC"))
+                .build();
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
                 "Invalid effective configuration for preset '" + preset.flagName() + "': " + error.getMessage(),
@@ -507,6 +558,18 @@ public final class WeatherAppEffectiveConfig {
 
     public LightningConfig lightningConfig() {
         return lightningConfig;
+    }
+
+    public SynopticDynamicsConfig synopticDynamicsConfig() {
+        return synopticDynamicsConfig;
+    }
+
+    public ConservationConfig conservationConfig() {
+        return conservationConfig;
+    }
+
+    public ResolvedConvectionConfig resolvedConvectionConfig() {
+        return resolvedConvectionConfig;
     }
 
     public ConstantClimateSource climateSource() {
@@ -837,6 +900,52 @@ public final class WeatherAppEffectiveConfig {
         if ("lightning.maxBranches".equals(key)) return Integer.toString(lc.maxBranches);
         if ("lightning.branchLengthFraction".equals(key)) return num(lc.branchLengthFraction);
         if ("lightning.maxResidentStrikes".equals(key)) return Integer.toString(lc.maxResidentStrikes);
+
+        SynopticDynamicsConfig sc = preset.synopticDynamicsConfig();
+        if (sc == null) sc = SynopticDynamicsConfig.defaults();
+        if ("synoptic.enabled".equals(key)) return Boolean.toString(sc.enabled);
+        if ("synoptic.pressureTendencyHpaPerSecond".equals(key)) return num(sc.pressureTendencyHpaPerSecond);
+        if ("synoptic.maxPressureChangeHpaPerStep".equals(key)) return num(sc.maxPressureChangeHpaPerStep);
+        if ("synoptic.maxPeakDeltaMagnitudeHpa".equals(key)) return num(sc.maxPeakDeltaMagnitudeHpa);
+        if ("synoptic.thermalWindCoupling".equals(key)) return num(sc.thermalWindCoupling);
+        if ("synoptic.maxThermalWindMps".equals(key)) return num(sc.maxThermalWindMps);
+        if ("synoptic.frontogenesisGainPerSecond".equals(key)) return num(sc.frontogenesisGainPerSecond);
+        if ("synoptic.cycloneGrowthGainPerSecond".equals(key)) return num(sc.cycloneGrowthGainPerSecond);
+        if ("synoptic.cycloneDecayGainPerSecond".equals(key)) return num(sc.cycloneDecayGainPerSecond);
+        if ("synoptic.occlusionGainPerSecond".equals(key)) return num(sc.occlusionGainPerSecond);
+        if ("synoptic.occlusionThreshold01".equals(key)) return num(sc.occlusionThreshold01);
+        if ("synoptic.occludedDecayGainPerSecond".equals(key)) return num(sc.occludedDecayGainPerSecond);
+        if ("synoptic.dissipationRatePerSecond".equals(key)) return num(sc.dissipationRatePerSecond);
+        if ("synoptic.airMassExchangeGainPerSecond".equals(key)) return num(sc.airMassExchangeGainPerSecond);
+        if ("synoptic.maxAirMassTemperatureOffsetC".equals(key)) return num(sc.maxAirMassTemperatureOffsetC);
+        if ("synoptic.maxAirMassHumidityOffset01".equals(key)) return num(sc.maxAirMassHumidityOffset01);
+        if ("synoptic.maxAirMassPressureOffsetHpa".equals(key)) return num(sc.maxAirMassPressureOffsetHpa);
+        if ("synoptic.jetCouplingGain".equals(key)) return num(sc.jetCouplingGain);
+        if ("synoptic.initialLowStrength01".equals(key)) return num(sc.initialLowStrength01);
+        if ("synoptic.initialHighStrength01".equals(key)) return num(sc.initialHighStrength01);
+        ConservationConfig cc = preset.conservationConfig();
+        if (cc == null) cc = ConservationConfig.defaults();
+        if ("conservation.enabled".equals(key)) return Boolean.toString(cc.enabled);
+        if ("conservation.minNormalizedDensity".equals(key)) return num(cc.minNormalizedDensity);
+        if ("conservation.maxNormalizedDensity".equals(key)) return num(cc.maxNormalizedDensity);
+        if ("conservation.closureTolerance".equals(key)) return num(cc.closureTolerance);
+        if ("conservation.dissipationTolerance".equals(key)) return num(cc.dissipationTolerance);
+        ResolvedConvectionConfig rc = preset.resolvedConvectionConfig();
+        if (rc == null) rc = ResolvedConvectionConfig.defaults();
+        if ("resolved.enabled".equals(key)) return Boolean.toString(rc.enabled);
+        if ("resolved.minCapeJPerKg".equals(key)) return num(rc.minCapeJPerKg);
+        if ("resolved.maxCinJPerKg".equals(key)) return num(rc.maxCinJPerKg);
+        if ("resolved.minConvergence01".equals(key)) return num(rc.minConvergence01);
+        if ("resolved.minMoistureFluxConvergence01".equals(key)) return num(rc.minMoistureFluxConvergence01);
+        if ("resolved.minMoisture01".equals(key)) return num(rc.minMoisture01);
+        if ("resolved.minLift01".equals(key)) return num(rc.minLift01);
+        if ("resolved.minScore01".equals(key)) return num(rc.minScore01);
+        if ("resolved.evaluationIntervalSeconds".equals(key)) return num(rc.evaluationIntervalSeconds);
+        if ("resolved.maxCandidatesPerEvaluation".equals(key)) return Integer.toString(rc.maxCandidatesPerEvaluation);
+        if ("resolved.maxTriggersPerStep".equals(key)) return Integer.toString(rc.maxTriggersPerStep);
+        if ("resolved.cooldownSeconds".equals(key)) return num(rc.cooldownSeconds);
+        if ("resolved.consumeMoisture01".equals(key)) return num(rc.consumeMoisture01);
+        if ("resolved.consumeEnergyC".equals(key)) return num(rc.consumeEnergyC);
 
         throw new IllegalArgumentException("Unhandled override key '" + key + "'");
     }

@@ -87,6 +87,25 @@ public final class GridDiagnostics {
     public final double feedbackEvapReturn;
     public final double feedbackColdPoolAddedMeters;
     public final double feedbackWindPeakMps;
+    public final boolean conservationEnabled;
+    public final double massClosureError;
+    public final double moistureClosureError;
+    public final double thermalEnergyClosureError;
+    public final double boundaryMassFlux;
+    public final double boundaryMoistureFlux;
+    public final double boundaryThermalEnergyFlux;
+    public final double surfaceMoistureFlux;
+    public final double surfaceThermalEnergyFlux;
+    public final double microphysicsMoistureSource;
+    public final double stormHandoffMoisture;
+    public final double synopticExchangeMoisture;
+    public final double resolvedConvectionMoisture;
+    public final double numericalDissipationMoisture;
+    public final boolean resolvedConvectionEnabled;
+    public final int resolvedConvectionCandidateCount;
+    public final int resolvedConvectionTriggerCount;
+    public final double resolvedConvectionConsumedMoisture;
+    public final double resolvedConvectionConsumedEnergyC;
 
     GridDiagnostics(AtmosphereGrid grid, boolean initialized) {
         AtmosphereGridConfig config = grid.config();
@@ -243,5 +262,25 @@ public final class GridDiagnostics {
         this.feedbackEvapReturn = grid.feedbackEvapReturn();
         this.feedbackColdPoolAddedMeters = grid.feedbackColdPoolAddedMeters();
         this.feedbackWindPeakMps = grid.feedbackWindPeakMps();
+        GridBudgetLedger ledger = grid.budgetLedger();
+        this.conservationEnabled = grid.conservationConfig().enabled;
+        this.massClosureError = ledger.massClosureError;
+        this.moistureClosureError = ledger.moistureClosureError;
+        this.thermalEnergyClosureError = ledger.thermalEnergyClosureError;
+        this.boundaryMassFlux = ledger.boundaryMassFlux;
+        this.boundaryMoistureFlux = ledger.boundaryMoistureFlux;
+        this.boundaryThermalEnergyFlux = ledger.boundaryThermalEnergyFlux;
+        this.surfaceMoistureFlux = ledger.surfaceMoistureFlux;
+        this.surfaceThermalEnergyFlux = ledger.surfaceThermalEnergyFlux;
+        this.microphysicsMoistureSource = ledger.microphysicsMoistureSource;
+        this.stormHandoffMoisture = ledger.stormHandoffMoisture;
+        this.synopticExchangeMoisture = ledger.synopticExchangeMoisture;
+        this.resolvedConvectionMoisture = ledger.resolvedConvectionMoisture;
+        this.numericalDissipationMoisture = ledger.numericalDissipationMoisture;
+        this.resolvedConvectionEnabled = grid.resolvedConvectionConfig().enabled;
+        this.resolvedConvectionCandidateCount = grid.resolvedConvectionCandidateCount();
+        this.resolvedConvectionTriggerCount = grid.resolvedConvectionTriggerCount();
+        this.resolvedConvectionConsumedMoisture = grid.resolvedConvectionConsumedMoisture();
+        this.resolvedConvectionConsumedEnergyC = grid.resolvedConvectionConsumedEnergyC();
     }
 }

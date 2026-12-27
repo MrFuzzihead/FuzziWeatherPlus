@@ -1,5 +1,8 @@
 package com.mrfuzzihead.fuzziweatherplus.weather.sim;
 
+import java.util.Collections;
+import java.util.List;
+
 import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfile;
 import com.mrfuzzihead.fuzziweatherplus.climate.AtmosphericProfileFactory;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateMode;
@@ -7,6 +10,7 @@ import com.mrfuzzihead.fuzziweatherplus.climate.ClimateSample;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateTuning;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConvectiveDiagnostics;
 import com.mrfuzzihead.fuzziweatherplus.climate.grid.AtmosphereGrid;
+import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionCandidate;
 
 /**
  * Derives convective diagnostics from the same composed climate sample used by the rest of the storm environment.
@@ -121,6 +125,42 @@ public final class ClimateConvectiveEnvironment implements StormEnvironment {
     public boolean allowsInitiationAt(double x, double z, double timeSeconds) {
         if (gridActive(x, z)) return grid.allowsInitiationAt(x, z);
         return true;
+    }
+
+    @Override
+    public boolean resolvedConvectionInitiationEnabled() {
+        return grid != null && mode != ClimateMode.SIMPLE
+            && grid.isInitialized()
+            && grid.resolvedConvectionConfig().enabled;
+    }
+
+    @Override
+    public List<ResolvedConvectionCandidate> resolvedConvectionCandidates(double timeSeconds, int maxCandidates) {
+        if (!resolvedConvectionInitiationEnabled()) return Collections.emptyList();
+        return grid.resolvedConvectionCandidates(timeSeconds, maxCandidates);
+    }
+
+    @Override
+    public boolean canConsumeResolvedConvectionInitiation(ResolvedConvectionCandidate candidate, double timeSeconds) {
+        if (!resolvedConvectionInitiationEnabled() || candidate == null) return false;
+        return grid.canConsumeResolvedConvectionInitiation(candidate.x, candidate.z, timeSeconds);
+    }
+
+    @Override
+    public boolean consumeResolvedConvectionInitiation(ResolvedConvectionCandidate candidate, double timeSeconds) {
+        if (!resolvedConvectionInitiationEnabled() || candidate == null) return false;
+        return grid.consumeResolvedConvectionInitiation(
+            candidate.x,
+            candidate.z,
+            timeSeconds,
+            candidate.consumeMoisture01,
+            candidate.consumeEnergyC);
+    }
+
+    @Override
+    public int resolvedConvectionMaxTriggersPerStep() {
+        if (grid == null) return 1;
+        return grid.resolvedConvectionConfig().maxTriggersPerStep;
     }
 
     @Override

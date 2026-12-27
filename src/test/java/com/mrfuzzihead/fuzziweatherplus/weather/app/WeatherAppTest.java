@@ -287,7 +287,7 @@ public class WeatherAppTest {
         assertFalse(outlookJson.contains("NOWCAST"));
         assertTrue(outlookJson.contains("\"etaSeconds\": null"));
         assertFalse(outlookJson.contains("tornado"));
-        assertFalse(outlookJson.contains("genesis"));
+        assertFalse(outlookJson.contains("tornado genesis"));
         assertFalse(outlookJson.contains("path"));
         assertTrue(json.contains("never forecast future tornado genesis, tornado paths or tornado ETA"));
         assertTrue(json.contains("No ETA is reported for paused, offscreen or otherwise unavailable storm data."));

@@ -348,3 +348,13 @@ includes electrification and lightning counters/strike geometry. See
 [`docs/subsystems/lightning.md`](lightning.md) and
 [`docs/M6.3a_LIGHTNING_BACKEND_CHECKLIST.md`](../M6.3a_LIGHTNING_BACKEND_CHECKLIST.md); manual in-game validation
 remains unrecorded.
+
+## M6.3b runtime persistence and status wiring
+
+`ServerWeatherRuntime` passes `Config.synopticDynamicsConfig()`, `Config.conservationConfig()` and
+`Config.resolvedConvectionConfig()` into `AtmosphericRuntime`, persists the optional baroclinic/grid-ledger/resolved
+state through the existing version-4 NBT codec, and appends synoptic wave/occlusion/pressure-change, conservation
+closure and resolved-convection trigger diagnostics to `/fw weather status`. New settings default off so existing
+server/runtime behavior and saves remain compatible. See
+`docs/subsystems/baroclinic-conservation.md`, `docs/subsystems/atmospheric-runtime.md` and
+`docs/M6.3b_SYNOPTIC_BAROCLINIC_CONSERVATION_CHECKLIST.md`.
