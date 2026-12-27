@@ -192,8 +192,8 @@ public class WeatherAppHazardVerificationTest {
         assertFalse(text.contains("Infinity"));
         assertFalse(json.contains("NaN"));
         assertFalse(json.contains("Infinity"));
-        assertTrue(text.contains("schemaVersion: m6.3f-weather-app-1"));
-        assertTrue(json.contains("\"schemaVersion\": \"m6.3f-weather-app-1\""));
+        assertTrue(text.contains("schemaVersion: m6.3g-weather-app-1"));
+        assertTrue(json.contains("\"schemaVersion\": \"m6.3g-weather-app-1\""));
     }
 
     @Test

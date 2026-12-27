@@ -81,38 +81,7 @@ public final class WeatherApp {
 
         AtmosphereGridConfig gridConfig = effective.gridConfig();
         BoundaryLayerConfig boundaryConfig = effective.boundaryConfig();
-        AtmosphericRuntime runtime = AtmosphericRuntime
-            .builder(seed, effective.climateSource(), effective.climateConfig(), effective.simulationConfig())
-            .mode(effective.climateMode())
-            .jetStream(effective.jetConfig())
-            // Coarser than the pure-core lab but covers the same -2048..2048 m observer region while keeping
-            // multi-hour app runs quick; this is the same bounded moisture lattice type used by the server.
-            .moistureGrid(
-                -2048.0D,
-                -2048.0D,
-                32,
-                32,
-                128.0D,
-                effective.initialMoisture(),
-                effective.moistureFrontGain())
-            .gridConfig(gridConfig)
-            .boundaryConfig(boundaryConfig)
-            .surfaceConfig(effective.surfaceConfig())
-            .terrainConfig(effective.terrainConfig())
-            .microphysicsConfig(effective.microphysicsConfig())
-            .synopticDynamicsConfig(effective.synopticDynamicsConfig())
-            .conservationConfig(effective.conservationConfig())
-            .resolvedConvectionConfig(effective.resolvedConvectionConfig())
-            .stormFidelityConfig(effective.stormFidelityConfig())
-            .stormClimatologyConfig(effective.stormClimatologyConfig())
-            .climateRegimeConfig(effective.climateRegimeConfig())
-            .oceanMemoryConfig(effective.oceanMemoryConfig())
-            .hydrologyConfig(effective.hydrologyConfig())
-            .lightningConfig(effective.lightningConfig())
-            .surfaceProvider(preset.surfaceProvider())
-            .gridOrigin(observerX - gridConfig.extentMetersX() / 2.0D, observerZ - gridConfig.extentMetersZ() / 2.0D)
-            .maxStepSeconds(RUNTIME_STEP_SECONDS)
-            .build();
+        AtmosphericRuntime runtime = createRuntime(effective, seed, observerX, observerZ, preset);
 
         if (effective.seedSynoptic()) {
             preset.seedSynopticFields(runtime, observerX, observerZ);
@@ -156,6 +125,7 @@ public final class WeatherApp {
             effective.predictiveWarningConfig(),
             seed);
         double nextForecastRecordTime = 0.0D;
+        List<WeatherAppReport.SpatialTimelineRow> spatialRows = new ArrayList<WeatherAppReport.SpatialTimelineRow>();
 
         for (long second = 0L; second < durationSeconds; second++) {
             boolean paused = options.hasPause() && second >= options.pauseAtSeconds()
@@ -219,10 +189,19 @@ public final class WeatherApp {
                 }
                 m63eRuntime.tick(monitorTime, m63eTracks);
             }
-            if (timelineMode != WeatherAppOptions.Timeline.NONE && !paused) {
+            if (timelineMode != WeatherAppOptions.Timeline.NONE) {
                 int slotIndex = (int) (second / slotSeconds);
                 if (slotIndex >= 0 && slotIndex < slots.size()) {
-                    collectSample(runtime, slots.get(slotIndex), observerX, observerZ);
+                    if (!paused) collectSample(runtime, slots.get(slotIndex), observerX, observerZ);
+                    if (options.spatialSnapshots()
+                        && (second + 1L == durationSeconds || (second + 1L) % slotSeconds == 0L)) {
+                        double start = (double) slotIndex * (double) slotSeconds;
+                        double end = Math
+                            .min((double) durationSeconds, (double) (slotIndex + 1) * (double) slotSeconds);
+                        // Apply pending grid updates so the end-of-slot sample reflects the timestamp exactly.
+                        runtime.flushGrid();
+                        collectSpatialSnapshot(runtime, slotIndex, start, end, spatialRows);
+                    }
                 }
             }
         }
@@ -1576,7 +1555,89 @@ public final class WeatherApp {
             m63cSummary,
             m63dSummary,
             m63eSummary,
-            m63fSummary);
+            m63fSummary,
+            spatialRows);
+    }
+
+    /** Package-private runtime seam shared by report generation and long-horizon coupled tests. */
+    static AtmosphericRuntime createRuntime(WeatherAppEffectiveConfig effective, long seed, double observerX,
+        double observerZ, WeatherAppPreset preset) {
+        if (effective == null) throw new IllegalArgumentException("effective must not be null");
+        if (preset == null) throw new IllegalArgumentException("preset must not be null");
+        AtmosphereGridConfig gridConfig = effective.gridConfig();
+        BoundaryLayerConfig boundaryConfig = effective.boundaryConfig();
+        return AtmosphericRuntime
+            .builder(seed, effective.climateSource(), effective.climateConfig(), effective.simulationConfig())
+            .mode(effective.climateMode())
+            .jetStream(effective.jetConfig())
+            // Coarser than the pure-core lab but covers the same -2048..2048 m observer region while keeping
+            // multi-hour app runs quick; this is the same bounded moisture lattice type used by the server.
+            .moistureGrid(
+                -2048.0D,
+                -2048.0D,
+                32,
+                32,
+                128.0D,
+                effective.initialMoisture(),
+                effective.moistureFrontGain())
+            .gridConfig(gridConfig)
+            .boundaryConfig(boundaryConfig)
+            .surfaceConfig(effective.surfaceConfig())
+            .terrainConfig(effective.terrainConfig())
+            .microphysicsConfig(effective.microphysicsConfig())
+            .synopticDynamicsConfig(effective.synopticDynamicsConfig())
+            .conservationConfig(effective.conservationConfig())
+            .resolvedConvectionConfig(effective.resolvedConvectionConfig())
+            .stormFidelityConfig(effective.stormFidelityConfig())
+            .stormClimatologyConfig(effective.stormClimatologyConfig())
+            .climateRegimeConfig(effective.climateRegimeConfig())
+            .oceanMemoryConfig(effective.oceanMemoryConfig())
+            .hydrologyConfig(effective.hydrologyConfig())
+            .lightningConfig(effective.lightningConfig())
+            .surfaceProvider(preset.surfaceProvider())
+            .gridOrigin(observerX - gridConfig.extentMetersX() / 2.0D, observerZ - gridConfig.extentMetersZ() / 2.0D)
+            .maxStepSeconds(RUNTIME_STEP_SECONDS)
+            .build();
+    }
+
+    private static void collectSpatialSnapshot(AtmosphericRuntime runtime, int slotIndex, double startSeconds,
+        double endSeconds, List<WeatherAppReport.SpatialTimelineRow> rows) {
+        AtmosphereGrid grid = runtime.grid();
+        if (grid == null || !grid.isInitialized()) return;
+        AtmosphereGridConfig config = grid.config();
+        double width = config.widthCells * config.cellSizeMeters;
+        double height = config.heightCells * config.cellSizeMeters;
+        for (int sampleZ = 0; sampleZ < 5; sampleZ++) {
+            double z = grid.originZ() + ((sampleZ + 0.5D) / 5.0D) * height;
+            for (int sampleX = 0; sampleX < 5; sampleX++) {
+                double x = grid.originX() + ((sampleX + 0.5D) / 5.0D) * width;
+                GridColumnSample column = grid.sampleColumn(x, z);
+                rows.add(
+                    new WeatherAppReport.SpatialTimelineRow(
+                        slotIndex,
+                        startSeconds,
+                        endSeconds,
+                        sampleX,
+                        sampleZ,
+                        x,
+                        z,
+                        finiteOrNaN(column.temperatureCelsius),
+                        finiteOrNaN(column.pressureHpa),
+                        finiteOrNaN(column.relativeHumidity),
+                        finiteOrNaN(column.cloud01),
+                        finiteOrNaN(column.windXMps),
+                        finiteOrNaN(column.windZMps),
+                        finiteOrNaN(column.capeJPerKg),
+                        column.surfaceEnabled ? finiteOrNaN(column.surfaceMoisture01) : Double.NaN,
+                        column.surfaceEnabled ? finiteOrNaN(column.rootZoneMoisture01) : Double.NaN,
+                        column.surfaceEnabled ? finiteOrNaN(column.snowDepthMeters) : Double.NaN,
+                        column.microphysicsEnabled ? finiteOrNaN(column.surfaceRainRate01) : Double.NaN,
+                        column.microphysicsEnabled ? finiteOrNaN(column.reflectivityDbz) : Double.NaN,
+                        column.surfaceEnabled,
+                        column.terrainEnabled,
+                        column.microphysicsEnabled));
+            }
+        }
     }
 
     private static int countNonSupercellActive(List<Storm> storms) {

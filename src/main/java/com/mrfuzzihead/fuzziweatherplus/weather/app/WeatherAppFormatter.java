@@ -23,7 +23,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.3f-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.3g-weather-app-1";
 
     private static final String NA = "n/a";
 
@@ -90,6 +90,10 @@ public final class WeatherAppFormatter {
         + "resolved_consumed_energy_c,observer_cape_j_per_kg,observer_cin_j_per_kg,observer_convergence01,"
         + "observer_moisture_flux_convergence01,observer_moisture01,observer_lift01,observer_score01,"
         + "observer_triggerable";
+    public static final String SPATIAL_TIMELINE_HEADER = "slot_index,start_seconds,end_seconds,sample_x,sample_z,x,z,"
+        + "temperature_c,pressure_hpa,humidity,cloud,wind_x_mps,wind_z_mps,cape_j_per_kg,surface_moisture,"
+        + "root_zone_moisture,snow_depth_m,microphysics_rain_rate,reflectivity_dbz,surface_enabled,"
+        + "terrain_enabled,microphysics_enabled";
 
     /** Renders a human-readable dashboard report. */
     public String toText(WeatherAppReport report) {
@@ -1041,6 +1045,7 @@ public final class WeatherAppFormatter {
         appendM63dText(out, report);
         appendM63eText(out, report);
         appendM63fText(out, report);
+        appendM63gText(out, report);
 
         out.append("events (")
             .append(
@@ -2866,6 +2871,61 @@ public final class WeatherAppFormatter {
             .value(w63.gridPersistReads);
         json.endObject();
 
+        if (!report.spatialTimeline()
+            .isEmpty()) {
+            json.name("spatialTimeline")
+                .beginArray();
+            for (WeatherAppReport.SpatialTimelineRow row : report.spatialTimeline()) {
+                json.beginObject();
+                json.name("slotIndex")
+                    .value(row.slotIndex);
+                json.name("startSeconds")
+                    .value(row.startSeconds);
+                json.name("endSeconds")
+                    .value(row.endSeconds);
+                json.name("sampleX")
+                    .value(row.sampleX);
+                json.name("sampleZ")
+                    .value(row.sampleZ);
+                json.name("x")
+                    .value(row.x);
+                json.name("z")
+                    .value(row.z);
+                json.name("temperatureC")
+                    .value(row.temperatureC);
+                json.name("pressureHpa")
+                    .value(row.pressureHpa);
+                json.name("humidity")
+                    .value(row.humidity);
+                json.name("cloud")
+                    .value(row.cloud01);
+                json.name("windXMps")
+                    .value(row.windXMps);
+                json.name("windZMps")
+                    .value(row.windZMps);
+                json.name("capeJPerKg")
+                    .value(row.capeJPerKg);
+                json.name("surfaceMoisture")
+                    .value(row.surfaceMoisture01);
+                json.name("rootZoneMoisture")
+                    .value(row.rootZoneMoisture01);
+                json.name("snowDepthMeters")
+                    .value(row.snowDepthMeters);
+                json.name("microphysicsRainRate")
+                    .value(row.surfaceRainRate01);
+                json.name("reflectivityDbz")
+                    .value(row.reflectivityDbz);
+                json.name("surfaceEnabled")
+                    .value(row.surfaceEnabled);
+                json.name("terrainEnabled")
+                    .value(row.terrainEnabled);
+                json.name("microphysicsEnabled")
+                    .value(row.microphysicsEnabled);
+                json.endObject();
+            }
+            json.endArray();
+        }
+
         json.endObject();
         return json.finish();
     }
@@ -3317,6 +3377,61 @@ public final class WeatherAppFormatter {
             .append(" reads=")
             .append(w.gridPersistReads)
             .append("; bounded v4-compatible sparse encoding/telemetry only.\n");
+    }
+
+    private void appendM63gText(StringBuilder out, WeatherAppReport report) {
+        List<WeatherAppReport.SpatialTimelineRow> rows = report.spatialTimeline();
+        if (rows.isEmpty()) return;
+        int slots = 0;
+        for (WeatherAppReport.SpatialTimelineRow row : rows) {
+            if (row.sampleX == 0 && row.sampleZ == 0) slots++;
+        }
+        out.append("M6.3g per-slot spatial field snapshots (slots=")
+            .append(slots)
+            .append(", rows=")
+            .append(rows.size())
+            .append(", grid=5x5, end-of-slot sample):\n");
+        double minTemp = Double.POSITIVE_INFINITY;
+        double maxTemp = Double.NEGATIVE_INFINITY;
+        double minPressure = Double.POSITIVE_INFINITY;
+        double maxPressure = Double.NEGATIVE_INFINITY;
+        double maxCloud = Double.NEGATIVE_INFINITY;
+        double maxRain = Double.NEGATIVE_INFINITY;
+        for (WeatherAppReport.SpatialTimelineRow row : rows) {
+            if (Double.isFinite(row.temperatureC)) {
+                minTemp = Math.min(minTemp, row.temperatureC);
+                maxTemp = Math.max(maxTemp, row.temperatureC);
+            }
+            if (Double.isFinite(row.pressureHpa)) {
+                minPressure = Math.min(minPressure, row.pressureHpa);
+                maxPressure = Math.max(maxPressure, row.pressureHpa);
+            }
+            if (Double.isFinite(row.cloud01)) maxCloud = Math.max(maxCloud, row.cloud01);
+            if (Double.isFinite(row.surfaceRainRate01)) maxRain = Math.max(maxRain, row.surfaceRainRate01);
+        }
+        if (!Double.isFinite(minTemp)) {
+            minTemp = Double.NaN;
+            maxTemp = Double.NaN;
+        }
+        if (!Double.isFinite(minPressure)) {
+            minPressure = Double.NaN;
+            maxPressure = Double.NaN;
+        }
+        if (!Double.isFinite(maxCloud)) maxCloud = Double.NaN;
+        if (!Double.isFinite(maxRain)) maxRain = Double.NaN;
+        out.append("  spatial minTemp=")
+            .append(number(minTemp))
+            .append("C maxTemp=")
+            .append(number(maxTemp))
+            .append("C minPressure=")
+            .append(number(minPressure))
+            .append("hPa maxPressure=")
+            .append(number(maxPressure))
+            .append("hPa maxCloud=")
+            .append(number(maxCloud))
+            .append(" maxSurfaceRain=")
+            .append(number(maxRain))
+            .append("\n");
     }
 
     private void appendHazardsText(StringBuilder out, WeatherAppReport report) {
@@ -4781,6 +4896,63 @@ public final class WeatherAppFormatter {
         return out.toString();
     }
 
+    /** Renders opt-in per-slot 5x5 spatial field rows as CSV (empty string when disabled). */
+    public String toSpatialTimelineCsv(WeatherAppReport report) {
+        require(report);
+        if (report.spatialTimeline()
+            .isEmpty()) return "";
+        StringBuilder out = new StringBuilder(2048);
+        out.append(SPATIAL_TIMELINE_HEADER)
+            .append('\n');
+        for (WeatherAppReport.SpatialTimelineRow row : report.spatialTimeline()) {
+            out.append(row.slotIndex)
+                .append(',')
+                .append(number(row.startSeconds))
+                .append(',')
+                .append(number(row.endSeconds))
+                .append(',')
+                .append(row.sampleX)
+                .append(',')
+                .append(row.sampleZ)
+                .append(',')
+                .append(number(row.x))
+                .append(',')
+                .append(number(row.z))
+                .append(',')
+                .append(number(row.temperatureC))
+                .append(',')
+                .append(number(row.pressureHpa))
+                .append(',')
+                .append(number(row.humidity))
+                .append(',')
+                .append(number(row.cloud01))
+                .append(',')
+                .append(number(row.windXMps))
+                .append(',')
+                .append(number(row.windZMps))
+                .append(',')
+                .append(number(row.capeJPerKg))
+                .append(',')
+                .append(number(row.surfaceMoisture01))
+                .append(',')
+                .append(number(row.rootZoneMoisture01))
+                .append(',')
+                .append(number(row.snowDepthMeters))
+                .append(',')
+                .append(number(row.surfaceRainRate01))
+                .append(',')
+                .append(number(row.reflectivityDbz))
+                .append(',')
+                .append(row.surfaceEnabled)
+                .append(',')
+                .append(row.terrainEnabled)
+                .append(',')
+                .append(row.microphysicsEnabled)
+                .append('\n');
+        }
+        return out.toString();
+    }
+
     /** Renders M6.3f grid-sync/domain/grid persistence scale diagnostics as CSV. */
     public String toWorldScaleCsv(WeatherAppReport report) {
         require(report);
@@ -4980,6 +5152,12 @@ public final class WeatherAppFormatter {
                     writeUtf8(path, toConservationCsv(report));
                     written.add(path);
                 }
+            }
+            if (!report.spatialTimeline()
+                .isEmpty()) {
+                path = directory.resolve("spatial_timeline.csv");
+                writeUtf8(path, toSpatialTimelineCsv(report));
+                written.add(path);
             }
         }
         return written;

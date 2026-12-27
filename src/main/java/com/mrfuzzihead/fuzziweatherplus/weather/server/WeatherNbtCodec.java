@@ -757,7 +757,9 @@ final class WeatherNbtCodec {
         tag.setDouble("velocityZMps", front.velocityZMps);
         tag.setDouble("strength", front.strength);
         tag.setDouble("decayPerSecond", front.decayPerSecond);
-        tag.setDouble("lifetimeSeconds", front.lifetimeSeconds);
+        tag.setDouble(
+            "lifetimeSeconds",
+            Double.isInfinite(front.lifetimeSeconds) && front.lifetimeSeconds > 0.0D ? 0.0D : front.lifetimeSeconds);
         tag.setString("kind", front.kind == null ? FrontKind.COLD.name() : front.kind.name());
         tag.setDouble("halfLengthMeters", front.halfLengthMeters);
         tag.setDouble("ageSeconds", front.ageSeconds);
@@ -766,6 +768,14 @@ final class WeatherNbtCodec {
 
     private static Front.Snapshot readFront(NBTTagCompound tag) {
         String context = "front";
+        // 0 encodes an unbounded lifetime (Front maps <= 0 to +Infinity); accept legacy +Infinity tags too.
+        double lifetimeSeconds = requireDouble(tag, "lifetimeSeconds", context);
+        if (Double.isNaN(lifetimeSeconds) || lifetimeSeconds < 0.0D) {
+            throw corrupt(context, "non-finite value for 'lifetimeSeconds'");
+        }
+        if (lifetimeSeconds == 0.0D || Double.isInfinite(lifetimeSeconds)) {
+            lifetimeSeconds = Double.POSITIVE_INFINITY;
+        }
         return new Front.Snapshot(
             requireFiniteDouble(tag, "x", context),
             requireFiniteDouble(tag, "z", context),
@@ -780,7 +790,7 @@ final class WeatherNbtCodec {
             requireFiniteDouble(tag, "velocityZMps", context),
             requireFiniteDouble(tag, "strength", context),
             requireFiniteDouble(tag, "decayPerSecond", context),
-            requireFiniteDouble(tag, "lifetimeSeconds", context),
+            lifetimeSeconds,
             requireEnum(tag, "kind", FrontKind.class, context),
             requireFiniteDouble(tag, "halfLengthMeters", context),
             requireFiniteDouble(tag, "ageSeconds", context));

@@ -97,11 +97,12 @@ public final class WeatherAppOptions {
     private final Map<String, String> overrides;
     private final boolean listPresets;
     private final boolean help;
+    private final boolean spatialSnapshots;
 
     private WeatherAppOptions(WeatherAppPreset preset, long seed, double x, double z, long durationSeconds,
         int stepSeconds, double horizonSeconds, Timeline timeline, long slotSeconds, Long pauseAtSeconds,
         Long resumeAtSeconds, OutputFormat format, String output, Map<String, String> overrides, boolean listPresets,
-        boolean help) {
+        boolean help, boolean spatialSnapshots) {
         this.preset = preset;
         this.seed = seed;
         this.x = x;
@@ -118,6 +119,7 @@ public final class WeatherAppOptions {
         this.overrides = Collections.unmodifiableMap(new LinkedHashMap<String, String>(overrides));
         this.listPresets = listPresets;
         this.help = help;
+        this.spatialSnapshots = spatialSnapshots;
     }
 
     public static WeatherAppOptions parse(String[] args) {
@@ -139,6 +141,7 @@ public final class WeatherAppOptions {
         LinkedHashMap<String, String> overrides = new LinkedHashMap<String, String>();
         boolean listPresets = false;
         boolean help = false;
+        boolean spatialSnapshots = false;
 
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
@@ -150,6 +153,10 @@ public final class WeatherAppOptions {
             }
             if ("--list-presets".equals(arg)) {
                 listPresets = true;
+                continue;
+            }
+            if ("--spatial-snapshots".equals(arg)) {
+                spatialSnapshots = true;
                 continue;
             }
             if (arg.startsWith("--")) {
@@ -281,11 +288,20 @@ public final class WeatherAppOptions {
             output,
             overrides,
             listPresets,
-            help);
+            help,
+            spatialSnapshots);
         // Validate cross-field constraints (for example temperature min/max or tornado threshold ordering)
         // without building a runtime, so invalid override combinations fail fast during parsing.
         if (!help && !listPresets) {
-            new WeatherAppEffectiveConfig(preset, overrides);
+            WeatherAppEffectiveConfig effective = new WeatherAppEffectiveConfig(preset, overrides);
+            if (spatialSnapshots) {
+                if (timeline == Timeline.NONE) {
+                    throw new IllegalArgumentException("--spatial-snapshots requires a timeline (not none)");
+                }
+                if (!effective.gridConfig().enabled) {
+                    throw new IllegalArgumentException("--spatial-snapshots requires grid.enabled=true");
+                }
+            }
         }
         return parsed;
     }
@@ -428,5 +444,10 @@ public final class WeatherAppOptions {
 
     public boolean help() {
         return help;
+    }
+
+    /** When true, opt-in 5x5 per-slot spatial field rows are collected and written as {@code spatial_timeline.csv}. */
+    public boolean spatialSnapshots() {
+        return spatialSnapshots;
     }
 }

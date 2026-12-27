@@ -136,7 +136,7 @@ public final class WeatherHudRenderer {
         mc.fontRenderer.drawStringWithShadow(fitted, x, clampedY, color);
     }
 
-    private static String warningLine(WarningAlert warning, double nowSeconds) {
+    static String warningLine(WarningAlert warning, double nowSeconds) {
         double remainingSeconds = Math.max(0.0D, warning.expiresAtSeconds - nowSeconds);
         String base = String.format(
             Locale.ROOT,
@@ -151,7 +151,7 @@ public final class WeatherHudRenderer {
         return base + " - " + summary;
     }
 
-    private static int severityColor(HazardSeverity severity) {
+    static int severityColor(HazardSeverity severity) {
         if (severity == null) return 0xCCCCCC;
         switch (severity) {
             case EXTREME:
@@ -168,12 +168,12 @@ public final class WeatherHudRenderer {
         }
     }
 
-    private static String cardinal(double degrees) {
+    static String cardinal(double degrees) {
         String[] cardinal = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
         return cardinal[(int) Math.round(degrees / 45.0D) % 8];
     }
 
-    private static String rangeBand(double meters) {
+    static String rangeBand(double meters) {
         if (meters < 300.0D) return "<300m";
         if (meters < 1000.0D) return "~" + Math.round(meters / 100.0D) * 100.0D + "m";
         return "~" + String.format(Locale.ROOT, "%.1fkm", meters / 1000.0D);

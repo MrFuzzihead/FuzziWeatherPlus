@@ -1304,6 +1304,12 @@ Legacy smoke (7), regimes (15), climatology (14), baroclinic (14), lightning (15
 new switches stay off. See `docs/M6.3f_INTEGRATION_SCALE_GAPS_CHECKLIST.md` and
 `docs/subsystems/world-scale-grid-sync.md`.
 
+M6.3g bumps the JSON schema to `m6.3g-weather-app-1` and adds opt-in `--spatial-snapshots` (requires a timeline and
+`grid.enabled=true`; writes `spatial_timeline.csv` with 5x5 end-of-slot spatial rows plus optional text/JSON sections).
+Legacy/default runs without the flag preserve existing report fields and file counts. It also adds deterministic seed/
+fuzz/conservation/multi-day/all-systems test coverage and fixes unbounded `Front` lifetime NBT persistence (finite `0`
+sentinel, legacy positive infinity accepted). No new Forge knobs. See `docs/M6.3g_TESTING_GAPS_CHECKLIST.md`.
+
 M6.3 does not change the headless app schema, presets, CSV counts or overrides. Its Minecraft integration surface
 uses the same `weather.hazards`/`weather.warnings`/`weather.verification` knobs and existing siren/awareness settings;
 see `docs/subsystems/minecraft-integration.md`, `docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md` and
