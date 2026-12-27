@@ -156,7 +156,7 @@ public class MessageTornadoSyncTest {
     @Test
     public void versionAndActionAreValidated() {
         ByteBuf badVersion = Unpooled.buffer();
-        badVersion.writeByte(2);
+        badVersion.writeByte(99);
         assertDecodeThrows(badVersion, "unsupported tornado sync version");
 
         ByteBuf badAction = Unpooled.buffer();

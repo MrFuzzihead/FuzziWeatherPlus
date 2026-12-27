@@ -40,8 +40,11 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Storm;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormClimatologyModel;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSubtype;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.VerticalWindProfile;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.WeatherObserver;
@@ -94,6 +97,8 @@ public final class WeatherApp {
             .synopticDynamicsConfig(effective.synopticDynamicsConfig())
             .conservationConfig(effective.conservationConfig())
             .resolvedConvectionConfig(effective.resolvedConvectionConfig())
+            .stormFidelityConfig(effective.stormFidelityConfig())
+            .stormClimatologyConfig(effective.stormClimatologyConfig())
             .lightningConfig(effective.lightningConfig())
             .surfaceProvider(preset.surfaceProvider())
             .gridOrigin(observerX - gridConfig.extentMetersX() / 2.0D, observerZ - gridConfig.extentMetersZ() / 2.0D)
@@ -818,6 +823,98 @@ public final class WeatherApp {
             observerResolved.triggerable,
             baroclinicWaveRows);
 
+        int lpCount = 0;
+        int hpCount = 0;
+        int classicCount = 0;
+        double anvilSum = 0.0D;
+        double outflowSum = 0.0D;
+        double precipSum = 0.0D;
+        double coldPoolSum = 0.0D;
+        double maxAnvil = 0.0D;
+        double maxOutflow = 0.0D;
+        double maxHailSize = 0.0D;
+        for (Storm storm : storms) {
+            if (!storm.active()) continue;
+            switch (storm.supercellSubtype()) {
+                case LP:
+                    lpCount++;
+                    break;
+                case HP:
+                    hpCount++;
+                    break;
+                case CLASSIC:
+                    classicCount++;
+                    break;
+                default:
+                    break;
+            }
+            anvilSum += storm.anvil01();
+            outflowSum += storm.outflow01();
+            precipSum += storm.precipitationEfficiency01();
+            coldPoolSum += storm.coldPoolCoupling01();
+            maxAnvil = Math.max(maxAnvil, storm.anvil01());
+            maxOutflow = Math.max(maxOutflow, storm.outflow01());
+            maxHailSize = Math.max(maxHailSize, storm.hailSizeMm());
+        }
+        int activeStormCount = Math.max(1, lpCount + hpCount + classicCount + countNonSupercellActive(storms));
+        StormClimatologyModel.Envelope finalEnvelope = runtime.simulation()
+            .climatologyEnvelopeAt(finalTime);
+        StormClimatologyModel.Stats climStats = runtime.simulation()
+            .climatologyStats();
+        int maxTornadoCycle = 0;
+        for (Tornado tornado : runtime.simulation()
+            .tornados()) {
+            if (tornado != null) maxTornadoCycle = Math.max(maxTornadoCycle, tornado.cycleIndex());
+        }
+        WeatherAppReport.M63cSummary m63cSummary = new WeatherAppReport.M63cSummary(
+            effective.stormFidelityConfig().enabled,
+            effective.stormClimatologyConfig().enabled,
+            effective.microphysicsConfig().fidelityEnabled,
+            lpCount,
+            hpCount,
+            classicCount,
+            anvilSum / activeStormCount,
+            maxAnvil,
+            outflowSum / activeStormCount,
+            maxOutflow,
+            precipSum / activeStormCount,
+            coldPoolSum / activeStormCount,
+            maxHailSize,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanHailMass01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxHailMass01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanHailMeanDiameterMm,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxHailMaxDiameterMm,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanAnvilIce01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxAnvilIce01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.meanOutflow01,
+            m63bGridDiagnostics == null ? 0.0D : m63bGridDiagnostics.maxOutflow01,
+            finalEnvelope.season01,
+            finalEnvelope.regime01,
+            finalEnvelope.spawnIntervalSeconds,
+            finalEnvelope.intensityMean01,
+            finalEnvelope.hailPropensity01,
+            finalEnvelope.tornadoPropensity01,
+            finalEnvelope.preferredMotionBearingDegrees,
+            finalEnvelope.preferredMotionSpeedMps,
+            climStats.spawnCount(),
+            climStats.tornadoCount(),
+            climStats.meanIntensity(),
+            climStats.meanHail(),
+            climStats.trackDistanceMeters(),
+            climStats.modeCount(StormMode.SINGLE_CELL),
+            climStats.modeCount(StormMode.MULTICELL),
+            climStats.modeCount(StormMode.SQUALL_LINE),
+            climStats.modeCount(StormMode.BOW_ECHO),
+            climStats.modeCount(StormMode.MCS),
+            climStats.modeCount(StormMode.SUPERCELL),
+            climStats.subtypeCount(StormSubtype.LP),
+            climStats.subtypeCount(StormSubtype.CLASSIC),
+            climStats.subtypeCount(StormSubtype.HP),
+            maxTornadoCycle,
+            runtime.simulation()
+                .tornados()
+                .size());
+
         List<String> notes = new ArrayList<String>();
         notes.add("Preset " + preset.flagName() + ": " + preset.description());
         notes.add(
@@ -897,6 +994,59 @@ public final class WeatherApp {
                 + ", observerTriggerable="
                 + m63bSummary.observerTriggerable
                 + "; resolved cells consume grid moisture/thermal energy with ledger handoff.");
+        notes.add(
+            "M6.3c convection/microphysics fidelity: fidelity="
+                + (effective.stormFidelityConfig().enabled ? "on" : "off")
+                + ", microphysicsFidelity="
+                + (effective.microphysicsConfig().fidelityEnabled ? "on" : "off")
+                + ", subtypes(LP/HP/CLASSIC)="
+                + m63cSummary.lpStormCount
+                + "/"
+                + m63cSummary.hpStormCount
+                + "/"
+                + m63cSummary.classicStormCount
+                + ", maxAnvil="
+                + fmt(m63cSummary.maxAnvil01)
+                + ", maxOutflow="
+                + fmt(m63cSummary.maxOutflow01)
+                + ", meanPrecipitationEfficiency="
+                + fmt(m63cSummary.meanPrecipitationEfficiency01)
+                + ", maxHailSizeMm="
+                + fmt(m63cSummary.maxStormHailSizeMm)
+                + ", gridMaxHailDiameterMm="
+                + fmt(m63cSummary.gridMaxHailDiameterMm)
+                + ", gridMaxAnvilIce="
+                + fmt(m63cSummary.gridMaxAnvilIce01)
+                + ", gridMaxOutflow="
+                + fmt(m63cSummary.gridMaxOutflow01)
+                + ".");
+        notes.add(
+            "M6.3c storm climatology: enabled=" + (effective.stormClimatologyConfig().enabled ? "on" : "off")
+                + ", season01="
+                + fmt(m63cSummary.season01)
+                + ", regime01="
+                + fmt(m63cSummary.regime01)
+                + ", spawnInterval="
+                + fmt(m63cSummary.spawnIntervalSeconds)
+                + "s, intensityMean="
+                + fmt(m63cSummary.intensityMean01)
+                + ", hailPropensity="
+                + fmt(m63cSummary.hailPropensity01)
+                + ", tornadoPropensity="
+                + fmt(m63cSummary.tornadoPropensity01)
+                + ", preferredBearing="
+                + fmt(m63cSummary.preferredMotionBearingDegrees)
+                + "deg, preferredSpeed="
+                + fmt(m63cSummary.preferredMotionSpeedMps)
+                + "m/s, spawns="
+                + m63cSummary.longRunSpawnCount
+                + ", tornadoes="
+                + m63cSummary.longRunTornadoCount
+                + ", trackedDistance="
+                + fmt(m63cSummary.longRunTrackDistanceMeters)
+                + "m, maxTornadoCycle="
+                + m63cSummary.maxTornadoCycleIndex
+                + "; deterministic design-level proxy only, not historical storm-track data or operational forecast skill.");
         if (!effective.seedSynoptic()) {
             notes.add("Preset synoptic fields were not seeded (weather.seedSynoptic=false).");
         } else {
@@ -1042,7 +1192,16 @@ public final class WeatherApp {
             verificationForecasts,
             verificationWarnings,
             lightningSummary,
-            m63bSummary);
+            m63bSummary,
+            m63cSummary);
+    }
+
+    private static int countNonSupercellActive(List<Storm> storms) {
+        int count = 0;
+        for (Storm storm : storms) {
+            if (storm.active() && storm.supercellSubtype() == StormSubtype.NONE) count++;
+        }
+        return count;
     }
 
     /**

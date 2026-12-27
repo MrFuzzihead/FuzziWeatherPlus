@@ -48,6 +48,7 @@ public final class WeatherAppReport {
     private final List<VerificationMonitor.WarningRecord> verificationWarnings;
     private final LightningSummary lightning;
     private final M63bSummary m63b;
+    private final M63cSummary m63c;
 
     public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
         CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
@@ -227,6 +228,48 @@ public final class WeatherAppReport {
         List<UncertaintyRow> uncertainty, VerificationSummary verification,
         List<VerificationMonitor.ForecastRecord> verificationForecasts,
         List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b) {
+        this(
+            scenario,
+            effectiveConfig,
+            current,
+            jet,
+            windProfile,
+            shear,
+            pressureSystems,
+            fronts,
+            storms,
+            tornadoes,
+            events,
+            timeline,
+            outlook,
+            notes,
+            weatherReport,
+            grid,
+            boundary,
+            gridProfile,
+            stormFeedback,
+            hazards,
+            warnings,
+            uncertainty,
+            verification,
+            verificationForecasts,
+            verificationWarnings,
+            lightning,
+            m63b,
+            M63cSummary.disabled());
+    }
+
+    /** Full constructor carrying M6.3c convection/microphysics fidelity and climatology summary. */
+    public WeatherAppReport(Scenario scenario, List<WeatherAppEffectiveConfig.Row> effectiveConfig,
+        CurrentConditions current, JetSummary jet, List<WindLevel> windProfile, ShearSummary shear,
+        List<PressureRow> pressureSystems, List<FrontRow> fronts, List<StormRow> storms, List<TornadoRow> tornadoes,
+        List<EventRow> events, List<TimelineSlot> timeline, List<OutlookRow> outlook, List<String> notes,
+        WeatherReport weatherReport, GridSummary grid, BoundarySummary boundary, List<GridLevelRow> gridProfile,
+        List<StormFeedbackRow> stormFeedback, List<HazardRow> hazards, List<WarningRow> warnings,
+        List<UncertaintyRow> uncertainty, VerificationSummary verification,
+        List<VerificationMonitor.ForecastRecord> verificationForecasts,
+        List<VerificationMonitor.WarningRecord> verificationWarnings, LightningSummary lightning, M63bSummary m63b,
+        M63cSummary m63c) {
         if (scenario == null) throw new IllegalArgumentException("scenario");
         if (current == null) throw new IllegalArgumentException("current");
         if (jet == null) throw new IllegalArgumentException("jet");
@@ -263,6 +306,8 @@ public final class WeatherAppReport {
         this.lightning = lightning;
         if (m63b == null) throw new IllegalArgumentException("m63b");
         this.m63b = m63b;
+        if (m63c == null) throw new IllegalArgumentException("m63c");
+        this.m63c = m63c;
     }
 
     private static <T> List<T> copy(List<T> source, String name) {
@@ -382,6 +427,10 @@ public final class WeatherAppReport {
 
     public M63bSummary m63b() {
         return m63b;
+    }
+
+    public M63cSummary m63c() {
+        return m63c;
     }
 
     /** Aggregate multi-level atmosphere-grid diagnostics plus effective grid and boundary settings. */
@@ -2030,6 +2079,165 @@ public final class WeatherAppReport {
             this.pressureTendencyHpaPerSecond = pressureTendencyHpaPerSecond;
             this.lastPressureDeltaHpa = lastPressureDeltaHpa;
             this.dissipated = dissipated;
+        }
+    }
+
+    /** M6.3c convection/microphysics fidelity and deterministic storm-climatology diagnostics. */
+    public static final class M63cSummary {
+
+        public final boolean fidelityEnabled;
+        public final boolean climatologyEnabled;
+        public final boolean microphysicsFidelityEnabled;
+        public final int lpStormCount;
+        public final int hpStormCount;
+        public final int classicStormCount;
+        public final double meanAnvil01;
+        public final double maxAnvil01;
+        public final double meanOutflow01;
+        public final double maxOutflow01;
+        public final double meanPrecipitationEfficiency01;
+        public final double meanColdPoolCoupling01;
+        public final double maxStormHailSizeMm;
+        public final double gridMeanHailMass01;
+        public final double gridMaxHailMass01;
+        public final double gridMeanHailDiameterMm;
+        public final double gridMaxHailDiameterMm;
+        public final double gridMeanAnvilIce01;
+        public final double gridMaxAnvilIce01;
+        public final double gridMeanOutflow01;
+        public final double gridMaxOutflow01;
+        public final double season01;
+        public final double regime01;
+        public final double spawnIntervalSeconds;
+        public final double intensityMean01;
+        public final double hailPropensity01;
+        public final double tornadoPropensity01;
+        public final double preferredMotionBearingDegrees;
+        public final double preferredMotionSpeedMps;
+        public final long longRunSpawnCount;
+        public final long longRunTornadoCount;
+        public final double longRunMeanIntensity;
+        public final double longRunMeanHail;
+        public final double longRunTrackDistanceMeters;
+        public final long singleCellSpawns;
+        public final long multicellSpawns;
+        public final long squallSpawns;
+        public final long bowSpawns;
+        public final long mcsSpawns;
+        public final long supercellSpawns;
+        public final long lpSubtypeSpawns;
+        public final long classicSubtypeSpawns;
+        public final long hpSubtypeSpawns;
+        public final int maxTornadoCycleIndex;
+        public final int activeTornadoCount;
+
+        public M63cSummary(boolean fidelityEnabled, boolean climatologyEnabled, boolean microphysicsFidelityEnabled,
+            int lpStormCount, int hpStormCount, int classicStormCount, double meanAnvil01, double maxAnvil01,
+            double meanOutflow01, double maxOutflow01, double meanPrecipitationEfficiency01,
+            double meanColdPoolCoupling01, double maxStormHailSizeMm, double gridMeanHailMass01,
+            double gridMaxHailMass01, double gridMeanHailDiameterMm, double gridMaxHailDiameterMm,
+            double gridMeanAnvilIce01, double gridMaxAnvilIce01, double gridMeanOutflow01, double gridMaxOutflow01,
+            double season01, double regime01, double spawnIntervalSeconds, double intensityMean01,
+            double hailPropensity01, double tornadoPropensity01, double preferredMotionBearingDegrees,
+            double preferredMotionSpeedMps, long longRunSpawnCount, long longRunTornadoCount,
+            double longRunMeanIntensity, double longRunMeanHail, double longRunTrackDistanceMeters,
+            long singleCellSpawns, long multicellSpawns, long squallSpawns, long bowSpawns, long mcsSpawns,
+            long supercellSpawns, long lpSubtypeSpawns, long classicSubtypeSpawns, long hpSubtypeSpawns,
+            int maxTornadoCycleIndex, int activeTornadoCount) {
+            this.fidelityEnabled = fidelityEnabled;
+            this.climatologyEnabled = climatologyEnabled;
+            this.microphysicsFidelityEnabled = microphysicsFidelityEnabled;
+            this.lpStormCount = lpStormCount;
+            this.hpStormCount = hpStormCount;
+            this.classicStormCount = classicStormCount;
+            this.meanAnvil01 = meanAnvil01;
+            this.maxAnvil01 = maxAnvil01;
+            this.meanOutflow01 = meanOutflow01;
+            this.maxOutflow01 = maxOutflow01;
+            this.meanPrecipitationEfficiency01 = meanPrecipitationEfficiency01;
+            this.meanColdPoolCoupling01 = meanColdPoolCoupling01;
+            this.maxStormHailSizeMm = maxStormHailSizeMm;
+            this.gridMeanHailMass01 = gridMeanHailMass01;
+            this.gridMaxHailMass01 = gridMaxHailMass01;
+            this.gridMeanHailDiameterMm = gridMeanHailDiameterMm;
+            this.gridMaxHailDiameterMm = gridMaxHailDiameterMm;
+            this.gridMeanAnvilIce01 = gridMeanAnvilIce01;
+            this.gridMaxAnvilIce01 = gridMaxAnvilIce01;
+            this.gridMeanOutflow01 = gridMeanOutflow01;
+            this.gridMaxOutflow01 = gridMaxOutflow01;
+            this.season01 = season01;
+            this.regime01 = regime01;
+            this.spawnIntervalSeconds = spawnIntervalSeconds;
+            this.intensityMean01 = intensityMean01;
+            this.hailPropensity01 = hailPropensity01;
+            this.tornadoPropensity01 = tornadoPropensity01;
+            this.preferredMotionBearingDegrees = preferredMotionBearingDegrees;
+            this.preferredMotionSpeedMps = preferredMotionSpeedMps;
+            this.longRunSpawnCount = longRunSpawnCount;
+            this.longRunTornadoCount = longRunTornadoCount;
+            this.longRunMeanIntensity = longRunMeanIntensity;
+            this.longRunMeanHail = longRunMeanHail;
+            this.longRunTrackDistanceMeters = longRunTrackDistanceMeters;
+            this.singleCellSpawns = singleCellSpawns;
+            this.multicellSpawns = multicellSpawns;
+            this.squallSpawns = squallSpawns;
+            this.bowSpawns = bowSpawns;
+            this.mcsSpawns = mcsSpawns;
+            this.supercellSpawns = supercellSpawns;
+            this.lpSubtypeSpawns = lpSubtypeSpawns;
+            this.classicSubtypeSpawns = classicSubtypeSpawns;
+            this.hpSubtypeSpawns = hpSubtypeSpawns;
+            this.maxTornadoCycleIndex = maxTornadoCycleIndex;
+            this.activeTornadoCount = activeTornadoCount;
+        }
+
+        public static M63cSummary disabled() {
+            return new M63cSummary(
+                false,
+                false,
+                false,
+                0,
+                0,
+                0,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D,
+                0L,
+                0L,
+                0.0D,
+                0.0D,
+                0.0D,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0,
+                0);
         }
     }
 }

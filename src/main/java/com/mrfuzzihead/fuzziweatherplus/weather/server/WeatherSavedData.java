@@ -22,11 +22,13 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.LifecycleStage;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.LightningStrike;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.MoverHand;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.PrecipitationType;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormClimatologyModel;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormEvolution;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormKinematics;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormRotation;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSnapshot;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormSubtype;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoStage;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornadogenesis;
@@ -256,6 +258,7 @@ public final class WeatherSavedData extends WorldSavedData {
             lightning.appendTag(writeLightningStrike(strike));
         }
         tag.setTag("lightningStrikes", lightning);
+        if (snapshot.climatology != null) tag.setTag("climatology", writeClimatology(snapshot.climatology));
     }
 
     static WeatherSnapshot readSimulation(NBTTagCompound tag, boolean includeBoundaryCooldown) {
@@ -304,6 +307,10 @@ public final class WeatherSavedData extends WorldSavedData {
                 lightningStrikes.add(readLightningStrike(lightningTags.getCompoundTagAt(i)));
             }
         }
+        StormClimatologyModel.Snapshot climatology = null;
+        if (tag.hasKey("climatology", WeatherNbtCodec.TAG_COMPOUND)) {
+            climatology = readClimatology(tag.getCompoundTag("climatology"));
+        }
         return new WeatherSnapshot(
             seed,
             timeSeconds,
@@ -320,7 +327,59 @@ public final class WeatherSavedData extends WorldSavedData {
             intraCloudCount,
             cloudToCloudCount,
             cloudToGroundCount,
-            lightningStrikes);
+            lightningStrikes,
+            climatology);
+    }
+
+    private static NBTTagCompound writeClimatology(StormClimatologyModel.Snapshot snapshot) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("spawnCount", snapshot.spawnCount);
+        tag.setLong("tornadoCount", snapshot.tornadoCount);
+        tag.setDouble("intensitySum", snapshot.intensitySum);
+        tag.setDouble("hailSum", snapshot.hailSum);
+        tag.setDouble("trackDistanceMeters", snapshot.trackDistanceMeters);
+        tag.setTag("modeCounts", longListToNbt(snapshot.modeCounts));
+        tag.setTag("subtypeCounts", longListToNbt(snapshot.subtypeCounts));
+        return tag;
+    }
+
+    private static StormClimatologyModel.Snapshot readClimatology(NBTTagCompound tag) {
+        long[] modeCounts = nbtToLongArray(tag.getCompoundTag("modeCounts"));
+        long[] subtypeCounts = nbtToLongArray(tag.getCompoundTag("subtypeCounts"));
+        double intensitySum = tag.getDouble("intensitySum");
+        double hailSum = tag.getDouble("hailSum");
+        double track = tag.getDouble("trackDistanceMeters");
+        if (!Double.isFinite(intensitySum) || !Double.isFinite(hailSum) || !Double.isFinite(track)) {
+            throw new IllegalArgumentException("climatology snapshot has non-finite sums");
+        }
+        return new StormClimatologyModel.Snapshot(
+            tag.getLong("spawnCount"),
+            tag.getLong("tornadoCount"),
+            intensitySum,
+            hailSum,
+            track,
+            modeCounts,
+            subtypeCounts);
+    }
+
+    private static NBTTagCompound longListToNbt(long[] values) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("length", values == null ? 0 : values.length);
+        NBTTagList list = new NBTTagList();
+        if (values != null) {
+            for (long value : values) list.appendTag(new net.minecraft.nbt.NBTTagLong(value));
+        }
+        tag.setTag("values", list);
+        return tag;
+    }
+
+    private static long[] nbtToLongArray(NBTTagCompound tag) {
+        int length = Math.max(0, Math.min(64, tag.getInteger("length")));
+        NBTTagList list = tag.getTagList("values", WeatherNbtCodec.TAG_LONG);
+        int count = Math.min(length, list.tagCount());
+        long[] values = new long[length];
+        for (int i = 0; i < count; i++) values[i] = (long) list.func_150309_d(i);
+        return values;
     }
 
     private static NBTTagCompound writeLightningPoint(LightningPoint point) {
@@ -452,7 +511,11 @@ public final class WeatherSavedData extends WorldSavedData {
             tag.getDouble("maxLifetimeSeconds"),
             tag.getString("lastReason"),
             tag.getBoolean("finished"),
-            tag.getString("finishReason"));
+            tag.getString("finishReason"),
+            tag.hasKey("cycleIndex") ? tag.getInteger("cycleIndex") : 1,
+            tag.hasKey("occlusion01") ? tag.getDouble("occlusion01") : 0.0D,
+            tag.hasKey("vortexCoreRadiusMeters") ? tag.getDouble("vortexCoreRadiusMeters") : 0.0D,
+            tag.hasKey("debrisCloudRadiusMeters") ? tag.getDouble("debrisCloudRadiusMeters") : 0.0D);
     }
 
     private static NBTTagCompound writeTornado(Tornado.Snapshot tornado) {
@@ -485,6 +548,10 @@ public final class WeatherSavedData extends WorldSavedData {
         tag.setString("lastReason", tornado.lastReason == null ? "" : tornado.lastReason);
         tag.setBoolean("finished", tornado.finished);
         tag.setString("finishReason", tornado.finishReason == null ? "" : tornado.finishReason);
+        tag.setInteger("cycleIndex", tornado.cycleIndex);
+        tag.setDouble("occlusion01", tornado.occlusion01);
+        tag.setDouble("vortexCoreRadiusMeters", tornado.vortexCoreRadiusMeters);
+        tag.setDouble("debrisCloudRadiusMeters", tornado.debrisCloudRadiusMeters);
         return tag;
     }
 
@@ -598,7 +665,17 @@ public final class WeatherSavedData extends WorldSavedData {
             rotation,
             kinematics,
             genesis,
-            electrification);
+            electrification,
+            tag.hasKey("supercellSubtype") ? StormSubtype.valueOf(tag.getString("supercellSubtype"))
+                : StormSubtype.NONE,
+            tag.hasKey("anvil01") ? tag.getDouble("anvil01") : 0.0D,
+            tag.hasKey("outflow01Fidelity") ? tag.getDouble("outflow01Fidelity") : 0.0D,
+            tag.hasKey("overshootingTop01") ? tag.getDouble("overshootingTop01") : 0.0D,
+            tag.hasKey("updraft01") ? tag.getDouble("updraft01") : 0.0D,
+            tag.hasKey("coldPoolCoupling01") ? tag.getDouble("coldPoolCoupling01") : 0.0D,
+            tag.hasKey("precipitationEfficiency01") ? tag.getDouble("precipitationEfficiency01") : 0.0D,
+            tag.hasKey("hailSizeMm") ? tag.getDouble("hailSizeMm") : 0.0D,
+            tag.hasKey("organizationCoupling01") ? tag.getDouble("organizationCoupling01") : 0.0D);
     }
 
     private static ElectrificationState readElectrification(NBTTagCompound tag) {
@@ -743,6 +820,17 @@ public final class WeatherSavedData extends WorldSavedData {
             "lightning",
             writeElectrification(
                 storm.electrification == null ? ElectrificationState.initial() : storm.electrification));
+        tag.setString(
+            "supercellSubtype",
+            storm.supercellSubtype == null ? StormSubtype.NONE.name() : storm.supercellSubtype.name());
+        tag.setDouble("anvil01", storm.anvil01);
+        tag.setDouble("outflow01Fidelity", storm.outflow01);
+        tag.setDouble("overshootingTop01", storm.overshootingTop01);
+        tag.setDouble("updraft01", storm.updraft01);
+        tag.setDouble("coldPoolCoupling01", storm.coldPoolCoupling01);
+        tag.setDouble("precipitationEfficiency01", storm.precipitationEfficiency01);
+        tag.setDouble("hailSizeMm", storm.hailSizeMm);
+        tag.setDouble("organizationCoupling01", storm.organizationCoupling01);
         return tag;
     }
 

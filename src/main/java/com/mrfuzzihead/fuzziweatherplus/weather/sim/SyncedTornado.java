@@ -40,12 +40,47 @@ public final class SyncedTornado {
     public final float peakWindMps;
     public final TornadoIntensity efProxy;
     public final boolean simulated;
+    public final int cycleIndex;
+    public final float occlusion01;
+    public final float vortexCoreRadiusMeters;
+    public final float debrisCloudRadiusMeters;
 
     /** Full canonical constructor; every field is sanitized as documented on the class. */
     public SyncedTornado(long id, long parentStormId, double x, double z, double velocityXMps, double velocityZMps,
         double ageSeconds, TornadoStage stage, float strength01, float radiusMeters, float heightMeters, float tiltX,
         float tiltZ, float condensation01, float windMps, float peakWindMps, TornadoIntensity efProxy,
         boolean simulated) {
+        this(
+            id,
+            parentStormId,
+            x,
+            z,
+            velocityXMps,
+            velocityZMps,
+            ageSeconds,
+            stage,
+            strength01,
+            radiusMeters,
+            heightMeters,
+            tiltX,
+            tiltZ,
+            condensation01,
+            windMps,
+            peakWindMps,
+            efProxy,
+            simulated,
+            1,
+            0.0F,
+            0.0F,
+            0.0F);
+    }
+
+    /** Full M6.3c constructor including cyclic-tornadogenesis and vortex/debris funnel proxy diagnostics. */
+    public SyncedTornado(long id, long parentStormId, double x, double z, double velocityXMps, double velocityZMps,
+        double ageSeconds, TornadoStage stage, float strength01, float radiusMeters, float heightMeters, float tiltX,
+        float tiltZ, float condensation01, float windMps, float peakWindMps, TornadoIntensity efProxy,
+        boolean simulated, int cycleIndex, float occlusion01, float vortexCoreRadiusMeters,
+        float debrisCloudRadiusMeters) {
         this.id = id;
         this.parentStormId = parentStormId;
         this.x = finiteOrZero(x);
@@ -64,6 +99,10 @@ public final class SyncedTornado {
         this.peakWindMps = clampNonNegative(peakWindMps, MAX_WIND_MPS);
         this.efProxy = efProxy == null ? TornadoIntensity.EFU : efProxy;
         this.simulated = simulated;
+        this.cycleIndex = Math.max(1, Math.min(64, cycleIndex));
+        this.occlusion01 = clamp01(occlusion01);
+        this.vortexCoreRadiusMeters = clampNonNegative(vortexCoreRadiusMeters, MAX_RADIUS_METERS);
+        this.debrisCloudRadiusMeters = clampNonNegative(debrisCloudRadiusMeters, MAX_RADIUS_METERS);
     }
 
     /** Convenience constructor without explicit transport/tilt/wind data; fully condensed and simulated. */

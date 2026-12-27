@@ -88,6 +88,8 @@ public final class AtmosphericRuntime {
     private final SynopticDynamicsConfig synopticDynamicsConfig;
     private final ConservationConfig conservationConfig;
     private final ResolvedConvectionConfig resolvedConvectionConfig;
+    private final StormFidelityConfig stormFidelityConfig;
+    private final StormClimatologyConfig stormClimatologyConfig;
     private final BaroclinicModel baroclinicModel;
     private final SynopticJetWindSource synopticJet;
     private final boolean jetCoupled;
@@ -136,6 +138,8 @@ public final class AtmosphericRuntime {
         this.synopticDynamicsConfig = builder.synopticDynamicsConfig;
         this.conservationConfig = builder.conservationConfig;
         this.resolvedConvectionConfig = builder.resolvedConvectionConfig;
+        this.stormFidelityConfig = builder.stormFidelityConfig;
+        this.stormClimatologyConfig = builder.stormClimatologyConfig;
         this.baroclinicModel = new BaroclinicModel(this.synopticDynamicsConfig);
         this.lightningConfig = builder.lightningConfig;
         this.maxStepSeconds = builder.maxStepSeconds;
@@ -312,7 +316,9 @@ public final class AtmosphericRuntime {
             tuning.storm,
             coldPools,
             lightningConfig,
-            builder.lightningTargetProvider);
+            builder.lightningTargetProvider,
+            this.stormFidelityConfig,
+            this.stormClimatologyConfig);
     }
 
     public static Builder builder(long seed, ClimateSource source, ClimateConfig climateConfig,
@@ -410,7 +416,11 @@ public final class AtmosphericRuntime {
                     storm.radiusMeters(),
                     storm.precipitationRate01(),
                     storm.downdraft01(),
-                    pool == null ? 0.0D : pool.strength01()));
+                    pool == null ? 0.0D : pool.strength01(),
+                    storm.anvil01(),
+                    storm.outflow01(),
+                    storm.precipitationEfficiency01(),
+                    storm.hailSizeMm()));
         }
         return inputs;
     }
@@ -619,6 +629,14 @@ public final class AtmosphericRuntime {
         return baroclinicModel;
     }
 
+    public StormFidelityConfig stormFidelityConfig() {
+        return stormFidelityConfig;
+    }
+
+    public StormClimatologyConfig stormClimatologyConfig() {
+        return stormClimatologyConfig;
+    }
+
     public ClimateProvider climate() {
         return climate;
     }
@@ -674,6 +692,8 @@ public final class AtmosphericRuntime {
         private SynopticDynamicsConfig synopticDynamicsConfig = SynopticDynamicsConfig.defaults();
         private ConservationConfig conservationConfig = ConservationConfig.defaults();
         private ResolvedConvectionConfig resolvedConvectionConfig = ResolvedConvectionConfig.defaults();
+        private StormFidelityConfig stormFidelityConfig = StormFidelityConfig.defaults();
+        private StormClimatologyConfig stormClimatologyConfig = StormClimatologyConfig.defaults();
         private LightningConfig lightningConfig = LightningConfig.defaults();
         private LightningTargetProvider lightningTargetProvider = LightningTargetProvider.PROPOSED;
         private GridSurfaceProvider surfaceProvider;
@@ -797,6 +817,18 @@ public final class AtmosphericRuntime {
         public Builder resolvedConvectionConfig(ResolvedConvectionConfig resolvedConvectionConfig) {
             if (resolvedConvectionConfig == null) throw new IllegalArgumentException("resolvedConvectionConfig");
             this.resolvedConvectionConfig = resolvedConvectionConfig;
+            return this;
+        }
+
+        public Builder stormFidelityConfig(StormFidelityConfig stormFidelityConfig) {
+            if (stormFidelityConfig == null) throw new IllegalArgumentException("stormFidelityConfig");
+            this.stormFidelityConfig = stormFidelityConfig;
+            return this;
+        }
+
+        public Builder stormClimatologyConfig(StormClimatologyConfig stormClimatologyConfig) {
+            if (stormClimatologyConfig == null) throw new IllegalArgumentException("stormClimatologyConfig");
+            this.stormClimatologyConfig = stormClimatologyConfig;
             return this;
         }
 

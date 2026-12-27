@@ -33,6 +33,8 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.AtmosphericRuntime;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormClimatologyConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormFidelityConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormMode;
 
 /**
@@ -1358,6 +1360,118 @@ public enum WeatherAppPreset {
             .cooldownSeconds(60.0D)
             .consumeMoisture01(0.08D)
             .consumeEnergyC(0.4D)
+            .build()),
+
+    CLIMATOLOGY("climatology", 180L,
+        "LP/HP/classic supercell morphology, hail-size/precip-efficiency microphysics fidelity, cyclic tornadoes and deterministic seasonal/regime storm climatology envelopes.",
+        JetStreamConfig.builder()
+            .directionDegrees(90.0D)
+            .peakSpeedMps(50.0D)
+            .widthMeters(2600.0D)
+            .wavelengthMeters(10000.0D)
+            .waveAmplitude(0.25D)
+            .phaseSpeedMps(22.0D)
+            .meanderAmplitudeMeters(1400.0D)
+            .meanderWavelengthMeters(14000.0D)
+            .lowPressureCoupling(0.8D)
+            .lowPressureScaleHpa(16.0D)
+            .seasonalAmplitude(0.10D)
+            .intensityScale(1.05D)
+            .verticalCoupling(0.70D)
+            .coreHeightMeters(6000.0D)
+            .halfWidthMeters(4500.0D)
+            .frontLiftCoupling(0.60D)
+            .crossFlowFraction(0.10D)
+            .build(),
+        new ClimateConfig(
+            0.0D,
+            45.0D,
+            64.0D,
+            0.0065D,
+            4.0D,
+            4.0D,
+            7.0D,
+            TemperatureUnit.FAHRENHEIT,
+            1008.0D,
+            0.08D,
+            false),
+        0.80D, 0.84D, 64.0D, 0.62D, 0.35D, climatologySimulation(),
+        new AirMassSpec[] { new AirMassSpec(AirMassType.TROPICAL_MARITIME, -1800.0D, 100.0D, 8000.0D, -16.0D, 0.0D) },
+        new PressureSpec[] { new PressureSpec(PressureKind.LOW, 1000.0D, 0.0D, 3000.0D, -12.0D, 0.03D, 0.0D) },
+        new FrontSpec[] { new FrontSpec(
+            -100.0D,
+            90.0D,
+            1.0D,
+            0.0D,
+            2400.0D,
+            4.0D,
+            -6.0D,
+            0.15D,
+            4.0D,
+            -8.0D,
+            -0.4D,
+            0.80D,
+            0.0D,
+            FrontKind.COLD,
+            24000.0D) },
+        new StormPlan[] { new StormPlan(StormMode.SUPERCELL, 450.0D, 20.0D, true) }, grid16Config(),
+        BoundaryLayerConfig.defaults(), SurfaceConfig.builder()
+            .enabled(true)
+            .latitudeDegrees(35.0D)
+            .build(),
+        TerrainConfig.defaults(), new FlatLandSurfaceProvider(), MicrophysicsConfig.builder()
+            .enabled(true)
+            .fidelityEnabled(true)
+            .maxHailDiameterMm(90.0D)
+            .hailSizeGain(1.2D)
+            .massNumberCoupling(0.6D)
+            .precipitationEfficiencyUpdraftGain(0.4D)
+            .precipitationEfficiencyDowndraftPenalty(0.3D)
+            .precipitationEfficiencyHumidityWeight(0.25D)
+            .anvilDetrainmentGain(0.4D)
+            .outflowDetrainmentGain(0.4D)
+            .graupelHailSeedingGain(0.3D)
+            .coldPoolDowndraftFeedbackGain(0.35D)
+            .build(),
+        HazardConfig.defaults(), WarningConfig.defaults(), VerificationConfig.defaults(), LightningConfig.builder()
+            .enabled(true)
+            .build(),
+        SynopticDynamicsConfig.defaults(), ConservationConfig.defaults(), ResolvedConvectionConfig.defaults(),
+        StormFidelityConfig.builder()
+            .enabled(true)
+            .lpMoistureMax01(0.55D)
+            .hpMoistureMin01(0.78D)
+            .anvilGain(0.5D)
+            .outflowGain(0.5D)
+            .coldPoolUpdraftCouplingGain(0.3D)
+            .mcsBowOrganizationGain(0.3D)
+            .hailSizeGain(1.1D)
+            .maxHailDiameterMm(90.0D)
+            .cyclicTornadogenesisEnabled(true)
+            .maxCyclesPerSupercell(4)
+            .cyclicCooldownScale(0.5D)
+            .lpTornadoForcingScale(0.85D)
+            .hpTornadoForcingScale(1.15D)
+            .tornadoFunnelSegments(5)
+            .vortexTiltGain(1.0D)
+            .debrisCloudGain(0.6D)
+            .build(),
+        StormClimatologyConfig.builder()
+            .enabled(true)
+            .seasonPeriodDays(90.0D)
+            .regimePeriodDays(14.0D)
+            .baseSpawnIntervalSeconds(180.0D)
+            .seasonalSpawnModulation(0.35D)
+            .regimeSpawnModulation(0.25D)
+            .supercellShare(0.35D)
+            .lpShare(0.30D)
+            .hpShare(0.35D)
+            .baseIntensity01(0.68D)
+            .baseHailPropensity01(0.55D)
+            .baseTornadoPropensity01(0.45D)
+            .preferredMotionBearingDegrees(70.0D)
+            .preferredMotionSpeedMps(10.0D)
+            .motionSpreadDegrees(40.0D)
             .build());
 
     private final String flagName;
@@ -1388,6 +1502,8 @@ public enum WeatherAppPreset {
     private final SynopticDynamicsConfig synopticDynamicsConfig;
     private final ConservationConfig conservationConfig;
     private final ResolvedConvectionConfig resolvedConvectionConfig;
+    private final StormFidelityConfig stormFidelityConfig;
+    private final StormClimatologyConfig stormClimatologyConfig;
 
     WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
         ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
@@ -1594,6 +1710,50 @@ public enum WeatherAppPreset {
         VerificationConfig verificationConfig, LightningConfig lightningConfig,
         SynopticDynamicsConfig synopticDynamicsConfig, ConservationConfig conservationConfig,
         ResolvedConvectionConfig resolvedConvectionConfig) {
+        this(
+            flagName,
+            defaultDurationSeconds,
+            description,
+            jetConfig,
+            climateConfig,
+            sourceNormalizedTemperature,
+            sourceRelativeHumidity,
+            sourceElevationMeters,
+            initialMoisture,
+            moistureFrontGain,
+            simulationConfig,
+            airMasses,
+            pressures,
+            fronts,
+            stormPlans,
+            gridConfig,
+            boundaryConfig,
+            surfaceConfig,
+            terrainConfig,
+            surfaceProvider,
+            microphysicsConfig,
+            hazardConfig,
+            warningConfig,
+            verificationConfig,
+            lightningConfig,
+            synopticDynamicsConfig,
+            conservationConfig,
+            resolvedConvectionConfig,
+            StormFidelityConfig.defaults(),
+            StormClimatologyConfig.defaults());
+    }
+
+    WeatherAppPreset(String flagName, long defaultDurationSeconds, String description, JetStreamConfig jetConfig,
+        ClimateConfig climateConfig, double sourceNormalizedTemperature, double sourceRelativeHumidity,
+        double sourceElevationMeters, double initialMoisture, double moistureFrontGain,
+        SimulationConfig simulationConfig, AirMassSpec[] airMasses, PressureSpec[] pressures, FrontSpec[] fronts,
+        StormPlan[] stormPlans, AtmosphereGridConfig gridConfig, BoundaryLayerConfig boundaryConfig,
+        SurfaceConfig surfaceConfig, TerrainConfig terrainConfig, GridSurfaceProvider surfaceProvider,
+        MicrophysicsConfig microphysicsConfig, HazardConfig hazardConfig, WarningConfig warningConfig,
+        VerificationConfig verificationConfig, LightningConfig lightningConfig,
+        SynopticDynamicsConfig synopticDynamicsConfig, ConservationConfig conservationConfig,
+        ResolvedConvectionConfig resolvedConvectionConfig, StormFidelityConfig stormFidelityConfig,
+        StormClimatologyConfig stormClimatologyConfig) {
         this.flagName = flagName;
         this.defaultDurationSeconds = defaultDurationSeconds;
         this.description = description;
@@ -1624,6 +1784,9 @@ public enum WeatherAppPreset {
         this.conservationConfig = conservationConfig == null ? ConservationConfig.defaults() : conservationConfig;
         this.resolvedConvectionConfig = resolvedConvectionConfig == null ? ResolvedConvectionConfig.defaults()
             : resolvedConvectionConfig;
+        this.stormFidelityConfig = stormFidelityConfig == null ? StormFidelityConfig.defaults() : stormFidelityConfig;
+        this.stormClimatologyConfig = stormClimatologyConfig == null ? StormClimatologyConfig.defaults()
+            : stormClimatologyConfig;
     }
 
     public String flagName() {
@@ -1736,6 +1899,14 @@ public enum WeatherAppPreset {
         return resolvedConvectionConfig;
     }
 
+    public StormFidelityConfig stormFidelityConfig() {
+        return stormFidelityConfig;
+    }
+
+    public StormClimatologyConfig stormClimatologyConfig() {
+        return stormClimatologyConfig;
+    }
+
     /** Parses a case-insensitive preset flag name. */
     public static WeatherAppPreset parse(String value) {
         if (value == null) throw new IllegalArgumentException("Preset name must not be null");
@@ -1807,6 +1978,24 @@ public enum WeatherAppPreset {
                     spec.kind,
                     spec.halfLengthMeters));
         }
+    }
+
+    private static SimulationConfig climatologySimulation() {
+        return SimulationConfig.builder()
+            .autoSpawn(true)
+            .maxStorms(6)
+            .spawnIntervalSeconds(120.0D)
+            .initialSpawnDelaySeconds(5.0D)
+            .maxStepSeconds(1.0D)
+            .supercellDynamicsEnabled(true)
+            .kinematicsRefreshSeconds(5.0D)
+            .tornadoesEnabled(true)
+            .tornadoGenesisForcingThreshold(0.30D)
+            .tornadoMaintainForcingThreshold(0.22D)
+            .tornadoDecayForcingThreshold(0.12D)
+            .tornadoGenesisDwellSeconds(15.0D)
+            .tornadoGenesisCooldownSeconds(45.0D)
+            .build();
     }
 
     private static SimulationConfig baroclinicSimulation() {

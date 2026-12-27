@@ -24,6 +24,8 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.lightning.LightningConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormClimatologyConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormFidelityConfig;
 
 /**
  * Effective app configuration with deterministic provenance rows.
@@ -112,6 +114,8 @@ public final class WeatherAppEffectiveConfig {
     private final SynopticDynamicsConfig synopticDynamicsConfig;
     private final ConservationConfig conservationConfig;
     private final ResolvedConvectionConfig resolvedConvectionConfig;
+    private final StormFidelityConfig stormFidelityConfig;
+    private final StormClimatologyConfig stormClimatologyConfig;
     private final double sourceNormalizedTemperature;
     private final double sourceRelativeHumidity;
     private final double sourceElevationMeters;
@@ -370,6 +374,18 @@ public final class WeatherAppEffectiveConfig {
                 .maxHydrometeor01(d(values, "microphysics.maxHydrometeor01"))
                 .stormSeedFractionPerSecond(d(values, "microphysics.stormSeedFractionPerSecond"))
                 .precipitationEfficiencyCloudScale(d(values, "microphysics.precipitationEfficiencyCloudScale"))
+                .fidelityEnabled(b(values, "microphysics.fidelityEnabled"))
+                .maxHailDiameterMm(d(values, "microphysics.maxHailDiameterMm"))
+                .hailSizeGain(d(values, "microphysics.hailSizeGain"))
+                .massNumberCoupling(d(values, "microphysics.massNumberCoupling"))
+                .precipitationEfficiencyUpdraftGain(d(values, "microphysics.precipitationEfficiencyUpdraftGain"))
+                .precipitationEfficiencyDowndraftPenalty(
+                    d(values, "microphysics.precipitationEfficiencyDowndraftPenalty"))
+                .precipitationEfficiencyHumidityWeight(d(values, "microphysics.precipitationEfficiencyHumidityWeight"))
+                .anvilDetrainmentGain(d(values, "microphysics.anvilDetrainmentGain"))
+                .outflowDetrainmentGain(d(values, "microphysics.outflowDetrainmentGain"))
+                .graupelHailSeedingGain(d(values, "microphysics.graupelHailSeedingGain"))
+                .coldPoolDowndraftFeedbackGain(d(values, "microphysics.coldPoolDowndraftFeedbackGain"))
                 .build();
             this.hazardConfig = HazardConfig.builder()
                 .enabled(b(values, "hazard.enabled"))
@@ -489,6 +505,53 @@ public final class WeatherAppEffectiveConfig {
                 .consumeMoisture01(d(values, "resolved.consumeMoisture01"))
                 .consumeEnergyC(d(values, "resolved.consumeEnergyC"))
                 .build();
+            this.stormFidelityConfig = StormFidelityConfig.builder()
+                .enabled(b(values, "fidelity.enabled"))
+                .lpMoistureMax01(d(values, "fidelity.lpMoistureMax01"))
+                .hpMoistureMin01(d(values, "fidelity.hpMoistureMin01"))
+                .anvilGain(d(values, "fidelity.anvilGain"))
+                .outflowGain(d(values, "fidelity.outflowGain"))
+                .coldPoolUpdraftCouplingGain(d(values, "fidelity.coldPoolUpdraftCouplingGain"))
+                .mcsBowOrganizationGain(d(values, "fidelity.mcsBowOrganizationGain"))
+                .hailSizeGain(d(values, "fidelity.hailSizeGain"))
+                .maxHailDiameterMm(d(values, "fidelity.maxHailDiameterMm"))
+                .lpPrecipitationEfficiencyFactor(d(values, "fidelity.lpPrecipitationEfficiencyFactor"))
+                .hpPrecipitationEfficiencyFactor(d(values, "fidelity.hpPrecipitationEfficiencyFactor"))
+                .classicPrecipitationEfficiencyFactor(d(values, "fidelity.classicPrecipitationEfficiencyFactor"))
+                .cyclicTornadogenesisEnabled(b(values, "fidelity.cyclicTornadogenesisEnabled"))
+                .maxCyclesPerSupercell(i(values, "fidelity.maxCyclesPerSupercell"))
+                .cyclicCooldownScale(d(values, "fidelity.cyclicCooldownScale"))
+                .lpTornadoForcingScale(d(values, "fidelity.lpTornadoForcingScale"))
+                .hpTornadoForcingScale(d(values, "fidelity.hpTornadoForcingScale"))
+                .tornadoFunnelSegments(i(values, "fidelity.tornadoFunnelSegments"))
+                .vortexTiltGain(d(values, "fidelity.vortexTiltGain"))
+                .debrisCloudGain(d(values, "fidelity.debrisCloudGain"))
+                .build();
+            this.stormClimatologyConfig = StormClimatologyConfig.builder()
+                .enabled(b(values, "climatology.enabled"))
+                .seasonPeriodDays(d(values, "climatology.seasonPeriodDays"))
+                .regimePeriodDays(d(values, "climatology.regimePeriodDays"))
+                .baseSpawnIntervalSeconds(d(values, "climatology.baseSpawnIntervalSeconds"))
+                .seasonalSpawnModulation(d(values, "climatology.seasonalSpawnModulation"))
+                .regimeSpawnModulation(d(values, "climatology.regimeSpawnModulation"))
+                .singleShare(d(values, "climatology.singleShare"))
+                .multicellShare(d(values, "climatology.multicellShare"))
+                .squallShare(d(values, "climatology.squallShare"))
+                .bowShare(d(values, "climatology.bowShare"))
+                .mcsShare(d(values, "climatology.mcsShare"))
+                .supercellShare(d(values, "climatology.supercellShare"))
+                .lpShare(d(values, "climatology.lpShare"))
+                .hpShare(d(values, "climatology.hpShare"))
+                .baseIntensity01(d(values, "climatology.baseIntensity01"))
+                .seasonalIntensityModulation(d(values, "climatology.seasonalIntensityModulation"))
+                .baseHailPropensity01(d(values, "climatology.baseHailPropensity01"))
+                .baseTornadoPropensity01(d(values, "climatology.baseTornadoPropensity01"))
+                .seasonalPropensityModulation(d(values, "climatology.seasonalPropensityModulation"))
+                .regimePropensityModulation(d(values, "climatology.regimePropensityModulation"))
+                .preferredMotionBearingDegrees(d(values, "climatology.preferredMotionBearingDegrees"))
+                .preferredMotionSpeedMps(d(values, "climatology.preferredMotionSpeedMps"))
+                .motionSpreadDegrees(d(values, "climatology.motionSpreadDegrees"))
+                .build();
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
                 "Invalid effective configuration for preset '" + preset.flagName() + "': " + error.getMessage(),
@@ -570,6 +633,14 @@ public final class WeatherAppEffectiveConfig {
 
     public ResolvedConvectionConfig resolvedConvectionConfig() {
         return resolvedConvectionConfig;
+    }
+
+    public StormFidelityConfig stormFidelityConfig() {
+        return stormFidelityConfig;
+    }
+
+    public StormClimatologyConfig stormClimatologyConfig() {
+        return stormClimatologyConfig;
     }
 
     public ConstantClimateSource climateSource() {
@@ -946,6 +1017,70 @@ public final class WeatherAppEffectiveConfig {
         if ("resolved.cooldownSeconds".equals(key)) return num(rc.cooldownSeconds);
         if ("resolved.consumeMoisture01".equals(key)) return num(rc.consumeMoisture01);
         if ("resolved.consumeEnergyC".equals(key)) return num(rc.consumeEnergyC);
+        MicrophysicsConfig mc = preset.microphysicsConfig();
+        if (mc == null) mc = MicrophysicsConfig.defaults();
+        if ("microphysics.fidelityEnabled".equals(key)) return Boolean.toString(mc.fidelityEnabled);
+        if ("microphysics.maxHailDiameterMm".equals(key)) return num(mc.maxHailDiameterMm);
+        if ("microphysics.hailSizeGain".equals(key)) return num(mc.hailSizeGain);
+        if ("microphysics.massNumberCoupling".equals(key)) return num(mc.massNumberCoupling);
+        if ("microphysics.precipitationEfficiencyUpdraftGain".equals(key))
+            return num(mc.precipitationEfficiencyUpdraftGain);
+        if ("microphysics.precipitationEfficiencyDowndraftPenalty".equals(key))
+            return num(mc.precipitationEfficiencyDowndraftPenalty);
+        if ("microphysics.precipitationEfficiencyHumidityWeight".equals(key))
+            return num(mc.precipitationEfficiencyHumidityWeight);
+        if ("microphysics.anvilDetrainmentGain".equals(key)) return num(mc.anvilDetrainmentGain);
+        if ("microphysics.outflowDetrainmentGain".equals(key)) return num(mc.outflowDetrainmentGain);
+        if ("microphysics.graupelHailSeedingGain".equals(key)) return num(mc.graupelHailSeedingGain);
+        if ("microphysics.coldPoolDowndraftFeedbackGain".equals(key)) return num(mc.coldPoolDowndraftFeedbackGain);
+        StormFidelityConfig fc = preset.stormFidelityConfig();
+        if (fc == null) fc = StormFidelityConfig.defaults();
+        if ("fidelity.enabled".equals(key)) return Boolean.toString(fc.enabled);
+        if ("fidelity.lpMoistureMax01".equals(key)) return num(fc.lpMoistureMax01);
+        if ("fidelity.hpMoistureMin01".equals(key)) return num(fc.hpMoistureMin01);
+        if ("fidelity.anvilGain".equals(key)) return num(fc.anvilGain);
+        if ("fidelity.outflowGain".equals(key)) return num(fc.outflowGain);
+        if ("fidelity.coldPoolUpdraftCouplingGain".equals(key)) return num(fc.coldPoolUpdraftCouplingGain);
+        if ("fidelity.mcsBowOrganizationGain".equals(key)) return num(fc.mcsBowOrganizationGain);
+        if ("fidelity.hailSizeGain".equals(key)) return num(fc.hailSizeGain);
+        if ("fidelity.maxHailDiameterMm".equals(key)) return num(fc.maxHailDiameterMm);
+        if ("fidelity.lpPrecipitationEfficiencyFactor".equals(key)) return num(fc.lpPrecipitationEfficiencyFactor);
+        if ("fidelity.hpPrecipitationEfficiencyFactor".equals(key)) return num(fc.hpPrecipitationEfficiencyFactor);
+        if ("fidelity.classicPrecipitationEfficiencyFactor".equals(key))
+            return num(fc.classicPrecipitationEfficiencyFactor);
+        if ("fidelity.cyclicTornadogenesisEnabled".equals(key)) return Boolean.toString(fc.cyclicTornadogenesisEnabled);
+        if ("fidelity.maxCyclesPerSupercell".equals(key)) return Integer.toString(fc.maxCyclesPerSupercell);
+        if ("fidelity.cyclicCooldownScale".equals(key)) return num(fc.cyclicCooldownScale);
+        if ("fidelity.lpTornadoForcingScale".equals(key)) return num(fc.lpTornadoForcingScale);
+        if ("fidelity.hpTornadoForcingScale".equals(key)) return num(fc.hpTornadoForcingScale);
+        if ("fidelity.tornadoFunnelSegments".equals(key)) return Integer.toString(fc.tornadoFunnelSegments);
+        if ("fidelity.vortexTiltGain".equals(key)) return num(fc.vortexTiltGain);
+        if ("fidelity.debrisCloudGain".equals(key)) return num(fc.debrisCloudGain);
+        StormClimatologyConfig cc2 = preset.stormClimatologyConfig();
+        if (cc2 == null) cc2 = StormClimatologyConfig.defaults();
+        if ("climatology.enabled".equals(key)) return Boolean.toString(cc2.enabled);
+        if ("climatology.seasonPeriodDays".equals(key)) return num(cc2.seasonPeriodDays);
+        if ("climatology.regimePeriodDays".equals(key)) return num(cc2.regimePeriodDays);
+        if ("climatology.baseSpawnIntervalSeconds".equals(key)) return num(cc2.baseSpawnIntervalSeconds);
+        if ("climatology.seasonalSpawnModulation".equals(key)) return num(cc2.seasonalSpawnModulation);
+        if ("climatology.regimeSpawnModulation".equals(key)) return num(cc2.regimeSpawnModulation);
+        if ("climatology.singleShare".equals(key)) return num(cc2.singleShare);
+        if ("climatology.multicellShare".equals(key)) return num(cc2.multicellShare);
+        if ("climatology.squallShare".equals(key)) return num(cc2.squallShare);
+        if ("climatology.bowShare".equals(key)) return num(cc2.bowShare);
+        if ("climatology.mcsShare".equals(key)) return num(cc2.mcsShare);
+        if ("climatology.supercellShare".equals(key)) return num(cc2.supercellShare);
+        if ("climatology.lpShare".equals(key)) return num(cc2.lpShare);
+        if ("climatology.hpShare".equals(key)) return num(cc2.hpShare);
+        if ("climatology.baseIntensity01".equals(key)) return num(cc2.baseIntensity01);
+        if ("climatology.seasonalIntensityModulation".equals(key)) return num(cc2.seasonalIntensityModulation);
+        if ("climatology.baseHailPropensity01".equals(key)) return num(cc2.baseHailPropensity01);
+        if ("climatology.baseTornadoPropensity01".equals(key)) return num(cc2.baseTornadoPropensity01);
+        if ("climatology.seasonalPropensityModulation".equals(key)) return num(cc2.seasonalPropensityModulation);
+        if ("climatology.regimePropensityModulation".equals(key)) return num(cc2.regimePropensityModulation);
+        if ("climatology.preferredMotionBearingDegrees".equals(key)) return num(cc2.preferredMotionBearingDegrees);
+        if ("climatology.preferredMotionSpeedMps".equals(key)) return num(cc2.preferredMotionSpeedMps);
+        if ("climatology.motionSpreadDegrees".equals(key)) return num(cc2.motionSpreadDegrees);
 
         throw new IllegalArgumentException("Unhandled override key '" + key + "'");
     }

@@ -111,6 +111,8 @@ public final class ServerWeatherRuntime {
             .synopticDynamicsConfig(Config.synopticDynamicsConfig())
             .conservationConfig(Config.conservationConfig())
             .resolvedConvectionConfig(Config.resolvedConvectionConfig())
+            .stormFidelityConfig(Config.stormFidelityConfig())
+            .stormClimatologyConfig(Config.stormClimatologyConfig())
             .lightningConfig(Config.lightningConfig())
             .lightningTargetProvider(new WorldLightningTargetProvider(world))
             .surfaceProvider(new WorldSurfaceProvider(world))
@@ -370,7 +372,12 @@ public final class ServerWeatherRuntime {
                     storm.isElectrified(),
                     (float) storm.electrificationCharge01(),
                     (float) storm.chargeSeparation01(),
-                    (float) storm.lightningFlashRatePerSecond()));
+                    (float) storm.lightningFlashRatePerSecond(),
+                    storm.supercellSubtype(),
+                    (float) storm.anvil01(),
+                    (float) storm.coldPoolCoupling01(),
+                    (float) storm.precipitationEfficiency01(),
+                    (float) storm.hailSizeMm()));
         }
         SyncedAtmosphere syncedAtmosphere = buildSyncedAtmosphere();
         List<SyncedTornado> tornados = new ArrayList<SyncedTornado>();
@@ -395,7 +402,11 @@ public final class ServerWeatherRuntime {
                     (float) tornado.windMps(),
                     (float) tornado.peakWindMps(),
                     tornado.intensity(),
-                    tornado.simulated()));
+                    tornado.simulated(),
+                    tornado.cycleIndex(),
+                    (float) tornado.occlusion01(),
+                    (float) tornado.vortexCoreRadiusMeters(),
+                    (float) tornado.debrisCloudRadiusMeters()));
         }
         List<SyncedLightning> lightning = new ArrayList<SyncedLightning>();
         if (Config.enableLightning) {
@@ -799,6 +810,22 @@ public final class ServerWeatherRuntime {
                 atmosphere.grid() == null ? 0
                     : atmosphere.grid()
                         .resolvedConvectionTriggerCount())
+            .append(" fidelity=")
+            .append(simulation.fidelityConfig().enabled ? "on" : "off")
+            .append(" climatology=")
+            .append(simulation.climatologyConfig().enabled ? "on" : "off")
+            .append("/spawns=")
+            .append(
+                simulation.climatologyStats()
+                    .spawnCount())
+            .append("/tornadoes=")
+            .append(
+                simulation.climatologyStats()
+                    .tornadoCount())
+            .append("/season=")
+            .append(Math.round(simulation.climatologyEnvelopeAt(simulation.timeSeconds()).season01 * 100.0D) / 100.0D)
+            .append("/regime=")
+            .append(Math.round(simulation.climatologyEnvelopeAt(simulation.timeSeconds()).regime01 * 100.0D) / 100.0D)
             .append(" s/tick last=")
             .append(lastTickNanos / 1_000_000.0D)
             .append("ms");
@@ -826,7 +853,18 @@ public final class ServerWeatherRuntime {
                 .append(Math.round(storm.ageSeconds()))
                 .append("/")
                 .append(Math.round(storm.lifetimeSeconds()))
-                .append("s");
+                .append("s subtype=")
+                .append(storm.supercellSubtype())
+                .append(" anvil=")
+                .append(Math.round(storm.anvil01() * 100.0D) / 100.0D)
+                .append(" outflow=")
+                .append(Math.round(storm.outflow01() * 100.0D) / 100.0D)
+                .append(" coldPool=")
+                .append(Math.round(storm.coldPoolCoupling01() * 100.0D) / 100.0D)
+                .append(" precipEff=")
+                .append(Math.round(storm.precipitationEfficiency01() * 100.0D) / 100.0D)
+                .append(" hailMm=")
+                .append(Math.round(storm.hailSizeMm() * 10.0D) / 10.0D);
         }
         return builder.toString();
     }

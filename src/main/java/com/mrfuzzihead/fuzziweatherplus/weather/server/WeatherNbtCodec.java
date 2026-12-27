@@ -861,6 +861,12 @@ final class WeatherNbtCodec {
         putDoubleArray(tag, "subCloudEvaporation01", grid.subCloudEvaporation01);
         putDoubleArray(tag, "precipitationEfficiency01", grid.precipitationEfficiency01);
         putDoubleArray(tag, "airMass", grid.airMass);
+        putDoubleArray(tag, "hailMass01", grid.hailMass01);
+        putDoubleArray(tag, "hailNumber01", grid.hailNumber01);
+        putDoubleArray(tag, "hailMeanDiameterMm", grid.hailMeanDiameterMm);
+        putDoubleArray(tag, "hailMaxDiameterMm", grid.hailMaxDiameterMm);
+        putDoubleArray(tag, "anvilIce01", grid.anvilIce01);
+        putDoubleArray(tag, "outflow01", grid.outflow01);
         putDoubleArray(tag, "resolvedConvectionCooldownUntil", grid.resolvedConvectionCooldownUntil);
         tag.setInteger("resolvedConvectionCandidateCount", grid.resolvedConvectionCandidateCount);
         tag.setInteger("resolvedConvectionTriggerCount", grid.resolvedConvectionTriggerCount);
@@ -1356,6 +1362,42 @@ final class WeatherNbtCodec {
         if (tag.hasKey("airMass")) {
             airMass = requireDoubleArray(tag, "airMass", pointCount, MAX_GRID_POINTS, true, context);
         }
+        double[] hailMass01 = null;
+        if (tag.hasKey("hailMass01")) {
+            hailMass01 = requireDoubleArray(tag, "hailMass01", pointCount, MAX_GRID_POINTS, true, context);
+        }
+        double[] hailNumber01 = null;
+        if (tag.hasKey("hailNumber01")) {
+            hailNumber01 = requireDoubleArray(tag, "hailNumber01", pointCount, MAX_GRID_POINTS, true, context);
+        }
+        double[] hailMeanDiameterMm = null;
+        if (tag.hasKey("hailMeanDiameterMm")) {
+            hailMeanDiameterMm = requireDoubleArray(
+                tag,
+                "hailMeanDiameterMm",
+                columnCount,
+                MAX_GRID_COLUMNS,
+                true,
+                context);
+        }
+        double[] hailMaxDiameterMm = null;
+        if (tag.hasKey("hailMaxDiameterMm")) {
+            hailMaxDiameterMm = requireDoubleArray(
+                tag,
+                "hailMaxDiameterMm",
+                columnCount,
+                MAX_GRID_COLUMNS,
+                true,
+                context);
+        }
+        double[] anvilIce01 = null;
+        if (tag.hasKey("anvilIce01")) {
+            anvilIce01 = requireDoubleArray(tag, "anvilIce01", columnCount, MAX_GRID_COLUMNS, true, context);
+        }
+        double[] outflow01 = null;
+        if (tag.hasKey("outflow01")) {
+            outflow01 = requireDoubleArray(tag, "outflow01", columnCount, MAX_GRID_COLUMNS, true, context);
+        }
         double[] resolvedConvectionCooldownUntil = null;
         if (tag.hasKey("resolvedConvectionCooldownUntil")) {
             resolvedConvectionCooldownUntil = requireDoubleArray(
@@ -1456,7 +1498,13 @@ final class WeatherNbtCodec {
             resolvedConvectionCandidateCount,
             resolvedConvectionTriggerCount,
             resolvedConvectionConsumedMoisture,
-            resolvedConvectionConsumedEnergyC);
+            resolvedConvectionConsumedEnergyC,
+            hailMass01,
+            hailNumber01,
+            hailMeanDiameterMm,
+            hailMaxDiameterMm,
+            anvilIce01,
+            outflow01);
     }
 
     // ---------------------------------------------------------------------

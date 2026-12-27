@@ -417,9 +417,9 @@ public class MessageWeatherSyncTest {
             Arrays.asList(supercellStorm(MoverHand.LEFT, StormRotation.Stage.OCCLUDING)));
         ByteBuf buffer = Unpooled.buffer();
         original.toBytes(buffer);
-        // After the mover-hand byte: stage byte, 11 floats (44), electrification fields (13), empty atmosphere
-        // counts (4), lightning count (1).
-        int moverHandIndex = buffer.writerIndex() - 64;
+        // After the mover-hand byte: stage byte, 11 floats (44), electrification fields (13), M6.3c subtype/anvil/
+        // cold-pool/precip-efficiency/hail fields (17), empty atmosphere counts (4), lightning count (1).
+        int moverHandIndex = buffer.writerIndex() - 81;
         assertEquals(MoverHand.LEFT.ordinal(), buffer.getUnsignedByte(moverHandIndex));
         assertEquals(StormRotation.Stage.OCCLUDING.ordinal(), buffer.getUnsignedByte(moverHandIndex + 1));
         buffer.setByte(moverHandIndex, MoverHand.values().length);
@@ -442,7 +442,7 @@ public class MessageWeatherSyncTest {
             Arrays.asList(supercellStorm(MoverHand.LEFT, StormRotation.Stage.OCCLUDING)));
         ByteBuf buffer = Unpooled.buffer();
         original.toBytes(buffer);
-        int stageIndex = buffer.writerIndex() - 63;
+        int stageIndex = buffer.writerIndex() - 80;
         assertEquals(MoverHand.LEFT.ordinal(), buffer.getUnsignedByte(stageIndex - 1));
         assertEquals(StormRotation.Stage.OCCLUDING.ordinal(), buffer.getUnsignedByte(stageIndex));
         buffer.setByte(stageIndex, StormRotation.Stage.values().length);

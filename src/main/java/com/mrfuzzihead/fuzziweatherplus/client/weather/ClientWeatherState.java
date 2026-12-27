@@ -555,7 +555,12 @@ public final class ClientWeatherState {
             target.electrified,
             target.electrificationCharge01,
             target.chargeSeparation01,
-            target.lightningFlashRate);
+            target.lightningFlashRate,
+            target.supercellSubtype,
+            target.anvil01,
+            target.coldPoolCoupling01,
+            target.precipitationEfficiency01,
+            target.hailSizeMm);
     }
 
     private static SyncedStorm fadingOut(SyncedStorm old, float faded) {
@@ -597,7 +602,12 @@ public final class ClientWeatherState {
             old.electrified,
             old.electrificationCharge01,
             old.chargeSeparation01,
-            old.lightningFlashRate);
+            old.lightningFlashRate,
+            old.supercellSubtype,
+            old.anvil01,
+            old.coldPoolCoupling01,
+            old.precipitationEfficiency01,
+            old.hailSizeMm);
     }
 
     private static SyncedStorm lerp(SyncedStorm from, SyncedStorm to, double alpha) {
@@ -641,7 +651,13 @@ public final class ClientWeatherState {
             to.electrified,
             (float) (from.electrificationCharge01 + (to.electrificationCharge01 - from.electrificationCharge01) * t),
             (float) (from.chargeSeparation01 + (to.chargeSeparation01 - from.chargeSeparation01) * t),
-            (float) (from.lightningFlashRate + (to.lightningFlashRate - from.lightningFlashRate) * t));
+            (float) (from.lightningFlashRate + (to.lightningFlashRate - from.lightningFlashRate) * t),
+            to.supercellSubtype,
+            (float) (from.anvil01 + (to.anvil01 - from.anvil01) * t),
+            (float) (from.coldPoolCoupling01 + (to.coldPoolCoupling01 - from.coldPoolCoupling01) * t),
+            (float) (from.precipitationEfficiency01
+                + (to.precipitationEfficiency01 - from.precipitationEfficiency01) * t),
+            (float) (from.hailSizeMm + (to.hailSizeMm - from.hailSizeMm) * t));
     }
 
     private static double interpolateAngle(float from, float to, double t) {

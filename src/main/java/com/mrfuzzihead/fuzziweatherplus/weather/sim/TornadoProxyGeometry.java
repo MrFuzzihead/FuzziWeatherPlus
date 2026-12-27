@@ -27,6 +27,8 @@ public final class TornadoProxyGeometry {
 
     /** Hard upper bound on the number of boxes returned for a single tornado. */
     public static final int MAX_BOXES = 4;
+    /** Hard upper bound for the opt-in multi-segment/slanted/debris fidelity proxy. */
+    public static final int MAX_FIDELITY_BOXES = 16;
     /** Minimum condensation for any funnel box to be visible. */
     public static final double MIN_CONDENSATION = 0.05D;
     /** Smallest dimension any box may have; keeps sizes strictly positive. */
@@ -137,6 +139,113 @@ public final class TornadoProxyGeometry {
         return boxes;
     }
 
+    /**
+     * Opt-in bounded multi-segment/slanted funnel and debris-cloud proxy for M6.3c. Returns at most
+     * {@link #MAX_FIDELITY_BOXES} boxes; deterministic, finite and bounded; no CFD or damage modeling.
+     */
+    public static List<CloudProxyGeometry.Box> boxesForFidelity(SyncedTornado tornado, double groundY,
+        double cloudBaseY, int segments, double tiltGain, double debrisGain) {
+        List<CloudProxyGeometry.Box> boxes = new ArrayList<CloudProxyGeometry.Box>();
+        if (tornado == null || !isFinite(groundY)
+            || !isFinite(cloudBaseY)
+            || !isFinite(tornado.x)
+            || !isFinite(tornado.z)
+            || !isFinite(tornado.strength01)
+            || !isFinite(tornado.radiusMeters)
+            || !isFinite(tornado.heightMeters)
+            || !isFinite(tornado.tiltX)
+            || !isFinite(tornado.tiltZ)
+            || !isFinite(tornado.condensation01)
+            || tornado.radiusMeters <= 0.0F
+            || cloudBaseY <= groundY
+            || tornado.condensation01 < MIN_CONDENSATION) {
+            return boxes;
+        }
+        int count = Math.max(3, Math.min(9, segments));
+        double condensation = clamp(tornado.condensation01, 0.0D, 1.0D);
+        double strength = clamp(tornado.strength01, 0.0D, 1.0D);
+        double radius = clamp(tornado.radiusMeters, 0.0D, SyncedTornado.MAX_RADIUS_METERS);
+        double maxFunnelHeight = Math.max(MIN_FUNNEL_HEIGHT, cloudBaseY - groundY - 2.0D);
+        double funnelHeight = clamp(tornado.heightMeters, MIN_FUNNEL_HEIGHT, maxFunnelHeight);
+        double visibleHeight = clamp(funnelHeight * condensation, MIN_FUNNEL_HEIGHT, funnelHeight);
+        double top = Math.max(groundY + MIN_FUNNEL_HEIGHT, cloudBaseY - MIN_FUNNEL_HEIGHT);
+        double bottom = Math.max(groundY + 1.0D, top - visibleHeight);
+        double span = top - bottom;
+        if (!(span >= MIN_SIZE)) return boxes;
+        TornadoStage stage = tornado.stage == null ? TornadoStage.NASCENT : tornado.stage;
+        double occlusion = clamp(isFinite(tornado.occlusion01) ? tornado.occlusion01 : 0.0D, 0.0D, 1.0D);
+        double syncedVortexRadius = isFinite(tornado.vortexCoreRadiusMeters)
+            ? clamp(tornado.vortexCoreRadiusMeters, 0.0D, SyncedTornado.MAX_RADIUS_METERS)
+            : 0.0D;
+        double baseWidth = syncedVortexRadius > 0.0D
+            ? clamp(
+                syncedVortexRadius * 2.0D * (0.85D + 0.15D * condensation) * (1.0D - 0.25D * occlusion),
+                MIN_SIZE,
+                MAX_EXTENT)
+            : clamp(
+                radius * 2.0D
+                    * (0.55D + 0.45D * strength)
+                    * stageWidthScale(stage)
+                    * (0.80D + 0.20D * condensation)
+                    * (1.0D - 0.25D * occlusion),
+                MIN_SIZE,
+                MAX_EXTENT);
+        double safeTiltGain = clamp(isFinite(tiltGain) ? tiltGain : 1.0D, 0.0D, 2.0D) * (1.0D + 0.35D * occlusion);
+        double tiltSpan = span / TILT_REFERENCE_HEIGHT;
+        double segmentHeight = Math.max(MIN_SIZE, span / count);
+        for (int index = 0; index < count; index++) {
+            double t = (index + 0.5D) / count;
+            double width = clamp(baseWidth * (1.0D - 0.58D * t), MIN_SIZE, MAX_EXTENT);
+            double cx = tornado.x
+                + clamp(tornado.tiltX * safeTiltGain * tiltSpan * t, -MAX_TILT_OFFSET, MAX_TILT_OFFSET);
+            double cz = tornado.z
+                + clamp(tornado.tiltZ * safeTiltGain * tiltSpan * t, -MAX_TILT_OFFSET, MAX_TILT_OFFSET);
+            double cy = clamp(
+                bottom + (top - bottom) * t - segmentHeight * 0.5D,
+                bottom,
+                Math.max(bottom, top - MIN_SIZE));
+            CloudProxyGeometry.Part part = t < 0.34D ? CloudProxyGeometry.Part.FUNNEL_BASE
+                : (t < 0.67D ? CloudProxyGeometry.Part.FUNNEL_MID : CloudProxyGeometry.Part.FUNNEL_TOP);
+            addWithLimit(boxes, MAX_FIDELITY_BOXES, cx, cy, cz, width, segmentHeight, width, part);
+        }
+        double safeDebrisGain = clamp(isFinite(debrisGain) ? debrisGain : 0.0D, 0.0D, 2.0D);
+        if (safeDebrisGain > 0.0D && condensation >= GROUND_SWIRL_MIN_CONDENSATION) {
+            double syncedDebrisRadius = isFinite(tornado.debrisCloudRadiusMeters)
+                ? clamp(tornado.debrisCloudRadiusMeters, 0.0D, SyncedTornado.MAX_RADIUS_METERS)
+                : 0.0D;
+            double debrisWidth = clamp(
+                syncedDebrisRadius > 0.0D ? syncedDebrisRadius * 2.0D
+                    : baseWidth * (1.35D + 0.85D * strength) * (0.5D + 0.5D * safeDebrisGain),
+                MIN_SIZE,
+                MAX_EXTENT);
+            double debrisHeight = clamp(span * 0.10D, MIN_SIZE, 10.0D);
+            addWithLimit(
+                boxes,
+                MAX_FIDELITY_BOXES,
+                tornado.x,
+                Math.max(groundY + 1.0D, bottom),
+                tornado.z,
+                debrisWidth,
+                debrisHeight,
+                debrisWidth,
+                CloudProxyGeometry.Part.DEBRIS_CLOUD);
+        }
+        return boxes;
+    }
+
+    private static void addWithLimit(List<CloudProxyGeometry.Box> boxes, int limit, double x, double y, double z,
+        double sizeX, double sizeY, double sizeZ, CloudProxyGeometry.Part part) {
+        if (boxes.size() >= limit) return;
+        double safeX = isFinite(x) ? x : 0.0D;
+        double safeY = isFinite(y) ? y : 0.0D;
+        double safeZ = isFinite(z) ? z : 0.0D;
+        double safeSizeX = clamp(isFinite(sizeX) ? sizeX : MIN_SIZE, MIN_SIZE, MAX_EXTENT);
+        double safeSizeY = clamp(isFinite(sizeY) ? sizeY : MIN_SIZE, MIN_SIZE, MAX_EXTENT);
+        double safeSizeZ = clamp(isFinite(sizeZ) ? sizeZ : MIN_SIZE, MIN_SIZE, MAX_EXTENT);
+        boxes.add(
+            new CloudProxyGeometry.Box(safeX, safeY, safeZ, safeSizeX, safeSizeY, safeSizeZ, alphaFor(part), part));
+    }
+
     private static double stageWidthScale(TornadoStage stage) {
         switch (stage) {
             case NASCENT:
@@ -184,6 +293,8 @@ public final class TornadoProxyGeometry {
                 return 0.22F;
             case GROUND_SWIRL:
                 return 0.28F;
+            case DEBRIS_CLOUD:
+                return 0.30F;
             default:
                 return 0.13F;
         }

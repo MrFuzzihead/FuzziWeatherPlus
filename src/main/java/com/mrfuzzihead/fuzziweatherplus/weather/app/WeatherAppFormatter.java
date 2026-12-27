@@ -23,7 +23,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationSummary;
  */
 public final class WeatherAppFormatter {
 
-    public static final String SCHEMA_VERSION = "m6.3b-weather-app-1";
+    public static final String SCHEMA_VERSION = "m6.3c-weather-app-1";
 
     private static final String NA = "n/a";
 
@@ -69,6 +69,8 @@ public final class WeatherAppFormatter {
         + "transitions,polygon_vertices,summary";
     public static final String VERIFICATION_HEADER = "record_type,id,source_id,basis_or_type,outcome,issued_at_seconds,"
         + "resolved_at_seconds,lead_seconds,eta_error_seconds,range_error_meters,brier_component,confidence01,metric,value";
+    public static final String FIDELITY_HEADER = "fidelity_enabled,microphysics_fidelity_enabled,climatology_enabled,lp_storm_count,hp_storm_count,classic_storm_count,mean_anvil01,max_anvil01,mean_outflow01,max_outflow01,mean_precipitation_efficiency01,mean_cold_pool_coupling01,max_storm_hail_size_mm,grid_mean_hail_mass,grid_max_hail_mass,grid_mean_hail_diameter_mm,grid_max_hail_diameter_mm,grid_mean_anvil_ice01,grid_max_anvil_ice01,grid_mean_outflow01,grid_max_outflow01,max_tornado_cycle_index,active_tornado_count";
+    public static final String CLIMATOLOGY_HEADER = "enabled,season01,regime01,spawn_interval_seconds,intensity_mean01,hail_propensity01,tornado_propensity01,preferred_bearing_deg,preferred_speed_mps,spawn_count,tornado_count,mean_intensity,mean_hail,track_distance_m,spawn_single,spawn_multicell,spawn_squall,spawn_bow,spawn_mcs,spawn_supercell,spawn_lp,spawn_classic,spawn_hp";
     public static final String BAROCLINIC_HEADER = "pressure_system_id,kind,stage,strength01,occlusion01,age_seconds,"
         + "front_strength01,thermal_advection01,frontogenesis01,thermal_wind_mps,jet_coupling01,baroclinic_potential01,"
         + "pressure_tendency_hpa_per_s,last_pressure_delta_hpa,dissipated";
@@ -1027,6 +1029,7 @@ public final class WeatherAppFormatter {
         appendVerificationText(out, report);
         appendLightningText(out, report);
         appendM63bText(out, report);
+        appendM63cText(out, report);
 
         out.append("events (")
             .append(
@@ -2514,6 +2517,101 @@ public final class WeatherAppFormatter {
         for (String note : report.notes()) json.value(note);
         json.endArray();
 
+        WeatherAppReport.M63cSummary c63 = report.m63c();
+        json.name("m63c")
+            .beginObject();
+        json.name("fidelityEnabled")
+            .value(c63.fidelityEnabled);
+        json.name("climatologyEnabled")
+            .value(c63.climatologyEnabled);
+        json.name("microphysicsFidelityEnabled")
+            .value(c63.microphysicsFidelityEnabled);
+        json.name("lpStormCount")
+            .value(c63.lpStormCount);
+        json.name("hpStormCount")
+            .value(c63.hpStormCount);
+        json.name("classicStormCount")
+            .value(c63.classicStormCount);
+        json.name("meanAnvil01")
+            .value(c63.meanAnvil01);
+        json.name("maxAnvil01")
+            .value(c63.maxAnvil01);
+        json.name("meanOutflow01")
+            .value(c63.meanOutflow01);
+        json.name("maxOutflow01")
+            .value(c63.maxOutflow01);
+        json.name("meanPrecipitationEfficiency01")
+            .value(c63.meanPrecipitationEfficiency01);
+        json.name("meanColdPoolCoupling01")
+            .value(c63.meanColdPoolCoupling01);
+        json.name("maxStormHailSizeMm")
+            .value(c63.maxStormHailSizeMm);
+        json.name("gridMeanHailMass01")
+            .value(c63.gridMeanHailMass01);
+        json.name("gridMaxHailMass01")
+            .value(c63.gridMaxHailMass01);
+        json.name("gridMeanHailDiameterMm")
+            .value(c63.gridMeanHailDiameterMm);
+        json.name("gridMaxHailDiameterMm")
+            .value(c63.gridMaxHailDiameterMm);
+        json.name("gridMeanAnvilIce01")
+            .value(c63.gridMeanAnvilIce01);
+        json.name("gridMaxAnvilIce01")
+            .value(c63.gridMaxAnvilIce01);
+        json.name("gridMeanOutflow01")
+            .value(c63.gridMeanOutflow01);
+        json.name("gridMaxOutflow01")
+            .value(c63.gridMaxOutflow01);
+        json.name("season01")
+            .value(c63.season01);
+        json.name("regime01")
+            .value(c63.regime01);
+        json.name("spawnIntervalSeconds")
+            .value(c63.spawnIntervalSeconds);
+        json.name("intensityMean01")
+            .value(c63.intensityMean01);
+        json.name("hailPropensity01")
+            .value(c63.hailPropensity01);
+        json.name("tornadoPropensity01")
+            .value(c63.tornadoPropensity01);
+        json.name("preferredMotionBearingDegrees")
+            .value(c63.preferredMotionBearingDegrees);
+        json.name("preferredMotionSpeedMps")
+            .value(c63.preferredMotionSpeedMps);
+        json.name("longRunSpawnCount")
+            .value(c63.longRunSpawnCount);
+        json.name("longRunTornadoCount")
+            .value(c63.longRunTornadoCount);
+        json.name("longRunMeanIntensity")
+            .value(c63.longRunMeanIntensity);
+        json.name("longRunMeanHail")
+            .value(c63.longRunMeanHail);
+        json.name("longRunTrackDistanceMeters")
+            .value(c63.longRunTrackDistanceMeters);
+        json.name("singleCellSpawns")
+            .value(c63.singleCellSpawns);
+        json.name("multicellSpawns")
+            .value(c63.multicellSpawns);
+        json.name("squallSpawns")
+            .value(c63.squallSpawns);
+        json.name("bowSpawns")
+            .value(c63.bowSpawns);
+        json.name("mcsSpawns")
+            .value(c63.mcsSpawns);
+        json.name("supercellSpawns")
+            .value(c63.supercellSpawns);
+        json.name("lpSubtypeSpawns")
+            .value(c63.lpSubtypeSpawns);
+        json.name("classicSubtypeSpawns")
+            .value(c63.classicSubtypeSpawns);
+        json.name("hpSubtypeSpawns")
+            .value(c63.hpSubtypeSpawns);
+        json.name("maxTornadoCycleIndex")
+            .value(c63.maxTornadoCycleIndex);
+        json.name("activeTornadoCount")
+            .value(c63.activeTornadoCount);
+        json.endObject();
+
         json.endObject();
         return json.finish();
     }
@@ -2649,6 +2747,72 @@ public final class WeatherAppFormatter {
             .append(", triggerable=")
             .append(m.observerTriggerable)
             .append(")\n");
+    }
+
+    private void appendM63cText(StringBuilder out, WeatherAppReport report) {
+        WeatherAppReport.M63cSummary c = report.m63c();
+        out.append("M6.3c fidelity/climatology (fidelity=")
+            .append(c.fidelityEnabled ? "on" : "off")
+            .append(", microphysicsFidelity=")
+            .append(c.microphysicsFidelityEnabled ? "on" : "off")
+            .append(", climatology=")
+            .append(c.climatologyEnabled ? "on" : "off")
+            .append(", subtypes LP/HP/CLASSIC=")
+            .append(c.lpStormCount)
+            .append('/')
+            .append(c.hpStormCount)
+            .append('/')
+            .append(c.classicStormCount)
+            .append(", meanAnvil=")
+            .append(number(c.meanAnvil01))
+            .append(", maxAnvil=")
+            .append(number(c.maxAnvil01))
+            .append(", meanOutflow=")
+            .append(number(c.meanOutflow01))
+            .append(", maxOutflow=")
+            .append(number(c.maxOutflow01))
+            .append(", meanPrecipEff=")
+            .append(number(c.meanPrecipitationEfficiency01))
+            .append(", maxStormHailMm=")
+            .append(number(c.maxStormHailSizeMm))
+            .append(", gridMaxHailDiameterMm=")
+            .append(number(c.gridMaxHailDiameterMm))
+            .append(", gridMaxAnvil=")
+            .append(number(c.gridMaxAnvilIce01))
+            .append(", gridMaxOutflow=")
+            .append(number(c.gridMaxOutflow01))
+            .append("):\n");
+        out.append("  climatology: season01=")
+            .append(number(c.season01))
+            .append(" regime01=")
+            .append(number(c.regime01))
+            .append(" spawnInterval=")
+            .append(number(c.spawnIntervalSeconds))
+            .append("s intensityMean=")
+            .append(number(c.intensityMean01))
+            .append(" hailPropensity=")
+            .append(number(c.hailPropensity01))
+            .append(" tornadoPropensity=")
+            .append(number(c.tornadoPropensity01))
+            .append(" bearing=")
+            .append(number(c.preferredMotionBearingDegrees))
+            .append(" speed=")
+            .append(number(c.preferredMotionSpeedMps))
+            .append("m/s spawns=")
+            .append(c.longRunSpawnCount)
+            .append(" tornadoes=")
+            .append(c.longRunTornadoCount)
+            .append(" meanIntensity=")
+            .append(number(c.longRunMeanIntensity))
+            .append(" meanHail=")
+            .append(number(c.longRunMeanHail))
+            .append(" trackDistanceM=")
+            .append(number(c.longRunTrackDistanceMeters))
+            .append(" maxTornadoCycle=")
+            .append(c.maxTornadoCycleIndex)
+            .append(" activeTornadoes=")
+            .append(c.activeTornadoCount)
+            .append("; deterministic proxy envelopes only, no historical data or operational skill.\n");
     }
 
     private void appendHazardsText(StringBuilder out, WeatherAppReport report) {
@@ -3745,6 +3909,118 @@ public final class WeatherAppFormatter {
         return out.toString();
     }
 
+    /** Renders M6.3c storm subtype/anvil/outflow/precip-efficiency and grid fidelity diagnostics as CSV. */
+    public String toFidelityCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63cSummary c = report.m63c();
+        StringBuilder out = new StringBuilder();
+        out.append(FIDELITY_HEADER)
+            .append('\n');
+        out.append(c.fidelityEnabled)
+            .append(',')
+            .append(c.microphysicsFidelityEnabled)
+            .append(',')
+            .append(c.climatologyEnabled)
+            .append(',')
+            .append(c.lpStormCount)
+            .append(',')
+            .append(c.hpStormCount)
+            .append(',')
+            .append(c.classicStormCount)
+            .append(',')
+            .append(number(c.meanAnvil01))
+            .append(',')
+            .append(number(c.maxAnvil01))
+            .append(',')
+            .append(number(c.meanOutflow01))
+            .append(',')
+            .append(number(c.maxOutflow01))
+            .append(',')
+            .append(number(c.meanPrecipitationEfficiency01))
+            .append(',')
+            .append(number(c.meanColdPoolCoupling01))
+            .append(',')
+            .append(number(c.maxStormHailSizeMm))
+            .append(',')
+            .append(number(c.gridMeanHailMass01))
+            .append(',')
+            .append(number(c.gridMaxHailMass01))
+            .append(',')
+            .append(number(c.gridMeanHailDiameterMm))
+            .append(',')
+            .append(number(c.gridMaxHailDiameterMm))
+            .append(',')
+            .append(number(c.gridMeanAnvilIce01))
+            .append(',')
+            .append(number(c.gridMaxAnvilIce01))
+            .append(',')
+            .append(number(c.gridMeanOutflow01))
+            .append(',')
+            .append(number(c.gridMaxOutflow01))
+            .append(',')
+            .append(c.maxTornadoCycleIndex)
+            .append(',')
+            .append(c.activeTornadoCount)
+            .append('\n');
+        return out.toString();
+    }
+
+    /** Renders deterministic storm-climatology envelope and long-run diagnostics as CSV. */
+    public String toClimatologyCsv(WeatherAppReport report) {
+        require(report);
+        WeatherAppReport.M63cSummary c = report.m63c();
+        StringBuilder out = new StringBuilder();
+        out.append(CLIMATOLOGY_HEADER)
+            .append('\n');
+        out.append(c.climatologyEnabled)
+            .append(',')
+            .append(number(c.season01))
+            .append(',')
+            .append(number(c.regime01))
+            .append(',')
+            .append(number(c.spawnIntervalSeconds))
+            .append(',')
+            .append(number(c.intensityMean01))
+            .append(',')
+            .append(number(c.hailPropensity01))
+            .append(',')
+            .append(number(c.tornadoPropensity01))
+            .append(',')
+            .append(number(c.preferredMotionBearingDegrees))
+            .append(',')
+            .append(number(c.preferredMotionSpeedMps))
+            .append(',')
+            .append(c.longRunSpawnCount)
+            .append(',')
+            .append(c.longRunTornadoCount)
+            .append(',')
+            .append(number(c.longRunMeanIntensity))
+            .append(',')
+            .append(number(c.longRunMeanHail))
+            .append(',')
+            .append(number(c.longRunTrackDistanceMeters))
+            .append(',')
+            .append(c.singleCellSpawns)
+            .append(',')
+            .append(c.multicellSpawns)
+            .append(',')
+            .append(c.squallSpawns)
+            .append(',')
+            .append(c.bowSpawns)
+            .append(',')
+            .append(c.mcsSpawns)
+            .append(',')
+            .append(c.supercellSpawns)
+            .append(',')
+            .append(c.lpSubtypeSpawns)
+            .append(',')
+            .append(c.classicSubtypeSpawns)
+            .append(',')
+            .append(c.hpSubtypeSpawns)
+            .append('\n');
+        return out.toString();
+    }
+
     /**
      * Writes the selected output files into {@code outputDir}, creating directories as needed. File order is fixed:
      * report.txt, weather-report.txt (shared WeatherReport text), report.json, effective-config.csv, timeline.csv,
@@ -3822,6 +4098,16 @@ public final class WeatherAppFormatter {
             if (cfgBool(report, "verification.enabled")) {
                 path = directory.resolve("verification.csv");
                 writeUtf8(path, toVerificationCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "fidelity.enabled") || cfgBool(report, "microphysics.fidelityEnabled")) {
+                path = directory.resolve("fidelity.csv");
+                writeUtf8(path, toFidelityCsv(report));
+                written.add(path);
+            }
+            if (cfgBool(report, "climatology.enabled")) {
+                path = directory.resolve("climatology.csv");
+                writeUtf8(path, toClimatologyCsv(report));
                 written.add(path);
             }
             if (cfgBool(report, "synoptic.enabled")) {
