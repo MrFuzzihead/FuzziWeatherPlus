@@ -482,10 +482,12 @@ public final class ClientWeatherState {
         try {
             Minecraft mc = Minecraft.getMinecraft();
             if (mc == null || mc.theWorld == null || mc.thePlayer == null) return;
+            // Play at the listener's ear position so vanilla's 16-block positional attenuation does not
+            // cancel the sound; desired loudness is encoded explicitly in the volume argument instead.
             playThunderSound(
                 mc.theWorld,
                 mc.thePlayer.posX,
-                mc.thePlayer.posY + 16.0D,
+                mc.thePlayer.posY + mc.thePlayer.getEyeHeight(),
                 mc.thePlayer.posZ,
                 distanceMeters,
                 (float) strike.power);
