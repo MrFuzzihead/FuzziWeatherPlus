@@ -446,12 +446,12 @@ public final class ServerRuntimeGameTests {
                 check(
                     "M6.3d opt-in seasons/regimes/ocean/hydrology runtime exposes bounded status diagnostics",
                     status.contains("seasons=") && status.contains("regimes=on")
-                        && status.contains("/enso=")
+                        && status.contains(" enso=")
                         && status.contains("ocean=on")
-                        && status.contains("/sst=")
+                        && status.contains(" sst=")
                         && status.contains("hydrology=on")
-                        && status.contains("/runoff=")
-                        && status.contains("/spellWet=")
+                        && status.contains(" runoff=")
+                        && status.contains(" spellWet=")
                         && m63dRuntime.atmosphere()
                             .climateRegimeModel()
                             .initialized()
@@ -499,11 +499,11 @@ public final class ServerRuntimeGameTests {
                 check(
                     "M6.3e opt-in ensemble/assimilation/calibration/predictive runtime exposes bounded status diagnostics",
                     m63eStatus.contains("ensemble=on") && m63eStatus.contains("assimilation=on")
-                        && m63eStatus.contains("/updates=")
+                        && m63eStatus.contains(" updates=")
                         && m63eStatus.contains("calibration=on")
-                        && m63eStatus.contains("/brier=")
+                        && m63eStatus.contains(" brier=")
                         && m63eStatus.contains("predictive=on")
-                        && m63eStatus.contains("/issued=")
+                        && m63eStatus.contains(" issued=")
                         && m63eRuntime.monitorRuntime()
                             .m63eRuntime()
                             .ensembleModel()
@@ -545,7 +545,9 @@ public final class ServerRuntimeGameTests {
                 check(
                     "M6.3f opt-in grid sync/chunk-aware domains expose bounded status diagnostics",
                     status.contains("gridSync=on") && status.contains("domains=on")
-                        && status.contains("/seq=")
+                        && status.contains("seq=")
+                        && status.contains("sent=")
+                        && status.split("\n").length >= 7
                         && m63fRuntime.climateDomainAdapter() != null
                         && m63fRuntime.climateDomainAdapter()
                             .manager()

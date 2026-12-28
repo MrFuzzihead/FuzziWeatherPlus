@@ -916,8 +916,9 @@ public final class ServerWeatherRuntime {
     }
 
     public synchronized String status() {
-        StringBuilder builder = new StringBuilder("simulation t=");
-        builder.append(Math.round(simulation.timeSeconds()))
+        StringBuilder builder = new StringBuilder();
+        builder.append("simulation: t=")
+            .append(Math.round(simulation.timeSeconds()))
             .append("s storms=")
             .append(
                 simulation.field()
@@ -941,7 +942,10 @@ public final class ServerWeatherRuntime {
             .append(
                 simulation.config()
                     .secondsPerTick())
-            .append(" hazards=")
+            .append("s s/tick=")
+            .append(Math.round(lastTickNanos / 10_000.0D) / 100.0D)
+            .append("ms");
+        builder.append("\nmonitors: hazards=")
             .append(activeHazards().size())
             .append("/")
             .append(hazards().size())
@@ -957,33 +961,33 @@ public final class ServerWeatherRuntime {
                     .size())
             .append(" lightning=")
             .append(simulation.lightningCount())
-            .append("(IC=")
+            .append(" (IC=")
             .append(simulation.intraCloudCount())
-            .append(",CC=")
+            .append(" CC=")
             .append(simulation.cloudToCloudCount())
-            .append(",CG=")
+            .append(" CG=")
             .append(simulation.cloudToGroundCount())
             .append(") electrified=")
-            .append(countElectrifiedStorms())
-            .append(" synoptic=")
+            .append(countElectrifiedStorms());
+        builder.append("\ngrid/transport: synoptic=")
             .append(atmosphere.synopticDynamicsConfig().enabled ? "on" : "off")
-            .append("/waves=")
+            .append(" waves=")
             .append(
                 atmosphere.baroclinicModel()
                     .waveCount())
-            .append("/occluded=")
+            .append(" occluded=")
             .append(
                 atmosphere.baroclinicModel()
                     .occludedSystemCount())
-            .append("/dP=")
+            .append(" dP=")
             .append(
                 Math.round(
                     atmosphere.baroclinicModel()
                         .totalAbsolutePressureChangeHpa() * 1000.0D)
                     / 1000.0D)
-            .append(" conservation=")
+            .append(" | conservation=")
             .append(atmosphere.conservationConfig().enabled ? "on" : "off")
-            .append("/closure=")
+            .append(" closure=")
             .append(
                 atmosphere.grid() == null ? 0.0D
                     : Math.round(
@@ -991,30 +995,28 @@ public final class ServerWeatherRuntime {
                             .budgetLedger()
                             .maxAbsoluteClosureError() * 1.0E6D)
                         / 1.0E6D)
-            .append(" resolved=")
+            .append(" | resolved=")
             .append(atmosphere.resolvedConvectionConfig().enabled ? "on" : "off")
-            .append("/triggers=")
+            .append(" triggers=")
             .append(
                 atmosphere.grid() == null ? 0
                     : atmosphere.grid()
-                        .resolvedConvectionTriggerCount())
-            .append(" domains=")
-            .append(climateDomainAdapter == null ? "off" : "on")
-            .append("/")
-            .append(climateDomainAdapter == null ? "loaded=0" : climateDomainAdapter.summary())
-            .append(" gridSync=")
+                        .resolvedConvectionTriggerCount());
+        builder.append("\nworld-scale: domains=")
+            .append(climateDomainAdapter == null ? "off loaded=0" : "on " + climateDomainAdapter.summary())
+            .append(" | gridSync=")
             .append(Config.gridSyncConfig().enabled ? "on" : "off")
-            .append("/seq=")
+            .append(" seq=")
             .append(gridSyncSequence)
-            .append("/sent=")
+            .append(" sent=")
             .append(gridSyncSent)
-            .append("/cells=")
+            .append(" cells=")
             .append(gridSyncCellsLast)
-            .append("/mode=")
+            .append(" mode=")
             .append(gridSyncModeLast)
-            .append("/truncated=")
+            .append(" truncated=")
             .append(gridSyncTruncatedLast)
-            .append(" gridPersist=")
+            .append(" | gridPersist=")
             .append(
                 Math.round(
                     com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastWriteNanos() / 10_000.0D)
@@ -1022,12 +1024,104 @@ public final class ServerWeatherRuntime {
             .append("ms/")
             .append(com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastEncodedBytes())
             .append("B/sparse=")
-            .append(com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastSparseArrays())
-            .append(" ensemble=")
+            .append(com.mrfuzzihead.fuzziweatherplus.climate.grid.GridPersistenceTelemetry.lastSparseArrays());
+        builder.append("\nclimate: fidelity=")
+            .append(simulation.fidelityConfig().enabled ? "on" : "off")
+            .append(" | climatology=")
+            .append(simulation.climatologyConfig().enabled ? "on" : "off")
+            .append(" spawns=")
+            .append(
+                simulation.climatologyStats()
+                    .spawnCount())
+            .append(" tornadoes=")
+            .append(
+                simulation.climatologyStats()
+                    .tornadoCount())
+            .append(" season=")
+            .append(Math.round(simulation.climatologyEnvelopeAt(simulation.timeSeconds()).season01 * 100.0D) / 100.0D)
+            .append(" regime=")
+            .append(Math.round(simulation.climatologyEnvelopeAt(simulation.timeSeconds()).regime01 * 100.0D) / 100.0D)
+            .append(" | seasons=")
+            .append(atmosphere.seasonState().seasonName)
+            .append("/")
+            .append(atmosphere.seasonState().seasonIndex)
+            .append("/")
+            .append(Math.round(atmosphere.seasonState().seasonProgress01 * 100.0D) / 100.0D)
+            .append("/year=")
+            .append(atmosphere.seasonState().yearIndex)
+            .append("/")
+            .append(atmosphere.seasonState().hemisphere);
+        builder.append("\nregimes: regimes=")
+            .append(atmosphere.climateRegimeConfig().enabled ? "on" : "off")
+            .append(" enso=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().ensoIndex * 1000.0D) / 1000.0D)
+            .append(" nao=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().naoIndex * 1000.0D) / 1000.0D)
+            .append(" monsoon=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().monsoonIndex * 1000.0D) / 1000.0D)
+            .append(" blocking=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().blocking01 * 1000.0D) / 1000.0D)
+            .append(" wetDry=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().wetDryIndex * 1000.0D) / 1000.0D)
+            .append(" stormFreq=")
+            .append(Math.round(atmosphere.climateRegimeEnvelope().stormFrequencyMultiplier * 1000.0D) / 1000.0D);
+        builder.append("\nocean/hydrology: ocean=")
+            .append(atmosphere.oceanMemoryConfig().enabled ? "on" : "off")
+            .append(" sst=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .meanSstAnomalyC() * 1000.0D)
+                        / 1000.0D)
+            .append(" recycling=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxLandOceanRecycling01() * 1000.0D)
+                        / 1000.0D)
+            .append(" | hydrology=")
+            .append(atmosphere.hydrologyConfig().enabled ? "on" : "off")
+            .append(" runoff=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxRunoff01() * 1000.0D)
+                        / 1000.0D)
+            .append(" river=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxRiverFlow01() * 1000.0D)
+                        / 1000.0D)
+            .append(" flood=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxFloodStorage01() * 1000.0D)
+                        / 1000.0D)
+            .append(" spellWet=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxWetSpellSeconds()))
+            .append("s spellDry=")
+            .append(
+                atmosphere.grid() == null ? 0.0D
+                    : Math.round(
+                        atmosphere.grid()
+                            .maxDrySpellSeconds()))
+            .append("s");
+        builder.append("\nforecast/assimilation: ensemble=")
             .append(
                 monitors.m63eRuntime()
                     .ensembleConfig().enabled ? "on" : "off")
-            .append("/spread=")
+            .append(" spread=")
             .append(
                 monitors.m63eRuntime()
                     .ensembleModel()
@@ -1037,37 +1131,37 @@ public final class ServerWeatherRuntime {
                                 .ensembleModel()
                                 .lastForecast().positionSpreadMeters * 100.0D)
                             / 100.0D)
-            .append(" assimilation=")
+            .append(" | assimilation=")
             .append(
                 monitors.m63eRuntime()
                     .assimilationConfig().enabled ? "on" : "off")
-            .append("/updates=")
+            .append(" updates=")
             .append(
                 monitors.m63eRuntime()
                     .assimilationCycle()
                     .updateCount())
-            .append("/acc=")
+            .append(" acc=")
             .append(
                 monitors.m63eRuntime()
                     .assimilationCycle()
                     .acceptedCount())
-            .append("/cov=")
+            .append(" cov=")
             .append(
                 Math.round(
                     monitors.m63eRuntime()
                         .assimilationCycle()
                         .covariance01() * 1000.0D)
                     / 1000.0D)
-            .append(" calibration=")
+            .append(" | calibration=")
             .append(
                 monitors.m63eRuntime()
                     .calibrationConfig().enabled ? "on" : "off")
-            .append("/samples=")
+            .append(" samples=")
             .append(
                 monitors.m63eRuntime()
                     .climatology()
                     .summary().sampleCount)
-            .append("/brier=")
+            .append(" brier=")
             .append(
                 Double.isFinite(
                     monitors.m63eRuntime()
@@ -1077,142 +1171,49 @@ public final class ServerWeatherRuntime {
                                 .verifier()
                                 .summary().brierScore * 1000.0D)
                             / 1000.0D : 0.0D)
-            .append(" predictive=")
+            .append(" | predictive=")
             .append(
                 monitors.m63eRuntime()
                     .predictiveConfig().enabled ? "on" : "off")
-            .append("/issued=")
+            .append(" issued=")
             .append(
                 monitors.m63eRuntime()
                     .predictiveMonitor()
                     .issueCount())
-            .append("/active=")
+            .append(" active=")
             .append(
                 monitors.m63eRuntime()
                     .predictiveMonitor()
                     .activeWarnings(
                         atmosphere.simulation()
                             .timeSeconds())
-                    .size())
-            .append(" fidelity=")
-            .append(simulation.fidelityConfig().enabled ? "on" : "off")
-            .append(" climatology=")
-            .append(simulation.climatologyConfig().enabled ? "on" : "off")
-            .append("/spawns=")
-            .append(
-                simulation.climatologyStats()
-                    .spawnCount())
-            .append("/tornadoes=")
-            .append(
-                simulation.climatologyStats()
-                    .tornadoCount())
-            .append("/season=")
-            .append(Math.round(simulation.climatologyEnvelopeAt(simulation.timeSeconds()).season01 * 100.0D) / 100.0D)
-            .append("/regime=")
-            .append(Math.round(simulation.climatologyEnvelopeAt(simulation.timeSeconds()).regime01 * 100.0D) / 100.0D)
-            .append(" seasons=")
-            .append(atmosphere.seasonState().seasonName)
-            .append("/")
-            .append(atmosphere.seasonState().seasonIndex)
-            .append("/")
-            .append(Math.round(atmosphere.seasonState().seasonProgress01 * 100.0D) / 100.0D)
-            .append("/year=")
-            .append(atmosphere.seasonState().yearIndex)
-            .append("/")
-            .append(atmosphere.seasonState().hemisphere)
-            .append(" regimes=")
-            .append(atmosphere.climateRegimeConfig().enabled ? "on" : "off")
-            .append("/enso=")
-            .append(Math.round(atmosphere.climateRegimeEnvelope().ensoIndex * 1000.0D) / 1000.0D)
-            .append("/nao=")
-            .append(Math.round(atmosphere.climateRegimeEnvelope().naoIndex * 1000.0D) / 1000.0D)
-            .append("/monsoon=")
-            .append(Math.round(atmosphere.climateRegimeEnvelope().monsoonIndex * 1000.0D) / 1000.0D)
-            .append("/blocking=")
-            .append(Math.round(atmosphere.climateRegimeEnvelope().blocking01 * 1000.0D) / 1000.0D)
-            .append("/wetDry=")
-            .append(Math.round(atmosphere.climateRegimeEnvelope().wetDryIndex * 1000.0D) / 1000.0D)
-            .append("/stormFreq=")
-            .append(Math.round(atmosphere.climateRegimeEnvelope().stormFrequencyMultiplier * 1000.0D) / 1000.0D)
-            .append(" ocean=")
-            .append(atmosphere.oceanMemoryConfig().enabled ? "on" : "off")
-            .append("/sst=")
-            .append(
-                atmosphere.grid() == null ? 0.0D
-                    : Math.round(
-                        atmosphere.grid()
-                            .meanSstAnomalyC() * 1000.0D)
-                        / 1000.0D)
-            .append("/recycling=")
-            .append(
-                atmosphere.grid() == null ? 0.0D
-                    : Math.round(
-                        atmosphere.grid()
-                            .maxLandOceanRecycling01() * 1000.0D)
-                        / 1000.0D)
-            .append(" hydrology=")
-            .append(atmosphere.hydrologyConfig().enabled ? "on" : "off")
-            .append("/runoff=")
-            .append(
-                atmosphere.grid() == null ? 0.0D
-                    : Math.round(
-                        atmosphere.grid()
-                            .maxRunoff01() * 1000.0D)
-                        / 1000.0D)
-            .append("/river=")
-            .append(
-                atmosphere.grid() == null ? 0.0D
-                    : Math.round(
-                        atmosphere.grid()
-                            .maxRiverFlow01() * 1000.0D)
-                        / 1000.0D)
-            .append("/flood=")
-            .append(
-                atmosphere.grid() == null ? 0.0D
-                    : Math.round(
-                        atmosphere.grid()
-                            .maxFloodStorage01() * 1000.0D)
-                        / 1000.0D)
-            .append("/spellWet=")
-            .append(
-                atmosphere.grid() == null ? 0.0D
-                    : Math.round(
-                        atmosphere.grid()
-                            .maxWetSpellSeconds()))
-            .append("/spellDry=")
-            .append(
-                atmosphere.grid() == null ? 0.0D
-                    : Math.round(
-                        atmosphere.grid()
-                            .maxDrySpellSeconds()))
-            .append(" s/tick last=")
-            .append(lastTickNanos / 1_000_000.0D)
-            .append("ms");
+                    .size());
         for (Storm storm : simulation.field()
             .storms()) {
-            builder.append("\n  #")
+            builder.append("\nstorm #")
                 .append(storm.id())
                 .append(" ")
                 .append(storm.mode())
-                .append(" ")
+                .append(" | stage=")
+                .append(storm.stage())
+                .append(" type=")
+                .append(storm.precipitationType())
+                .append(" pos=")
                 .append(Math.round(storm.x()))
                 .append(",")
                 .append(Math.round(storm.z()))
-                .append(" r=")
+                .append(" | r=")
                 .append(Math.round(storm.radiusMeters()))
                 .append(" i=")
                 .append(Math.round(storm.intensity() * 100.0D) / 100.0D)
                 .append(" hail=")
                 .append(Math.round(storm.hailIntensity() * 100.0D) / 100.0D)
-                .append(" type=")
-                .append(storm.precipitationType())
-                .append(" stage=")
-                .append(storm.stage())
                 .append(" age=")
                 .append(Math.round(storm.ageSeconds()))
                 .append("/")
                 .append(Math.round(storm.lifetimeSeconds()))
-                .append("s subtype=")
+                .append("s");
+            builder.append("\n  subtype=")
                 .append(storm.supercellSubtype())
                 .append(" anvil=")
                 .append(Math.round(storm.anvil01() * 100.0D) / 100.0D)
