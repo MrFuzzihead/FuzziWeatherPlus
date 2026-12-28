@@ -482,17 +482,27 @@ public final class ClientWeatherState {
         try {
             Minecraft mc = Minecraft.getMinecraft();
             if (mc == null || mc.theWorld == null || mc.thePlayer == null) return;
-            mc.theWorld.playSound(
-                strike.x,
-                mc.thePlayer.posY + 32.0D,
-                strike.z,
-                "ambient.weather.thunder",
-                1.0F,
-                0.7F + 0.2F * (float) strike.power,
-                false);
+            playThunderSound(mc.theWorld, strike.x, mc.thePlayer.posY + 32.0D, strike.z, (float) strike.power);
         } catch (Throwable ignored) {
             // Headless unit tests and a client that is still loading do not have an audio device yet.
         }
+    }
+
+    /**
+     * Vanilla client thunder packets use a huge volume so the normal 16-block sound attenuation does not silence
+     * distant storm strikes; distance is represented by the scheduled delay instead.
+     */
+    static void playThunderSound(net.minecraft.world.World world, double x, double y, double z, float power) {
+        if (world == null) return;
+        world.playSound(x, y, z, "ambient.weather.thunder", GLOBAL_THUNDER_VOLUME, thunderPitch(power), false);
+    }
+
+    /** Vanilla lightning uses this attenuation-bypassing volume for global thunder playback. */
+    static final float GLOBAL_THUNDER_VOLUME = 10000.0F;
+
+    static float thunderPitch(float power) {
+        float bounded = Float.isFinite(power) ? Math.max(0.0F, Math.min(1.0F, power)) : 0.0F;
+        return 0.8F + 0.2F * bounded;
     }
 
     private static final class PendingThunder {

@@ -3,9 +3,13 @@ package com.mrfuzzihead.fuzziweatherplus.client.weather;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import java.util.Arrays;
 import java.util.Collections;
+
+import net.minecraft.world.World;
 
 import org.junit.Test;
 
@@ -64,6 +68,21 @@ public class ClientLightningStateTest {
             0.75F,
             0.55F,
             0.4F);
+    }
+
+    @Test
+    public void thunderUsesVanillaGlobalVolumeAndBoundedPitch() {
+        assertEquals(10000.0F, ClientWeatherState.GLOBAL_THUNDER_VOLUME, 0.0F);
+        assertEquals(0.8F, ClientWeatherState.thunderPitch(0.0F), 0.0F);
+        assertEquals(0.9F, ClientWeatherState.thunderPitch(0.5F), 1.0E-6F);
+        assertEquals(1.0F, ClientWeatherState.thunderPitch(1.0F), 1.0E-6F);
+        assertEquals(0.8F, ClientWeatherState.thunderPitch(-1.0F), 0.0F);
+        assertEquals(1.0F, ClientWeatherState.thunderPitch(5.0F), 0.0F);
+        assertEquals(0.8F, ClientWeatherState.thunderPitch(Float.NaN), 0.0F);
+
+        World world = mock(World.class);
+        ClientWeatherState.playThunderSound(world, 10.0D, 20.0D, 30.0D, 0.0F);
+        verify(world).playSound(10.0D, 20.0D, 30.0D, "ambient.weather.thunder", 10000.0F, 0.8F, false);
     }
 
     @Test
