@@ -71,8 +71,7 @@ public class ClientLightningStateTest {
     }
 
     @Test
-    public void thunderUsesVanillaGlobalVolumeAndBoundedPitch() {
-        assertEquals(10000.0F, ClientWeatherState.GLOBAL_THUNDER_VOLUME, 0.0F);
+    public void thunderUsesBoundedPitchAndDistanceScaledVolume() {
         assertEquals(0.8F, ClientWeatherState.thunderPitch(0.0F), 0.0F);
         assertEquals(0.9F, ClientWeatherState.thunderPitch(0.5F), 1.0E-6F);
         assertEquals(1.0F, ClientWeatherState.thunderPitch(1.0F), 1.0E-6F);
@@ -80,9 +79,23 @@ public class ClientLightningStateTest {
         assertEquals(1.0F, ClientWeatherState.thunderPitch(5.0F), 0.0F);
         assertEquals(0.8F, ClientWeatherState.thunderPitch(Float.NaN), 0.0F);
 
+        float near = ClientWeatherState.thunderVolume(0.0D, 1.0F);
+        float mid = ClientWeatherState.thunderVolume(500.0D, 1.0F);
+        float far = ClientWeatherState.thunderVolume(2000.0D, 1.0F);
+        float veryFar = ClientWeatherState.thunderVolume(4000.0D, 1.0F);
+        assertEquals(1.0F, near, 1.0E-6F);
+        assertTrue(mid < near && mid > far && far > veryFar);
+        assertTrue(veryFar >= 0.04F && veryFar <= 0.15F);
+        assertTrue(ClientWeatherState.thunderVolume(500.0D, 0.2F) < ClientWeatherState.thunderVolume(500.0D, 1.0F));
+        assertEquals(near, ClientWeatherState.thunderVolume(Double.NaN, 1.0F), 0.0F);
+        assertTrue(ClientWeatherState.thunderVolume(-50.0D, 1.0F) == near);
+
         World world = mock(World.class);
-        ClientWeatherState.playThunderSound(world, 10.0D, 20.0D, 30.0D, 0.0F);
-        verify(world).playSound(10.0D, 20.0D, 30.0D, "ambient.weather.thunder", 10000.0F, 0.8F, false);
+        float power = 0.5F;
+        float expectedVolume = ClientWeatherState.thunderVolume(500.0D, power);
+        float expectedPitch = ClientWeatherState.thunderPitch(power);
+        ClientWeatherState.playThunderSound(world, 10.0D, 20.0D, 30.0D, 500.0D, power);
+        verify(world).playSound(10.0D, 20.0D, 30.0D, "ambient.weather.thunder", expectedVolume, expectedPitch, false);
     }
 
     @Test
