@@ -426,3 +426,14 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 4. Automated coverage: run `check` (includes M6.3g seed/fuzz/conservation/climatology/long-horizon/HUD/all-systems tests),
    `weatherReport`, WeatherApp legacy/ensemble/gridsync+domains/spatial runs, `gameTestServer` and sequential
    `gameTestClientWorld`. Manual M6.3g in-game validation remains **not done** and must not be claimed until recorded.
+
+### 22. M6.3h manual validation fixes (HUD/verification/debug tornado; manual Phase 1 recorded)
+
+Phase 1 manual observations are recorded in `docs/M6.3h_MANUAL_VALIDATION_FIXES_CHECKLIST.md`: baseline/off flags,
+hazards/warnings/verification lifecycle and records, siren sound/chat/cooldown, and reload persistence (including
+lightning counters) passed in `FWP Manual 1`; no NBT restore errors. Findings fixed here: warning HUD collision/clipping/raw
+summary (now concise right-half warning lines with ellipsis and friendly type labels; full summary remains in `/fw warnings`),
+`/fw verification` pending records now print `resolved=n/a`, and `/fw weather spawn TORNADO MATURE` (alias `STRONG`) adds a
+strong mature debug tornado for focused funnel/fidelity/hazard testing while plain `TORNADO` is unchanged. The transient CI
+failure on run 52187373982 (Blowdryer spotless URL HTTP 503) is logged as an external infrastructure failure. Manual
+Phase 2/later tornado and opt-in manual passes remain **not done** until recorded.

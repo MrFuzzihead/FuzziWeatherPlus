@@ -9,8 +9,11 @@ import static org.junit.Assert.assertTrue;
 import java.util.Collections;
 import java.util.List;
 
+import net.minecraft.nbt.NBTTagCompound;
+
 import org.junit.Test;
 
+import com.mrfuzzihead.fuzziweatherplus.weather.server.WeatherSavedData;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SupercellGoldenScenarioTest.HodographEnvironment;
 
 /** M6.2a Phase W3 integration tests for deterministic tornado simulation and persistence state. */
@@ -722,5 +725,66 @@ public class TornadoSimulationTest {
         assertTrue(
             simulation.field()
                 .isEmpty());
+    }
+
+    @Test
+    public void matureDebugTornadoIsStrongVisibleAndStable() {
+        WeatherSimulation simulation = new WeatherSimulation(42L, favorableBuilder(4, 1.0D).build(), golden());
+        Storm parent = simulation.spawnMatureStorm(StormMode.SUPERCELL, 0.0D, 0.0D);
+        assertNotNull(parent);
+        Tornado tornado = simulation.spawnMatureTestTornado(parent);
+        assertNotNull(tornado);
+        assertEquals(TornadoStage.MATURE, tornado.stage());
+        assertTrue(tornado.strength() >= 0.80D);
+        assertTrue(tornado.condensation01() >= 0.70D);
+        assertTrue(tornado.heightMeters() >= 50.0D);
+        assertTrue(tornado.radiusMeters() >= 20.0D);
+        assertTrue(tornado.peakWindMps() >= 50.0D);
+        assertTrue(tornado.forcing01() >= 0.75D);
+        SyncedTornado synced = new SyncedTornado(
+            tornado.id(),
+            tornado.parentStormId(),
+            tornado.x(),
+            tornado.z(),
+            tornado.stage(),
+            (float) tornado.strength(),
+            (float) tornado.radiusMeters(),
+            (float) tornado.heightMeters());
+        assertTrue(
+            TornadoProxyGeometry.boxesFor(synced, 64.0D, 192.0D)
+                .size() >= 3);
+        simulation.tickSeconds(30.0D, Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+        assertEquals(TornadoStage.MATURE, tornado.stage());
+        assertFalse(tornado.finished());
+        assertTrue(tornado.strength() >= 0.75D);
+        assertTrue(tornado.condensation01() >= 0.60D);
+        assertEquals(
+            1,
+            simulation.tornados()
+                .size());
+
+        WeatherSimulation restored = new WeatherSimulation(42L, favorableBuilder(4, 1.0D).build(), golden());
+        restored.restore(simulation.snapshot());
+        assertEquals(
+            1,
+            restored.tornados()
+                .size());
+        Tornado restoredTornado = restored.tornados()
+            .get(0);
+        restored.tickSeconds(20.0D, Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+        assertEquals(TornadoStage.MATURE, restoredTornado.stage());
+        assertFalse(restoredTornado.finished());
+        assertTrue(restoredTornado.strength() >= 0.75D);
+        assertTrue(restoredTornado.condensation01() >= 0.60D);
+
+        WeatherSavedData data = new WeatherSavedData("m63h-debug-tornado");
+        data.setSnapshot(simulation.snapshot());
+        NBTTagCompound tag = new NBTTagCompound();
+        data.writeToNBT(tag);
+        WeatherSavedData decoded = new WeatherSavedData("m63h-debug-tornado");
+        decoded.readFromNBT(tag);
+        assertNotNull(decoded.snapshot());
+        assertFalse(decoded.snapshot().tornados.isEmpty());
+        assertEquals(0.80D, decoded.snapshot().tornados.get(0).debugForcingOverride, 1.0E-9D);
     }
 }

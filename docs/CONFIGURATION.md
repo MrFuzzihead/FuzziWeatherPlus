@@ -1310,6 +1310,11 @@ Legacy/default runs without the flag preserve existing report fields and file co
 fuzz/conservation/multi-day/all-systems test coverage and fixes unbounded `Front` lifetime NBT persistence (finite `0`
 sentinel, legacy positive infinity accepted). No new Forge knobs. See `docs/M6.3g_TESTING_GAPS_CHECKLIST.md`.
 
+M6.3h is a manual-validation follow-up: HUD warning lines are concise/right-half/ellipsis-fitted with friendly type labels,
+`/fw verification` pending records render `resolved=n/a`, and `/fw weather spawn TORNADO MATURE|STRONG` adds an explicit
+strong mature debug tornado for manual funnel/fidelity/hazard testing (plain `TORNADO` remains the nascent debug spawn).
+No new Forge knobs or WeatherApp schema changes. See `docs/M6.3h_MANUAL_VALIDATION_FIXES_CHECKLIST.md`.
+
 M6.3 does not change the headless app schema, presets, CSV counts or overrides. Its Minecraft integration surface
 uses the same `weather.hazards`/`weather.warnings`/`weather.verification` knobs and existing siren/awareness settings;
 see `docs/subsystems/minecraft-integration.md`, `docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md` and

@@ -75,6 +75,10 @@ public class CommandFuzziWeatherTest {
         assertTrue(modes != null && modes.contains("SUPERCELL"));
         List<String> tornado = command.addTabCompletionOptions(sender, new String[] { "weather", "spawn", "TOR" });
         assertTrue(tornado != null && tornado.contains("TORNADO"));
+        List<String> variants = command
+            .addTabCompletionOptions(sender, new String[] { "weather", "spawn", "TORNADO", "" });
+        assertTrue(variants != null && variants.contains("MATURE"));
+        assertTrue(usage.contains("TORNADO [MATURE]"));
     }
 
     @Test
@@ -249,10 +253,16 @@ public class CommandFuzziWeatherTest {
                 .get(0));
         assertTrue(forecastLine.contains("forecast[1] storm=1 basis=" + ForecastBasis.NOWCAST));
         assertTrue(forecastLine.contains("hazard=" + HazardLevel.NONE) || forecastLine.contains("hazard="));
+        assertTrue("pending forecast must render resolved=n/a: " + forecastLine, forecastLine.contains("resolved=n/a"));
+        assertFalse(forecastLine.contains("NaN"));
         String warningRecordLine = CommandFuzziWeather.warningRecordLine(
             monitor.warningRecords()
                 .get(0));
         assertTrue(warningRecordLine.contains("warningRecord[2] warning=4 type=HAIL severity=SEVERE"));
+        assertTrue(
+            "pending warning record must render resolved=n/a: " + warningRecordLine,
+            warningRecordLine.contains("resolved=n/a"));
+        assertFalse(warningRecordLine.contains("NaN"));
         assertFalse(summary.contains("NaN"));
     }
 

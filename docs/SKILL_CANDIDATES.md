@@ -1,12 +1,12 @@
-# SKILL.md candidate inventory (observed M6.3b–M6.3g)
+# SKILL.md candidate inventory (observed M6.3b–M6.3h)
 
 This file is the foundation for a future project `SKILL.md`: recurring trouble spots, review/CI/game-test findings and
-frequently referenced commands/patterns observed while implementing M6.3b through M6.3g. Counts below are
+frequently referenced commands/patterns observed while implementing M6.3b through M6.3h. Counts below are
 **observed occurrences** in this repository/branch history and driving session work; they start from the M6.3b work and
 are deliberately conservative (earlier occurrences may exist). Do not invent additional counts—each future hit should
 increment the table and append a dated hit-log row with evidence.
 
-## Candidate table (observed counts as of M6.3g)
+## Candidate table (observed counts as of M6.3h)
 
 | ID | Candidate / pattern | Observed count | Evidence / source | Guidance to capture in SKILL.md |
 |---|---|---:|---|---|
@@ -15,17 +15,20 @@ increment the table and append a dated hit-log row with evidence.
 | SK-03 | Forge config final-field assignment during clamp breaks compile | 2 | M6.3d `HydrologyConfig` (`dryThreshold01`), M6.3e `AssimilationConfig` (`covarianceFloor01`) | Compute clamped values into locals before assigning `final` fields; keep cross-field clamps explicit. |
 | SK-04 | Formatter JSON section placement breaks outlook/honesty substring tests | 1 | M6.3c `m63c` containing `tornadoPropensity` inserted before `notes` made `outlookJson.contains("tornado")` fail; moved after notes | Add new JSON summary sections after `notes` (or keep outlook block free of new `tornado`-named fields); run paused/honesty WeatherApp tests. |
 | SK-05 | Dedicated weatherApp output directories needed for file counts | 1 | M6.3c root `build/reports/weather-app` overwritten by presets; switched to `--output=...` per preset | Always pass unique `--output` per preset when collecting file-count/summary evidence. |
-| SK-06 | `spotlessApply` leaves the working tree dirty/formatting churn | 4 recorded gate runs | `spotlessApply check` runs M6.3c/M6.3d/M6.3e/M6.3g | Run `spotlessApply` before `check`; expect working-tree changes after `check`; commit formatted tree. |
+| SK-06 | `spotlessApply` leaves the working tree dirty/formatting churn | 5 recorded gate runs | `spotlessApply check` runs M6.3c/M6.3d/M6.3e/M6.3g/M6.3h | Run `spotlessApply` before `check`; expect working-tree changes after `check`; commit formatted tree. |
 | SK-07 | Test assertion overload ambiguity (`assertEquals(int, double, double)`) | 2 | M6.3d `SeasonTrackerTest`, M6.3e `WeatherAppM63eTest`/JUnit compile failures | Use `assertEquals(expectedDouble, actual, delta)` or `assertTrue` for doubles; avoid three-arg int/double mix. |
 | SK-08 | Optional NBT/snapshot backward compatibility needs explicit legacy tests | 6 | M6.3b/c/d/e persistence tests (missing keys → zero/disabled/neutral defaults) | Every new optional NBT compound/array needs a read path that tolerates absence and a legacy-decode test; keep version 4 optional. |
-| SK-09 | Independent Reviewer catches production-path/boundary bugs | 33 findings across 11 reviews | M6.3c: production renderer not using fidelity boxes, split-child not copying fidelity, zero cap resurrected; M6.3d: ocean current hypot exceeded cap | Before review: check production call sites (not only tests), boundary vector magnitudes, inherited child state, zero/disable edge cases, and add regression tests at exact cap/edge. |
-| SK-10 | Game-test counts change when new status checks are added | 5 increments observed | M6.3b 182, M6.3c 184, M6.3d 185, M6.3e 186, M6.3f 187 | Record exact `passed/total` counts from logs; run `gameTestServer` before sequential `gameTestClientWorld`. |
+| SK-09 | Independent Reviewer catches production-path/boundary bugs | 42 findings across 15 reviews | M6.3c: production renderer not using fidelity boxes, split-child not copying fidelity, zero cap resurrected; M6.3d: ocean current hypot exceeded cap | Before review: check production call sites (not only tests), boundary vector magnitudes, inherited child state, zero/disable edge cases, and add regression tests at exact cap/edge. |
+| SK-10 | Game-test counts change when new status checks are added | 6 increments observed | M6.3b 182, M6.3c 184, M6.3d 185, M6.3e 186, M6.3f 187, M6.3h 188 | Record exact `passed/total` counts from logs; run `gameTestServer` before sequential `gameTestClientWorld`. |
 | SK-11 | New opt-in preset/domain geometry matters for approaching-storm forecasts | 1 | M6.3e `ensemble` preset at `+450` produced `impactProbability=0`; flipping to `-450` produced predictive warnings | For forecast/warning WeatherApp presets verify storm is approaching observer (position/wind sign) and set horizon/thresholds together; assert nonzero impact/probability. |
 | SK-12 | Current vector caps must be enforced on magnitude, not separately per component | 1 | M6.3d Reviewer finding in `AtmosphereGrid.applyOceanMemory`; fixed with `hypot` normalization + test | Whenever two components share `max*Mps`, clamp `hypot` after component clamps and test saturation case. |
 | SK-13 | Config knob key names must match effective-config extraction/builder keys | 1 | M6.3e `calibration.recordIntervalSeconds` vs `calibration.calibrationRecordIntervalSeconds` caused unhandled key failure | Generate knob registry, `extractPresetValue`, builder and CSV column names from one shared spec; run effective-config tests for every new key. |
-| SK-14 | Docs/checklist need manual-validation "not done" and PR/CI evidence | 6 | M6.3b/c/d/e/f/g checklists | Keep manual validation explicitly not done; record final test/app/game counts and PR/CI run numbers in checklist; don't claim in-game validation. |
+| SK-14 | Docs/checklist need manual-validation "not done" and PR/CI evidence | 7 | M6.3b/c/d/e/f/g/h checklists; manual Phase 1 recorded, focused tornado pass pending | Keep manual validation explicitly not done; record final test/app/game counts and PR/CI run numbers in checklist; don't claim in-game validation. |
 | SK-15 | Unbounded sentinel values in snapshots must be explicitly encoded for strict finite NBT/JSON persistence | 1 | M6.3g long-horizon cycle exposed `Front.lifetimeSeconds=POSITIVE_INFINITY` written raw then rejected by `WeatherNbtCodec.readFront`, discarding the full atmosphere/grid snapshot | Encode unbounded sentinels as bounded finite markers (e.g., `0` for Front lifetime) on write, accept both marker and legacy non-finite tags on read, reject invalid negatives/NaN, and add a multi-day save/load cycle plus dedicated sentinel round-trip regression. |
 | SK-16 | Disabled optional subsystems intentionally leave some report fields `NaN`, so finite tests must gate on enabled/gridActive flags | 1 | M6.3g randomized fuzz test asserted finite `GridSummary`/`TimelineSlot.maxCloud01` even in grid-disabled iterations | In tests check `grid.enabled`/`slot.gridActive` before finite/bounds assertions on optional subsystem fields; test disabled-path semantics separately from enabled-path finite checks. |
+| SK-17 | CI jobs can fail before tests when Gradle/GTNH convention Blowdryer remote script download gets transient HTTP 503 | 1 | GitHub Actions run 52187373982 `In-game server assertions` (main 2f7c450) failed applying `com.gtnewhorizons.gtnhconvention` fetching `gtnhShared/spotless.gradle` with `503 Backend.max_conn reached`; Dedicated server boot passed | Check whether failure occurs during Gradle configuration before tests; classify remote/CDN 503 as transient infra, rerun; avoid treating as code regression and note no server-log artifact exists. |
+| SK-18 | HUD overlays (barometer/exposure/warning banners) can collide and long raw enum summaries clip mid-word | 1 | M6.3h manual Phase 1 screenshots showed warning line over barometer text, clipped at right edge, raw `lightning_risk` summary; fixed with right-half reserved width, measured ellipsis fitting, concise friendly type labels | Reserve a bounded horizontal column for each HUD group, measure/truncate with ellipsis, omit redundant raw summaries from compact overlays, keep full summaries in commands. |
+| SK-19 | Debug forced tornado spawn starts weak because parent seeded rotation barely clears forcing threshold | 1 | M6.3h manual run `/fw weather spawn TORNADO` produced NASCENT strength 0.00-0.02/peakWind 11m/s (forcing ~0.02), funnel effectively invisible and below 18 m/s hazard threshold | Provide an explicit mature/strong test-spawn variant for manual visual/hazard validation while preserving default command/tests; inspect `/fw weather track <id>` condensation/strength before judging rendering. |
 
 ## Hit-count tracking convention (start now)
 
@@ -84,6 +87,15 @@ increment the table and append a dated hit-log row with evidence.
 | 2026-12-27 | SK-06 | M6.3g | Final gate sequence `spotlessApply check` passed with 871 tests/200 classes; standalone client-world game test passed 28/28 after clearing stale local fixture |
 | 2026-12-27 | SK-14 | M6.3g | Checklist records 871 tests, app file counts/spatial rows, 187/187 server + 28/28 client checks and Reviewer APPROVE; PR/CI evidence to append after CI |
 | 2026-12-27 | SK-14 | M6.3g | PR #25 CI PASS: Tests 871 passed, build-and-test, Dedicated server boot, In-game server assertions |
+| 2026-12-27 | SK-17 | M6.3h | Actions run 52187373982 `In-game server assertions` failed before tests: GTNH convention Blowdryer fetch of `gtnhShared/spotless.gradle` returned HTTP 503 Backend.max_conn reached |
+| 2026-12-27 | SK-18 | M6.3h | Manual Phase 1 screenshots showed warning HUD overlapping pinned barometer, clipped mid-word, with raw `lightning_risk` summary; fixed HUD line formatting/layout + goldens |
+| 2026-12-27 | SK-10 | M6.3h | Added `fw weather spawn TORNADO MATURE` server game check; expected server checks 188/188 after gate |
+| 2026-12-27 | SK-14 | M6.3h | New M6.3h checklist records Phase 1 manual observations, CI 503 failure, and pending focused tornado pass; manual validation not claimed complete |
+| 2026-12-27 | SK-19 | M6.3h | Manual Phase 1 `/fw weather spawn TORNADO` spawned weak NASCENT EFU tornado (peakWind 11 m/s, forcing ~0.02); added mature debug spawn variant for focused testing |
+| 2026-12-27 | SK-06 | M6.3h | `spotlessApply check` gate run passed 872 tests/200 classes with formatting churn |
+| 2026-12-27 | SK-10 | M6.3h | `gameTestServer` passed 188/188 after adding `fw weather spawn TORNADO MATURE` check |
+| 2026-12-27 | SK-09 | M6.3h | 4 finding review rounds found 9 issues (debug forcing persistence, HUD tiny-width, radius cap clamp, game-test event correlation/result semantics x2, snapshot test coverage, docs wording/claims); all fixed, Reviewer APPROVE |
+| 2026-12-27 | SK-14 | M6.3h | Checklist records 872 tests/200 classes, 188/188 server, 28/28 client (after local tick-skip flake), Phase 1 manual log and CI failure 52187373982; focused tornado pass pending |
 
 Counts in the candidate table are initialized from these observed log families; future additions must increment the
 table and add a dated log row.

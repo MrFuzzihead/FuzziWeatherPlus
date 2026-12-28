@@ -543,7 +543,10 @@ public final class WeatherSavedData extends WorldSavedData {
             tag.hasKey("cycleIndex") ? tag.getInteger("cycleIndex") : 1,
             tag.hasKey("occlusion01") ? tag.getDouble("occlusion01") : 0.0D,
             tag.hasKey("vortexCoreRadiusMeters") ? tag.getDouble("vortexCoreRadiusMeters") : 0.0D,
-            tag.hasKey("debrisCloudRadiusMeters") ? tag.getDouble("debrisCloudRadiusMeters") : 0.0D);
+            tag.hasKey("debrisCloudRadiusMeters") ? tag.getDouble("debrisCloudRadiusMeters") : 0.0D,
+            tag.hasKey("debugForcingOverride") && Double.isFinite(tag.getDouble("debugForcingOverride"))
+                ? tag.getDouble("debugForcingOverride")
+                : Double.NaN);
     }
 
     private static NBTTagCompound writeTornado(Tornado.Snapshot tornado) {
@@ -580,6 +583,9 @@ public final class WeatherSavedData extends WorldSavedData {
         tag.setDouble("occlusion01", tornado.occlusion01);
         tag.setDouble("vortexCoreRadiusMeters", tornado.vortexCoreRadiusMeters);
         tag.setDouble("debrisCloudRadiusMeters", tornado.debrisCloudRadiusMeters);
+        if (Double.isFinite(tornado.debugForcingOverride)) {
+            tag.setDouble("debugForcingOverride", tornado.debugForcingOverride);
+        }
         return tag;
     }
 

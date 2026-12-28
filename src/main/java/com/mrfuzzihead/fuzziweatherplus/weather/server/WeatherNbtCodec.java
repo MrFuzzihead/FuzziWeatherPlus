@@ -525,6 +525,9 @@ final class WeatherNbtCodec {
         requireKeys(tag, context, TAG_STRING, "lastReason", "finishReason");
         requireKeys(tag, context, TAG_BYTE, "finished");
         requireEnum(tag, "stage", TornadoStage.class, context);
+        if (tag.hasKey("debugForcingOverride")) {
+            requireFiniteDouble(tag, "debugForcingOverride", context);
+        }
     }
 
     private static void validateColdPool(NBTTagCompound tag) {

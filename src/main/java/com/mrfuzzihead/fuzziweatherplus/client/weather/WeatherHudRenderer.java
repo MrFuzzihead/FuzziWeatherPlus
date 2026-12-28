@@ -13,6 +13,7 @@ import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrack;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.StormTrackFactory;
 import com.mrfuzzihead.fuzziweatherplus.weather.awareness.WeatherForecast;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardSeverity;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardType;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
 import com.mrfuzzihead.fuzziweatherplus.weather.sim.SyncedStorm;
 
@@ -106,7 +107,8 @@ public final class WeatherHudRenderer {
         if (warnings.isEmpty()) return;
         int screenWidth = event.resolution == null ? 320 : event.resolution.getScaledWidth();
         int screenHeight = event.resolution == null ? 240 : event.resolution.getScaledHeight();
-        int maxTextWidth = Math.max(60, screenWidth - 2 * WARNING_MARGIN);
+        // Keep warning lines in the right half so they never collide with the top-left barometer/exposure HUD.
+        int maxTextWidth = warningTextWidth(screenWidth);
         int y = WARNING_MARGIN;
         drawRightAligned(mc, "WARNINGS " + warnings.size(), screenWidth, screenHeight, y, 0xFFD27A, maxTextWidth);
         y += 11;
@@ -127,28 +129,58 @@ public final class WeatherHudRenderer {
         }
     }
 
+    static int warningTextWidth(int screenWidth) {
+        return Math.max(1, (screenWidth - 2 * WARNING_MARGIN) / 2);
+    }
+
     private static void drawRightAligned(Minecraft mc, String text, int screenWidth, int screenHeight, int y, int color,
         int maxTextWidth) {
-        String fitted = mc.fontRenderer.trimStringToWidth(text, maxTextWidth);
+        String fitted = fitText(mc, text, maxTextWidth);
         int x = screenWidth - WARNING_MARGIN - mc.fontRenderer.getStringWidth(fitted);
         if (x < 2) x = 2;
         int clampedY = Math.max(2, Math.min(y, Math.max(2, screenHeight - LINE_HEIGHT)));
         mc.fontRenderer.drawStringWithShadow(fitted, x, clampedY, color);
     }
 
+    private static String fitText(Minecraft mc, String text, int maxWidth) {
+        if (mc.fontRenderer.getStringWidth(text) <= maxWidth) return text;
+        String ellipsis = "...";
+        int ellipsisWidth = mc.fontRenderer.getStringWidth(ellipsis);
+        if (maxWidth <= ellipsisWidth) return mc.fontRenderer.trimStringToWidth(text, maxWidth);
+        return mc.fontRenderer.trimStringToWidth(text, maxWidth - ellipsisWidth) + ellipsis;
+    }
+
     static String warningLine(WarningAlert warning, double nowSeconds) {
         double remainingSeconds = Math.max(0.0D, warning.expiresAtSeconds - nowSeconds);
-        String base = String.format(
+        // The HUD shows concise type/severity/state/confidence/countdown. Full generated summaries stay in /fw
+        // warnings.
+        return String.format(
             Locale.ROOT,
             "%s %s %s %d%% %.0fs",
-            warning.type.name(),
+            typeLabel(warning.type),
             warning.severity.name(),
             warning.state.name(),
             Math.round(warning.confidence01 * 100.0D),
             remainingSeconds);
-        String summary = warning.summary == null ? "" : warning.summary.trim();
-        if (summary.isEmpty()) return base;
-        return base + " - " + summary;
+    }
+
+    static String typeLabel(HazardType type) {
+        if (type == null) return "WEATHER";
+        switch (type) {
+            case TORNADO:
+                return "TORNADO";
+            case DOWNBURST_WIND:
+                return "DOWNBURST";
+            case HAIL:
+                return "HAIL";
+            case HEAVY_RAIN_FLASH_FLOOD:
+                return "FLASH FLOOD";
+            case LIGHTNING_RISK:
+                return "LIGHTNING RISK";
+            default:
+                return type.name()
+                    .replace('_', ' ');
+        }
     }
 
     static int severityColor(HazardSeverity severity) {

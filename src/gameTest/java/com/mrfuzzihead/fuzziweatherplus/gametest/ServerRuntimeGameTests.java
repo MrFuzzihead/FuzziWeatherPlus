@@ -903,6 +903,52 @@ public final class ServerRuntimeGameTests {
                     "runtime report text includes tornadoes",
                     tornadoReportText != null && tornadoReportText.contains("tornado"),
                     totals);
+                java.util.List<com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent> matureEventsBefore = new java.util.ArrayList<com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent>();
+                if (managed != null) {
+                    for (com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent event : managed.events()) {
+                        if (event.type
+                            == com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent.Type.TORNADO_GENESIS
+                            && event.detail != null
+                            && event.detail.contains("test-mature")) {
+                            matureEventsBefore.add(event);
+                        }
+                    }
+                }
+                server.getCommandManager()
+                    .executeCommand(server, "fw weather spawn TORNADO MATURE");
+                long newMatureTornadoId = -1L;
+                if (managed != null) {
+                    for (com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent event : managed.events()) {
+                        if (event.type
+                            != com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent.Type.TORNADO_GENESIS
+                            || event.detail == null
+                            || !event.detail.contains("test-mature")) {
+                            continue;
+                        }
+                        boolean seenBefore = false;
+                        for (com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent old : matureEventsBefore) {
+                            if (old == event) {
+                                seenBefore = true;
+                                break;
+                            }
+                        }
+                        if (!seenBefore) newMatureTornadoId = event.otherStormId;
+                    }
+                }
+                boolean createdMatureTornado = false;
+                if (managed != null && newMatureTornadoId > 0L) {
+                    com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado created = managed.simulation()
+                        .tornadoById(newMatureTornadoId);
+                    createdMatureTornado = created != null
+                        && created.stage() == com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoStage.MATURE
+                        && created.strength() >= 0.80D
+                        && created.condensation01() >= 0.70D
+                        && created.heightMeters() >= 50.0D;
+                }
+                check(
+                    "fw weather spawn TORNADO MATURE creates a strong mature debug tornado",
+                    createdMatureTornado,
+                    totals);
                 server.getCommandManager()
                     .executeCommand(server, "fw weather status");
                 server.getCommandManager()

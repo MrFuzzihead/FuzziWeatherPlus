@@ -70,7 +70,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | hazards [active] | warnings [active] | verification | lightning | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE|TORNADO]|clear | exposure status|sample [x y z]|clear | debug rain ...";
+        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | hazards [active] | warnings [active] | verification | lightning | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE|TORNADO [MATURE]]|clear | exposure status|sample [x y z]|clear | debug rain ...";
     }
 
     @Override
@@ -140,6 +140,11 @@ public class CommandFuzziWeather extends CommandBase {
                 }
             }
             return getListOfStringsMatchingLastWord(args, names.toArray(new String[names.size()]));
+        }
+        if (args.length == 4 && "weather".equalsIgnoreCase(args[0])
+            && "spawn".equalsIgnoreCase(args[1])
+            && "TORNADO".equalsIgnoreCase(args[2])) {
+            return getListOfStringsMatchingLastWord(args, "MATURE", "STRONG");
         }
         if (args.length == 3 && "debug".equalsIgnoreCase(args[0])) {
             return getListOfStringsMatchingLastWord(args, "start", "stop", "status");
@@ -576,14 +581,14 @@ public class CommandFuzziWeather extends CommandBase {
         if (record == null) return "forecast=n/a";
         return String.format(
             java.util.Locale.ROOT,
-            "forecast[%d] storm=%d basis=%s hazard=%s outcome=%s issued=%.0fs resolved=%.0fs lead=%s etaError=%s rangeError=%s brier=%s simulated=%s",
+            "forecast[%d] storm=%d basis=%s hazard=%s outcome=%s issued=%.0fs resolved=%s lead=%s etaError=%s rangeError=%s brier=%s simulated=%s",
             record.id,
             record.stormId,
             record.basis,
             record.hazard,
             record.outcome,
             record.issuedAtSeconds,
-            record.resolvedAtSeconds,
+            secondsOrNa(record.resolvedAtSeconds),
             metric(record.leadTimeSeconds),
             metric(record.etaErrorSeconds),
             metric(record.rangeErrorMeters),
@@ -595,20 +600,24 @@ public class CommandFuzziWeather extends CommandBase {
         if (record == null) return "warningRecord=n/a";
         return String.format(
             java.util.Locale.ROOT,
-            "warningRecord[%d] warning=%d type=%s severity=%s outcome=%s issued=%.0fs resolved=%.0fs lead=%s brier=%s",
+            "warningRecord[%d] warning=%d type=%s severity=%s outcome=%s issued=%.0fs resolved=%s lead=%s brier=%s",
             record.id,
             record.warningId,
             record.type,
             record.severity,
             record.outcome,
             record.issuedAtSeconds,
-            record.resolvedAtSeconds,
+            secondsOrNa(record.resolvedAtSeconds),
             metric(record.leadTimeSeconds),
             metric(record.brierComponent));
     }
 
     private static String metric(double value) {
         return Double.isFinite(value) ? String.format(java.util.Locale.ROOT, "%.3f", value) : "n/a";
+    }
+
+    private static String secondsOrNa(double value) {
+        return Double.isFinite(value) ? String.format(java.util.Locale.ROOT, "%.0fs", value) : "n/a";
     }
 
     private void processDiagnostics(ICommandSender sender, World world) {
@@ -992,6 +1001,14 @@ public class CommandFuzziWeather extends CommandBase {
             requireOp(sender);
             String requested = args.length >= 3 ? args[2].toUpperCase(java.util.Locale.ROOT) : "SINGLE_CELL";
             boolean tornadoSpawn = "TORNADO".equals(requested);
+            String variant = args.length >= 4 ? args[3].toUpperCase(java.util.Locale.ROOT) : "";
+            boolean matureTornado = tornadoSpawn && ("MATURE".equals(variant) || "STRONG".equals(variant));
+            if (tornadoSpawn && !variant.isEmpty() && !matureTornado) {
+                throw new CommandException("Unknown tornado variant: " + args[3] + " (expected MATURE)");
+            }
+            if (!tornadoSpawn && !variant.isEmpty()) {
+                throw new CommandException("Unexpected extra argument: " + args[3]);
+            }
             StormMode mode;
             if (tornadoSpawn) {
                 mode = StormMode.SUPERCELL;
@@ -1038,10 +1055,14 @@ public class CommandFuzziWeather extends CommandBase {
                     throw new CommandException("Could not spawn a test storm (storm cap/config).");
                 }
                 if (tornadoSpawn) {
-                    tornado = runtime.simulation()
-                        .forceTornadoGenesis(storm);
+                    tornado = matureTornado ? runtime.simulation()
+                        .spawnMatureTestTornado(storm)
+                        : runtime.simulation()
+                            .forceTornadoGenesis(storm);
                     if (tornado == null) {
-                        throw new CommandException("Could not force a linked tornado (weather.tornado config/caps).");
+                        throw new CommandException(
+                            "Could not force a linked " + (matureTornado ? "mature " : "")
+                                + "tornado (weather.tornado config/caps).");
                     }
                 }
             }
@@ -1051,7 +1072,7 @@ public class CommandFuzziWeather extends CommandBase {
                         "Spawned mature " + mode
                             + " storm #"
                             + storm.id()
-                            + " with linked TORNADO #"
+                            + (matureTornado ? " with linked MATURE TORNADO #" : " with linked TORNADO #")
                             + tornado.id()
                             + " at "
                             + MathHelper.floor_double(tornado.x())

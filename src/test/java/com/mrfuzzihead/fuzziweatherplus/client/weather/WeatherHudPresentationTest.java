@@ -1,7 +1,6 @@
 package com.mrfuzzihead.fuzziweatherplus.client.weather;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -37,15 +36,43 @@ public class WeatherHudPresentationTest {
     }
 
     @Test
-    public void warningLineFormatsBoundedRemainingTimeConfidenceAndOptionalSummary() {
+    public void warningLineFormatsConciseTypeSeverityStateConfidenceAndCountdown() {
         assertEquals(
-            "TORNADO SEVERE ISSUED 82% 60s - Observed tornado warning.",
+            "TORNADO SEVERE ISSUED 82% 60s",
             WeatherHudRenderer.warningLine(warning("  Observed tornado warning.  "), 40.0D));
         assertEquals("TORNADO SEVERE ISSUED 82% 0s", WeatherHudRenderer.warningLine(warning(null), 140.0D));
         assertEquals("TORNADO SEVERE ISSUED 82% 0s", WeatherHudRenderer.warningLine(warning("   "), 140.0D));
-        assertTrue(
-            WeatherHudRenderer.warningLine(warning("x"), 0.0D)
-                .startsWith("TORNADO SEVERE ISSUED 82% 100s - x"));
+        assertEquals(
+            "LIGHTNING RISK SEVERE UPDATED 95% 172s",
+            WeatherHudRenderer.warningLine(
+                new WarningAlert(
+                    9L,
+                    HazardType.LIGHTNING_RISK,
+                    HazardSeverity.SEVERE,
+                    WarningState.UPDATED,
+                    0.95D,
+                    10.0D,
+                    20.0D,
+                    200.0D,
+                    null,
+                    null,
+                    1.0D,
+                    2.0D,
+                    200.0D,
+                    true,
+                    9L,
+                    7L,
+                    -1L,
+                    2,
+                    "Observed lightning_risk hazard severe; confidence 0.95; hazard id 2."),
+                28.0D));
+        assertEquals("DOWNBURST", WeatherHudRenderer.typeLabel(HazardType.DOWNBURST_WIND));
+        assertEquals("FLASH FLOOD", WeatherHudRenderer.typeLabel(HazardType.HEAVY_RAIN_FLASH_FLOOD));
+        assertEquals("HAIL", WeatherHudRenderer.typeLabel(HazardType.HAIL));
+        assertEquals("WEATHER", WeatherHudRenderer.typeLabel(null));
+        assertEquals(423, WeatherHudRenderer.warningTextWidth(854));
+        assertEquals(46, WeatherHudRenderer.warningTextWidth(100));
+        assertEquals(1, WeatherHudRenderer.warningTextWidth(4));
     }
 
     @Test
