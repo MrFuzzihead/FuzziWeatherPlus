@@ -96,6 +96,7 @@ increment the table and append a dated hit-log row with evidence.
 | 2026-12-27 | SK-10 | M6.3h | `gameTestServer` passed 188/188 after adding `fw weather spawn TORNADO MATURE` check |
 | 2026-12-27 | SK-09 | M6.3h | 4 finding review rounds found 9 issues (debug forcing persistence, HUD tiny-width, radius cap clamp, game-test event correlation/result semantics x2, snapshot test coverage, docs wording/claims); all fixed, Reviewer APPROVE |
 | 2026-12-27 | SK-14 | M6.3h | Checklist records 872 tests/200 classes, 188/188 server, 28/28 client (after local tick-skip flake), Phase 1 manual log and CI failure 52187373982; focused tornado pass pending |
+| 2026-12-28 | SK-14 | M6.3h | PR #26 CI PASS: Tests 872 passed, build-and-test, Dedicated server boot, In-game server assertions |
 
 Counts in the candidate table are initialized from these observed log families; future additions must increment the
 table and add a dated log row.
