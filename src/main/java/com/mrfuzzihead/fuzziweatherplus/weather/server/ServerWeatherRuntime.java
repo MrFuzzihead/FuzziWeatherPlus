@@ -406,7 +406,7 @@ public final class ServerWeatherRuntime {
         if (!world.blockExists(blockX, 0, blockZ)) return false;
         int y = world.getPrecipitationHeight(blockX, blockZ);
         try {
-            EntityLightningBolt bolt = new EntityLightningBolt(world, x, y, z);
+            EntityLightningBolt bolt = new LocalizedLightningBolt(world, x, y, z);
             return world.addWeatherEffect(bolt);
         } catch (RuntimeException e) {
             FuzziWeatherPlus.LOG.warn("Could not spawn vanilla lightning at {},{};", blockX, blockZ, e);
@@ -523,11 +523,6 @@ public final class ServerWeatherRuntime {
             }
             List<SyncedLightning> visibleLightning = new ArrayList<SyncedLightning>();
             for (SyncedLightning strike : lightning) {
-                if (vanillaLightningIds.contains(Long.valueOf(strike.id))) {
-                    double dx = strike.x - player.posX;
-                    double dz = strike.z - player.posZ;
-                    if (dx * dx + dz * dz <= 512.0D * 512.0D) continue;
-                }
                 visibleLightning.add(strike);
             }
             MessageWeatherSync message = new MessageWeatherSync(

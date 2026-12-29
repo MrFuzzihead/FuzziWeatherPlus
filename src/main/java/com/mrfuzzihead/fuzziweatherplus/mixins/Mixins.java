@@ -18,7 +18,8 @@ public enum Mixins implements IMixins {
             "BlockCauldronMixin",
             "WorldInfoMixin",
             "WorldProviderMixin",
-            "CommandWeatherMixin")
+            "CommandWeatherMixin",
+            "EntityLightningBoltMixin")
         .addClientMixins("EntityRendererMixin", "NetHandlerPlayClientMixin"));
 
     private final MixinBuilder builder;
