@@ -575,15 +575,15 @@ public class Config {
     public static double predictiveWarningMaxLeadSeconds = 1800.0D;
     public static int predictiveWarningMaxWarnings = 32;
 
-    // M6.3f opt-in bounded full grid-cell client sync and chunk-aware multi-dimension climate domains.
-    public static boolean gridSyncEnabled = false;
+    // M6.3f bounded full grid-cell client sync and chunk-aware multi-dimension climate domains.
+    public static boolean gridSyncEnabled = true;
     public static int gridSyncIntervalTicks = 20;
     public static double gridSyncRangeBlocks = 512.0D;
     public static int gridSyncMaxColumns = 256;
     public static int gridSyncMaxPayloadBytes = 32768;
     public static boolean gridSyncSparseEnabled = true;
     public static boolean gridSyncDeltaEnabled = true;
-    public static boolean climateDomainsEnabled = false;
+    public static boolean climateDomainsEnabled = true;
     public static int climateDomainMaxDomains = 8;
     public static int climateDomainMaxActiveRegions = 16;
     public static double climateDomainBlendDistanceMeters = 256.0D;
@@ -3755,7 +3755,7 @@ public class Config {
             "Enable Grid Sync",
             CATEGORY_WEATHER_GRIDSYNC,
             gridSyncEnabled,
-            "Enables opt-in bounded versioned full grid-cell client sync; false preserves legacy summary-only sync. Restart required.");
+            "Enables bounded versioned full grid-cell client sync (default true; set false to opt out to legacy summary-only sync). Restart required.");
         gridSyncIntervalTicks = configuration.getInt(
             "Interval Ticks",
             CATEGORY_WEATHER_GRIDSYNC,
@@ -3801,7 +3801,7 @@ public class Config {
             "Enable Climate Domains",
             CATEGORY_WEATHER_DOMAINS,
             climateDomainsEnabled,
-            "Enables opt-in chunk-aware multi-dimension climate domains with bounded blending/budget; false preserves legacy local fixed-grid behavior. Restart required.");
+            "Enables chunk-aware multi-dimension climate domains with bounded blending/budget (default true; set false to opt out to legacy local fixed-grid behavior). Restart required.");
         climateDomainMaxDomains = configuration.getInt(
             "Max Domains",
             CATEGORY_WEATHER_DOMAINS,

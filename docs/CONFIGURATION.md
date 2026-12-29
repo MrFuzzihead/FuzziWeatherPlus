@@ -1329,12 +1329,13 @@ see `docs/subsystems/minecraft-integration.md`, `docs/M6.3_MINECRAFT_INTEGRATION
 
 ### 5.22 Grid-cell sync knobs (`weather.gridsync`)
 
-M6.3f adds opt-in bounded versioned ROI/throttled FULL/SPARSE/DELTA full grid-cell client sync. Disabled by default
-preserves legacy summary-only sync. See `docs/subsystems/world-scale-grid-sync.md`.
+M6.3f adds bounded versioned ROI/throttled FULL/SPARSE/DELTA full grid-cell client sync. Enabled by default since
+in-game profile validation (opt-out; explicit `false` preserves legacy summary-only sync). See
+`docs/subsystems/world-scale-grid-sync.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Grid Sync` | `false` | boolean | Opt in to bounded grid-cell client sync (restart required). |
+| `Enable Grid Sync` | `true` | boolean | Enables bounded grid-cell client sync (opt-out since M6.3f validation; restart required). |
 | `Interval Ticks` | `20` | 10..1200 | Sync throttle interval ticks. |
 | `Range Blocks` | `512` | 64..8192 | ROI range from observer blocks. |
 | `Max Columns` | `256` | 1..1024 | Hard cell/column cap per payload. |
@@ -1343,12 +1344,13 @@ preserves legacy summary-only sync. See `docs/subsystems/world-scale-grid-sync.m
 
 ### 5.23 Chunk-aware climate domain knobs (`weather.domains`)
 
-M6.3f adds opt-in bounded multi-dimension/chunk-aware climate domains with lazy regions, blending, analytic edge
-fallback and chunk/border/budget guards; disabled preserves legacy local fixed-grid behavior.
+M6.3f adds bounded multi-dimension/chunk-aware climate domains with lazy regions, blending, analytic edge fallback
+and chunk/border/budget guards; enabled by default since validation (opt-out; explicit `false` preserves legacy local
+fixed-grid behavior).
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Climate Domains` | `false` | boolean | Opt in to chunk-aware multi-dimension domains (restart required). |
+| `Enable Climate Domains` | `true` | boolean | Enables chunk-aware multi-dimension domains (opt-out since M6.3f validation; restart required). |
 | `Max Domains` / `Max Active Regions` | `8 / 16` | 1..64 / 1..128 | Bounded lazy domain/active-region caps. |
 | `Blend Distance Meters` | `256` | 0..4096 | Bounded blending distance outside region radii. |
 | `Max Chunk Samples Per Step` | `64` | 1..1024 | Bounded chunk-aware sampling budget per step. |
