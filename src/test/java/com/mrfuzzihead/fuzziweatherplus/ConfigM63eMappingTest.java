@@ -14,15 +14,15 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig;
 public class ConfigM63eMappingTest {
 
     @Test
-    public void defaultsLeaveM63eFeaturesDisabledAndBounded() {
+    public void defaultsEnableM63eOptOutFeaturesAndKeepBoundedTuning() {
         EnsembleForecastConfig ensemble = Config.ensembleForecastConfig();
         AssimilationConfig assimilation = Config.assimilationConfig();
         ReturnPeriodConfig calibration = Config.returnPeriodConfig();
         PredictiveWarningConfig predictive = Config.predictiveWarningConfig();
-        assertFalse(ensemble.enabled);
-        assertFalse(assimilation.enabled);
-        assertFalse(calibration.enabled);
-        assertFalse(predictive.enabled);
+        assertTrue(ensemble.enabled);
+        assertTrue(assimilation.enabled);
+        assertTrue(calibration.enabled);
+        assertTrue(predictive.enabled);
         assertEquals(12, ensemble.memberCount);
         assertEquals(1800.0D, ensemble.horizonSeconds, 0.0D);
         assertEquals(1500.0D, ensemble.maxSpreadMeters, 0.0D);
@@ -37,6 +37,29 @@ public class ConfigM63eMappingTest {
         assertEquals("weather.assimilation", Config.CATEGORY_WEATHER_ASSIMILATION);
         assertEquals("weather.calibration", Config.CATEGORY_WEATHER_CALIBRATION);
         assertEquals("weather.predictive", Config.CATEGORY_WEATHER_PREDICTIVE);
+    }
+
+    @Test
+    public void explicitOptOutDisablesM63eFeatures() {
+        boolean oldE = Config.ensembleForecastEnabled;
+        boolean oldA = Config.assimilationEnabled;
+        boolean oldC = Config.selfCalibrationEnabled;
+        boolean oldP = Config.predictiveWarningsEnabled;
+        try {
+            Config.ensembleForecastEnabled = false;
+            Config.assimilationEnabled = false;
+            Config.selfCalibrationEnabled = false;
+            Config.predictiveWarningsEnabled = false;
+            assertFalse(Config.ensembleForecastConfig().enabled);
+            assertFalse(Config.assimilationConfig().enabled);
+            assertFalse(Config.returnPeriodConfig().enabled);
+            assertFalse(Config.predictiveWarningConfig().enabled);
+        } finally {
+            Config.ensembleForecastEnabled = oldE;
+            Config.assimilationEnabled = oldA;
+            Config.selfCalibrationEnabled = oldC;
+            Config.predictiveWarningsEnabled = oldP;
+        }
     }
 
     @Test

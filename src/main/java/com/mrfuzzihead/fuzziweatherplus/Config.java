@@ -536,8 +536,8 @@ public class Config {
     public static double hydrologyDryThreshold01 = 0.35D;
     public static double hydrologyMaxSpellSeconds = 2592000.0D;
 
-    // M6.3e opt-in evolving ensemble forecasting, assimilation, self-calibration and predictive warnings.
-    public static boolean ensembleForecastEnabled = false;
+    // M6.3e evolving ensemble forecasting, assimilation, self-calibration and predictive warnings.
+    public static boolean ensembleForecastEnabled = true;
     public static int ensembleMemberCount = 12;
     public static double ensembleHorizonSeconds = 1800.0D;
     public static double ensemblePerturbationScale01 = 0.15D;
@@ -549,7 +549,7 @@ public class Config {
     public static double ensembleCovarianceRelaxPerSecond = 0.002D;
     public static double ensembleHazardProbabilityThreshold01 = 0.35D;
     public static double ensembleForecastRecordIntervalSeconds = 10.0D;
-    public static boolean assimilationEnabled = false;
+    public static boolean assimilationEnabled = true;
     public static double assimilationObservationWeight = 0.35D;
     public static double assimilationMaxInnovationMeters = 250.0D;
     public static double assimilationMaxVelocityInnovationMps = 8.0D;
@@ -559,14 +559,14 @@ public class Config {
     public static double assimilationCovarianceCeiling01 = 1.0D;
     public static double assimilationCovarianceGrowthPerSecond = 0.0005D;
     public static double assimilationIntervalSeconds = 10.0D;
-    public static boolean selfCalibrationEnabled = false;
+    public static boolean selfCalibrationEnabled = true;
     public static int selfCalibrationMinSamples = 8;
     public static int selfCalibrationMaxSamples = 256;
     public static double selfCalibrationMinReturnPeriodYears = 2.0D;
     public static double selfCalibrationMaxReturnPeriodYears = 100.0D;
     public static double selfCalibrationRecordIntervalSeconds = 10.0D;
     public static int selfCalibrationReliabilityBins = 5;
-    public static boolean predictiveWarningsEnabled = false;
+    public static boolean predictiveWarningsEnabled = true;
     public static double predictiveWarningMinProbability01 = 0.35D;
     public static double predictiveWarningMinConfidence01 = 0.35D;
     public static double predictiveWarningIssueCooldownSeconds = 30.0D;
@@ -3492,7 +3492,7 @@ public class Config {
             "Enable Ensemble Forecast",
             CATEGORY_WEATHER_ENSEMBLE,
             ensembleForecastEnabled,
-            "Enables opt-in deterministic bounded ensemble forecasting proxies; false preserves legacy/M6.3d forecasts. Restart required.");
+            "Enables deterministic bounded ensemble forecasting proxies (default true; set false to opt out to legacy/M6.3d forecasts). Restart required.");
         ensembleMemberCount = configuration.getInt(
             "Member Count",
             CATEGORY_WEATHER_ENSEMBLE,
@@ -3577,7 +3577,7 @@ public class Config {
             "Enable Assimilation",
             CATEGORY_WEATHER_ASSIMILATION,
             assimilationEnabled,
-            "Enables opt-in bounded EK-like assimilation cycle with observation-provider seam; false preserves legacy behavior. Restart required.");
+            "Enables bounded EK-like assimilation cycle with observation-provider seam (default true; set false to opt out to legacy behavior). Restart required.");
         assimilationObservationWeight = configuration.getFloat(
             "Observation Weight",
             CATEGORY_WEATHER_ASSIMILATION,
@@ -3648,7 +3648,7 @@ public class Config {
             "Enable Self Calibration",
             CATEGORY_WEATHER_CALIBRATION,
             selfCalibrationEnabled,
-            "Enables opt-in model-output return-period/self-climatology and probabilistic verification scores; false preserves legacy behavior. Restart required.");
+            "Enables model-output return-period/self-climatology and probabilistic verification scores (default true; set false to opt out to legacy behavior). Restart required.");
         selfCalibrationMinSamples = configuration.getInt(
             "Min Samples",
             CATEGORY_WEATHER_CALIBRATION,
@@ -3698,7 +3698,7 @@ public class Config {
             "Enable Predictive Warnings",
             CATEGORY_WEATHER_PREDICTIVE,
             predictiveWarningsEnabled,
-            "Enables opt-in forecast-derived probabilistic predictive warnings separate from observed-hazard warnings; false preserves legacy behavior. Restart required.");
+            "Enables forecast-derived probabilistic predictive warnings separate from observed-hazard warnings (default true; set false to opt out to legacy behavior). Restart required.");
         predictiveWarningMinProbability01 = configuration.getFloat(
             "Min Probability 01",
             CATEGORY_WEATHER_PREDICTIVE,
@@ -4643,7 +4643,7 @@ public class Config {
         }
     }
 
-    /** Builds M6.3e opt-in bounded ensemble forecast config; disabled by default. */
+    /** Builds M6.3e bounded ensemble forecast config (enabled by default; explicit false opts out). */
     public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig ensembleForecastConfig() {
         try {
             return com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig.builder()
@@ -4666,7 +4666,7 @@ public class Config {
         }
     }
 
-    /** Builds M6.3e opt-in bounded assimilation config; disabled by default. */
+    /** Builds M6.3e bounded assimilation config (enabled by default; explicit false opts out). */
     public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig assimilationConfig() {
         try {
             return com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig.builder()
@@ -4687,7 +4687,7 @@ public class Config {
         }
     }
 
-    /** Builds M6.3e opt-in self-calibration/return-period verification config; disabled by default. */
+    /** Builds M6.3e self-calibration/return-period config (enabled by default/opt-out). */
     public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig returnPeriodConfig() {
         try {
             return com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig.builder()
@@ -4705,7 +4705,7 @@ public class Config {
         }
     }
 
-    /** Builds M6.3e opt-in predictive probabilistic warning config; disabled by default. */
+    /** Builds M6.3e predictive probabilistic warning config (enabled by default; explicit false opts out). */
     public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig predictiveWarningConfig() {
         try {
             return com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig.builder()

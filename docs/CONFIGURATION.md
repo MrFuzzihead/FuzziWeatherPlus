@@ -969,13 +969,13 @@ Minecraft block/fluid/damage/crop/soil gameplay. See `docs/subsystems/climate-re
 
 ### 5.18 Bounded ensemble forecasting knobs (`weather.ensemble`)
 
-M6.3e adds opt-in deterministic bounded ensemble forecasts; default off preserves legacy/M6.3d ForecastEngine outputs.
-Pure defaults/clamps live in `EnsembleForecastConfig`; not NWP/PDE and no future tornado prediction. See
-`docs/subsystems/forecast-verification-assimilation.md`.
+M6.3e adds deterministic bounded ensemble forecasts; enabled by default since validation (opt-out false preserves
+legacy/M6.3d ForecastEngine outputs). Pure defaults/clamps live in `EnsembleForecastConfig`; not NWP/PDE and no future
+tornado prediction. See `docs/subsystems/forecast-verification-assimilation.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Ensemble Forecast` | `false` | boolean | Opt in to bounded deterministic ensemble forecasting. |
+| `Enable Ensemble Forecast` | `true` | boolean | Enables bounded deterministic ensemble forecasting (opt-out since M6.3e validation). |
 | `Member Count` / `Horizon Seconds` | `12 / 1800` | 2..32 / 60..7200 | Member count and forecast horizon. |
 | `Perturbation Scale 01` | `0.15` | 0..1 | Bounded perturbation scale. |
 | `Speed Perturbation Fraction` / `Radius Perturbation Fraction` | `0.20 / 0.15` | 0..1 each | Member speed/radius perturbations. |
@@ -987,12 +987,12 @@ Pure defaults/clamps live in `EnsembleForecastConfig`; not NWP/PDE and no future
 
 ### 5.19 Assimilation cycle knobs (`weather.assimilation`)
 
-M6.3e adds an opt-in bounded EK-like assimilation cycle with an observation-provider seam; no real observational,
-reanalysis or NWP data is bundled. Default off.
+M6.3e adds a bounded EK-like assimilation cycle with an observation-provider seam; no real observational, reanalysis
+or NWP data is bundled. Enabled by default since validation (opt-out).
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Assimilation` | `false` | boolean | Opt in to bounded assimilation cycle. |
+| `Enable Assimilation` | `true` | boolean | Enables bounded assimilation cycle (opt-out since M6.3e validation). |
 | `Observation Weight` | `0.35` | 0..1 | Observation update weight. |
 | `Max Innovation Meters` / `Max Velocity Innovation Mps` | `250 / 8` | 1..5000 / 0..100 | Innovation gate and correction caps. |
 | `Max Environment Innovation` | `0.5` | 0..5 | Bounded environment innovation cap. |
@@ -1007,7 +1007,7 @@ calibrated and self-consistency unless an observation provider is supplied.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Self Calibration` | `false` | boolean | Opt in to self-climatology and probabilistic verification. |
+| `Enable Self Calibration` | `true` | boolean | Enables self-climatology and probabilistic verification (opt-out since M6.3e validation). |
 | `Min Samples` / `Max Samples` | `8 / 256` | 2..1000 / 8..5000 | Climatology sample bounds. |
 | `Min Return Period Years` / `Max Return Period Years` | `2 / 100` | 1..100 / 1..10000 | Shown return-period range. |
 | `Record Interval Seconds` | `10` | 1..3600 | Probabilistic verification record cadence. |
@@ -1020,7 +1020,7 @@ Minecraft siren/HUD/command wiring and no future tornado prediction.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Predictive Warnings` | `false` | boolean | Opt in to predictive warning lifecycle. |
+| `Enable Predictive Warnings` | `true` | boolean | Enables predictive warning lifecycle (opt-out since M6.3e validation). |
 | `Min Probability 01` / `Min Confidence 01` | `0.35 / 0.35` | 0..1 each | Issue/update thresholds. |
 | `Issue Cooldown Seconds` / `Update Cooldown Seconds` | `30 / 10` | 0..3600 each | Per-source cooldowns. |
 | `Warning Duration Seconds` / `Max Lead Seconds` | `180 / 1800` | 10..3600 / 30..7200 | Warning validity and lead/expiry caps. |

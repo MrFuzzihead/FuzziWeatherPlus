@@ -381,26 +381,27 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
    `docs/M6.3d_CLIMATE_REGIMES_OCEAN_LAND_MEMORY_CHECKLIST.md`; surface physics, regimes, ocean memory and hydrology
    are enabled by default (opt-out) since that validation.
 
-### 19. M6.3e ensemble forecasting, assimilation, self-calibration and predictive warnings (pure backend/server; first in-game run recorded, post-fix retest pending)
+### 19. M6.3e ensemble forecasting, assimilation, self-calibration and predictive warnings (pure backend/server; post-fix retest PASS; defaults opt-out)
 
-1. With default configs confirm M6.3d/legacy behavior and WeatherApp file counts are unchanged; confirm `/fw weather
-   status` shows ensemble/assimilation/calibration/predictive off/neutral diagnostics.
-2. Enable `weather.ensemble.Enable Ensemble Forecast=true` and observe ensemble members/spread/covariance and
-   arrival/hazard/impact/severe probabilities in `/fw weather status` and WeatherApp (`ensemble.csv`); confirm
-   deterministic repeats and no future tornado prediction fields.
-3. Enable `weather.assimilation.Enable Assimilation=true`; confirm synthetic provider source is explicit, bounded
-   updates/accepts/rejects/covariance/innovation diagnostics evolve and persist, and legacy saves without `m63e` load
-   neutral defaults; note no real observational/reanalysis/NWP data is bundled.
-4. Enable `weather.calibration.Enable Self Calibration=true`; confirm self-climatology sample counts/return levels and
-   Brier/CRPS/reliability entries stay bounded and documented as model-output self-consistency, not real-world
-   calibration; enable `weather.predictive.Enable Predictive Warnings=true` and confirm separate predictive warning
-   issue/update/expire/cooldown diagnostics with no tornado prediction and no Minecraft siren/HUD wiring.
+1. With default configs confirm ensemble/assimilation/calibration/predictive report `on` (opt-out defaults), WeatherApp
+   file counts and gameplay are unchanged; with explicit `false` values confirm neutral/off M6.3e diagnostics and
+   legacy/M6.3d behavior.
+2. With `weather.ensemble.Enable Ensemble Forecast=true` (default; set `false` to opt out) observe ensemble
+   members/spread/covariance and arrival/hazard/impact/severe probabilities in `/fw weather status` and WeatherApp
+   (`ensemble.csv`); confirm deterministic repeats and no future tornado prediction fields.
+3. With `weather.assimilation.Enable Assimilation=true` (default; opt-out); confirm synthetic provider source is
+   explicit, bounded updates/accepts/rejects/covariance/innovation diagnostics evolve and persist, and legacy saves
+   without `m63e` load neutral defaults; note no real observational/reanalysis/NWP data is bundled.
+4. With `weather.calibration.Enable Self Calibration=true` and `weather.predictive.Enable Predictive Warnings=true`
+   (defaults; opt-out), confirm self-climatology sample counts/return levels and Brier/CRPS/reliability entries stay
+   bounded and documented as model-output self-consistency, not real-world calibration; confirm separate predictive
+   warning issue/update/expire/cooldown diagnostics with no tornado prediction and no Minecraft siren/HUD wiring.
 5. Run `./gradlew weatherApp --args="--preset=ensemble --format=all"`; confirm schema `m6.3e-weather-app-1`, `m63e`
    text/JSON summary/notes, 15 files including `ensemble.csv`/`assimilation.csv`/`calibration.csv`/
    `predictive_warnings.csv`, deterministic repeat, overrides and preserved legacy/other preset file counts.
 6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
-   sequential `gameTestClientWorld`). First in-game run and the M63E-1 observer-position fix are recorded in
-   `docs/M6.3e_FORECAST_VERIFICATION_ASSIMILATION_CHECKLIST.md`; defaults remain off pending post-fix manual retest.
+   sequential `gameTestClientWorld`). The M63E-1 observer-position fix, post-fix retest and default flip are recorded
+   in `docs/M6.3e_FORECAST_VERIFICATION_ASSIMILATION_CHECKLIST.md`.
 
 ### 20. M6.3f grid-cell sync, chunk-aware climate domains and grid persistence scale (server/client; manual in-game not done)
 
