@@ -358,28 +358,30 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
    `gameTestServer`, sequential `gameTestClientWorld`). Manual M6.3c in-game validation is **not done** and must not
    be claimed until recorded.
 
-### 18. M6.3d multi-day climate regimes, ocean/land memory and backend seasons (headless/server/client; manual in-game not done)
+### 18. M6.3d multi-day climate regimes, ocean/land memory and backend seasons (headless/server/client; manual M6.3d profile PASS; defaults opt-out)
 
-1. With default configs confirm legacy/M6.3c behavior, WeatherApp preset file counts and gameplay are unchanged;
-   confirm core `SeasonTracker` values follow world time/hemisphere in diagnostics without affecting crops, blocks,
-   HUD, commands or Serene Seasons.
-2. Enable `weather.regimes.Enable Climate Regimes=true`; confirm `/fw weather status` reports seasons/regimes
+1. With default configs confirm surface physics, regimes, ocean memory and hydrology are on (opt-out), WeatherApp
+   preset file counts and gameplay are unchanged, and explicit `false` restores legacy/M6.3c behavior; confirm core
+   `SeasonTracker` values follow world time/hemisphere in diagnostics without affecting crops, blocks, HUD, commands
+   or Serene Seasons.
+2. With `weather.regimes.Enable Climate Regimes=true` (default; set `false` to opt out); confirm `/fw weather status` reports seasons/regimes
    indices (ENSO/NAO/monsoon/blocking/jet/wet-dry/storm-frequency), save/reload restores regime memory, and legacy
    saves without optional keys decode to neutral/off defaults.
-3. Enable grid+surface+`weather.ocean.Enable Ocean Memory=true` in a disposable coastal world; confirm bounded
+3. With grid+surface+`weather.ocean.Enable Ocean Memory=true` (default; opt-out) in a disposable coastal world; confirm bounded
    SST/current/heat-transport/land-ocean recycling diagnostics, coastal land moisture effects, persistence and no
    full-ocean/block/gameplay claims.
-4. Enable grid+surface+`weather.hydrology.Enable Hydrology=true`; confirm bounded runoff/lateral/river/flood and
+4. With grid+surface+`weather.hydrology.Enable Hydrology=true` (default; opt-out); confirm bounded runoff/lateral/river/flood and
    local wet/dry spell diagnostics, deterministic repeats, persistence, and no Minecraft block/fluid/damage/crop/soil
    gameplay effects.
 5. Run `./gradlew weatherApp --args="--preset=regimes --format=all"`; confirm schema `m6.3d-weather-app-1`, `m63d`
    text/JSON summary/notes, 15 files including `regimes.csv`/`ocean.csv`/`hydrology.csv`, deterministic repeat
    output, overrides and preserved legacy/other preset file counts.
 6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
-   sequential `gameTestClientWorld`). Manual M6.3d in-game validation is **not done** and must not be claimed until
-   recorded.
+   sequential `gameTestClientWorld`). The M6.3d manual profile pass is recorded in
+   `docs/M6.3d_CLIMATE_REGIMES_OCEAN_LAND_MEMORY_CHECKLIST.md`; surface physics, regimes, ocean memory and hydrology
+   are enabled by default (opt-out) since that validation.
 
-### 19. M6.3e ensemble forecasting, assimilation, self-calibration and predictive warnings (pure backend/server; manual in-game not done)
+### 19. M6.3e ensemble forecasting, assimilation, self-calibration and predictive warnings (pure backend/server; first in-game run recorded, post-fix retest pending)
 
 1. With default configs confirm M6.3d/legacy behavior and WeatherApp file counts are unchanged; confirm `/fw weather
    status` shows ensemble/assimilation/calibration/predictive off/neutral diagnostics.
@@ -397,8 +399,8 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
    text/JSON summary/notes, 15 files including `ensemble.csv`/`assimilation.csv`/`calibration.csv`/
    `predictive_warnings.csv`, deterministic repeat, overrides and preserved legacy/other preset file counts.
 6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
-   sequential `gameTestClientWorld`). Manual M6.3e in-game validation is **not done** and must not be claimed until
-   recorded.
+   sequential `gameTestClientWorld`). First in-game run and the M63E-1 observer-position fix are recorded in
+   `docs/M6.3e_FORECAST_VERIFICATION_ASSIMILATION_CHECKLIST.md`; defaults remain off pending post-fix manual retest.
 
 ### 20. M6.3f grid-cell sync, chunk-aware climate domains and grid persistence scale (server/client; manual in-game not done)
 

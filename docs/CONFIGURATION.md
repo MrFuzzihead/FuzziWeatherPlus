@@ -572,14 +572,15 @@ warm humid column raise the factor.
 
 ### 5.5 Surface radiation, heat-capacity and snow knobs (`weather.surface`)
 
-M6.2d adds opt-in surface radiation/energy-balance physics on top of the M6.2c grid. Pure defaults/clamps live in
-`SurfaceConfig`; `Enable Surface Physics=false` by default preserves M6.2c boundary-layer behavior. Requires
-`weather.grid.Enable Atmosphere Grid=true` (the grid must be active). `ClimateMode.SIMPLE` bypasses both.
+M6.2d adds surface radiation/energy-balance physics on top of the M6.2c grid. Pure defaults/clamps live in
+`SurfaceConfig`; since M6.3d validation the Forge default is `Enable Surface Physics=true` (opt-out; set `false` to
+preserve M6.2c boundary-layer behavior). Requires `weather.grid.Enable Atmosphere Grid=true` (the grid must be active).
+`ClimateMode.SIMPLE` bypasses both.
 See `docs/subsystems/surface-terrain.md` for formulas and simplifications.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Surface Physics` | `false` | boolean | Enables radiation/energy balance, land/water/ice heat capacity, evapotranspiration, snow/albedo and breeze coupling. |
+| `Enable Surface Physics` | `true` | boolean | Enables radiation/energy balance, land/water/ice heat capacity, evapotranspiration, snow/albedo and breeze coupling (opt-out since M6.3d validation). |
 | `Latitude Degrees` | `35` | -90..90 | Latitude used for solar declination/altitude. |
 | `Axial Tilt Degrees` | `23.44` | 0..45 | Axial tilt for seasonal declination. |
 | `Solar Constant Wm2` | `1361` | 0..2000 | Top-of-atmosphere solar constant. |
@@ -908,14 +909,14 @@ defaults/clamps live in `StormClimatologyConfig`. See `docs/subsystems/convectio
 
 ### 5.15 Multi-day climate-regime knobs (`weather.regimes`)
 
-M6.3d adds opt-in bounded deterministic multi-day/seasonal regime envelopes and wet/dry spell memory. Disabled by
-default; pure defaults/clamps live in `ClimateRegimeConfig`. These are design-level deterministic proxies — no
-observational ENSO/NAO/monsoon datasets, assimilation or NWP/operational skill. See
-`docs/subsystems/climate-regimes-ocean-hydrology.md`.
+M6.3d adds bounded deterministic multi-day/seasonal regime envelopes and wet/dry spell memory. Enabled by default
+since M6.3d validation (opt-out; set `Enable Climate Regimes=false` to preserve legacy/M6.3c behavior); pure
+defaults/clamps live in `ClimateRegimeConfig`. These are design-level deterministic proxies — no observational
+ENSO/NAO/monsoon datasets, assimilation or NWP/operational skill. See `docs/subsystems/climate-regimes-ocean-hydrology.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Climate Regimes` | `false` | boolean | Opt in to M6.3d multi-day regime envelopes, wet/dry spell memory and storm frequency/motion coupling (restart required). |
+| `Enable Climate Regimes` | `true` | boolean | Enables M6.3d multi-day regime envelopes, wet/dry spell memory and storm frequency/motion coupling (opt-out since M6.3d validation; restart required). |
 | `Enso Period Days` / `Nao Period Days` | `1400 / 28` | 180..3650 / 3..180 | ENSO-like / NAO-like mode periods. |
 | `Monsoon Period Days` / `Blocking Period Days` | `180 / 20` | 30..365 / 3..90 | Monsoon seasonal cycle and blocking persistence periods. |
 | `Jet Regime Period Days` / `Storm Track Shift Period Days` | `12 / 45` | 2..60 / 7..180 | Jet-regime persistence and storm-track shift periods. |
@@ -930,13 +931,14 @@ observational ENSO/NAO/monsoon datasets, assimilation or NWP/operational skill. 
 
 ### 5.16 Ocean-memory and land-ocean coupling knobs (`weather.ocean`)
 
-M6.3d adds opt-in bounded per-column SST anomalies, current/heat-transport and land-ocean moisture recycling proxies
-with the atmosphere grid enabled. Disabled by default; coarse proxy only, not a full ocean PDE/GCM. See
+M6.3d adds bounded per-column SST anomalies, current/heat-transport and land-ocean moisture recycling proxies with
+the atmosphere grid enabled. Enabled by default since M6.3d validation (opt-out; set `Enable Ocean Memory=false` to
+preserve legacy/M6.3c behavior); coarse proxy only, not a full ocean PDE/GCM. See
 `docs/subsystems/climate-regimes-ocean-hydrology.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Ocean Memory` | `false` | boolean | Opt in to ocean memory/coupling proxies (restart required). |
+| `Enable Ocean Memory` | `true` | boolean | Enables ocean memory/coupling proxies (opt-out since M6.3d validation; restart required). |
 | `Mixed Layer Depth Meters` | `50` | 5..500 | Mixed-layer depth proxy. |
 | `Sst Relax Per Hour` | `0.02` | 0..0.5 | SST anomaly relaxation rate per hour. |
 | `Max Sst Anomaly C` / `Sst Seed Amplitude C` | `4 / 1.5` | 0.05..12 / 0..8 | SST anomaly hard cap and seeded spatial amplitude. |
@@ -948,13 +950,14 @@ with the atmosphere grid enabled. Disabled by default; coarse proxy only, not a 
 
 ### 5.17 Land-memory/surface-hydrology knobs (`weather.hydrology`)
 
-M6.3d adds opt-in bounded runoff generation, lateral soil-water transport, deterministic river routing, flood
-storage/spill and local wet/dry spell memory to the surface hydrology proxy. Disabled by default; requires surface
-physics; no Minecraft block/fluid/damage/crop/soil gameplay. See `docs/subsystems/climate-regimes-ocean-hydrology.md`.
+M6.3d adds bounded runoff generation, lateral soil-water transport, deterministic river routing, flood storage/spill
+and local wet/dry spell memory to the surface hydrology proxy. Enabled by default since M6.3d validation (opt-out;
+set `Enable Hydrology=false` to preserve legacy/M6.3c behavior); requires surface physics (also default on); no
+Minecraft block/fluid/damage/crop/soil gameplay. See `docs/subsystems/climate-regimes-ocean-hydrology.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Hydrology` | `false` | boolean | Opt in to M6.3d bounded hydrology/land-memory proxies (restart required). |
+| `Enable Hydrology` | `true` | boolean | Enables M6.3d bounded hydrology/land-memory proxies (opt-out since M6.3d validation; restart required). |
 | `Runoff Fraction` | `0.35` | 0..1 | Runoff generation fraction. |
 | `Lateral Transport Per Hour` | `0.15` | 0..2 | Lateral soil-water transport rate. |
 | `River Routing Gain` | `0.40` | 0..2 | River routing gain. |

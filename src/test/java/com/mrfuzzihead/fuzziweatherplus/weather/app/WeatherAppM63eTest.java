@@ -141,6 +141,17 @@ public class WeatherAppM63eTest {
         assertTrue(Files.exists(dir.resolve("predictive_warnings.csv")));
     }
 
+    @Test
+    public void ensemblePresetUsesConfiguredObserverPositionForPredictiveWarnings() throws Exception {
+        WeatherAppReport shifted = WeatherApp.buildReport(
+            WeatherAppOptions.parse(new String[] { "--preset=ensemble", "--position=1000,1000", "--duration=45" }));
+        WeatherAppReport.M63eSummary e = shifted.m63e();
+        assertTrue(
+            "predictiveIssue=" + e.predictiveIssueCount + " impact=" + e.impactProbability01,
+            e.predictiveIssueCount >= 1);
+        assertTrue(Double.isFinite(e.positionSpreadMeters));
+    }
+
     private static String SyntheticModelObservationProviderName() {
         return com.mrfuzzihead.fuzziweatherplus.weather.hazard.SyntheticModelObservationProvider.SOURCE;
     }

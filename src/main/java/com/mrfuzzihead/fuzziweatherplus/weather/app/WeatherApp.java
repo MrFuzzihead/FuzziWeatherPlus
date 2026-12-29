@@ -187,7 +187,7 @@ public final class WeatherApp {
                 for (Storm storm : observedStorms) {
                     if (storm != null && storm.simulated()) m63eTracks.add(StormTrackFactory.fromStorm(storm));
                 }
-                m63eRuntime.tick(monitorTime, m63eTracks);
+                m63eRuntime.tick(monitorTime, m63eTracks, observerX, observerZ);
             }
             if (timelineMode != WeatherAppOptions.Timeline.NONE) {
                 int slotIndex = (int) (second / slotSeconds);

@@ -356,8 +356,9 @@ public class Config {
     public static double boundaryPblSuppressionWeight = 0.2D;
     public static double boundaryMinInitiationFactor = 0.25D;
 
-    // M6.2d land surface, radiation, snow and terrain tuning. Disabled by default.
-    public static boolean surfaceEnabled = false;
+    // M6.2d land surface, radiation, snow and terrain tuning. Surface physics enabled by default
+    // (opt-out since M6.3d validation).
+    public static boolean surfaceEnabled = true;
     public static double surfaceLatitudeDegrees = 35.0D;
     public static double surfaceAxialTiltDegrees = 23.44D;
     public static double surfaceSolarConstantWm2 = 1361.0D;
@@ -482,8 +483,8 @@ public class Config {
     public static double stormClimatologyPreferredMotionSpeedMps = 10.0D;
     public static double stormClimatologyMotionSpreadDegrees = 40.0D;
 
-    // M6.3d opt-in multi-day climate regimes (ENSO/NAO-like, monsoon, blocking, jet regimes, storm-track/spells).
-    public static boolean climateRegimeEnabled = false;
+    // M6.3d multi-day climate regimes (ENSO/NAO-like, monsoon, blocking, jet regimes, storm-track/spells).
+    public static boolean climateRegimeEnabled = true;
     public static double climateRegimeEnsoPeriodDays = 1400.0D;
     public static double climateRegimeNaoPeriodDays = 28.0D;
     public static double climateRegimeMonsoonPeriodDays = 180.0D;
@@ -505,8 +506,8 @@ public class Config {
     public static double climateRegimeWetDryMemoryTauSeconds = 86400.0D;
     public static double climateRegimeMaxSpellSeconds = 5184000.0D;
 
-    // M6.3d opt-in ocean memory/coupling proxies.
-    public static boolean oceanMemoryEnabled = false;
+    // M6.3d ocean memory/coupling proxies.
+    public static boolean oceanMemoryEnabled = true;
     public static double oceanMemoryMixedLayerDepthMeters = 50.0D;
     public static double oceanMemorySstRelaxPerHour = 0.02D;
     public static double oceanMemoryMaxSstAnomalyC = 4.0D;
@@ -521,8 +522,8 @@ public class Config {
     public static double oceanMemoryRecyclingMoisturePerSecond = 0.0004D;
     public static double oceanMemoryMaxRecycling01 = 0.50D;
 
-    // M6.3d opt-in land memory/surface hydrology proxies.
-    public static boolean hydrologyEnabled = false;
+    // M6.3d land memory/surface hydrology proxies.
+    public static boolean hydrologyEnabled = true;
     public static double hydrologyRunoffFraction = 0.35D;
     public static double hydrologyLateralTransportPerHour = 0.15D;
     public static double hydrologyRiverRoutingGain = 0.40D;
@@ -2489,7 +2490,7 @@ public class Config {
             "Enable Surface Physics",
             CATEGORY_WEATHER_SURFACE,
             surfaceEnabled,
-            "Enables M6.2d radiation/energy balance, land/water/ice heat capacity, evapotranspiration and snow/albedo physics; false keeps M6.2c boundary behavior. Restart required.");
+            "Enables M6.2d radiation/energy balance, land/water/ice heat capacity, evapotranspiration and snow/albedo physics (default true; set false to opt out to M6.2c boundary behavior). Restart required.");
         surfaceLatitudeDegrees = configuration.getFloat(
             "Latitude Degrees",
             CATEGORY_WEATHER_SURFACE,
@@ -3159,7 +3160,7 @@ public class Config {
             "Enable Climate Regimes",
             CATEGORY_WEATHER_REGIMES,
             climateRegimeEnabled,
-            "Enables opt-in bounded deterministic multi-day climate-regime envelopes and wet/dry spell memory; false preserves legacy/M6.3c behavior. Restart required.");
+            "Enables bounded deterministic multi-day climate-regime envelopes and wet/dry spell memory (default true; set false to opt out to legacy/M6.3c behavior). Restart required.");
         climateRegimeEnsoPeriodDays = configuration.getFloat(
             "Enso Period Days",
             CATEGORY_WEATHER_REGIMES,
@@ -3307,7 +3308,7 @@ public class Config {
             "Enable Ocean Memory",
             CATEGORY_WEATHER_OCEAN,
             oceanMemoryEnabled,
-            "Enables opt-in bounded ocean SST-anomaly, current/heat-transport and land-ocean moisture recycling proxies; false preserves legacy/M6.3c behavior. Restart required.");
+            "Enables bounded ocean SST-anomaly, current/heat-transport and land-ocean moisture recycling proxies (default true; set false to opt out to legacy/M6.3c behavior). Restart required.");
         oceanMemoryMixedLayerDepthMeters = configuration.getFloat(
             "Mixed Layer Depth Meters",
             CATEGORY_WEATHER_OCEAN,
@@ -3406,7 +3407,7 @@ public class Config {
             "Enable Hydrology",
             CATEGORY_WEATHER_HYDROLOGY,
             hydrologyEnabled,
-            "Enables opt-in bounded runoff, lateral soil-water/river routing, flood-storage and wet/dry spell memory proxies; false preserves legacy/M6.3c behavior. Restart required.");
+            "Enables bounded runoff, lateral soil-water/river routing, flood-storage and wet/dry spell memory proxies (default true; set false to opt out to legacy/M6.3c behavior). Restart required.");
         hydrologyRunoffFraction = configuration.getFloat(
             "Runoff Fraction",
             CATEGORY_WEATHER_HYDROLOGY,
