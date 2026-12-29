@@ -299,11 +299,16 @@ public final class ServerRuntimeGameTests {
             double stormX = 64.0D;
             double stormZ = 64.0D;
             Storm lightningStorm = lightningRuntime.spawnTestStorm(StormMode.SUPERCELL, stormX, stormZ);
-            lightningRuntime.tick(Collections.singletonList(new WeatherObserver(stormX, stormZ)));
-            lightningRuntime.tick(Collections.singletonList(new WeatherObserver(stormX, stormZ)));
+            // Charge buildup depends on grid moisture/instability at the test seed; stop on the first
+            // electrified tick, before the flash timer can produce any strike.
+            for (int i = 0; i < 40 && (lightningStorm == null || !lightningStorm.isElectrified()); i++) {
+                lightningRuntime.tick(Collections.singletonList(new WeatherObserver(stormX, stormZ)));
+            }
             check(
                 "M6.3a mature storm electrifies and broadcasts thunder across its radius before any strike",
                 lightningStorm != null && lightningStorm.isElectrified()
+                    && lightningRuntime.simulation()
+                        .lightningCount() == 0L
                     && lightningRuntime.thunderStrengthAt(stormX, stormZ) >= 1.0F
                     && lightningRuntime.thunderStrengthAt(stormX + lightningStorm.radiusMeters() * 0.9D, stormZ)
                         >= 1.0F,
