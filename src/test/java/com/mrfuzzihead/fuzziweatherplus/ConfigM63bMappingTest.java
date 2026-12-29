@@ -13,13 +13,13 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.ResolvedConvectionConfig;
 public class ConfigM63bMappingTest {
 
     @Test
-    public void defaultsLeaveM63bFeaturesOffAndPreserveLegacyBehavior() {
+    public void defaultsEnableM63bOptOutFeaturesAndKeepLegacyTuningValues() {
         SynopticDynamicsConfig synoptic = Config.synopticDynamicsConfig();
         ConservationConfig conservation = Config.conservationConfig();
         ResolvedConvectionConfig resolved = Config.resolvedConvectionConfig();
-        assertFalse(synoptic.enabled);
-        assertFalse(conservation.enabled);
-        assertFalse(resolved.enabled);
+        assertTrue(synoptic.enabled);
+        assertTrue(conservation.enabled);
+        assertTrue(resolved.enabled);
         assertEquals(0.0025D, synoptic.pressureTendencyHpaPerSecond, 0.0D);
         assertEquals(0.25D, synoptic.thermalWindCoupling, 0.0D);
         assertEquals(20.0D, synoptic.maxThermalWindMps, 0.0D);
@@ -130,6 +130,25 @@ public class ConfigM63bMappingTest {
             Config.resolvedConvectionMinMoistureFluxConvergence01 = oldMfc;
             Config.resolvedConvectionMaxCandidatesPerEvaluation = oldCandidates;
             Config.resolvedConvectionMaxTriggersPerStep = oldTriggers;
+        }
+    }
+
+    @Test
+    public void explicitOptOutDisablesM63bFeatures() {
+        boolean oldSynoptic = Config.synopticDynamicsEnabled;
+        boolean oldConservation = Config.conservationEnabled;
+        boolean oldResolved = Config.resolvedConvectionEnabled;
+        try {
+            Config.synopticDynamicsEnabled = false;
+            Config.conservationEnabled = false;
+            Config.resolvedConvectionEnabled = false;
+            assertFalse(Config.synopticDynamicsConfig().enabled);
+            assertFalse(Config.conservationConfig().enabled);
+            assertFalse(Config.resolvedConvectionConfig().enabled);
+        } finally {
+            Config.synopticDynamicsEnabled = oldSynoptic;
+            Config.conservationEnabled = oldConservation;
+            Config.resolvedConvectionEnabled = oldResolved;
         }
     }
 }

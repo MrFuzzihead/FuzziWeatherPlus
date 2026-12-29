@@ -12,10 +12,10 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.BoundaryLayerConfig;
 public class ConfigGridMappingTest {
 
     @Test
-    public void defaultsAreDisabledLegacyCompatibleConfigs() {
+    public void defaultsEnableOptOutGridAndKeepBoundedLegacyCompatibleConfigs() {
         AtmosphereGridConfig grid = Config.gridConfig();
         BoundaryLayerConfig boundary = Config.boundaryConfig();
-        assertFalse(grid.enabled);
+        assertTrue(grid.enabled);
         assertEquals(32, grid.widthCells);
         assertEquals(32, grid.heightCells);
         assertEquals(128.0D, grid.cellSizeMeters, 0.0D);
@@ -23,6 +23,13 @@ public class ConfigGridMappingTest {
         assertEquals(150.0D, boundary.pblMinMeters, 0.0D);
         assertEquals(1800.0D, boundary.pblMaxMeters, 0.0D);
         assertEquals(0.25D, boundary.minInitiationFactor, 0.0D);
+        boolean oldEnabled = Config.gridEnabled;
+        try {
+            Config.gridEnabled = false;
+            assertFalse(Config.gridConfig().enabled);
+        } finally {
+            Config.gridEnabled = oldEnabled;
+        }
     }
 
     @Test

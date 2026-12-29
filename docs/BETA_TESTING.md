@@ -317,7 +317,7 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 
 ### 16. M6.3b coupled synoptic/baroclinic dynamics, conservation and resolved convection (headless/server/client; manual in-game not done)
 
-1. Enable `weather.synoptic.Enable Synoptic Dynamics=true` in a disposable world/server; seed an interacting
+1. Since M6.3b opt-out defaults, synoptic/conservation/resolved and grid are enabled by default; verify `/fw weather status` reports `synoptic=on`/`conservation=on`/`resolved=on`, then set each switch `false` to verify opt-out restores legacy behavior. With `weather.synoptic.Enable Synoptic Dynamics=true` in a disposable world/server, seed an interacting
    low/high/front system and confirm `/fw weather status` reports synoptic on, wave/occluded counts and evolving
    pressure change; verify lifecycle progression/occlusion over time and no NaN/unbounded pressure/front values.
 2. Enable `weather.grid.Enable Atmosphere Grid=true` and `weather.conservation.Enable Conservative Transport=true`;

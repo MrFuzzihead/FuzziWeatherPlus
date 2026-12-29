@@ -509,14 +509,15 @@ wind and coupled sounding, and applies pressure/low coupling. The live `weather.
 
 ### 5.3 Atmosphere-grid knobs (`weather.grid`)
 
-M6.2c adds an opt-in bounded multi-level atmosphere grid (default `Enable Atmosphere Grid=false`). Pure defaults
-and clamps live in `AtmosphereGridConfig`; all defaults are legacy-compatible, and `ClimateMode.SIMPLE` bypasses the
-grid even when enabled. The grid is limited to at most 64x64x8 points (hard caps) and clamps every field to finite
+M6.2c adds a bounded multi-level atmosphere grid; since M6.3b it is **enabled by default / opt-out**
+(`Enable Atmosphere Grid=true`; set `false` for the legacy analytic M2–M6.2b path). Pure defaults and clamps live in
+`AtmosphereGridConfig`; `ClimateMode.SIMPLE` bypasses the grid even when enabled. Grid initialization guards height/block
+queries to loaded chunks so default-on startup does not generate distant terrain. The grid is limited to at most 64x64x8 points (hard caps) and clamps every field to finite
 bounds. See `docs/subsystems/atmosphere-grid.md` for formulas, base state, sampling bounds and known gaps.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Atmosphere Grid` | `false` | boolean | Opt in to the multi-level grid; false keeps the legacy analytic M2–M6.2b path. |
+| `Enable Atmosphere Grid` | `true` | boolean | Enable the multi-level grid (opt-out since M6.3b); false keeps the legacy analytic M2–M6.2b path. |
 | `Width Cells` | `32` | 8..64 | Grid columns along X; capped at 64 for bounded memory/step cost. |
 | `Height Cells` | `32` | 8..64 | Grid columns along Z; capped at 64. |
 | `Cell Size Meters` | `128` | 32..512 | Horizontal cell spacing in blocks/meters. |
@@ -785,12 +786,13 @@ M6.3a adds deterministic storm electrification/lightning tuning. The existing `w
 
 ### 5.10 Coupled synoptic/baroclinic dynamics knobs (`weather.synoptic`)
 
-M6.3b adds an opt-in bounded coupled baroclinic lifecycle. Disabled by default; legacy analytic synoptic behavior is
-preserved. Pure defaults/clamps live in `SynopticDynamicsConfig`. See `docs/subsystems/baroclinic-conservation.md`.
+M6.3b adds a bounded coupled baroclinic lifecycle, **enabled by default / opt-out** since the M6.3b defaults pass;
+set `Enable Synoptic Dynamics=false` to restore legacy analytic synoptic behavior. Pure defaults/clamps live in
+`SynopticDynamicsConfig`. See `docs/subsystems/baroclinic-conservation.md`.
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Synoptic Dynamics` | `false` | bool | boolean | Enables coupled baroclinic wave/cyclone lifecycle (restart required). |
+| `Enable Synoptic Dynamics` | `true` | bool | boolean | Enables coupled baroclinic wave/cyclone lifecycle (default true/opt-out; restart required). |
 | `Pressure Tendency Hpa Per Second` | `0.0025` | hPa/s | 0..0.05 | Baroclinic pressure tendency magnitude. |
 | `Max Pressure Change Hpa Per Step` | `1.5` | hPa | 0..20 | Per-step pressure anomaly change cap. |
 | `Max Peak Delta Magnitude Hpa` | `140` | hPa | 10..300 | Cap on pressure-system peak anomaly magnitude. |
@@ -813,13 +815,14 @@ preserved. Pure defaults/clamps live in `SynopticDynamicsConfig`. See `docs/subs
 
 ### 5.11 Conservative grid transport and budget ledger knobs (`weather.conservation`)
 
-M6.3b adds opt-in mass-conserving flux-form grid transport and an auditable normalized mass/moisture/thermal-energy
-ledger. Disabled by default; requires the atmosphere grid. Inventories are normalized mean-column grid-model units,
-not calibrated SI mass/joules. See `docs/subsystems/baroclinic-conservation.md`.
+M6.3b adds mass-conserving flux-form grid transport and an auditable normalized mass/moisture/thermal-energy ledger,
+**enabled by default / opt-out** (`Enable Conservative Transport=true`; set false for legacy semi-Lagrangian behavior).
+Requires the atmosphere grid. Inventories are normalized mean-column grid-model units, not calibrated SI
+mass/joules. See `docs/subsystems/baroclinic-conservation.md`.
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Conservative Transport` | `false` | bool | boolean | Enables flux-form transport and the budget ledger (restart required). |
+| `Enable Conservative Transport` | `true` | bool | boolean | Enables flux-form transport and budget ledger (default true/opt-out; restart required). |
 | `Min Normalized Density` | `0.25` | factor | 0.05..0.9 | Lower density bound before explicit dissipation is recorded. |
 | `Max Normalized Density` | `1.75` | factor | 0.26..5 | Upper density bound before explicit dissipation is recorded. |
 | `Closure Tolerance` | `1e-6` | normalized | 1e-12..1e-2 | Absolute normalized closure tolerance. |
@@ -827,13 +830,13 @@ not calibrated SI mass/joules. See `docs/subsystems/baroclinic-conservation.md`.
 
 ### 5.12 Resolved-convection initiation knobs (`weather.convection`)
 
-M6.3b adds opt-in resolved-convection spawning from grid CAPE/CIN, low-level convergence/lift and moisture-flux
-convergence. Disabled by default; requires the atmosphere grid. See
-`docs/subsystems/baroclinic-conservation.md`.
+M6.3b adds resolved-convection spawning from grid CAPE/CIN, low-level convergence/lift and moisture-flux convergence,
+**enabled by default / opt-out** (`Enable Resolved Convection=true`; set false for legacy timer/random spawning).
+Requires the atmosphere grid. See `docs/subsystems/baroclinic-conservation.md`.
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Resolved Convection` | `false` | bool | boolean | Replaces legacy timer/random spawning with resolved grid candidates (restart required). |
+| `Enable Resolved Convection` | `true` | bool | boolean | Resolved grid-candidate spawning instead of legacy timer/random spawns (default true/opt-out; restart required). |
 | `Min Cape J Per Kg` | `600` | J/kg | 0..6000 | Minimum grid CAPE for trigger. |
 | `Max Cin J Per Kg` | `100` | J/kg | 0..2000 | Maximum inhibition magnitude. |
 | `Min Convergence 01` | `0.15` | fraction | 0..1 | Minimum low-level convergence. |

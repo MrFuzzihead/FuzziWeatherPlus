@@ -272,8 +272,8 @@ public class Config {
     public static double jetMaxSpeedMps = JetStreamConfig.DEFAULT_MAX_SPEED_MPS;
     public static double jetCrossFlowFraction = JetStreamConfig.DEFAULT_CROSS_FLOW_FRACTION;
 
-    // M6.2c bounded multi-level atmosphere grid and boundary-layer tuning. Grid disabled by default.
-    public static boolean gridEnabled = false;
+    // M6.2c bounded multi-level atmosphere grid and boundary-layer tuning. Enabled by default (opt-out since M6.3b).
+    public static boolean gridEnabled = true;
     public static int gridWidthCells = AtmosphereGridConfig.DEFAULT_WIDTH_CELLS;
     public static int gridHeightCells = AtmosphereGridConfig.DEFAULT_HEIGHT_CELLS;
     public static double gridCellSizeMeters = 128.0D;
@@ -301,8 +301,8 @@ public class Config {
     public static double gridStormFeedbackRadiusFactor = 1.25D;
     public static int gridStormFeedbackMax = 16;
 
-    // M6.3b opt-in coupled synoptic/baroclinic dynamics tuning.
-    public static boolean synopticDynamicsEnabled = false;
+    // M6.3b coupled synoptic/baroclinic dynamics tuning. Enabled by default (opt-out).
+    public static boolean synopticDynamicsEnabled = true;
     public static double synopticPressureTendencyHpaPerSecond = 0.0025D;
     public static double synopticMaxPressureChangeHpaPerStep = 1.5D;
     public static double synopticMaxPeakDeltaMagnitudeHpa = 140.0D;
@@ -323,15 +323,15 @@ public class Config {
     public static double synopticInitialLowStrength01 = 0.35D;
     public static double synopticInitialHighStrength01 = 0.20D;
 
-    // M6.3b opt-in conservative grid transport and budget ledger tuning.
-    public static boolean conservationEnabled = false;
+    // M6.3b conservative grid transport and budget ledger tuning. Enabled by default (opt-out).
+    public static boolean conservationEnabled = true;
     public static double conservationMinNormalizedDensity = 0.25D;
     public static double conservationMaxNormalizedDensity = 1.75D;
     public static double conservationClosureTolerance = 1.0E-6D;
     public static double conservationDissipationTolerance = 1.0E-6D;
 
-    // M6.3b opt-in resolved-convection initiation tuning.
-    public static boolean resolvedConvectionEnabled = false;
+    // M6.3b resolved-convection initiation tuning. Enabled by default (opt-out).
+    public static boolean resolvedConvectionEnabled = true;
     public static double resolvedConvectionMinCapeJPerKg = 600.0D;
     public static double resolvedConvectionMaxCinJPerKg = 100.0D;
     public static double resolvedConvectionMinConvergence01 = 0.15D;
@@ -1649,7 +1649,7 @@ public class Config {
             "Enable Atmosphere Grid",
             CATEGORY_WEATHER_GRID,
             gridEnabled,
-            "Enables the opt-in bounded multi-level atmosphere grid; false keeps the M2-M6.2b legacy analytic path. Restart required.");
+            "Enables the bounded multi-level atmosphere grid (default true; set false to opt out to the legacy analytic path). Restart required.");
         gridWidthCells = configuration.getInt(
             "Width Cells",
             CATEGORY_WEATHER_GRID,
@@ -1839,7 +1839,7 @@ public class Config {
             "Enable Synoptic Dynamics",
             CATEGORY_WEATHER_SYNOPTIC,
             synopticDynamicsEnabled,
-            "Enables the opt-in bounded coupled synoptic/baroclinic lifecycle; false preserves legacy analytic synoptic behavior. Restart required.");
+            "Enables the bounded coupled synoptic/baroclinic lifecycle (default true; set false to opt out to legacy analytic synoptic behavior). Restart required.");
         synopticPressureTendencyHpaPerSecond = configuration.getFloat(
             "Pressure Tendency Hpa Per Second",
             CATEGORY_WEATHER_SYNOPTIC,
@@ -1980,7 +1980,7 @@ public class Config {
             "Enable Conservative Transport",
             CATEGORY_WEATHER_CONSERVATION,
             conservationEnabled,
-            "Enables M6.3b flux-form mass-conservative grid transport and the auditable budget ledger; false preserves legacy semi-Lagrangian behavior. Requires atmosphere grid. Restart required.");
+            "Enables M6.3b flux-form mass-conservative grid transport and the auditable budget ledger (default true; set false to opt out to legacy semi-Lagrangian behavior). Requires atmosphere grid. Restart required.");
         conservationMinNormalizedDensity = configuration.getFloat(
             "Min Normalized Density",
             CATEGORY_WEATHER_CONSERVATION,
@@ -2016,7 +2016,7 @@ public class Config {
             "Enable Resolved Convection",
             CATEGORY_WEATHER_CONVECTION,
             resolvedConvectionEnabled,
-            "Enables opt-in resolved-convection storm initiation from grid CAPE/CIN, convergence/lift and moisture-flux convergence instead of timer/random spawning; false preserves legacy spawning. Requires atmosphere grid. Restart required.");
+            "Enables resolved-convection storm initiation from grid CAPE/CIN, convergence/lift and moisture-flux convergence instead of timer/random spawning (default true; set false to opt out to legacy spawning). Requires atmosphere grid. Restart required.");
         resolvedConvectionMinCapeJPerKg = configuration.getFloat(
             "Min Cape J Per Kg",
             CATEGORY_WEATHER_CONVECTION,
