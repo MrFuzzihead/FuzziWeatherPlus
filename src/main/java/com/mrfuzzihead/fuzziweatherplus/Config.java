@@ -356,8 +356,7 @@ public class Config {
     public static double boundaryPblSuppressionWeight = 0.2D;
     public static double boundaryMinInitiationFactor = 0.25D;
 
-    // M6.2d land surface, radiation, snow and terrain tuning. Surface physics enabled by default
-    // (opt-out since M6.3d validation).
+    // M6.2d land surface, radiation, snow and terrain tuning. Enabled by default (opt-out since validation).
     public static boolean surfaceEnabled = true;
     public static double surfaceLatitudeDegrees = 35.0D;
     public static double surfaceAxialTiltDegrees = 23.44D;
@@ -384,7 +383,7 @@ public class Config {
     public static double surfaceWindBreezeGainMpsPerK = 0.5D;
     public static double surfaceFieldCapacity01 = 0.85D;
     public static double surfaceFreezeMoisturePerHour = 0.05D;
-    public static boolean terrainEnabled = false;
+    public static boolean terrainEnabled = true;
     public static double terrainOrographicLiftGain = 1.0D;
     public static double terrainOrographicCloudGain = 1.0D;
     public static double terrainRainShadowDryingGain = 0.5D;
@@ -394,8 +393,8 @@ public class Config {
     public static double terrainMaxElevationMeters = 4096.0D;
     public static double terrainOrographicWindScaleMps = 8.0D;
 
-    // M6.2e bounded cloud/moisture microphysics and precipitation coupling. Disabled by default.
-    public static boolean microphysicsEnabled = false;
+    // M6.2e bounded cloud/moisture microphysics and precipitation coupling. Enabled by default (opt-out).
+    public static boolean microphysicsEnabled = true;
     public static double microphysicsAutoconversionPerSecond = 0.02D;
     public static double microphysicsAutoconversionThreshold = 0.05D;
     public static double microphysicsAccretionPerSecond = 0.03D;
@@ -422,9 +421,8 @@ public class Config {
     public static double microphysicsStormSeedFractionPerSecond = 0.05D;
     public static double microphysicsPrecipitationEfficiencyCloudScale = 0.1D;
 
-    // M6.3c opt-in microphysics fidelity (hail-size/two-moment-like, precip efficiency, anvil/outflow, cold pool
-    // coupling).
-    public static boolean microphysicsFidelityEnabled = false;
+    // M6.3c microphysics fidelity (hail-size/two-moment-like, precip efficiency, anvil/outflow, cold pool coupling).
+    public static boolean microphysicsFidelityEnabled = true;
     public static double microphysicsMaxHailDiameterMm = 80.0D;
     public static double microphysicsHailSizeGain = 1.0D;
     public static double microphysicsMassNumberCoupling = 0.5D;
@@ -436,8 +434,8 @@ public class Config {
     public static double microphysicsGraupelHailSeedingGain = 0.25D;
     public static double microphysicsColdPoolDowndraftFeedbackGain = 0.35D;
 
-    // M6.3c opt-in storm morphology/subtype and cyclic tornado fidelity.
-    public static boolean stormFidelityEnabled = false;
+    // M6.3c storm morphology/subtype and cyclic tornado fidelity. Enabled by default (opt-out).
+    public static boolean stormFidelityEnabled = true;
     public static double stormFidelityLpMoistureMax01 = 0.55D;
     public static double stormFidelityHpMoistureMin01 = 0.78D;
     public static double stormFidelityAnvilGain = 0.5D;
@@ -458,8 +456,8 @@ public class Config {
     public static double stormFidelityVortexTiltGain = 1.0D;
     public static double stormFidelityDebrisCloudGain = 0.5D;
 
-    // M6.3c opt-in deterministic bounded storm-track climatology envelopes.
-    public static boolean stormClimatologyEnabled = false;
+    // M6.3c deterministic bounded storm-track climatology envelopes. Enabled by default (opt-out).
+    public static boolean stormClimatologyEnabled = true;
     public static double stormClimatologySeasonPeriodDays = 90.0D;
     public static double stormClimatologyRegimePeriodDays = 14.0D;
     public static double stormClimatologyBaseSpawnIntervalSeconds = 300.0D;
@@ -2116,7 +2114,7 @@ public class Config {
             "Enable Storm Fidelity",
             CATEGORY_WEATHER_FIDELITY,
             stormFidelityEnabled,
-            "Enables opt-in bounded M6.3c LP/HP/classic supercell morphology, anvil/outflow/cold-pool coupling and cyclic tornadogenesis proxies; false preserves legacy/M6.3b behavior. Restart required.");
+            "Enables bounded M6.3c LP/HP/classic supercell morphology, anvil/outflow/cold-pool coupling and cyclic tornadogenesis proxies (default true; set false to opt out to legacy/M6.3b behavior). Restart required.");
         stormFidelityCyclicTornadogenesisEnabled = configuration.getBoolean(
             "Enable Cyclic Tornadogenesis",
             CATEGORY_WEATHER_FIDELITY,
@@ -2255,7 +2253,7 @@ public class Config {
             "Enable Storm Climatology",
             CATEGORY_WEATHER_CLIMATOLOGY,
             stormClimatologyEnabled,
-            "Enables deterministic bounded seasonal/regime storm-track climatology envelopes; disabled preserves legacy spawning/tracks. Restart required.");
+            "Enables deterministic bounded seasonal/regime storm-track climatology envelopes (default true; set false to opt out to legacy spawning/tracks). Restart required.");
         stormClimatologySeasonPeriodDays = configuration.getFloat(
             "Season Period Days",
             CATEGORY_WEATHER_CLIMATOLOGY,
@@ -2673,7 +2671,7 @@ public class Config {
             "Enable Terrain Physics",
             CATEGORY_WEATHER_TERRAIN,
             terrainEnabled,
-            "Enables M6.2d terrain elevation lapse, orographic lift/rain shadow and low-level blocking/steering; false keeps M6.2c behavior. Restart required.");
+            "Enables M6.2d terrain elevation lapse, orographic lift/rain shadow and low-level blocking/steering (default true; set false to opt out to M6.2c behavior). Restart required.");
         terrainOrographicLiftGain = configuration.getFloat(
             "Orographic Lift Gain",
             CATEGORY_WEATHER_TERRAIN,
@@ -2737,7 +2735,7 @@ public class Config {
             "Enable Microphysics",
             CATEGORY_WEATHER_MICROPHYSICS,
             microphysicsEnabled,
-            "Enables M6.2e bounded cloud/condensate microphysics and precipitation coupling; false preserves M6.2d cloud proxy behavior. Restart required.");
+            "Enables M6.2e bounded cloud/condensate microphysics and precipitation coupling (default true; set false to opt out to M6.2d cloud proxy behavior). Restart required.");
         microphysicsAutoconversionPerSecond = configuration.getFloat(
             "Autoconversion Per Second",
             CATEGORY_WEATHER_MICROPHYSICS,
@@ -2917,7 +2915,7 @@ public class Config {
             "Enable Microphysics Fidelity",
             CATEGORY_WEATHER_MICROPHYSICS,
             microphysicsFidelityEnabled,
-            "Enables opt-in bounded M6.3c hail-size/two-moment-like, coupled precipitation efficiency, anvil/outflow detrainment and cold-pool feedback proxies; false preserves legacy bulk microphysics.");
+            "Enables bounded M6.3c hail-size/two-moment-like, coupled precipitation efficiency, anvil/outflow detrainment and cold-pool feedback proxies (default true; set false to opt out to legacy bulk microphysics).");
         microphysicsMaxHailDiameterMm = configuration.getFloat(
             "Max Hail Diameter Mm",
             CATEGORY_WEATHER_MICROPHYSICS,
@@ -4408,7 +4406,7 @@ public class Config {
                 .maxHydrometeor01(microphysicsMaxHydrometeor01)
                 .stormSeedFractionPerSecond(microphysicsStormSeedFractionPerSecond)
                 .precipitationEfficiencyCloudScale(microphysicsPrecipitationEfficiencyCloudScale)
-                .fidelityEnabled(microphysicsFidelityEnabled)
+                .fidelityEnabled(microphysicsFidelityEnabled && microphysicsEnabled)
                 .maxHailDiameterMm(microphysicsMaxHailDiameterMm)
                 .hailSizeGain(microphysicsHailSizeGain)
                 .massNumberCoupling(microphysicsMassNumberCoupling)

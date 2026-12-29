@@ -609,13 +609,13 @@ See `docs/subsystems/surface-terrain.md` for formulas and simplifications.
 
 ### 5.6 Terrain and orography knobs (`weather.terrain`)
 
-Pure defaults/clamps live in `TerrainConfig`; `Enable Terrain Physics=false` by default preserves M6.2c behavior.
-Terrain properties come from the pure `GridSurfaceProvider` seam; `WorldSurfaceProvider` supplies read-only world
-height and coarse land-cover classification without block/gameplay changes.
+Pure defaults/clamps live in `TerrainConfig`; `Enable Terrain Physics=true` by default since validation (opt-out:
+explicit `false` preserves M6.2c behavior). Terrain properties come from the pure `GridSurfaceProvider` seam;
+`WorldSurfaceProvider` supplies read-only world height and coarse land-cover classification without block/gameplay changes.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Terrain Physics` | `false` | boolean | Enables elevation lapse/pressure, orographic lift/cloud/rain shadow and low-level blocking/steering. |
+| `Enable Terrain Physics` | `true` | boolean | Enables elevation lapse/pressure, orographic lift/cloud/rain shadow and low-level blocking/steering (opt-out since validation). |
 | `Orographic Lift Gain` | `1` | 0..3 | Gain on upslope orographic lift proxy. |
 | `Orographic Cloud Gain` | `1` | 0..3 | Gain on orographic cloud contribution. |
 | `Rain Shadow Drying Gain` | `0.5` | 0..2 | Gain on downslope lee-side drying/rain shadow. |
@@ -627,13 +627,14 @@ height and coarse land-cover classification without block/gameplay changes.
 
 ### 5.7 Cloud/moisture microphysics knobs (`weather.microphysics`)
 
-M6.2e adds opt-in bulk microphysics for the M6.2c/M6.2d grid. Pure defaults/clamps live in `MicrophysicsConfig`;
-`Enable Microphysics=false` by default preserves M6.2d behavior exactly. Requires `weather.grid.Enable Atmosphere
-Grid=true`; `ClimateMode.SIMPLE` bypasses both. See `docs/subsystems/microphysics-precipitation.md`.
+M6.2e adds bulk microphysics for the M6.2c/M6.2d grid. Pure defaults/clamps live in `MicrophysicsConfig`; after
+validation `Enable Microphysics=true` is the default (opt-out: explicit `false` preserves M6.2d behavior exactly).
+Requires `weather.grid.Enable Atmosphere Grid=true`; `ClimateMode.SIMPLE` bypasses both. See
+`docs/subsystems/microphysics-precipitation.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Microphysics` | `false` | boolean | Opt in to M6.2e bounded cloud/condensate microphysics and precipitation coupling; false preserves M6.2d behavior. |
+| `Enable Microphysics` | `true` | boolean | Enables M6.2e bounded cloud/condensate microphysics and precipitation coupling (opt-out since validation; false preserves M6.2d behavior). |
 | `Autoconversion Per Second` | `0.02` | 0..0.2 | Cloud-to-rain/snow autoconversion rate. |
 | `Autoconversion Threshold` | `0.05` | 0..0.8 | Cloud condensate threshold before autoconversion starts. |
 | `Accretion Per Second` | `0.03` | 0..0.5 | Collection/accretion of cloud by existing precipitation. |
@@ -664,7 +665,7 @@ Grid=true`; `ClimateMode.SIMPLE` bypasses both. See `docs/subsystems/microphysic
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Microphysics Fidelity` | `false` | boolean | Opt in to bounded hail-size/two-moment-like, environment-coupled precipitation efficiency, anvil/outflow detrainment and storm↔grid↔cold-pool feedback; false preserves M6.2e/M6.3b outputs. |
+| `Enable Microphysics Fidelity` | `true` | boolean | Enables bounded hail-size/two-moment-like, environment-coupled precipitation efficiency, anvil/outflow detrainment and storm↔grid↔cold-pool feedback (opt-out since validation; false preserves M6.2e/M6.3b outputs). |
 | `Max Hail Diameter Mm` | `80` | 5..200 | Hard cap on hail diameter proxy (mm). |
 | `Hail Size Gain` | `1` | 0..4 | Multiplier on hail diameter proxy. |
 | `Mass Number Coupling` | `0.5` | 0..1 | Strength of mass↔number/diameter coupling in the two-moment-like proxy. |
@@ -854,14 +855,14 @@ Requires the atmosphere grid. See `docs/subsystems/baroclinic-conservation.md`.
 
 ### 5.13 Storm morphology/subtype and cyclic-tornado fidelity knobs (`weather.fidelity`)
 
-M6.3c adds opt-in bounded LP/HP/classic supercell morphology, anvil/outflow/cold-pool/organization coupling and
-cyclic tornado fidelity/kinematics proxies. Disabled by default (`Enable Storm Fidelity=false`) preserving
-legacy/M6.3b behavior. Pure defaults/clamps live in `StormFidelityConfig`. See
+M6.3c adds bounded LP/HP/classic supercell morphology, anvil/outflow/cold-pool/organization coupling and cyclic
+tornado fidelity/kinematics proxies. Enabled by default since validation (opt-out: explicit `false` preserves
+legacy/M6.3b behavior). Pure defaults/clamps live in `StormFidelityConfig`. See
 `docs/subsystems/convection-microphysics-climatology.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Storm Fidelity` | `false` | boolean | Opt in to M6.3c convective morphology and cyclic tornado proxies (restart required). |
+| `Enable Storm Fidelity` | `true` | boolean | Enables M6.3c convective morphology and cyclic tornado proxies (opt-out since validation; restart required). |
 | `Enable Cyclic Tornadogenesis` | `true` | boolean | Enables bounded occlusion→new-cycle handoff when storm fidelity is enabled. |
 | `Max Cycles Per Supercell` | `4` | 1..8 | Maximum tornado cycles per supercell. |
 | `Tornado Funnel Segments` | `5` | 3..9 | Multi-segment fidelity funnel geometry segments. |
@@ -884,14 +885,15 @@ legacy/M6.3b behavior. Pure defaults/clamps live in `StormFidelityConfig`. See
 
 ### 5.14 Deterministic storm-track climatology knobs (`weather.climatology`)
 
-M6.3c adds opt-in bounded deterministic seasonal/regime climatology envelopes (storm-type mix, initiation interval,
-intensity/hail/tornado propensities, preferred motion/track statistics and long-run diagnostics). Disabled by default;
-this is a reproducible design-level proxy without observational storm-track data or operational skill. Pure
-defaults/clamps live in `StormClimatologyConfig`. See `docs/subsystems/convection-microphysics-climatology.md`.
+M6.3c adds bounded deterministic seasonal/regime climatology envelopes (storm-type mix, initiation interval,
+intensity/hail/tornado propensities, preferred motion/track statistics and long-run diagnostics). Enabled by default
+since validation (opt-out: explicit `false` preserves legacy spawning/tracks); this is a reproducible design-level
+proxy without observational storm-track data or operational skill. Pure defaults/clamps live in
+`StormClimatologyConfig`. See `docs/subsystems/convection-microphysics-climatology.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Storm Climatology` | `false` | boolean | Opt in to climatology envelope spawning/motion and long-run stats (restart required). |
+| `Enable Storm Climatology` | `true` | boolean | Enables climatology envelope spawning/motion and long-run stats (opt-out since validation; restart required). |
 | `Season Period Days` | `90` | 7..365 | Seasonal envelope cycle period. |
 | `Regime Period Days` | `14` | 1..120 | Regime envelope cycle period. |
 | `Base Spawn Interval Seconds` | `300` | 30..3600 | Nominal initiation interval before envelope modulation. |
@@ -1084,8 +1086,8 @@ weather
   grid                      opt-in bounded multi-level grid dimensions/cadence/advection/diffusion, frontogenesis/jet/thermal-wind/pressure steering and storm-feedback tuning
   boundary                  PBL depth, diurnal heating/cooling, moisture flux, friction, mixing, CIN/cap suppression and initiation threshold
   surface                   opt-in radiation/solar/cloud shading/longwave, heat-capacity factors, sensible/latent flux, evapotranspiration, snow/albedo and breeze coupling
-  terrain                   opt-in elevation lapse, orographic lift/cloud/rain shadow, blocking/steering and elevation cap
-  microphysics              opt-in cloud liquid/ice, rain/snow/graupel proxies, autoconversion/accretion/riming/melting/freezing, evaporation, fallout, reflectivity and freezing/snow levels
+  terrain                   elevation lapse, orographic lift/cloud/rain shadow, blocking/steering and elevation cap (default on, opt-out)
+  microphysics              cloud liquid/ice, rain/snow/graupel proxies, autoconversion/accretion/riming/melting/freezing, evaporation, fallout, reflectivity and freezing/snow levels (default on, opt-out)
   hazards                   opt-in observed/current hazard footprints/swaths: tornado, downburst wind, hail, flood index and lightning risk durations/factors/caps
   warnings                  opt-in observed-hazard warning lifecycle: issue/update cooldowns, duration, intensity/confidence thresholds, polygon padding and confidence weights
   verification              opt-in storm-only uncertainty windows and forecast/warning verification intervals/caps/tolerances/perturbations

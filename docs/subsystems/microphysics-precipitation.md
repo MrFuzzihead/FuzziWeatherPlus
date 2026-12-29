@@ -1,9 +1,9 @@
 # Cloud moisture microphysics and precipitation coupling (M6.2e)
 
-`climate.grid` includes an opt-in bounded bulk microphysics layer on top of the M6.2c multi-level grid and M6.2d
-surface/terrain coupling. All microphysics is disabled by default (`MicrophysicsConfig.enabled=false`) so M2–M6.2d
-behavior and outputs remain unchanged. It is a design-level bulk proxy, not a bin microphysics scheme or operational
-radar model.
+`climate.grid` includes a bounded bulk microphysics layer on top of the M6.2c multi-level grid and M6.2d
+surface/terrain coupling. Forge `Enable Microphysics=true` and `Enable Microphysics Fidelity=true` are the defaults after
+validation (opt-out: explicit `false` preserves M2–M6.2d behavior and outputs). It is a design-level bulk proxy, not a
+bin microphysics scheme or operational radar model.
 
 ## State
 

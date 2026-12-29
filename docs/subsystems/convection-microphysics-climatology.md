@@ -1,9 +1,10 @@
 # Convective fidelity, microphysics fidelity and storm climatology (M6.3c)
 
-M6.3c advances the bounded deterministic storm, microphysics and tornado layers while preserving legacy/M6.3b
-behavior by default. Every new behavior is opt-in through `weather.fidelity`, `weather.climatology` or
-`weather.microphysics` (`Enable Microphysics Fidelity`). None of these models is a cloud-resolving/PDE solver, a
-multi-moment/bin microphysics scheme, an operational NWP system or an observational storm-track dataset.
+M6.3c advances the bounded deterministic storm, microphysics and tornado layers. After manual/headless validation the
+new features are enabled by default/opt-out through `weather.fidelity`, `weather.climatology` and
+`weather.microphysics` (`Enable Microphysics Fidelity`); explicit `false` preserves legacy/M6.3b behavior. None of
+these models is a cloud-resolving/PDE solver, a multi-moment/bin microphysics scheme, an operational NWP system or an
+observational storm-track dataset.
 
 ## 1. Storm morphology and convective fidelity
 
@@ -51,8 +52,8 @@ When the atmosphere grid and `weather.microphysics.Enable Microphysics=true` are
 
 ## 3. Deterministic storm-track climatology envelopes
 
-`StormClimatologyConfig`, `StormClimatologyModel`, `WeatherSimulation` and `WeatherApp` provide an opt-in design-level
-climatology proxy (`weather.climatology.Enable Storm Climatology=true`):
+`StormClimatologyConfig`, `StormClimatologyModel`, `WeatherSimulation` and `WeatherApp` provide a design-level
+climatology proxy (`weather.climatology.Enable Storm Climatology=true`, default/opt-out):
 
 - **Envelope inputs**: seed, simulated time, seasonal period (90 days, 7..365), regime period (14 days, 1..120),
   base spawn interval (300 s, 30..3600), seasonal/regime spawn modulation, storm-type shares (single, multicell,
@@ -88,7 +89,7 @@ With storm fidelity enabled, `Tornadogenesis`, `Tornado`, `TornadoProxyGeometry`
 ## 5. Config, defaults, persistence and WeatherApp
 
 - Forge categories: `weather.fidelity`, `weather.climatology` and existing `weather.microphysics` fidelity keys.
-  All new feature switches default to `false`; legacy/M6.3b outputs and file counts are preserved when off.
+  New feature switches default to `true` with explicit opt-out `false` preserving legacy/M6.3b outputs and file counts.
 - Backward-compatible optional NBT fields for storms, tornados, grid arrays/feedback, and climatology stats;
   missing keys restore disabled/zero defaults. `MessageWeatherSync`/`MessageTornadoSync` carry new diagnostics
   (tornado sync version 2; version 1 payloads still decode).

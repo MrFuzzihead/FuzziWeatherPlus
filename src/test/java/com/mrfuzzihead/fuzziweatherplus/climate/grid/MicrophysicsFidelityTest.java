@@ -103,6 +103,55 @@ public class MicrophysicsFidelityTest {
     }
 
     @Test
+    public void bulkDisabledIgnoresFidelityProxies() {
+        MicrophysicsConfig bulkOffLegacy = MicrophysicsConfig.builder()
+            .enabled(false)
+            .fidelityEnabled(false)
+            .build();
+        MicrophysicsConfig bulkOffFidelityOn = MicrophysicsConfig.builder()
+            .enabled(false)
+            .fidelityEnabled(true)
+            .build();
+        AtmosphereGrid legacy = new AtmosphereGrid(
+            gridConfig(),
+            boundary(),
+            SurfaceConfig.defaults(),
+            TerrainConfig.defaults(),
+            bulkOffLegacy,
+            ConservationConfig.defaults(),
+            ResolvedConvectionConfig.defaults(),
+            -512.0D,
+            -512.0D);
+        AtmosphereGrid fidelity = new AtmosphereGrid(
+            gridConfig(),
+            boundary(),
+            SurfaceConfig.defaults(),
+            TerrainConfig.defaults(),
+            bulkOffFidelityOn,
+            ConservationConfig.defaults(),
+            ResolvedConvectionConfig.defaults(),
+            -512.0D,
+            -512.0D);
+        GridBackground bg = background();
+        legacy.initialize(bg, 0.0D);
+        fidelity.initialize(bg, 0.0D);
+        for (int i = 0; i < 3; i++) {
+            legacy.advance(5.0D, 5.0D * (i + 1), 0.25D, bg, Collections.singletonList(stormInput()));
+            fidelity.advance(5.0D, 5.0D * (i + 1), 0.25D, bg, Collections.singletonList(stormInput()));
+        }
+        GridColumnSample legacyColumn = legacy.sampleColumn(0.0D, 0.0D);
+        GridColumnSample fidelityColumn = fidelity.sampleColumn(0.0D, 0.0D);
+        assertEquals(legacyColumn.temperatureCelsius, fidelityColumn.temperatureCelsius, 1.0E-12D);
+        assertEquals(legacyColumn.cloud01, fidelityColumn.cloud01, 1.0E-12D);
+        assertEquals(legacyColumn.windXMps, fidelityColumn.windXMps, 1.0E-12D);
+        assertEquals(legacyColumn.windZMps, fidelityColumn.windZMps, 1.0E-12D);
+        assertEquals(legacyColumn.coldPoolDepthMeters, fidelityColumn.coldPoolDepthMeters, 1.0E-12D);
+        assertEquals(0.0D, fidelity.meanHailMass01(), 0.0D);
+        assertEquals(0.0D, fidelity.maxAnvilIce01(), 0.0D);
+        assertEquals(0.0D, fidelity.maxOutflow01(), 0.0D);
+    }
+
+    @Test
     public void fidelityProducesBoundedHailSizePrecipEfficiencyAnvilOutflowAndColdPoolFeedback() {
         AtmosphereGrid grid = grid(true);
         GridBackground bg = background();

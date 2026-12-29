@@ -11,14 +11,25 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.MicrophysicsConfig;
 public class ConfigMicrophysicsMappingTest {
 
     @Test
-    public void defaultsAreDisabledLegacyCompatible() {
+    public void defaultsEnableOptOutAndKeepTuning() {
         MicrophysicsConfig config = Config.microphysicsConfig();
-        assertFalse(config.enabled);
+        assertTrue(config.enabled);
         assertEquals(0.02D, config.autoconversionPerSecond, 0.0D);
         assertEquals(0.3D, config.graupelFraction, 0.0D);
         assertEquals(8.0D, config.fallSpeedRainMps, 0.0D);
         assertEquals(75.0D, config.maxReflectivityDbz, 0.0D);
         assertEquals(1.0D, config.maxHydrometeor01, 0.0D);
+    }
+
+    @Test
+    public void explicitOptOutDisablesMicrophysics() {
+        boolean oldEnabled = Config.microphysicsEnabled;
+        try {
+            Config.microphysicsEnabled = false;
+            assertFalse(Config.microphysicsConfig().enabled);
+        } finally {
+            Config.microphysicsEnabled = oldEnabled;
+        }
     }
 
     @Test

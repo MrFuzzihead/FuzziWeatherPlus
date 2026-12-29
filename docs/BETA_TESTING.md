@@ -182,7 +182,7 @@ the thermal/downdraft-cold-pool/evaporation differences disappear.
 
 Manual M6.2c validation is **not done**.
 
-### 11. M6.2d surface, terrain and radiation smoke checks (headless; manual in-game not done)
+### 11. M6.2d surface, terrain and radiation smoke checks (headless; profile/visual validation recorded; defaults opt-out)
 
 1. Run `./gradlew weatherApp --args="--preset=terrain --format=all --output=build/reports/weather-app/terrain"`.
    Confirm terrain/surface enabled, finite elevation/slope/orographic lift/rain shadow/blocking/precipitation proxy,
@@ -198,13 +198,13 @@ Manual M6.2c validation is **not done**.
 5. Pause a surface/terrain scenario (`--pause-at=0 --resume-at=60`): confirm `simulated=false`, unavailable timeline
    fields, `OUTLOOK` with no ETA/NOWCAST, no tornado forecast/genesis/path fields and no NaN/Infinity. Legacy
    `./gradlew weatherApp` still writes 7 files; M6.2c grid presets still write 10.
-6. Invalid `surface.*`/`terrain.*` overrides must exit 2. Optional in-game: set `weather.grid` and `weather.surface`/
-   `weather.terrain` enabled flags in a disposable world and restart; observe diagnostics only; no new warnings,
+6. Invalid `surface.*`/`terrain.*` overrides must exit 2. In-game: grid/surface/terrain are enabled by default
+   (set explicit `false` to test legacy); observe diagnostics only; no new warnings,
    hazards, damage, crop/soil or block/entity gameplay; M6.3 later adds v4 grid NBT persistence and bounded warning/hazard client sync.
 
-Manual M6.2d validation is **not done**.
+The M6.2d manual profile/visual pass and WeatherApp/terrain checks are recorded; defaults are opt-out true.
 
-### 12. M6.2e microphysics and precipitation smoke checks (headless; manual in-game not done)
+### 12. M6.2e microphysics and precipitation smoke checks (headless; profile/visual validation recorded; defaults opt-out)
 
 1. Run `./gradlew weatherApp --args="--preset=warmrain --format=all --output=build/reports/weather-app/warmrain"`.
    Confirm microphysics enabled, rain/cloud liquid/reflectivity/surface rain and precipitation efficiency present,
@@ -219,11 +219,11 @@ Manual M6.2d validation is **not done**.
 5. Pause a microphysics scenario (`--pause-at=0 --resume-at=60`): confirm `simulated=false`, unavailable timeline
    fields, `OUTLOOK` with no ETA/NOWCAST, no tornado forecast/genesis/path fields and no NaN/Infinity. Invalid
    `microphysics.*` overrides exit 2.
-6. Optional in-game: enable grid/surface/microphysics configs in a disposable world and restart; observe diagnostics
+6. In-game: grid/surface/microphysics are enabled by default (set explicit `false` to test legacy); observe diagnostics
    only; no damage, crop/soil or block/entity gameplay. M6.3 later adds full v4 grid persistence, observed-warning
    sirens/commands and bounded client warning/hazard sync (see section 14); destructive gameplay remains deferred.
 
-Manual M6.2e validation is **not done**; destructive M6.3+ gameplay/damage remains deferred.
+The M6.2e manual profile/visual pass and WeatherApp/microphysics checks are recorded; defaults are opt-out true. Destructive M6.3+ gameplay/damage remains deferred.
 
 ### 13. M6.2f observed hazards, warnings and verification smoke checks (headless; in-game lifecycle recorded in M6.3h)
 
@@ -334,17 +334,17 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
    sequential `gameTestClientWorld`). Manual M6.3b in-game validation is **not done** and must not be claimed until
    recorded.
 
-### 17. M6.3c convective/microphysics fidelity and storm climatology (headless/server/client; manual in-game not done)
+### 17. M6.3c convective/microphysics fidelity and storm climatology (headless/server/client; profile validation PASS; defaults opt-out)
 
-1. In a disposable world/server enable `weather.fidelity.Enable Storm Fidelity=true` and spawn LP/classic/HP
+1. With `weather.fidelity.Enable Storm Fidelity=true` (default/opt-out) spawn LP/classic/HP
    supercells (`/fw weather spawn SUPERCELL`) in different moisture regimes; confirm `/fw weather status` shows
    distinct subtype + anvil/outflow/cold-pool/precip-efficiency/hail-size diagnostics within bounds, MCS/bow
    organization coupling is stronger than single-cell coupling, and legacy behavior returns when disabled.
-2. Enable `weather.grid.Enable Atmosphere Grid=true`, `weather.microphysics.Enable Microphysics=true` and
-   `weather.microphysics.Enable Microphysics Fidelity=true`; confirm grid hail mass/number/diameter, anvil/outflow
+2. With `weather.grid.Enable Atmosphere Grid=true`, `weather.microphysics.Enable Microphysics=true` and
+   `weather.microphysics.Enable Microphysics Fidelity=true` (defaults/opt-out) confirm grid hail mass/number/diameter, anvil/outflow
    detrainment and cold-pool downdraft feedback evolve deterministically/boundedly and restore after save/reload with
    legacy saves without new keys loading zero/disabled defaults.
-3. Enable `weather.climatology.Enable Storm Climatology=true`; confirm auto-spawn/boundary initiation follows
+3. With `weather.climatology.Enable Storm Climatology=true` (default/opt-out) confirm auto-spawn/boundary initiation follows
    seasonal/regime storm-type and LP/classic/HP mixes, preferred track motion is bounded, `/fw weather status` shows
    climatology on/spawns/tornadoes/season/regime, and save/reload restores long-run stats. Confirm reports contain no
    claims of historical storm-track data, NWP or operational forecast skill.
@@ -355,8 +355,8 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
    `m63c` text/JSON summary, 14 files including `fidelity.csv`/`climatology.csv`, deterministic repeat output,
    `fidelity.*`/`climatology.*`/`microphysics.*` overrides and unchanged legacy/smoke file counts (7 files).
 6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant new/existing presets,
-   `gameTestServer`, sequential `gameTestClientWorld`). Manual M6.3c in-game validation is **not done** and must not
-   be claimed until recorded.
+   `gameTestServer`, sequential `gameTestClientWorld`). The M6.3c in-game profile and WeatherApp/headless validation
+   are recorded; defaults are opt-out true.
 
 ### 18. M6.3d multi-day climate regimes, ocean/land memory and backend seasons (headless/server/client; manual M6.3d profile PASS; defaults opt-out)
 
