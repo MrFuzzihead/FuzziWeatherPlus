@@ -589,8 +589,8 @@ public class Config {
     public static double climateDomainBlendDistanceMeters = 256.0D;
     public static int climateDomainMaxChunkSamplesPerStep = 64;
 
-    // M6.2f observed hazards, warning lifecycle and forecast/warning verification. Disabled by default.
-    public static boolean hazardsEnabled = false;
+    // M6.2f observed hazards, warning lifecycle and forecast/warning verification. Enabled by default (opt-out).
+    public static boolean hazardsEnabled = true;
     public static int hazardMaxHazards = 64;
     public static double hazardTornadoDurationSeconds = 180.0D;
     public static double hazardDownburstDurationSeconds = 120.0D;
@@ -611,7 +611,7 @@ public class Config {
     public static double hazardTornadoMinPeakWindMps = 18.0D;
     public static double hazardMaxRadiusMeters = 4096.0D;
     public static double hazardMaxLengthMeters = 16384.0D;
-    public static boolean warningsEnabled = false;
+    public static boolean warningsEnabled = true;
     public static int warningMaxWarnings = 64;
     public static double warningIssueCooldownSeconds = 30.0D;
     public static double warningUpdateCooldownSeconds = 10.0D;
@@ -622,7 +622,7 @@ public class Config {
     public static double warningBaseConfidence = 0.4D;
     public static double warningIntensityConfidenceWeight = 0.4D;
     public static double warningSeverityConfidenceWeight = 0.2D;
-    public static boolean verificationEnabled = false;
+    public static boolean verificationEnabled = true;
     public static double verificationForecastRecordIntervalSeconds = 15.0D;
     public static int verificationMaxForecastRecords = 256;
     public static int verificationMaxWarningRecords = 128;
@@ -3837,7 +3837,7 @@ public class Config {
             "Enable Hazard Observations",
             CATEGORY_WEATHER_HAZARDS,
             hazardsEnabled,
-            "Enables M6.2f observed/current hazard footprints and swaths; false preserves legacy behavior/report outputs. Restart required.");
+            "Enables M6.2f observed/current hazard footprints and swaths (default true; set false to opt out to legacy behavior/report outputs). Restart required.");
         hazardMaxHazards = configuration.getInt(
             "Max Hazards",
             CATEGORY_WEATHER_HAZARDS,
@@ -3985,7 +3985,7 @@ public class Config {
             "Enable Warning Alerts",
             CATEGORY_WEATHER_WARNINGS,
             warningsEnabled,
-            "Enables M6.2f observed-hazard warning/alert lifecycle; false preserves legacy behavior/report outputs. Restart required.");
+            "Enables M6.2f observed-hazard warning/alert lifecycle (default true; set false to opt out to legacy behavior/report outputs). Restart required.");
         warningMaxWarnings = configuration.getInt(
             "Max Warnings",
             CATEGORY_WEATHER_WARNINGS,
@@ -4063,7 +4063,7 @@ public class Config {
             "Enable Verification",
             CATEGORY_WEATHER_VERIFICATION,
             verificationEnabled,
-            "Enables M6.2f forecast uncertainty windows and forecast/warning verification; false preserves legacy outputs. Restart required.");
+            "Enables M6.2f forecast uncertainty windows and forecast/warning verification (default true; set false to opt out to legacy outputs). Restart required.");
         verificationForecastRecordIntervalSeconds = configuration.getFloat(
             "Forecast Record Interval Seconds",
             CATEGORY_WEATHER_VERIFICATION,
@@ -4790,7 +4790,7 @@ public class Config {
         }
     }
 
-    /** Builds observed-hazard tuning; defaults disabled/legacy-compatible. */
+    /** Builds observed-hazard tuning (enabled by default/opt-out; explicit false preserves legacy behavior). */
     public static HazardConfig hazardConfig() {
         try {
             return HazardConfig.builder()
@@ -4822,7 +4822,7 @@ public class Config {
         }
     }
 
-    /** Builds warning/alert lifecycle tuning; defaults disabled/legacy-compatible. */
+    /** Builds warning/alert tuning (enabled by default/opt-out; explicit false preserves legacy behavior). */
     public static WarningConfig warningConfig() {
         try {
             return WarningConfig.builder()
@@ -4844,7 +4844,7 @@ public class Config {
         }
     }
 
-    /** Builds forecast uncertainty/verification tuning; defaults disabled/legacy-compatible. */
+    /** Builds forecast uncertainty/verification tuning (enabled by default/opt-out). */
     public static VerificationConfig verificationConfig() {
         try {
             return VerificationConfig.builder()

@@ -136,17 +136,31 @@ public final class ServerRuntimeGameTests {
             totals);
         check("restored runtime still has a local field", restored.intensityAt(0.0D, 0.0D) > 0.0F, totals);
 
-        check(
-            "M6.3 monitors default disabled preserve legacy runtime state",
-            runtime.hazards()
-                .isEmpty()
-                && runtime.warnings()
-                    .isEmpty()
-                && runtime.verificationSummary().forecastRecords == 0,
-            totals);
         boolean oldHazardsEnabled = Config.hazardsEnabled;
         boolean oldWarningsEnabled = Config.warningsEnabled;
         boolean oldVerificationEnabled = Config.verificationEnabled;
+        ServerWeatherRuntime legacyMonitors = null;
+        try {
+            Config.hazardsEnabled = false;
+            Config.warningsEnabled = false;
+            Config.verificationEnabled = false;
+            legacyMonitors = new ServerWeatherRuntime(world);
+            legacyMonitors.spawnTestStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+            legacyMonitors.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+            check(
+                "explicitly disabled M6.3 monitors preserve legacy runtime state",
+                legacyMonitors.hazards()
+                    .isEmpty()
+                    && legacyMonitors.warnings()
+                        .isEmpty()
+                    && legacyMonitors.verificationSummary().forecastRecords == 0,
+                totals);
+        } finally {
+            if (legacyMonitors != null) legacyMonitors.shutdown();
+            Config.hazardsEnabled = oldHazardsEnabled;
+            Config.warningsEnabled = oldWarningsEnabled;
+            Config.verificationEnabled = oldVerificationEnabled;
+        }
         double oldDownburstDowndraft = Config.hazardDownburstMinDowndraft01;
         double oldDownburstWind = Config.hazardDownburstMinWindMps;
         double oldHailMin = Config.hazardHailMinIntensity01;
@@ -196,6 +210,28 @@ public final class ServerRuntimeGameTests {
             fullSaved.writeToNBT(fullTag);
             WeatherSavedData fullRead = new WeatherSavedData("m63-runtime-test");
             fullRead.readFromNBT(fullTag);
+            WeatherSavedData disabledRead = new WeatherSavedData("m63-disabled-restore-test");
+            disabledRead.readFromNBT(fullTag);
+            Config.hazardsEnabled = false;
+            Config.warningsEnabled = false;
+            Config.verificationEnabled = false;
+            ServerWeatherRuntime disabledRestore = null;
+            try {
+                disabledRestore = new ServerWeatherRuntime(world, disabledRead);
+                check(
+                    "explicitly disabled monitors do not restore saved monitor snapshots",
+                    disabledRestore.hazards()
+                        .isEmpty()
+                        && disabledRestore.warnings()
+                            .isEmpty()
+                        && disabledRestore.verificationSummary().forecastRecords == 0,
+                    totals);
+            } finally {
+                if (disabledRestore != null) disabledRestore.shutdown();
+                Config.hazardsEnabled = true;
+                Config.warningsEnabled = true;
+                Config.verificationEnabled = true;
+            }
             ServerWeatherRuntime restoredFull = new ServerWeatherRuntime(world, fullRead);
             check(
                 "full runtime save round-trip restores atmosphere synoptic state and simulation time",

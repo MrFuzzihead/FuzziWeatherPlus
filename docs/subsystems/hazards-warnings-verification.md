@@ -7,20 +7,21 @@ gameplay or future tornado prediction; M6.3 subsequently wires these monitors in
 versioned world saves, observed-warning sirens, `/fw` commands and client warning/hazard sync/HUD (see the M6.3 section
 below), still without damage/block/entity gameplay or future tornado prediction.
 
-All new tunables default to disabled (`enabled=false`) so legacy/M2–M6.2e runtime behavior, report counts and tests are
-preserved unless explicitly enabled in Forge config, a weatherApp preset or a CLI override.
+After manual validation the Forge categories are enabled by default (opt-out; explicit `false` preserves legacy/M2–M6.2e
+runtime behavior, report counts and tests; weatherApp presets/CLI overrides remain explicit). Pure-core builder defaults
+remain disabled unless the explicit enabled value is supplied.
 
 ## Package layout (`weather.hazard`)
 
 | Type | Role |
 |---|---|
 | `HazardType`, `HazardSeverity` | Observed hazard taxonomy and deterministic severity buckets with `isAtLeast`. |
-| `HazardConfig` | Immutable bounded tuning for observed hazard footprints/swaths; disabled by default. |
+| `HazardConfig` | Immutable bounded tuning for observed hazard footprints/swaths; explicit opt-out disables. |
 | `ObservedHazard` | Immutable finite hazard footprint/segment/capsule or circular area with intensity, severity, observed/expiry times and source storm/tornado IDs. |
 | `HazardMonitor` | Deterministic observer that derives hazards from current storm/tornado/lightning state and optional grid microphysics proxies; handles refresh, expiry and bounded retention. |
 | `WarningState`, `WarningAlert` | Warning lifecycle state (`ISSUED`/`UPDATED`/`EXPIRED`) and immutable alert with polygon/radius geometry, confidence, validity window and source IDs. |
 | `WarningConfig`, `WarningMonitor` | Bounded observed-hazard-only warning issue/update/expire monitor with per-source/type cooldowns. |
-| `VerificationConfig` | Immutable tuning for verification intervals/caps/tolerances and uncertainty perturbations; disabled by default. |
+| `VerificationConfig` | Immutable tuning for verification intervals/caps/tolerances and uncertainty perturbations; explicit opt-out disables. |
 | `ForecastUncertainty`, `ForecastUncertaintyEngine` | Storm-only arrival/range/ETA/bearing uncertainty windows/cones derived from the existing `ForecastEngine`/`StormTrack`; never predicts tornadoes. |
 | `VerificationSummary`, `VerificationMonitor` | Forecast/warning verification metrics, replay/hindcast recorder and snapshot/restore validation. |
 
@@ -124,7 +125,7 @@ validated on restore.
 
 ## Configuration
 
-Forge categories (all disabled by default; invalid values are clamped by pure builders and `Config` falls back to
+Forge categories (all enabled by default/opt-out after validation; invalid values are clamped by pure builders and `Config` falls back to
 defaults with a warning if mapping fails):
 
 - `weather.hazards` → `Config.hazardConfig()` / `HazardConfig` (21 knobs: enable, max hazards 8..256, durations
@@ -170,7 +171,8 @@ lead time, hit/false-alarm/miss counts).
   redesign, final GUI/web frontend/art, full 3D CFD/full bin microphysics/cloud-resolving solver, calibrated
   NWP/operational radar, future tornado genesis/path/ETA/EF prediction, more tornado/supercell depth unless required
   for compatibility. M6.3 adds only non-destructive Minecraft integration (see below).
-- **Manual in-game validation** remains unrecorded and is not claimed complete.
+- **Manual in-game validation** was recorded in the M6.3h passes (hazards/warnings/verification lifecycle, siren, HUD,
+  reload persistence).
 
 ## M6.3 Minecraft integration
 
@@ -180,7 +182,7 @@ M6.3 wires these monitors into Minecraft via `WeatherMonitorRuntime`/`ServerWeat
 and status output, and syncs bounded active warnings/hazards through `MessageWarningSync` to `ClientWeatherState` with
 expiry/dimension/clear cleanup and `WeatherHudRenderer` warning banners/debug lines. No block/entity damage, block
 grief, crop/soil/hunger/fire gameplay, barometer/siren redesign or future tornado prediction is added; manual in-game
-validation remains unrecorded. See [`docs/subsystems/minecraft-integration.md`](minecraft-integration.md) and
+validation is recorded in M6.3h. See [`docs/subsystems/minecraft-integration.md`](minecraft-integration.md) and
 [`docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md`](../M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md).
 
 ## M6.3a lightning electrification extension

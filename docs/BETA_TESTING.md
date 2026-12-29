@@ -225,7 +225,7 @@ Manual M6.2d validation is **not done**.
 
 Manual M6.2e validation is **not done**; destructive M6.3+ gameplay/damage remains deferred.
 
-### 13. M6.2f observed hazards, warnings and verification smoke checks (headless; manual in-game not done)
+### 13. M6.2f observed hazards, warnings and verification smoke checks (headless; in-game lifecycle recorded in M6.3h)
 
 1. Run `./gradlew weatherApp --args="--preset=hazards --format=all --output=build/reports/weather-app/hazards"`;
    confirm observed hazard rows/swaths, warning issue/update/expire states with polygon vertices and cooldowns,
@@ -270,9 +270,9 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 - Manual M6.1/M6.2a/M6.2b/M6.2c/M6.2d/M6.2e/M6.2f/M6.3 in-game validation is not yet recorded; do not claim it complete until observations are
   recorded in the milestone checklists.
 
-### 14. M6.3 Minecraft integration smoke checks (server/client/sirens/commands/persistence; manual in-game not done)
+### 14. M6.3 Minecraft integration smoke checks (server/client/sirens/commands/persistence; in-game profile PASS recorded in M6.3h; defaults opt-out)
 
-1. Enable `weather.hazards`, `weather.warnings` and `weather.verification` (all default off), spawn a storm and tick
+1. With `weather.hazards`, `weather.warnings` and `weather.verification` enabled by default (set explicit `false` to test legacy/off), spawn a storm and tick
    the server runtime; run `/fw hazards`, `/fw warnings`, `/fw verification`, `/fw status` and `/fw weather status`.
    Confirm finite observed hazard/warning polygons/radii, verification summary/records, monitor counts in status and
    no future tornado prediction.

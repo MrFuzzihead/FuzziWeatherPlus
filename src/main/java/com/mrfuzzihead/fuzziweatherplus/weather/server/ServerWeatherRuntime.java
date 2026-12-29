@@ -179,7 +179,9 @@ public final class ServerWeatherRuntime {
 
             @Override
             public ClimateSample sample(double x, double z, double timeSeconds) {
-                return atmosphere.sample(x, z);
+                if (atmosphere.grid() != null && atmosphere.grid()
+                    .isInitialized()) return atmosphere.sample(x, z);
+                return environment.climateAt(x, z);
             }
         };
         climateDomainManager.registerDomain(id, edge);
@@ -246,7 +248,7 @@ public final class ServerWeatherRuntime {
             }
         }
         if (!restored) seedSynopticFields();
-        if (data.hazardSnapshot() != null) {
+        if (monitors.hazardsEnabled() && data.hazardSnapshot() != null) {
             try {
                 monitors.restoreHazards(data.hazardSnapshot());
             } catch (RuntimeException e) {
@@ -256,7 +258,7 @@ public final class ServerWeatherRuntime {
                     e);
             }
         }
-        if (data.warningSnapshot() != null) {
+        if (monitors.warningsEnabled() && data.warningSnapshot() != null) {
             try {
                 monitors.restoreWarnings(data.warningSnapshot());
             } catch (RuntimeException e) {
@@ -266,7 +268,7 @@ public final class ServerWeatherRuntime {
                     e);
             }
         }
-        if (data.verificationSnapshot() != null) {
+        if (monitors.verificationEnabled() && data.verificationSnapshot() != null) {
             try {
                 monitors.restoreVerification(data.verificationSnapshot());
             } catch (RuntimeException e) {

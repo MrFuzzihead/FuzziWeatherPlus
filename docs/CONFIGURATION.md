@@ -678,11 +678,11 @@ Grid=true`; `ClimateMode.SIMPLE` bypasses both. See `docs/subsystems/microphysic
 
 ### 5.8 Observed hazards, warnings and verification/uncertainty knobs (`weather.hazards`, `weather.warnings`, `weather.verification`)
 
-M6.2f adds opt-in pure-core observed hazard footprints/swaths, an observed-hazard-only warning lifecycle, storm-only
-forecast uncertainty windows and forecast/warning verification. Pure defaults/clamps live in `HazardConfig`,
-`WarningConfig` and `VerificationConfig`; all three categories default to `enabled=false`, preserving M2–M6.2e
-behavior. Config mapping catches invalid values and falls back to defaults with a warning; private builders clamp to
-finite ranges/hard caps. See `docs/subsystems/hazards-warnings-verification.md`.
+M6.2f adds observed hazard footprints/swaths, an observed-hazard-only warning lifecycle, storm-only forecast
+uncertainty windows and forecast/warning verification. Pure defaults/clamps live in `HazardConfig`, `WarningConfig`
+and `VerificationConfig`. After manual validation all three Forge switches default to `true` (opt-out; explicit `false`
+preserves legacy/M2–M6.2e behavior). Config mapping catches invalid values and falls back to defaults with a warning;
+private builders clamp to finite ranges/hard caps. See `docs/subsystems/hazards-warnings-verification.md`.
 
 M6.3 wires these categories into the Minecraft server runtime, world saves, sirens, `/fw` commands and client
 warning/hazard sync without adding new Forge keys: hazards and warnings are observed on server ticks (enabled flags),
@@ -692,11 +692,11 @@ versioned warning/hazard snapshots for the HUD/debug view. Network caps are fixe
 points, 256-byte summary); see `docs/subsystems/minecraft-integration.md` and
 `docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md`.
 
-**`weather.hazards` (`Enable Hazard Observations` default `false`)**
+**`weather.hazards` (`Enable Hazard Observations` default `true` / opt-out)**
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Hazard Observations` | `false` | bool | boolean | Opt in to M6.2f observed/current hazard footprints; false preserves legacy behavior. |
+| `Enable Hazard Observations` | `true` | bool | boolean | Enables M6.2f observed/current hazard footprints (opt-out since manual validation; false preserves legacy behavior). |
 | `Max Hazards` | `64` | count | 8..256 | Hard cap on retained hazard rows (inactive evicted first). |
 | `Tornado Duration Seconds` | `180` | s | 10..3600 | Observed tornado track/swath retention time. |
 | `Downburst Duration Seconds` | `120` | s | 10..3600 | Observed downburst/straight-line wind swath retention. |
@@ -718,11 +718,11 @@ points, 256-byte summary); see `docs/subsystems/minecraft-integration.md` and
 | `Max Hazard Radius Meters` | `4096` | m | 100..20000 | Hard cap on hazard radius. |
 | `Max Hazard Length Meters` | `16384` | m | 100..50000 | Hard cap on hazard swath length. |
 
-**`weather.warnings` (`Enable Warning Alerts` default `false`)**
+**`weather.warnings` (`Enable Warning Alerts` default `true` / opt-out)**
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Warning Alerts` | `false` | bool | boolean | Opt in to observed-hazard warning lifecycle; false preserves legacy behavior. |
+| `Enable Warning Alerts` | `true` | bool | boolean | Enables observed-hazard warning lifecycle (opt-out since manual validation; false preserves legacy behavior). |
 | `Max Warnings` | `64` | count | 8..256 | Hard cap on retained warning rows. |
 | `Issue Cooldown Seconds` | `30` | s | 0..3600 | Minimum time between new warnings for one source/type. |
 | `Update Cooldown Seconds` | `10` | s | 0..3600 | Minimum time between updates for one active warning. |
@@ -734,11 +734,11 @@ points, 256-byte summary); see `docs/subsystems/minecraft-integration.md` and
 | `Intensity Confidence Weight` | `0.40` | fraction | 0..1 | Hazard intensity weight in confidence. |
 | `Severity Confidence Weight` | `0.20` | fraction | 0..1 | Hazard severity weight in confidence. |
 
-**`weather.verification` (`Enable Verification` default `false`)**
+**`weather.verification` (`Enable Verification` default `true` / opt-out)**
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Verification` | `false` | bool | boolean | Opt in to storm-only uncertainty windows and forecast/warning verification; false preserves legacy behavior. |
+| `Enable Verification` | `true` | bool | boolean | Enables storm-only uncertainty windows and forecast/warning verification (opt-out since manual validation; false preserves legacy behavior). |
 | `Forecast Record Interval Seconds` | `15` | s | 1..3600 | Interval between recorded verification forecasts in weatherApp. |
 | `Max Forecast Records` | `256` | count | 16..2048 | Hard cap on retained forecast verification records. |
 | `Max Warning Records` | `128` | count | 16..1024 | Hard cap on retained warning verification records. |
