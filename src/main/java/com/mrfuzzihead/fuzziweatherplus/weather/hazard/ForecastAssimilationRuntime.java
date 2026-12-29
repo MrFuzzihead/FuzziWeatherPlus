@@ -25,8 +25,12 @@ public final class ForecastAssimilationRuntime {
     private final ReturnPeriodClimatology climatology;
     private final ProbabilisticForecastVerifier verifier;
     private final PredictiveWarningMonitor predictiveMonitor;
+    private static final double MAX_OBSERVER_COORD_METERS = 1.0E9D;
     private List<EnsembleForecast> lastForecasts = Collections.emptyList();
     private double timeSeconds;
+    private double lastForecastObserverX;
+    private double lastForecastObserverZ;
+    private boolean hasForecastObserver;
     private double nextEnsembleForecastTime;
     private double nextAssimilationTime;
     private double nextVerificationRecordTime;
@@ -116,19 +120,34 @@ public final class ForecastAssimilationRuntime {
         return lastForecasts;
     }
 
+    /** Advances using the legacy origin-relative observer position (pure-core fixtures/tests). */
     public synchronized void tick(double nowSeconds, List<StormTrack> tracks) {
+        tick(nowSeconds, tracks, 0.0D, 0.0D);
+    }
+
+    /** Advances using the supplied observer position for ensemble member impact probabilities. */
+    public synchronized void tick(double nowSeconds, List<StormTrack> tracks, double observerX, double observerZ) {
         double now = Math.max(0.0D, ObservedHazard.finiteOrZero(nowSeconds));
+        double safeObserverX = sanitizeObserver(observerX);
+        double safeObserverZ = sanitizeObserver(observerZ);
         timeSeconds = Math.max(timeSeconds, now);
         tickCount++;
         List<StormTrack> safeTracks = tracks == null ? Collections.<StormTrack>emptyList() : tracks;
         List<EnsembleForecast> forecasts = new ArrayList<EnsembleForecast>();
         if (ensembleConfig.enabled) {
-            if (lastForecasts.isEmpty() || now + 1.0E-9D >= nextEnsembleForecastTime) {
+            boolean observerChanged = !hasForecastObserver || lastForecastObserverX != safeObserverX
+                || lastForecastObserverZ != safeObserverZ;
+            if (lastForecasts.isEmpty() || observerChanged || now + 1.0E-9D >= nextEnsembleForecastTime) {
                 for (StormTrack track : safeTracks) {
                     if (track == null) continue;
-                    forecasts.add(ensembleModel.forecast(track, 0.0D, 0.0D, now, ensembleConfig.horizonSeconds));
+                    forecasts.add(
+                        ensembleModel
+                            .forecast(track, safeObserverX, safeObserverZ, now, ensembleConfig.horizonSeconds));
                 }
                 lastForecasts = Collections.unmodifiableList(forecasts);
+                lastForecastObserverX = safeObserverX;
+                lastForecastObserverZ = safeObserverZ;
+                hasForecastObserver = true;
                 nextEnsembleForecastTime = now + ensembleConfig.forecastRecordIntervalSeconds;
             } else {
                 forecasts = new ArrayList<EnsembleForecast>(lastForecasts);
@@ -210,6 +229,9 @@ public final class ForecastAssimilationRuntime {
             nextVerificationRecordTime = 0.0D;
             tickCount = 0L;
             lastForecasts = Collections.emptyList();
+            lastForecastObserverX = 0.0D;
+            lastForecastObserverZ = 0.0D;
+            hasForecastObserver = false;
             return;
         }
         timeSeconds = Math.max(0.0D, ObservedHazard.finiteOrZero(snapshot.timeSeconds));
@@ -223,6 +245,14 @@ public final class ForecastAssimilationRuntime {
         verifier.restore(snapshot.verifier);
         predictiveMonitor.restore(snapshot.predictive);
         lastForecasts = Collections.emptyList();
+        lastForecastObserverX = 0.0D;
+        lastForecastObserverZ = 0.0D;
+        hasForecastObserver = false;
+    }
+
+    private static double sanitizeObserver(double value) {
+        return Math
+            .max(-MAX_OBSERVER_COORD_METERS, Math.min(MAX_OBSERVER_COORD_METERS, ObservedHazard.finiteOrZero(value)));
     }
 
     public static final class Snapshot {

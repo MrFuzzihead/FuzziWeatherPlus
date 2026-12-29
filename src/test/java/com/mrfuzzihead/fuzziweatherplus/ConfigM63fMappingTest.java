@@ -12,23 +12,38 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.GridSyncConfig;
 public class ConfigM63fMappingTest {
 
     @Test
-    public void defaultsLeaveM63fDisabledAndBounded() {
+    public void defaultsEnableM63fOptOutFeaturesAndKeepBoundedTuning() {
         GridSyncConfig sync = Config.gridSyncConfig();
         ClimateDomainConfig domains = Config.climateDomainConfig();
-        assertFalse(sync.enabled);
+        assertTrue(sync.enabled);
         assertEquals(20, sync.intervalTicks);
         assertEquals(512.0D, sync.rangeBlocks, 0.0D);
         assertEquals(256, sync.maxColumns);
         assertEquals(32768, sync.maxPayloadBytes);
         assertTrue(sync.sparseEnabled);
         assertTrue(sync.deltaEnabled);
-        assertFalse(domains.enabled);
+        assertTrue(domains.enabled);
         assertEquals(8, domains.maxDomains);
         assertEquals(16, domains.maxActiveRegions);
         assertEquals(256.0D, domains.blendDistanceMeters, 0.0D);
         assertEquals(64, domains.maxChunkSamplesPerStep);
         assertEquals("weather.gridsync", Config.CATEGORY_WEATHER_GRIDSYNC);
         assertEquals("weather.domains", Config.CATEGORY_WEATHER_DOMAINS);
+    }
+
+    @Test
+    public void explicitOptOutDisablesM63fFeatures() {
+        boolean oldSync = Config.gridSyncEnabled;
+        boolean oldDomains = Config.climateDomainsEnabled;
+        try {
+            Config.gridSyncEnabled = false;
+            Config.climateDomainsEnabled = false;
+            assertFalse(Config.gridSyncConfig().enabled);
+            assertFalse(Config.climateDomainConfig().enabled);
+        } finally {
+            Config.gridSyncEnabled = oldSync;
+            Config.climateDomainsEnabled = oldDomains;
+        }
     }
 
     @Test

@@ -2062,7 +2062,7 @@ public final class AtmosphereGrid {
                 double precip = precipitationFlux01[col];
                 double denom = cloudSum * microphysics.precipitationEfficiencyCloudScale + precip;
                 precipitationEfficiency01[col] = denom <= 1.0E-9D ? 0.0D : clamp01(precip / denom);
-                if (microphysics.fidelityEnabled) updateMicrophysicsFidelityColumn(i, j, col, dt);
+                if (microphysicsFidelityActive()) updateMicrophysicsFidelityColumn(i, j, col, dt);
             }
         }
     }
@@ -2434,9 +2434,10 @@ public final class AtmosphereGrid {
                     double radialZ = distance > 1.0E-6D ? dz / distance : 0.0D;
                     double radialSpeed = config.stormDowndraftMps * (0.6D * storm.downdraft01 + 0.4D * storm.coldPool01)
                         * influence;
-                    double fidelityEff = microphysics.fidelityEnabled ? clamp01(storm.precipitationEfficiency01) : 0.0D;
-                    double fidelityOutflow = microphysics.fidelityEnabled ? clamp01(storm.outflow01) : 0.0D;
-                    double fidelityAnvil = microphysics.fidelityEnabled ? clamp01(storm.anvil01) : 0.0D;
+                    boolean fidelityActive = microphysicsFidelityActive();
+                    double fidelityEff = fidelityActive ? clamp01(storm.precipitationEfficiency01) : 0.0D;
+                    double fidelityOutflow = fidelityActive ? clamp01(storm.outflow01) : 0.0D;
+                    double fidelityAnvil = fidelityActive ? clamp01(storm.anvil01) : 0.0D;
                     if (fidelityOutflow > 0.0D) {
                         radialSpeed *= 1.0D + 0.35D * fidelityOutflow * influence;
                     }
@@ -2469,7 +2470,7 @@ public final class AtmosphereGrid {
                     }
                     double addedDepth = (dt / 90.0D) * (storm.precipitation01 * 520.0D + storm.downdraft01 * 260.0D)
                         * influence;
-                    if (microphysics.fidelityEnabled) {
+                    if (fidelityActive) {
                         addedDepth *= 1.0D + microphysics.coldPoolDowndraftFeedbackGain * fidelityEff;
                     }
                     coldPoolDepthMeters[col] = clamp(
@@ -2478,7 +2479,7 @@ public final class AtmosphereGrid {
                         MAX_COLD_POOL_DEPTH_M);
                     coldPoolStrength01[col] = clamp01(coldPoolDepthMeters[col] / MAX_COLD_POOL_STRENGTH_DEPTH_M);
                     double evap = config.stormEvapFraction * storm.precipitation01 * influence * dt * 0.01D;
-                    if (microphysics.fidelityEnabled && fidelityAnvil > 0.0D) {
+                    if (fidelityActive && fidelityAnvil > 0.0D) {
                         for (int k = 5; k < LEVELS; k++) {
                             int ap = point(i, j, k);
                             cloud01[ap] = clamp01(
@@ -2500,7 +2501,7 @@ public final class AtmosphereGrid {
                                     snow01[seedPoint] + levelSeed,
                                     0.0D,
                                     microphysics.maxHydrometeor01);
-                                if (microphysics.fidelityEnabled) {
+                                if (microphysicsFidelityActive()) {
                                     double cold = clamp01(
                                         (microphysics.freezingLevelC - temperatureC[seedPoint])
                                             / Math.max(1.0D, microphysics.coldPhaseRangeC));
@@ -2552,6 +2553,10 @@ public final class AtmosphereGrid {
         feedbackStormCount = processed;
     }
 
+    private boolean microphysicsFidelityActive() {
+        return microphysics.enabled && microphysics.fidelityEnabled;
+    }
+
     private void recoverColumns(double dt, double forcingTime, GridBackground background, int nx, int nz) {
         double coldRetain = Math.exp(-dt / config.stormColdPoolRelaxSeconds);
         double moistureBlend = Math.min(1.0D, dt / config.moistureRelaxSeconds);
@@ -2560,7 +2565,7 @@ public final class AtmosphereGrid {
                 int col = column(i, j);
                 coldPoolDepthMeters[col] = clamp(coldPoolDepthMeters[col] * coldRetain, 0.0D, MAX_COLD_POOL_DEPTH_M);
                 coldPoolStrength01[col] = clamp01(coldPoolDepthMeters[col] / MAX_COLD_POOL_STRENGTH_DEPTH_M);
-                if (microphysics.fidelityEnabled) {
+                if (microphysicsFidelityActive()) {
                     double fidelityDecay = Math.exp(-dt / Math.max(30.0D, config.cloudDecaySeconds));
                     double outflowDecay = Math.exp(-dt / Math.max(30.0D, config.recoverySeconds * 0.5D));
                     anvilIce01[col] = clamp01(anvilIce01[col] * fidelityDecay);

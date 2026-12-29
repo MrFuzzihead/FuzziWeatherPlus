@@ -24,7 +24,8 @@ public final class WorldClimateSource implements ClimateSource {
         double elevation = 64.0D;
         try {
             biome = world.getBiomeGenForCoords(blockX, blockZ);
-            elevation = world.getHeightValue(blockX, blockZ);
+            // Height queries on unloaded chunks generate terrain; keep grid initialization bounded to loaded chunks.
+            if (world.blockExists(blockX, 0, blockZ)) elevation = world.getHeightValue(blockX, blockZ);
         } catch (RuntimeException ignored) {
             // A client can still ask for a sample while the old world is being unloaded and its chunk
             // cache is already empty. Use the neutral baseline instead of crashing the render thread.

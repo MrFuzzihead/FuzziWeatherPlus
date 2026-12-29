@@ -13,16 +13,35 @@ import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningConfig;
 public class ConfigHazardVerificationMappingTest {
 
     @Test
-    public void defaultsAreDisabledLegacyCompatible() {
+    public void defaultsEnableM62fOptOutFeaturesAndKeepTuning() {
         HazardConfig hazard = Config.hazardConfig();
         WarningConfig warning = Config.warningConfig();
         VerificationConfig verification = Config.verificationConfig();
-        assertFalse(hazard.enabled);
-        assertFalse(warning.enabled);
-        assertFalse(verification.enabled);
+        assertTrue(hazard.enabled);
+        assertTrue(warning.enabled);
+        assertTrue(verification.enabled);
         assertEquals(64, hazard.maxHazards);
         assertEquals(30.0D, warning.issueCooldownSeconds, 0.0D);
         assertEquals(15.0D, verification.forecastRecordIntervalSeconds, 0.0D);
+    }
+
+    @Test
+    public void explicitOptOutDisablesHazardWarningVerification() {
+        boolean oldHazards = Config.hazardsEnabled;
+        boolean oldWarnings = Config.warningsEnabled;
+        boolean oldVerification = Config.verificationEnabled;
+        try {
+            Config.hazardsEnabled = false;
+            Config.warningsEnabled = false;
+            Config.verificationEnabled = false;
+            assertFalse(Config.hazardConfig().enabled);
+            assertFalse(Config.warningConfig().enabled);
+            assertFalse(Config.verificationConfig().enabled);
+        } finally {
+            Config.hazardsEnabled = oldHazards;
+            Config.warningsEnabled = oldWarnings;
+            Config.verificationEnabled = oldVerification;
+        }
     }
 
     @Test

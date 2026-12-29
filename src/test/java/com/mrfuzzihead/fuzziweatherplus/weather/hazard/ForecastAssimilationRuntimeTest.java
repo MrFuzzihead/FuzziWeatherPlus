@@ -185,6 +185,77 @@ public class ForecastAssimilationRuntimeTest {
     }
 
     @Test
+    public void observerPositionDrivesEnsembleImpactProbabilityAndPredictiveWarnings() {
+        List<StormTrack> tracks = Collections.singletonList(track(42L, 1000.0D, 1000.0D));
+        ForecastAssimilationRuntime atOrigin = runtime(true, 31415L);
+        atOrigin.tick(0.0D, tracks);
+        assertEquals(
+            0,
+            atOrigin.predictiveMonitor()
+                .issueCount());
+
+        ForecastAssimilationRuntime atObserver = runtime(true, 31415L);
+        atObserver.tick(0.0D, tracks, 1000.0D, 1000.0D);
+        EnsembleForecast forecast = atObserver.lastForecasts()
+            .get(0);
+        assertTrue(forecast.impactProbability01 >= 0.5D);
+        assertTrue(
+            atObserver.predictiveMonitor()
+                .issueCount() >= 1);
+        assertEquals(
+            1,
+            atObserver.predictiveMonitor()
+                .activeWarnings(0.0D)
+                .size());
+    }
+
+    @Test
+    public void observerMovementRegeneratesForecastsBeforeTheNormalInterval() {
+        ForecastAssimilationRuntime runtime = runtime(true, 31415L);
+        List<StormTrack> tracks = Collections.singletonList(track(42L, 1000.0D, 1000.0D));
+        runtime.tick(0.0D, tracks);
+        assertEquals(
+            0,
+            runtime.predictiveMonitor()
+                .issueCount());
+        runtime.tick(1.0D, tracks, 1000.0D, 1000.0D);
+        assertEquals(
+            1,
+            runtime.predictiveMonitor()
+                .issueCount());
+        assertEquals(
+            1.0D,
+            runtime.lastForecasts()
+                .get(0).issuedAtSeconds,
+            1.0E-9D);
+    }
+
+    @Test
+    public void hugeObserverCoordinatesStayFinite() {
+        StormTrack stationary = new StormTrack(
+            9L,
+            0.0D,
+            0.0D,
+            0.0D,
+            0.0D,
+            350.0D,
+            0.9F,
+            StormMode.SUPERCELL,
+            LifecycleStage.MATURE,
+            PrecipitationType.RAIN,
+            3600.0D,
+            0.75F,
+            true);
+        ForecastAssimilationRuntime runtime = runtime(true, 31415L);
+        runtime.tick(0.0D, Collections.singletonList(stationary), Double.MAX_VALUE, 0.0D);
+        EnsembleForecast forecast = runtime.lastForecasts()
+            .get(0);
+        assertTrue(Double.isFinite(forecast.meanRangeBlocks));
+        assertTrue(Double.isFinite(forecast.positionSpreadMeters));
+        assertTrue(Double.isFinite(forecast.impactProbability01));
+    }
+
+    @Test
     public void disabledRuntimeLeavesAllM63eStateNeutralAndEmpty() {
         ForecastAssimilationRuntime runtime = runtime(false, 7L);
         runtime.tick(0.0D, Collections.singletonList(track(1L, 300.0D, 0.0D)));

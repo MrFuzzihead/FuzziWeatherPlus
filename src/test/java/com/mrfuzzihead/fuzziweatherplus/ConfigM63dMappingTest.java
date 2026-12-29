@@ -13,13 +13,13 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.OceanMemoryConfig;
 public class ConfigM63dMappingTest {
 
     @Test
-    public void defaultsLeaveM63dFeaturesDisabledAndBounded() {
+    public void defaultsEnableM63dOptOutFeaturesAndKeepBoundedTuning() {
         ClimateRegimeConfig regimes = Config.climateRegimeConfig();
         OceanMemoryConfig ocean = Config.oceanMemoryConfig();
         HydrologyConfig hydrology = Config.hydrologyConfig();
-        assertFalse(regimes.enabled);
-        assertFalse(ocean.enabled);
-        assertFalse(hydrology.enabled);
+        assertTrue(regimes.enabled);
+        assertTrue(ocean.enabled);
+        assertTrue(hydrology.enabled);
         assertEquals(1400.0D, regimes.ensoPeriodDays, 0.0D);
         assertEquals(28.0D, regimes.naoPeriodDays, 0.0D);
         assertEquals(0.80D, regimes.ensoAmplitude, 0.0D);
@@ -32,6 +32,25 @@ public class ConfigM63dMappingTest {
         assertEquals("weather.regimes", Config.CATEGORY_WEATHER_REGIMES);
         assertEquals("weather.ocean", Config.CATEGORY_WEATHER_OCEAN);
         assertEquals("weather.hydrology", Config.CATEGORY_WEATHER_HYDROLOGY);
+    }
+
+    @Test
+    public void explicitOptOutDisablesM63dFeatures() {
+        boolean oldReg = Config.climateRegimeEnabled;
+        boolean oldOcean = Config.oceanMemoryEnabled;
+        boolean oldHydro = Config.hydrologyEnabled;
+        try {
+            Config.climateRegimeEnabled = false;
+            Config.oceanMemoryEnabled = false;
+            Config.hydrologyEnabled = false;
+            assertFalse(Config.climateRegimeConfig().enabled);
+            assertFalse(Config.oceanMemoryConfig().enabled);
+            assertFalse(Config.hydrologyConfig().enabled);
+        } finally {
+            Config.climateRegimeEnabled = oldReg;
+            Config.oceanMemoryEnabled = oldOcean;
+            Config.hydrologyEnabled = oldHydro;
+        }
     }
 
     @Test

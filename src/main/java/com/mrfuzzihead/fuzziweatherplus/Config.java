@@ -272,8 +272,8 @@ public class Config {
     public static double jetMaxSpeedMps = JetStreamConfig.DEFAULT_MAX_SPEED_MPS;
     public static double jetCrossFlowFraction = JetStreamConfig.DEFAULT_CROSS_FLOW_FRACTION;
 
-    // M6.2c bounded multi-level atmosphere grid and boundary-layer tuning. Grid disabled by default.
-    public static boolean gridEnabled = false;
+    // M6.2c bounded multi-level atmosphere grid and boundary-layer tuning. Enabled by default (opt-out since M6.3b).
+    public static boolean gridEnabled = true;
     public static int gridWidthCells = AtmosphereGridConfig.DEFAULT_WIDTH_CELLS;
     public static int gridHeightCells = AtmosphereGridConfig.DEFAULT_HEIGHT_CELLS;
     public static double gridCellSizeMeters = 128.0D;
@@ -301,8 +301,8 @@ public class Config {
     public static double gridStormFeedbackRadiusFactor = 1.25D;
     public static int gridStormFeedbackMax = 16;
 
-    // M6.3b opt-in coupled synoptic/baroclinic dynamics tuning.
-    public static boolean synopticDynamicsEnabled = false;
+    // M6.3b coupled synoptic/baroclinic dynamics tuning. Enabled by default (opt-out).
+    public static boolean synopticDynamicsEnabled = true;
     public static double synopticPressureTendencyHpaPerSecond = 0.0025D;
     public static double synopticMaxPressureChangeHpaPerStep = 1.5D;
     public static double synopticMaxPeakDeltaMagnitudeHpa = 140.0D;
@@ -323,15 +323,15 @@ public class Config {
     public static double synopticInitialLowStrength01 = 0.35D;
     public static double synopticInitialHighStrength01 = 0.20D;
 
-    // M6.3b opt-in conservative grid transport and budget ledger tuning.
-    public static boolean conservationEnabled = false;
+    // M6.3b conservative grid transport and budget ledger tuning. Enabled by default (opt-out).
+    public static boolean conservationEnabled = true;
     public static double conservationMinNormalizedDensity = 0.25D;
     public static double conservationMaxNormalizedDensity = 1.75D;
     public static double conservationClosureTolerance = 1.0E-6D;
     public static double conservationDissipationTolerance = 1.0E-6D;
 
-    // M6.3b opt-in resolved-convection initiation tuning.
-    public static boolean resolvedConvectionEnabled = false;
+    // M6.3b resolved-convection initiation tuning. Enabled by default (opt-out).
+    public static boolean resolvedConvectionEnabled = true;
     public static double resolvedConvectionMinCapeJPerKg = 600.0D;
     public static double resolvedConvectionMaxCinJPerKg = 100.0D;
     public static double resolvedConvectionMinConvergence01 = 0.15D;
@@ -356,8 +356,8 @@ public class Config {
     public static double boundaryPblSuppressionWeight = 0.2D;
     public static double boundaryMinInitiationFactor = 0.25D;
 
-    // M6.2d land surface, radiation, snow and terrain tuning. Disabled by default.
-    public static boolean surfaceEnabled = false;
+    // M6.2d land surface, radiation, snow and terrain tuning. Enabled by default (opt-out since validation).
+    public static boolean surfaceEnabled = true;
     public static double surfaceLatitudeDegrees = 35.0D;
     public static double surfaceAxialTiltDegrees = 23.44D;
     public static double surfaceSolarConstantWm2 = 1361.0D;
@@ -383,7 +383,7 @@ public class Config {
     public static double surfaceWindBreezeGainMpsPerK = 0.5D;
     public static double surfaceFieldCapacity01 = 0.85D;
     public static double surfaceFreezeMoisturePerHour = 0.05D;
-    public static boolean terrainEnabled = false;
+    public static boolean terrainEnabled = true;
     public static double terrainOrographicLiftGain = 1.0D;
     public static double terrainOrographicCloudGain = 1.0D;
     public static double terrainRainShadowDryingGain = 0.5D;
@@ -393,8 +393,8 @@ public class Config {
     public static double terrainMaxElevationMeters = 4096.0D;
     public static double terrainOrographicWindScaleMps = 8.0D;
 
-    // M6.2e bounded cloud/moisture microphysics and precipitation coupling. Disabled by default.
-    public static boolean microphysicsEnabled = false;
+    // M6.2e bounded cloud/moisture microphysics and precipitation coupling. Enabled by default (opt-out).
+    public static boolean microphysicsEnabled = true;
     public static double microphysicsAutoconversionPerSecond = 0.02D;
     public static double microphysicsAutoconversionThreshold = 0.05D;
     public static double microphysicsAccretionPerSecond = 0.03D;
@@ -421,9 +421,8 @@ public class Config {
     public static double microphysicsStormSeedFractionPerSecond = 0.05D;
     public static double microphysicsPrecipitationEfficiencyCloudScale = 0.1D;
 
-    // M6.3c opt-in microphysics fidelity (hail-size/two-moment-like, precip efficiency, anvil/outflow, cold pool
-    // coupling).
-    public static boolean microphysicsFidelityEnabled = false;
+    // M6.3c microphysics fidelity (hail-size/two-moment-like, precip efficiency, anvil/outflow, cold pool coupling).
+    public static boolean microphysicsFidelityEnabled = true;
     public static double microphysicsMaxHailDiameterMm = 80.0D;
     public static double microphysicsHailSizeGain = 1.0D;
     public static double microphysicsMassNumberCoupling = 0.5D;
@@ -435,8 +434,8 @@ public class Config {
     public static double microphysicsGraupelHailSeedingGain = 0.25D;
     public static double microphysicsColdPoolDowndraftFeedbackGain = 0.35D;
 
-    // M6.3c opt-in storm morphology/subtype and cyclic tornado fidelity.
-    public static boolean stormFidelityEnabled = false;
+    // M6.3c storm morphology/subtype and cyclic tornado fidelity. Enabled by default (opt-out).
+    public static boolean stormFidelityEnabled = true;
     public static double stormFidelityLpMoistureMax01 = 0.55D;
     public static double stormFidelityHpMoistureMin01 = 0.78D;
     public static double stormFidelityAnvilGain = 0.5D;
@@ -457,8 +456,8 @@ public class Config {
     public static double stormFidelityVortexTiltGain = 1.0D;
     public static double stormFidelityDebrisCloudGain = 0.5D;
 
-    // M6.3c opt-in deterministic bounded storm-track climatology envelopes.
-    public static boolean stormClimatologyEnabled = false;
+    // M6.3c deterministic bounded storm-track climatology envelopes. Enabled by default (opt-out).
+    public static boolean stormClimatologyEnabled = true;
     public static double stormClimatologySeasonPeriodDays = 90.0D;
     public static double stormClimatologyRegimePeriodDays = 14.0D;
     public static double stormClimatologyBaseSpawnIntervalSeconds = 300.0D;
@@ -482,8 +481,8 @@ public class Config {
     public static double stormClimatologyPreferredMotionSpeedMps = 10.0D;
     public static double stormClimatologyMotionSpreadDegrees = 40.0D;
 
-    // M6.3d opt-in multi-day climate regimes (ENSO/NAO-like, monsoon, blocking, jet regimes, storm-track/spells).
-    public static boolean climateRegimeEnabled = false;
+    // M6.3d multi-day climate regimes (ENSO/NAO-like, monsoon, blocking, jet regimes, storm-track/spells).
+    public static boolean climateRegimeEnabled = true;
     public static double climateRegimeEnsoPeriodDays = 1400.0D;
     public static double climateRegimeNaoPeriodDays = 28.0D;
     public static double climateRegimeMonsoonPeriodDays = 180.0D;
@@ -505,8 +504,8 @@ public class Config {
     public static double climateRegimeWetDryMemoryTauSeconds = 86400.0D;
     public static double climateRegimeMaxSpellSeconds = 5184000.0D;
 
-    // M6.3d opt-in ocean memory/coupling proxies.
-    public static boolean oceanMemoryEnabled = false;
+    // M6.3d ocean memory/coupling proxies.
+    public static boolean oceanMemoryEnabled = true;
     public static double oceanMemoryMixedLayerDepthMeters = 50.0D;
     public static double oceanMemorySstRelaxPerHour = 0.02D;
     public static double oceanMemoryMaxSstAnomalyC = 4.0D;
@@ -521,8 +520,8 @@ public class Config {
     public static double oceanMemoryRecyclingMoisturePerSecond = 0.0004D;
     public static double oceanMemoryMaxRecycling01 = 0.50D;
 
-    // M6.3d opt-in land memory/surface hydrology proxies.
-    public static boolean hydrologyEnabled = false;
+    // M6.3d land memory/surface hydrology proxies.
+    public static boolean hydrologyEnabled = true;
     public static double hydrologyRunoffFraction = 0.35D;
     public static double hydrologyLateralTransportPerHour = 0.15D;
     public static double hydrologyRiverRoutingGain = 0.40D;
@@ -535,8 +534,8 @@ public class Config {
     public static double hydrologyDryThreshold01 = 0.35D;
     public static double hydrologyMaxSpellSeconds = 2592000.0D;
 
-    // M6.3e opt-in evolving ensemble forecasting, assimilation, self-calibration and predictive warnings.
-    public static boolean ensembleForecastEnabled = false;
+    // M6.3e evolving ensemble forecasting, assimilation, self-calibration and predictive warnings.
+    public static boolean ensembleForecastEnabled = true;
     public static int ensembleMemberCount = 12;
     public static double ensembleHorizonSeconds = 1800.0D;
     public static double ensemblePerturbationScale01 = 0.15D;
@@ -548,7 +547,7 @@ public class Config {
     public static double ensembleCovarianceRelaxPerSecond = 0.002D;
     public static double ensembleHazardProbabilityThreshold01 = 0.35D;
     public static double ensembleForecastRecordIntervalSeconds = 10.0D;
-    public static boolean assimilationEnabled = false;
+    public static boolean assimilationEnabled = true;
     public static double assimilationObservationWeight = 0.35D;
     public static double assimilationMaxInnovationMeters = 250.0D;
     public static double assimilationMaxVelocityInnovationMps = 8.0D;
@@ -558,14 +557,14 @@ public class Config {
     public static double assimilationCovarianceCeiling01 = 1.0D;
     public static double assimilationCovarianceGrowthPerSecond = 0.0005D;
     public static double assimilationIntervalSeconds = 10.0D;
-    public static boolean selfCalibrationEnabled = false;
+    public static boolean selfCalibrationEnabled = true;
     public static int selfCalibrationMinSamples = 8;
     public static int selfCalibrationMaxSamples = 256;
     public static double selfCalibrationMinReturnPeriodYears = 2.0D;
     public static double selfCalibrationMaxReturnPeriodYears = 100.0D;
     public static double selfCalibrationRecordIntervalSeconds = 10.0D;
     public static int selfCalibrationReliabilityBins = 5;
-    public static boolean predictiveWarningsEnabled = false;
+    public static boolean predictiveWarningsEnabled = true;
     public static double predictiveWarningMinProbability01 = 0.35D;
     public static double predictiveWarningMinConfidence01 = 0.35D;
     public static double predictiveWarningIssueCooldownSeconds = 30.0D;
@@ -574,22 +573,22 @@ public class Config {
     public static double predictiveWarningMaxLeadSeconds = 1800.0D;
     public static int predictiveWarningMaxWarnings = 32;
 
-    // M6.3f opt-in bounded full grid-cell client sync and chunk-aware multi-dimension climate domains.
-    public static boolean gridSyncEnabled = false;
+    // M6.3f bounded full grid-cell client sync and chunk-aware multi-dimension climate domains.
+    public static boolean gridSyncEnabled = true;
     public static int gridSyncIntervalTicks = 20;
     public static double gridSyncRangeBlocks = 512.0D;
     public static int gridSyncMaxColumns = 256;
     public static int gridSyncMaxPayloadBytes = 32768;
     public static boolean gridSyncSparseEnabled = true;
     public static boolean gridSyncDeltaEnabled = true;
-    public static boolean climateDomainsEnabled = false;
+    public static boolean climateDomainsEnabled = true;
     public static int climateDomainMaxDomains = 8;
     public static int climateDomainMaxActiveRegions = 16;
     public static double climateDomainBlendDistanceMeters = 256.0D;
     public static int climateDomainMaxChunkSamplesPerStep = 64;
 
-    // M6.2f observed hazards, warning lifecycle and forecast/warning verification. Disabled by default.
-    public static boolean hazardsEnabled = false;
+    // M6.2f observed hazards, warning lifecycle and forecast/warning verification. Enabled by default (opt-out).
+    public static boolean hazardsEnabled = true;
     public static int hazardMaxHazards = 64;
     public static double hazardTornadoDurationSeconds = 180.0D;
     public static double hazardDownburstDurationSeconds = 120.0D;
@@ -610,7 +609,7 @@ public class Config {
     public static double hazardTornadoMinPeakWindMps = 18.0D;
     public static double hazardMaxRadiusMeters = 4096.0D;
     public static double hazardMaxLengthMeters = 16384.0D;
-    public static boolean warningsEnabled = false;
+    public static boolean warningsEnabled = true;
     public static int warningMaxWarnings = 64;
     public static double warningIssueCooldownSeconds = 30.0D;
     public static double warningUpdateCooldownSeconds = 10.0D;
@@ -621,7 +620,7 @@ public class Config {
     public static double warningBaseConfidence = 0.4D;
     public static double warningIntensityConfidenceWeight = 0.4D;
     public static double warningSeverityConfidenceWeight = 0.2D;
-    public static boolean verificationEnabled = false;
+    public static boolean verificationEnabled = true;
     public static double verificationForecastRecordIntervalSeconds = 15.0D;
     public static int verificationMaxForecastRecords = 256;
     public static int verificationMaxWarningRecords = 128;
@@ -1649,7 +1648,7 @@ public class Config {
             "Enable Atmosphere Grid",
             CATEGORY_WEATHER_GRID,
             gridEnabled,
-            "Enables the opt-in bounded multi-level atmosphere grid; false keeps the M2-M6.2b legacy analytic path. Restart required.");
+            "Enables the bounded multi-level atmosphere grid (default true; set false to opt out to the legacy analytic path). Restart required.");
         gridWidthCells = configuration.getInt(
             "Width Cells",
             CATEGORY_WEATHER_GRID,
@@ -1839,7 +1838,7 @@ public class Config {
             "Enable Synoptic Dynamics",
             CATEGORY_WEATHER_SYNOPTIC,
             synopticDynamicsEnabled,
-            "Enables the opt-in bounded coupled synoptic/baroclinic lifecycle; false preserves legacy analytic synoptic behavior. Restart required.");
+            "Enables the bounded coupled synoptic/baroclinic lifecycle (default true; set false to opt out to legacy analytic synoptic behavior). Restart required.");
         synopticPressureTendencyHpaPerSecond = configuration.getFloat(
             "Pressure Tendency Hpa Per Second",
             CATEGORY_WEATHER_SYNOPTIC,
@@ -1980,7 +1979,7 @@ public class Config {
             "Enable Conservative Transport",
             CATEGORY_WEATHER_CONSERVATION,
             conservationEnabled,
-            "Enables M6.3b flux-form mass-conservative grid transport and the auditable budget ledger; false preserves legacy semi-Lagrangian behavior. Requires atmosphere grid. Restart required.");
+            "Enables M6.3b flux-form mass-conservative grid transport and the auditable budget ledger (default true; set false to opt out to legacy semi-Lagrangian behavior). Requires atmosphere grid. Restart required.");
         conservationMinNormalizedDensity = configuration.getFloat(
             "Min Normalized Density",
             CATEGORY_WEATHER_CONSERVATION,
@@ -2016,7 +2015,7 @@ public class Config {
             "Enable Resolved Convection",
             CATEGORY_WEATHER_CONVECTION,
             resolvedConvectionEnabled,
-            "Enables opt-in resolved-convection storm initiation from grid CAPE/CIN, convergence/lift and moisture-flux convergence instead of timer/random spawning; false preserves legacy spawning. Requires atmosphere grid. Restart required.");
+            "Enables resolved-convection storm initiation from grid CAPE/CIN, convergence/lift and moisture-flux convergence instead of timer/random spawning (default true; set false to opt out to legacy spawning). Requires atmosphere grid. Restart required.");
         resolvedConvectionMinCapeJPerKg = configuration.getFloat(
             "Min Cape J Per Kg",
             CATEGORY_WEATHER_CONVECTION,
@@ -2115,7 +2114,7 @@ public class Config {
             "Enable Storm Fidelity",
             CATEGORY_WEATHER_FIDELITY,
             stormFidelityEnabled,
-            "Enables opt-in bounded M6.3c LP/HP/classic supercell morphology, anvil/outflow/cold-pool coupling and cyclic tornadogenesis proxies; false preserves legacy/M6.3b behavior. Restart required.");
+            "Enables bounded M6.3c LP/HP/classic supercell morphology, anvil/outflow/cold-pool coupling and cyclic tornadogenesis proxies (default true; set false to opt out to legacy/M6.3b behavior). Restart required.");
         stormFidelityCyclicTornadogenesisEnabled = configuration.getBoolean(
             "Enable Cyclic Tornadogenesis",
             CATEGORY_WEATHER_FIDELITY,
@@ -2254,7 +2253,7 @@ public class Config {
             "Enable Storm Climatology",
             CATEGORY_WEATHER_CLIMATOLOGY,
             stormClimatologyEnabled,
-            "Enables deterministic bounded seasonal/regime storm-track climatology envelopes; disabled preserves legacy spawning/tracks. Restart required.");
+            "Enables deterministic bounded seasonal/regime storm-track climatology envelopes (default true; set false to opt out to legacy spawning/tracks). Restart required.");
         stormClimatologySeasonPeriodDays = configuration.getFloat(
             "Season Period Days",
             CATEGORY_WEATHER_CLIMATOLOGY,
@@ -2489,7 +2488,7 @@ public class Config {
             "Enable Surface Physics",
             CATEGORY_WEATHER_SURFACE,
             surfaceEnabled,
-            "Enables M6.2d radiation/energy balance, land/water/ice heat capacity, evapotranspiration and snow/albedo physics; false keeps M6.2c boundary behavior. Restart required.");
+            "Enables M6.2d radiation/energy balance, land/water/ice heat capacity, evapotranspiration and snow/albedo physics (default true; set false to opt out to M6.2c boundary behavior). Restart required.");
         surfaceLatitudeDegrees = configuration.getFloat(
             "Latitude Degrees",
             CATEGORY_WEATHER_SURFACE,
@@ -2672,7 +2671,7 @@ public class Config {
             "Enable Terrain Physics",
             CATEGORY_WEATHER_TERRAIN,
             terrainEnabled,
-            "Enables M6.2d terrain elevation lapse, orographic lift/rain shadow and low-level blocking/steering; false keeps M6.2c behavior. Restart required.");
+            "Enables M6.2d terrain elevation lapse, orographic lift/rain shadow and low-level blocking/steering (default true; set false to opt out to M6.2c behavior). Restart required.");
         terrainOrographicLiftGain = configuration.getFloat(
             "Orographic Lift Gain",
             CATEGORY_WEATHER_TERRAIN,
@@ -2736,7 +2735,7 @@ public class Config {
             "Enable Microphysics",
             CATEGORY_WEATHER_MICROPHYSICS,
             microphysicsEnabled,
-            "Enables M6.2e bounded cloud/condensate microphysics and precipitation coupling; false preserves M6.2d cloud proxy behavior. Restart required.");
+            "Enables M6.2e bounded cloud/condensate microphysics and precipitation coupling (default true; set false to opt out to M6.2d cloud proxy behavior). Restart required.");
         microphysicsAutoconversionPerSecond = configuration.getFloat(
             "Autoconversion Per Second",
             CATEGORY_WEATHER_MICROPHYSICS,
@@ -2916,7 +2915,7 @@ public class Config {
             "Enable Microphysics Fidelity",
             CATEGORY_WEATHER_MICROPHYSICS,
             microphysicsFidelityEnabled,
-            "Enables opt-in bounded M6.3c hail-size/two-moment-like, coupled precipitation efficiency, anvil/outflow detrainment and cold-pool feedback proxies; false preserves legacy bulk microphysics.");
+            "Enables bounded M6.3c hail-size/two-moment-like, coupled precipitation efficiency, anvil/outflow detrainment and cold-pool feedback proxies (default true; set false to opt out to legacy bulk microphysics).");
         microphysicsMaxHailDiameterMm = configuration.getFloat(
             "Max Hail Diameter Mm",
             CATEGORY_WEATHER_MICROPHYSICS,
@@ -3159,7 +3158,7 @@ public class Config {
             "Enable Climate Regimes",
             CATEGORY_WEATHER_REGIMES,
             climateRegimeEnabled,
-            "Enables opt-in bounded deterministic multi-day climate-regime envelopes and wet/dry spell memory; false preserves legacy/M6.3c behavior. Restart required.");
+            "Enables bounded deterministic multi-day climate-regime envelopes and wet/dry spell memory (default true; set false to opt out to legacy/M6.3c behavior). Restart required.");
         climateRegimeEnsoPeriodDays = configuration.getFloat(
             "Enso Period Days",
             CATEGORY_WEATHER_REGIMES,
@@ -3307,7 +3306,7 @@ public class Config {
             "Enable Ocean Memory",
             CATEGORY_WEATHER_OCEAN,
             oceanMemoryEnabled,
-            "Enables opt-in bounded ocean SST-anomaly, current/heat-transport and land-ocean moisture recycling proxies; false preserves legacy/M6.3c behavior. Restart required.");
+            "Enables bounded ocean SST-anomaly, current/heat-transport and land-ocean moisture recycling proxies (default true; set false to opt out to legacy/M6.3c behavior). Restart required.");
         oceanMemoryMixedLayerDepthMeters = configuration.getFloat(
             "Mixed Layer Depth Meters",
             CATEGORY_WEATHER_OCEAN,
@@ -3406,7 +3405,7 @@ public class Config {
             "Enable Hydrology",
             CATEGORY_WEATHER_HYDROLOGY,
             hydrologyEnabled,
-            "Enables opt-in bounded runoff, lateral soil-water/river routing, flood-storage and wet/dry spell memory proxies; false preserves legacy/M6.3c behavior. Restart required.");
+            "Enables bounded runoff, lateral soil-water/river routing, flood-storage and wet/dry spell memory proxies (default true; set false to opt out to legacy/M6.3c behavior). Restart required.");
         hydrologyRunoffFraction = configuration.getFloat(
             "Runoff Fraction",
             CATEGORY_WEATHER_HYDROLOGY,
@@ -3491,7 +3490,7 @@ public class Config {
             "Enable Ensemble Forecast",
             CATEGORY_WEATHER_ENSEMBLE,
             ensembleForecastEnabled,
-            "Enables opt-in deterministic bounded ensemble forecasting proxies; false preserves legacy/M6.3d forecasts. Restart required.");
+            "Enables deterministic bounded ensemble forecasting proxies (default true; set false to opt out to legacy/M6.3d forecasts). Restart required.");
         ensembleMemberCount = configuration.getInt(
             "Member Count",
             CATEGORY_WEATHER_ENSEMBLE,
@@ -3576,7 +3575,7 @@ public class Config {
             "Enable Assimilation",
             CATEGORY_WEATHER_ASSIMILATION,
             assimilationEnabled,
-            "Enables opt-in bounded EK-like assimilation cycle with observation-provider seam; false preserves legacy behavior. Restart required.");
+            "Enables bounded EK-like assimilation cycle with observation-provider seam (default true; set false to opt out to legacy behavior). Restart required.");
         assimilationObservationWeight = configuration.getFloat(
             "Observation Weight",
             CATEGORY_WEATHER_ASSIMILATION,
@@ -3647,7 +3646,7 @@ public class Config {
             "Enable Self Calibration",
             CATEGORY_WEATHER_CALIBRATION,
             selfCalibrationEnabled,
-            "Enables opt-in model-output return-period/self-climatology and probabilistic verification scores; false preserves legacy behavior. Restart required.");
+            "Enables model-output return-period/self-climatology and probabilistic verification scores (default true; set false to opt out to legacy behavior). Restart required.");
         selfCalibrationMinSamples = configuration.getInt(
             "Min Samples",
             CATEGORY_WEATHER_CALIBRATION,
@@ -3697,7 +3696,7 @@ public class Config {
             "Enable Predictive Warnings",
             CATEGORY_WEATHER_PREDICTIVE,
             predictiveWarningsEnabled,
-            "Enables opt-in forecast-derived probabilistic predictive warnings separate from observed-hazard warnings; false preserves legacy behavior. Restart required.");
+            "Enables forecast-derived probabilistic predictive warnings separate from observed-hazard warnings (default true; set false to opt out to legacy behavior). Restart required.");
         predictiveWarningMinProbability01 = configuration.getFloat(
             "Min Probability 01",
             CATEGORY_WEATHER_PREDICTIVE,
@@ -3754,7 +3753,7 @@ public class Config {
             "Enable Grid Sync",
             CATEGORY_WEATHER_GRIDSYNC,
             gridSyncEnabled,
-            "Enables opt-in bounded versioned full grid-cell client sync; false preserves legacy summary-only sync. Restart required.");
+            "Enables bounded versioned full grid-cell client sync (default true; set false to opt out to legacy summary-only sync). Restart required.");
         gridSyncIntervalTicks = configuration.getInt(
             "Interval Ticks",
             CATEGORY_WEATHER_GRIDSYNC,
@@ -3800,7 +3799,7 @@ public class Config {
             "Enable Climate Domains",
             CATEGORY_WEATHER_DOMAINS,
             climateDomainsEnabled,
-            "Enables opt-in chunk-aware multi-dimension climate domains with bounded blending/budget; false preserves legacy local fixed-grid behavior. Restart required.");
+            "Enables chunk-aware multi-dimension climate domains with bounded blending/budget (default true; set false to opt out to legacy local fixed-grid behavior). Restart required.");
         climateDomainMaxDomains = configuration.getInt(
             "Max Domains",
             CATEGORY_WEATHER_DOMAINS,
@@ -3836,7 +3835,7 @@ public class Config {
             "Enable Hazard Observations",
             CATEGORY_WEATHER_HAZARDS,
             hazardsEnabled,
-            "Enables M6.2f observed/current hazard footprints and swaths; false preserves legacy behavior/report outputs. Restart required.");
+            "Enables M6.2f observed/current hazard footprints and swaths (default true; set false to opt out to legacy behavior/report outputs). Restart required.");
         hazardMaxHazards = configuration.getInt(
             "Max Hazards",
             CATEGORY_WEATHER_HAZARDS,
@@ -3984,7 +3983,7 @@ public class Config {
             "Enable Warning Alerts",
             CATEGORY_WEATHER_WARNINGS,
             warningsEnabled,
-            "Enables M6.2f observed-hazard warning/alert lifecycle; false preserves legacy behavior/report outputs. Restart required.");
+            "Enables M6.2f observed-hazard warning/alert lifecycle (default true; set false to opt out to legacy behavior/report outputs). Restart required.");
         warningMaxWarnings = configuration.getInt(
             "Max Warnings",
             CATEGORY_WEATHER_WARNINGS,
@@ -4062,7 +4061,7 @@ public class Config {
             "Enable Verification",
             CATEGORY_WEATHER_VERIFICATION,
             verificationEnabled,
-            "Enables M6.2f forecast uncertainty windows and forecast/warning verification; false preserves legacy outputs. Restart required.");
+            "Enables M6.2f forecast uncertainty windows and forecast/warning verification (default true; set false to opt out to legacy outputs). Restart required.");
         verificationForecastRecordIntervalSeconds = configuration.getFloat(
             "Forecast Record Interval Seconds",
             CATEGORY_WEATHER_VERIFICATION,
@@ -4407,7 +4406,7 @@ public class Config {
                 .maxHydrometeor01(microphysicsMaxHydrometeor01)
                 .stormSeedFractionPerSecond(microphysicsStormSeedFractionPerSecond)
                 .precipitationEfficiencyCloudScale(microphysicsPrecipitationEfficiencyCloudScale)
-                .fidelityEnabled(microphysicsFidelityEnabled)
+                .fidelityEnabled(microphysicsFidelityEnabled && microphysicsEnabled)
                 .maxHailDiameterMm(microphysicsMaxHailDiameterMm)
                 .hailSizeGain(microphysicsHailSizeGain)
                 .massNumberCoupling(microphysicsMassNumberCoupling)
@@ -4642,7 +4641,7 @@ public class Config {
         }
     }
 
-    /** Builds M6.3e opt-in bounded ensemble forecast config; disabled by default. */
+    /** Builds M6.3e bounded ensemble forecast config (enabled by default; explicit false opts out). */
     public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig ensembleForecastConfig() {
         try {
             return com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig.builder()
@@ -4665,7 +4664,7 @@ public class Config {
         }
     }
 
-    /** Builds M6.3e opt-in bounded assimilation config; disabled by default. */
+    /** Builds M6.3e bounded assimilation config (enabled by default; explicit false opts out). */
     public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig assimilationConfig() {
         try {
             return com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig.builder()
@@ -4686,7 +4685,7 @@ public class Config {
         }
     }
 
-    /** Builds M6.3e opt-in self-calibration/return-period verification config; disabled by default. */
+    /** Builds M6.3e self-calibration/return-period config (enabled by default/opt-out). */
     public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig returnPeriodConfig() {
         try {
             return com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig.builder()
@@ -4704,7 +4703,7 @@ public class Config {
         }
     }
 
-    /** Builds M6.3e opt-in predictive probabilistic warning config; disabled by default. */
+    /** Builds M6.3e predictive probabilistic warning config (enabled by default; explicit false opts out). */
     public static com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig predictiveWarningConfig() {
         try {
             return com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig.builder()
@@ -4789,7 +4788,7 @@ public class Config {
         }
     }
 
-    /** Builds observed-hazard tuning; defaults disabled/legacy-compatible. */
+    /** Builds observed-hazard tuning (enabled by default/opt-out; explicit false preserves legacy behavior). */
     public static HazardConfig hazardConfig() {
         try {
             return HazardConfig.builder()
@@ -4821,7 +4820,7 @@ public class Config {
         }
     }
 
-    /** Builds warning/alert lifecycle tuning; defaults disabled/legacy-compatible. */
+    /** Builds warning/alert tuning (enabled by default/opt-out; explicit false preserves legacy behavior). */
     public static WarningConfig warningConfig() {
         try {
             return WarningConfig.builder()
@@ -4843,7 +4842,7 @@ public class Config {
         }
     }
 
-    /** Builds forecast uncertainty/verification tuning; defaults disabled/legacy-compatible. */
+    /** Builds forecast uncertainty/verification tuning (enabled by default/opt-out). */
     public static VerificationConfig verificationConfig() {
         try {
             return VerificationConfig.builder()

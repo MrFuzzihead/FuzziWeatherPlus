@@ -463,9 +463,9 @@ public final class ClientWeatherState {
         }
         int delay = LightningAudioDelay.delayTicks(distance);
         if (delay <= 0) {
-            playThunder(strike);
+            playThunder(strike, distance);
         } else {
-            THUNDER_QUEUE.add(new PendingThunder(clientTickCount + delay, strike));
+            THUNDER_QUEUE.add(new PendingThunder(clientTickCount + delay, strike, distance));
         }
     }
 
@@ -474,35 +474,69 @@ public final class ClientWeatherState {
             PendingThunder pending = THUNDER_QUEUE.get(i);
             if (pending.dueTick > clientTickCount) continue;
             THUNDER_QUEUE.remove(i);
-            playThunder(pending.strike);
+            playThunder(pending.strike, pending.distanceMeters);
         }
     }
 
-    private static void playThunder(SyncedLightning strike) {
+    private static void playThunder(SyncedLightning strike, double distanceMeters) {
         try {
             Minecraft mc = Minecraft.getMinecraft();
             if (mc == null || mc.theWorld == null || mc.thePlayer == null) return;
-            mc.theWorld.playSound(
-                strike.x,
-                mc.thePlayer.posY + 32.0D,
-                strike.z,
-                "ambient.weather.thunder",
-                1.0F,
-                0.7F + 0.2F * (float) strike.power,
-                false);
+            // Play at the listener's ear position so vanilla's 16-block positional attenuation does not
+            // cancel the sound; desired loudness is encoded explicitly in the volume argument instead.
+            playThunderSound(
+                mc.theWorld,
+                mc.thePlayer.posX,
+                mc.thePlayer.posY + mc.thePlayer.getEyeHeight(),
+                mc.thePlayer.posZ,
+                distanceMeters,
+                (float) strike.power);
         } catch (Throwable ignored) {
             // Headless unit tests and a client that is still loading do not have an audio device yet.
         }
+    }
+
+    /**
+     * Plays thunder at the listener with explicit distance/power-scaled volume. Playing at the listener avoids
+     * vanilla's 16-block positional cut-off while near strikes rumble loudly and distant storm strikes arrive quieter
+     * after their speed-of-sound delay.
+     */
+    static void playThunderSound(net.minecraft.world.World world, double listenerX, double listenerY, double listenerZ,
+        double distanceMeters, float power) {
+        if (world == null) return;
+        world.playSound(
+            listenerX,
+            listenerY,
+            listenerZ,
+            "ambient.weather.thunder",
+            thunderVolume(distanceMeters, power),
+            thunderPitch(power),
+            false);
+    }
+
+    static float thunderVolume(double distanceMeters, float power) {
+        double distance = Double.isFinite(distanceMeters) ? Math.max(0.0D, distanceMeters) : 0.0D;
+        double powerFactor = 0.55D + 0.45D * (Float.isFinite(power) ? Math.max(0.0F, Math.min(1.0F, power)) : 0.0F);
+        double distanceGain = 0.06D + 0.94D * Math.exp(-distance / 500.0D);
+        double volume = distanceGain * powerFactor;
+        return (float) Math.max(0.04D, Math.min(1.0D, volume));
+    }
+
+    static float thunderPitch(float power) {
+        float bounded = Float.isFinite(power) ? Math.max(0.0F, Math.min(1.0F, power)) : 0.0F;
+        return 0.8F + 0.2F * bounded;
     }
 
     private static final class PendingThunder {
 
         final long dueTick;
         final SyncedLightning strike;
+        final double distanceMeters;
 
-        PendingThunder(long dueTick, SyncedLightning strike) {
+        PendingThunder(long dueTick, SyncedLightning strike, double distanceMeters) {
             this.dueTick = dueTick;
             this.strike = strike;
+            this.distanceMeters = distanceMeters;
         }
     }
 

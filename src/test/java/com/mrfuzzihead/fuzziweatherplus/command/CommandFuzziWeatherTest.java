@@ -75,6 +75,10 @@ public class CommandFuzziWeatherTest {
         assertTrue(modes != null && modes.contains("SUPERCELL"));
         List<String> tornado = command.addTabCompletionOptions(sender, new String[] { "weather", "spawn", "TOR" });
         assertTrue(tornado != null && tornado.contains("TORNADO"));
+        List<String> variants = command
+            .addTabCompletionOptions(sender, new String[] { "weather", "spawn", "TORNADO", "" });
+        assertTrue(variants != null && variants.contains("MATURE"));
+        assertTrue(usage.contains("TORNADO [MATURE]"));
     }
 
     @Test
@@ -99,7 +103,7 @@ public class CommandFuzziWeatherTest {
         assertTrue(status.contains("events=1"));
 
         String active = CommandFuzziWeather.tornadoDiagnostics(parent, simulation.tornados());
-        assertTrue(active.contains("tornado[" + tornado.id() + "]=state="));
+        assertTrue(active.contains("\n  tornado[" + tornado.id() + "]=state="));
         assertTrue(active.contains("strength="));
         assertTrue(active.contains("ef="));
         assertFalse(active.contains("simulated=false"));
@@ -185,7 +189,8 @@ public class CommandFuzziWeatherTest {
             -1L);
         String hazardLine = CommandFuzziWeather.hazardLine(hazard, 10.0D, 0.0D, 0.0D);
         assertTrue(hazardLine.contains("hazard[3]=type=HAIL severity=SEVERE active=true"));
-        assertTrue(hazardLine.contains("bearing=90° range=100m radius=50m"));
+        assertTrue(hazardLine.contains("\n  bearing=90° range=100m radius=50m"));
+        assertEquals(2, hazardLine.split("\n").length);
         assertFalse(hazardLine.contains("NaN"));
         assertFalse(hazardLine.contains("Infinity"));
 
@@ -214,6 +219,7 @@ public class CommandFuzziWeatherTest {
         assertTrue(warningLine.contains("confidence=0.75"));
         assertTrue(warningLine.contains("vertices=4"));
         assertTrue(warningLine.contains("transitions=2"));
+        assertEquals(3, warningLine.split("\n").length);
         assertFalse(warningLine.contains("NaN"));
 
         String emptySummary = CommandFuzziWeather.verificationSummaryLine(VerificationSummary.empty());
@@ -249,10 +255,19 @@ public class CommandFuzziWeatherTest {
                 .get(0));
         assertTrue(forecastLine.contains("forecast[1] storm=1 basis=" + ForecastBasis.NOWCAST));
         assertTrue(forecastLine.contains("hazard=" + HazardLevel.NONE) || forecastLine.contains("hazard="));
+        assertTrue("pending forecast must render resolved=n/a: " + forecastLine, forecastLine.contains("resolved=n/a"));
+        assertFalse(forecastLine.contains("NaN"));
+        assertEquals(2, forecastLine.split("\n").length);
         String warningRecordLine = CommandFuzziWeather.warningRecordLine(
             monitor.warningRecords()
                 .get(0));
         assertTrue(warningRecordLine.contains("warningRecord[2] warning=4 type=HAIL severity=SEVERE"));
+        assertTrue(
+            "pending warning record must render resolved=n/a: " + warningRecordLine,
+            warningRecordLine.contains("resolved=n/a"));
+        assertFalse(warningRecordLine.contains("NaN"));
+        assertEquals(2, warningRecordLine.split("\n").length);
+        assertEquals(3, summary.split("\n").length);
         assertFalse(summary.contains("NaN"));
     }
 

@@ -1,8 +1,8 @@
 # World-scale climate domains, grid-cell sync and persistence scale (M6.3f)
 
-M6.3f closes integration/scale gaps around the weather itself with opt-in bounded features; disabled defaults preserve
-legacy/M6.3e behavior and WeatherApp preset counts. No rendering/UI redesign, destructive gameplay, CFD/PDE/NWP solver
-or unbounded world-scale per-cell sync is added.
+M6.3f closes integration/scale gaps around the weather itself with bounded features enabled by default after in-game
+validation (opt-out; explicit `false` preserves legacy/M6.3e behavior and WeatherApp preset counts). No rendering/UI
+redesign, destructive gameplay, CFD/PDE/NWP solver or unbounded world-scale per-cell sync is added.
 
 ## 1. Grid persistence scale validation
 
@@ -33,7 +33,7 @@ or unbounded world-scale per-cell sync is added.
 
 ## 3. Full grid-cell client sync
 
-- `GridSyncConfig` (opt-in, disabled default): interval ticks (20, 10..1200), ROI range (512 blocks, 64..8192), max
+- `GridSyncConfig` (enabled default, opt-out): interval ticks (20, 10..1200), ROI range (512 blocks, 64..8192), max
   columns (256, 1..1024), payload byte budget (32768, 1024..65536), sparse/delta toggles.
 - `SyncedGrid`/`GridSyncPayloadBuilder` build deterministic bounded ROI payloads with FULL/SPARSE/DELTA modes, hard cell
   cap 1024, removed-index cap 1024, payload cap 65536 and truncation flags. Delta payloads contain changed cells and
@@ -46,9 +46,10 @@ or unbounded world-scale per-cell sync is added.
 
 ## 4. Config/WeatherApp/tests/docs
 
-- Forge categories `weather.gridsync` and `weather.domains`, disabled by default; WeatherApp knobs/provenance, `m63f`
+- Forge categories `weather.gridsync` and `weather.domains`, enabled by default/opt-out; WeatherApp knobs/provenance, `m63f`
   text/JSON summary/notes, conditional `world_scale.csv`, schema `m6.3f-weather-app-1`; legacy smoke 7, regimes 15,
   climatology 14, baroclinic 14, lightning 15, ensemble 15 counts preserved when new switches are off.
 - Tests: `GridPersistenceScaleTest`, `ClimateDomainManagerTest`, `GridSyncPayloadBuilderTest`, `MessageGridSyncTest`,
-  `ClientGridStateTest`, `ConfigM63fMappingTest`, `WeatherAppM63fTest`, server game-test status check; manual in-game
-  validation remains not done (`docs/M6.3f_INTEGRATION_SCALE_GAPS_CHECKLIST.md`).
+  `ClientGridStateTest`, `ConfigM63fMappingTest`, `WeatherAppM63fTest`, server game-test status check; the in-game
+  profile validation is recorded in `docs/M6.3f_INTEGRATION_SCALE_GAPS_CHECKLIST.md` (client cache internals covered by
+  automated tests; no renderer/HUD overlay is added).

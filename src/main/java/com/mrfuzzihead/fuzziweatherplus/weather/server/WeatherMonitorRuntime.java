@@ -226,7 +226,9 @@ public final class WeatherMonitorRuntime {
             for (Storm storm : currentStorms) {
                 if (storm != null && storm.simulated()) tracks.add(StormTrackFactory.fromStorm(storm));
             }
-            m63eRuntime.tick(now, tracks);
+            double observerX = observers.get(0).x;
+            double observerZ = observers.get(0).z;
+            m63eRuntime.tick(now, tracks, observerX, observerZ);
         }
     }
 

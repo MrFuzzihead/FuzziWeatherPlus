@@ -70,7 +70,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | hazards [active] | warnings [active] | verification | lightning | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE|TORNADO]|clear | exposure status|sample [x y z]|clear | debug rain ...";
+        return "/fw status | climate | forecast [minutes] | track [id] | diagnostics | environment | events [n] | hazards [active] | warnings [active] | verification | lightning | dump [text|csv|json] | snapshot save|load|diff <name> | weather status|track [id]|spawn [MODE|TORNADO [MATURE]]|clear | exposure status|sample [x y z]|clear | debug rain ...";
     }
 
     @Override
@@ -140,6 +140,11 @@ public class CommandFuzziWeather extends CommandBase {
                 }
             }
             return getListOfStringsMatchingLastWord(args, names.toArray(new String[names.size()]));
+        }
+        if (args.length == 4 && "weather".equalsIgnoreCase(args[0])
+            && "spawn".equalsIgnoreCase(args[1])
+            && "TORNADO".equalsIgnoreCase(args[2])) {
+            return getListOfStringsMatchingLastWord(args, "MATURE", "STRONG");
         }
         if (args.length == 3 && "debug".equalsIgnoreCase(args[0])) {
             return getListOfStringsMatchingLastWord(args, "start", "stop", "status");
@@ -243,6 +248,14 @@ public class CommandFuzziWeather extends CommandBase {
         processDebugRain(sender, world, args);
     }
 
+    private static void sendLines(ICommandSender sender, String text, String indent) {
+        if (text == null) return;
+        String safeIndent = indent == null ? "" : indent;
+        for (String line : text.split("\n", -1)) {
+            sender.addChatMessage(new ChatComponentText(safeIndent + line));
+        }
+    }
+
     private static void requireOp(ICommandSender sender) {
         if (!sender.canCommandSenderUseCommand(2, "fw")) {
             throw new CommandException("This /fw action requires operator permission.");
@@ -270,7 +283,7 @@ public class CommandFuzziWeather extends CommandBase {
         StringBuilder summary = new StringBuilder(
             String.format(
                 java.util.Locale.ROOT,
-                "#%d %s %s %s %s hazard=%s bearing %.0f° range %.0fm eta %s conf %.0f%% remaining %.0fs",
+                "#%d %s | stage=%s type=%s | forecast=%s hazard=%s bearing=%.0f° range=%.0fm eta=%s conf=%.0f%% remaining=%.0fs",
                 storm.id(),
                 storm.mode(),
                 storm.stage(),
@@ -290,7 +303,8 @@ public class CommandFuzziWeather extends CommandBase {
             summary.append(
                 String.format(
                     java.util.Locale.ROOT,
-                    " supercell hand=%s rotation=%.2f srh0to1=%.0f mesoRadius=%.0fm stage=%s occlusion=%.2f hook=%.2f rfd=%.2f wall=%.2f overshoot=%.2f",
+                    "\n  supercell: hand=%s rotation=%.2f srh0to1=%.0f mesoRadius=%.0fm stage=%s"
+                        + "\n  dynamics: occlusion=%.2f hook=%.2f rfd=%.2f wall=%.2f overshoot=%.2f",
                     hand.name(),
                     rotation == null ? 0.0D : rotation.updraftRotation01(),
                     srh0to1,
@@ -323,7 +337,7 @@ public class CommandFuzziWeather extends CommandBase {
             return;
         }
         sender.addChatMessage(new ChatComponentText("Forecast (next " + Math.round(horizon / 60.0D) + "m):"));
-        sender.addChatMessage(new ChatComponentText(stormSummary(nearest, p[0], p[1], horizon)));
+        sendLines(sender, stormSummary(nearest, p[0], p[1], horizon), "  ");
     }
 
     private void processTrack(ICommandSender sender, World world, String[] args) {
@@ -338,7 +352,7 @@ public class CommandFuzziWeather extends CommandBase {
             }
             Storm storm = runtime.stormById(id);
             if (storm == null) throw new CommandException("No storm with id " + id + ".");
-            sender.addChatMessage(new ChatComponentText(trackSummary(runtime, storm, p[0], p[1])));
+            sendLines(sender, trackSummary(runtime, storm, p[0], p[1]), "  ");
             return;
         }
         Storm nearest = runtime.nearestStorm(p[0], p[1], Config.awarenessRangeBlocks);
@@ -348,7 +362,7 @@ public class CommandFuzziWeather extends CommandBase {
                     "Track: no active storm within " + Math.round(Config.awarenessRangeBlocks) + " blocks."));
             return;
         }
-        sender.addChatMessage(new ChatComponentText(trackSummary(runtime, nearest, p[0], p[1])));
+        sendLines(sender, trackSummary(runtime, nearest, p[0], p[1]), "  ");
     }
 
     private static String trackSummary(ServerWeatherRuntime runtime, Storm storm, double x, double z) {
@@ -449,7 +463,7 @@ public class CommandFuzziWeather extends CommandBase {
         }
         int start = Math.max(0, listed.size() - 24);
         for (int i = start; i < listed.size(); i++) {
-            sender.addChatMessage(new ChatComponentText("  " + hazardLine(listed.get(i), now, p[0], p[1])));
+            sendLines(sender, hazardLine(listed.get(i), now, p[0], p[1]), "  ");
         }
     }
 
@@ -476,7 +490,7 @@ public class CommandFuzziWeather extends CommandBase {
         }
         int start = Math.max(0, listed.size() - 24);
         for (int i = start; i < listed.size(); i++) {
-            sender.addChatMessage(new ChatComponentText("  " + warningLine(listed.get(i), now, p[0], p[1])));
+            sendLines(sender, warningLine(listed.get(i), now, p[0], p[1]), "  ");
         }
     }
 
@@ -484,21 +498,21 @@ public class CommandFuzziWeather extends CommandBase {
         ServerWeatherRuntime runtime = RuntimeAccess.require(sender, world);
         boolean enabled = Config.verificationConfig().enabled;
         sender.addChatMessage(new ChatComponentText("Verification (enabled=" + enabled + "):"));
-        sender.addChatMessage(new ChatComponentText("  " + verificationSummaryLine(runtime.verificationSummary())));
+        sendLines(sender, verificationSummaryLine(runtime.verificationSummary()), "  ");
         List<VerificationMonitor.ForecastRecord> forecasts = runtime.verificationForecasts();
         List<VerificationMonitor.WarningRecord> warnings = runtime.verificationWarnings();
         if (!forecasts.isEmpty()) {
             sender.addChatMessage(new ChatComponentText("  recent forecast records:"));
             int start = Math.max(0, forecasts.size() - 8);
             for (int i = start; i < forecasts.size(); i++) {
-                sender.addChatMessage(new ChatComponentText("    " + forecastRecordLine(forecasts.get(i))));
+                sendLines(sender, forecastRecordLine(forecasts.get(i)), "    ");
             }
         }
         if (!warnings.isEmpty()) {
             sender.addChatMessage(new ChatComponentText("  recent warning records:"));
             int start = Math.max(0, warnings.size() - 8);
             for (int i = start; i < warnings.size(); i++) {
-                sender.addChatMessage(new ChatComponentText("    " + warningRecordLine(warnings.get(i))));
+                sendLines(sender, warningRecordLine(warnings.get(i)), "    ");
             }
         }
     }
@@ -508,7 +522,8 @@ public class CommandFuzziWeather extends CommandBase {
         double range = Math.hypot(hazard.centerX - x, hazard.centerZ - z);
         return String.format(
             java.util.Locale.ROOT,
-            "hazard[%d]=type=%s severity=%s active=%s intensity=%.2f bearing=%.0f° range=%.0fm radius=%.0fm length=%.0fm expires=%.0fs sourceStorm=%d sourceTornado=%d",
+            "hazard[%d]=type=%s severity=%s active=%s intensity=%.2f"
+                + "\n  bearing=%.0f° range=%.0fm radius=%.0fm length=%.0fm expires=%.0fs sourceStorm=%d sourceTornado=%d",
             hazard.id,
             hazard.type,
             hazard.severity,
@@ -528,7 +543,9 @@ public class CommandFuzziWeather extends CommandBase {
         double range = Math.hypot(warning.centerX - x, warning.centerZ - z);
         return String.format(
             java.util.Locale.ROOT,
-            "warning[%d]=type=%s severity=%s state=%s active=%s confidence=%.2f bearing=%.0f° range=%.0fm radius=%.0fm issued=%.0fs expires=%.0fs transitions=%d vertices=%d sourceHazard=%d summary=%s",
+            "warning[%d]=type=%s severity=%s state=%s active=%s confidence=%.2f"
+                + "\n  bearing=%.0f° range=%.0fm radius=%.0fm issued=%.0fs expires=%.0fs transitions=%d vertices=%d sourceHazard=%d"
+                + "\n  summary=%s",
             warning.id,
             warning.type,
             warning.severity,
@@ -550,7 +567,9 @@ public class CommandFuzziWeather extends CommandBase {
         if (summary == null) return "summary=n/a";
         return String.format(
             java.util.Locale.ROOT,
-            "forecasts=%d hits=%d falseAlarms=%d misses=%d pending=%d hitRate=%s falseAlarmRate=%s missRate=%s brier=%s etaMae=%s rangeMae=%s lead=%s warnings=%d warningHits=%d warningFalseAlarms=%d warningMisses=%d warningHitRate=%s warningBrier=%s warningLead=%s",
+            "forecasts=%d (hits=%d falseAlarms=%d misses=%d pending=%d) hitRate=%s falseAlarmRate=%s missRate=%s brier=%s"
+                + "\n  forecast errors: etaMae=%s rangeMae=%s lead=%s"
+                + "\n  warnings=%d (hits=%d falseAlarms=%d misses=%d) warningHitRate=%s warningBrier=%s warningLead=%s",
             summary.forecastRecords,
             summary.forecastHits,
             summary.forecastFalseAlarms,
@@ -576,14 +595,15 @@ public class CommandFuzziWeather extends CommandBase {
         if (record == null) return "forecast=n/a";
         return String.format(
             java.util.Locale.ROOT,
-            "forecast[%d] storm=%d basis=%s hazard=%s outcome=%s issued=%.0fs resolved=%.0fs lead=%s etaError=%s rangeError=%s brier=%s simulated=%s",
+            "forecast[%d] storm=%d basis=%s hazard=%s outcome=%s issued=%.0fs resolved=%s"
+                + "\n  lead=%s etaError=%s rangeError=%s brier=%s simulated=%s",
             record.id,
             record.stormId,
             record.basis,
             record.hazard,
             record.outcome,
             record.issuedAtSeconds,
-            record.resolvedAtSeconds,
+            secondsOrNa(record.resolvedAtSeconds),
             metric(record.leadTimeSeconds),
             metric(record.etaErrorSeconds),
             metric(record.rangeErrorMeters),
@@ -595,20 +615,25 @@ public class CommandFuzziWeather extends CommandBase {
         if (record == null) return "warningRecord=n/a";
         return String.format(
             java.util.Locale.ROOT,
-            "warningRecord[%d] warning=%d type=%s severity=%s outcome=%s issued=%.0fs resolved=%.0fs lead=%s brier=%s",
+            "warningRecord[%d] warning=%d type=%s severity=%s outcome=%s issued=%.0fs resolved=%s"
+                + "\n  lead=%s brier=%s",
             record.id,
             record.warningId,
             record.type,
             record.severity,
             record.outcome,
             record.issuedAtSeconds,
-            record.resolvedAtSeconds,
+            secondsOrNa(record.resolvedAtSeconds),
             metric(record.leadTimeSeconds),
             metric(record.brierComponent));
     }
 
     private static String metric(double value) {
         return Double.isFinite(value) ? String.format(java.util.Locale.ROOT, "%.3f", value) : "n/a";
+    }
+
+    private static String secondsOrNa(double value) {
+        return Double.isFinite(value) ? String.format(java.util.Locale.ROOT, "%.0fs", value) : "n/a";
     }
 
     private void processDiagnostics(ICommandSender sender, World world) {
@@ -992,6 +1017,14 @@ public class CommandFuzziWeather extends CommandBase {
             requireOp(sender);
             String requested = args.length >= 3 ? args[2].toUpperCase(java.util.Locale.ROOT) : "SINGLE_CELL";
             boolean tornadoSpawn = "TORNADO".equals(requested);
+            String variant = args.length >= 4 ? args[3].toUpperCase(java.util.Locale.ROOT) : "";
+            boolean matureTornado = tornadoSpawn && ("MATURE".equals(variant) || "STRONG".equals(variant));
+            if (tornadoSpawn && !variant.isEmpty() && !matureTornado) {
+                throw new CommandException("Unknown tornado variant: " + args[3] + " (expected MATURE)");
+            }
+            if (!tornadoSpawn && !variant.isEmpty()) {
+                throw new CommandException("Unexpected extra argument: " + args[3]);
+            }
             StormMode mode;
             if (tornadoSpawn) {
                 mode = StormMode.SUPERCELL;
@@ -1038,10 +1071,14 @@ public class CommandFuzziWeather extends CommandBase {
                     throw new CommandException("Could not spawn a test storm (storm cap/config).");
                 }
                 if (tornadoSpawn) {
-                    tornado = runtime.simulation()
-                        .forceTornadoGenesis(storm);
+                    tornado = matureTornado ? runtime.simulation()
+                        .spawnMatureTestTornado(storm)
+                        : runtime.simulation()
+                            .forceTornadoGenesis(storm);
                     if (tornado == null) {
-                        throw new CommandException("Could not force a linked tornado (weather.tornado config/caps).");
+                        throw new CommandException(
+                            "Could not force a linked " + (matureTornado ? "mature " : "")
+                                + "tornado (weather.tornado config/caps).");
                     }
                 }
             }
@@ -1051,7 +1088,7 @@ public class CommandFuzziWeather extends CommandBase {
                         "Spawned mature " + mode
                             + " storm #"
                             + storm.id()
-                            + " with linked TORNADO #"
+                            + (matureTornado ? " with linked MATURE TORNADO #" : " with linked TORNADO #")
                             + tornado.id()
                             + " at "
                             + MathHelper.floor_double(tornado.x())
@@ -1106,7 +1143,7 @@ public class CommandFuzziWeather extends CommandBase {
             }
             Storm storm = runtime.stormById(id);
             if (storm == null) throw new CommandException("No storm with id " + id + ".");
-            sender.addChatMessage(new ChatComponentText(trackSummary(runtime, storm, p[0], p[1])));
+            sendLines(sender, trackSummary(runtime, storm, p[0], p[1]), "  ");
             return;
         }
         Storm nearest = runtime.nearestStorm(p[0], p[1], Config.awarenessRangeBlocks);
@@ -1114,7 +1151,7 @@ public class CommandFuzziWeather extends CommandBase {
             sender.addChatMessage(new ChatComponentText("No storm nearby."));
             return;
         }
-        sender.addChatMessage(new ChatComponentText(trackSummary(runtime, nearest, p[0], p[1])));
+        sendLines(sender, trackSummary(runtime, nearest, p[0], p[1]), "  ");
     }
 
     private void processDebugRain(ICommandSender sender, World world, String[] args) {
@@ -1264,10 +1301,7 @@ public class CommandFuzziWeather extends CommandBase {
 
     private void sendWeatherStatus(ICommandSender sender, ServerWeatherRuntime runtime) {
         sender.addChatMessage(new ChatComponentText("Weather runtime:"));
-        for (String line : runtime.status()
-            .split("\n")) {
-            sender.addChatMessage(new ChatComponentText("  " + line));
-        }
+        sendLines(sender, runtime.status(), "  ");
         sender.addChatMessage(new ChatComponentText(supercellStatus(runtime)));
         sender.addChatMessage(new ChatComponentText(tornadoStatus(runtime)));
         sender.addChatMessage(new ChatComponentText(lightningStatus(runtime)));
@@ -1389,7 +1423,7 @@ public class CommandFuzziWeather extends CommandBase {
             out.append(
                 String.format(
                     java.util.Locale.ROOT,
-                    " tornado[%d]=state=%s strength=%.2f radius=%.0fm height=%.0fm condensed=%.2f wind=%.0fmps peakWind=%.0fmps ef=%s age=%.0fs",
+                    "\n  tornado[%d]=state=%s strength=%.2f radius=%.0fm height=%.0fm condensed=%.2f wind=%.0fm/s peakWind=%.0fm/s ef=%s age=%.0fs",
                     track.id,
                     track.stage,
                     track.strength01,

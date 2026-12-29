@@ -136,17 +136,31 @@ public final class ServerRuntimeGameTests {
             totals);
         check("restored runtime still has a local field", restored.intensityAt(0.0D, 0.0D) > 0.0F, totals);
 
-        check(
-            "M6.3 monitors default disabled preserve legacy runtime state",
-            runtime.hazards()
-                .isEmpty()
-                && runtime.warnings()
-                    .isEmpty()
-                && runtime.verificationSummary().forecastRecords == 0,
-            totals);
         boolean oldHazardsEnabled = Config.hazardsEnabled;
         boolean oldWarningsEnabled = Config.warningsEnabled;
         boolean oldVerificationEnabled = Config.verificationEnabled;
+        ServerWeatherRuntime legacyMonitors = null;
+        try {
+            Config.hazardsEnabled = false;
+            Config.warningsEnabled = false;
+            Config.verificationEnabled = false;
+            legacyMonitors = new ServerWeatherRuntime(world);
+            legacyMonitors.spawnTestStorm(StormMode.SINGLE_CELL, 0.0D, 0.0D);
+            legacyMonitors.tick(Collections.singletonList(new WeatherObserver(0.0D, 0.0D)));
+            check(
+                "explicitly disabled M6.3 monitors preserve legacy runtime state",
+                legacyMonitors.hazards()
+                    .isEmpty()
+                    && legacyMonitors.warnings()
+                        .isEmpty()
+                    && legacyMonitors.verificationSummary().forecastRecords == 0,
+                totals);
+        } finally {
+            if (legacyMonitors != null) legacyMonitors.shutdown();
+            Config.hazardsEnabled = oldHazardsEnabled;
+            Config.warningsEnabled = oldWarningsEnabled;
+            Config.verificationEnabled = oldVerificationEnabled;
+        }
         double oldDownburstDowndraft = Config.hazardDownburstMinDowndraft01;
         double oldDownburstWind = Config.hazardDownburstMinWindMps;
         double oldHailMin = Config.hazardHailMinIntensity01;
@@ -196,6 +210,28 @@ public final class ServerRuntimeGameTests {
             fullSaved.writeToNBT(fullTag);
             WeatherSavedData fullRead = new WeatherSavedData("m63-runtime-test");
             fullRead.readFromNBT(fullTag);
+            WeatherSavedData disabledRead = new WeatherSavedData("m63-disabled-restore-test");
+            disabledRead.readFromNBT(fullTag);
+            Config.hazardsEnabled = false;
+            Config.warningsEnabled = false;
+            Config.verificationEnabled = false;
+            ServerWeatherRuntime disabledRestore = null;
+            try {
+                disabledRestore = new ServerWeatherRuntime(world, disabledRead);
+                check(
+                    "explicitly disabled monitors do not restore saved monitor snapshots",
+                    disabledRestore.hazards()
+                        .isEmpty()
+                        && disabledRestore.warnings()
+                            .isEmpty()
+                        && disabledRestore.verificationSummary().forecastRecords == 0,
+                    totals);
+            } finally {
+                if (disabledRestore != null) disabledRestore.shutdown();
+                Config.hazardsEnabled = true;
+                Config.warningsEnabled = true;
+                Config.verificationEnabled = true;
+            }
             ServerWeatherRuntime restoredFull = new ServerWeatherRuntime(world, fullRead);
             check(
                 "full runtime save round-trip restores atmosphere synoptic state and simulation time",
@@ -299,11 +335,16 @@ public final class ServerRuntimeGameTests {
             double stormX = 64.0D;
             double stormZ = 64.0D;
             Storm lightningStorm = lightningRuntime.spawnTestStorm(StormMode.SUPERCELL, stormX, stormZ);
-            lightningRuntime.tick(Collections.singletonList(new WeatherObserver(stormX, stormZ)));
-            lightningRuntime.tick(Collections.singletonList(new WeatherObserver(stormX, stormZ)));
+            // Charge buildup depends on grid moisture/instability at the test seed; stop on the first
+            // electrified tick, before the flash timer can produce any strike.
+            for (int i = 0; i < 40 && (lightningStorm == null || !lightningStorm.isElectrified()); i++) {
+                lightningRuntime.tick(Collections.singletonList(new WeatherObserver(stormX, stormZ)));
+            }
             check(
                 "M6.3a mature storm electrifies and broadcasts thunder across its radius before any strike",
                 lightningStorm != null && lightningStorm.isElectrified()
+                    && lightningRuntime.simulation()
+                        .lightningCount() == 0L
                     && lightningRuntime.thunderStrengthAt(stormX, stormZ) >= 1.0F
                     && lightningRuntime.thunderStrengthAt(stormX + lightningStorm.radiusMeters() * 0.9D, stormZ)
                         >= 1.0F,
@@ -446,12 +487,12 @@ public final class ServerRuntimeGameTests {
                 check(
                     "M6.3d opt-in seasons/regimes/ocean/hydrology runtime exposes bounded status diagnostics",
                     status.contains("seasons=") && status.contains("regimes=on")
-                        && status.contains("/enso=")
+                        && status.contains(" enso=")
                         && status.contains("ocean=on")
-                        && status.contains("/sst=")
+                        && status.contains(" sst=")
                         && status.contains("hydrology=on")
-                        && status.contains("/runoff=")
-                        && status.contains("/spellWet=")
+                        && status.contains(" runoff=")
+                        && status.contains(" spellWet=")
                         && m63dRuntime.atmosphere()
                             .climateRegimeModel()
                             .initialized()
@@ -499,11 +540,11 @@ public final class ServerRuntimeGameTests {
                 check(
                     "M6.3e opt-in ensemble/assimilation/calibration/predictive runtime exposes bounded status diagnostics",
                     m63eStatus.contains("ensemble=on") && m63eStatus.contains("assimilation=on")
-                        && m63eStatus.contains("/updates=")
+                        && m63eStatus.contains(" updates=")
                         && m63eStatus.contains("calibration=on")
-                        && m63eStatus.contains("/brier=")
+                        && m63eStatus.contains(" brier=")
                         && m63eStatus.contains("predictive=on")
-                        && m63eStatus.contains("/issued=")
+                        && m63eStatus.contains(" issued=")
                         && m63eRuntime.monitorRuntime()
                             .m63eRuntime()
                             .ensembleModel()
@@ -545,7 +586,9 @@ public final class ServerRuntimeGameTests {
                 check(
                     "M6.3f opt-in grid sync/chunk-aware domains expose bounded status diagnostics",
                     status.contains("gridSync=on") && status.contains("domains=on")
-                        && status.contains("/seq=")
+                        && status.contains("seq=")
+                        && status.contains("sent=")
+                        && status.split("\n").length >= 7
                         && m63fRuntime.climateDomainAdapter() != null
                         && m63fRuntime.climateDomainAdapter()
                             .manager()
@@ -902,6 +945,52 @@ public final class ServerRuntimeGameTests {
                 check(
                     "runtime report text includes tornadoes",
                     tornadoReportText != null && tornadoReportText.contains("tornado"),
+                    totals);
+                java.util.List<com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent> matureEventsBefore = new java.util.ArrayList<com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent>();
+                if (managed != null) {
+                    for (com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent event : managed.events()) {
+                        if (event.type
+                            == com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent.Type.TORNADO_GENESIS
+                            && event.detail != null
+                            && event.detail.contains("test-mature")) {
+                            matureEventsBefore.add(event);
+                        }
+                    }
+                }
+                server.getCommandManager()
+                    .executeCommand(server, "fw weather spawn TORNADO MATURE");
+                long newMatureTornadoId = -1L;
+                if (managed != null) {
+                    for (com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent event : managed.events()) {
+                        if (event.type
+                            != com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent.Type.TORNADO_GENESIS
+                            || event.detail == null
+                            || !event.detail.contains("test-mature")) {
+                            continue;
+                        }
+                        boolean seenBefore = false;
+                        for (com.mrfuzzihead.fuzziweatherplus.weather.sim.SimulationEvent old : matureEventsBefore) {
+                            if (old == event) {
+                                seenBefore = true;
+                                break;
+                            }
+                        }
+                        if (!seenBefore) newMatureTornadoId = event.otherStormId;
+                    }
+                }
+                boolean createdMatureTornado = false;
+                if (managed != null && newMatureTornadoId > 0L) {
+                    com.mrfuzzihead.fuzziweatherplus.weather.sim.Tornado created = managed.simulation()
+                        .tornadoById(newMatureTornadoId);
+                    createdMatureTornado = created != null
+                        && created.stage() == com.mrfuzzihead.fuzziweatherplus.weather.sim.TornadoStage.MATURE
+                        && created.strength() >= 0.80D
+                        && created.condensation01() >= 0.70D
+                        && created.heightMeters() >= 50.0D;
+                }
+                check(
+                    "fw weather spawn TORNADO MATURE creates a strong mature debug tornado",
+                    createdMatureTornado,
                     totals);
                 server.getCommandManager()
                     .executeCommand(server, "fw weather status");

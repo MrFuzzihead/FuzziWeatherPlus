@@ -13,13 +13,13 @@ import com.mrfuzzihead.fuzziweatherplus.weather.sim.StormFidelityConfig;
 public class ConfigM63cMappingTest {
 
     @Test
-    public void defaultsLeaveM63cFeaturesDisabledAndBounded() {
+    public void defaultsEnableM63cOptOutFeaturesAndKeepBoundedTuning() {
         StormFidelityConfig fidelity = Config.stormFidelityConfig();
         StormClimatologyConfig climatology = Config.stormClimatologyConfig();
         MicrophysicsConfig micro = Config.microphysicsConfig();
-        assertFalse(fidelity.enabled);
-        assertFalse(climatology.enabled);
-        assertFalse(micro.fidelityEnabled);
+        assertTrue(fidelity.enabled);
+        assertTrue(climatology.enabled);
+        assertTrue(micro.fidelityEnabled);
         assertEquals(0.55D, fidelity.lpMoistureMax01, 0.0D);
         assertEquals(0.78D, fidelity.hpMoistureMin01, 0.0D);
         assertEquals(0.5D, fidelity.anvilGain, 0.0D);
@@ -33,6 +33,25 @@ public class ConfigM63cMappingTest {
         assertEquals(0.5D, micro.massNumberCoupling, 0.0D);
         assertEquals("weather.fidelity", Config.CATEGORY_WEATHER_FIDELITY);
         assertEquals("weather.climatology", Config.CATEGORY_WEATHER_CLIMATOLOGY);
+    }
+
+    @Test
+    public void explicitOptOutDisablesM63cFeatures() {
+        boolean oldFid = Config.stormFidelityEnabled;
+        boolean oldClim = Config.stormClimatologyEnabled;
+        boolean oldMicro = Config.microphysicsFidelityEnabled;
+        try {
+            Config.stormFidelityEnabled = false;
+            Config.stormClimatologyEnabled = false;
+            Config.microphysicsFidelityEnabled = false;
+            assertFalse(Config.stormFidelityConfig().enabled);
+            assertFalse(Config.stormClimatologyConfig().enabled);
+            assertFalse(Config.microphysicsConfig().fidelityEnabled);
+        } finally {
+            Config.stormFidelityEnabled = oldFid;
+            Config.stormClimatologyEnabled = oldClim;
+            Config.microphysicsFidelityEnabled = oldMicro;
+        }
     }
 
     @Test

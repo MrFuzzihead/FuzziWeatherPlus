@@ -509,14 +509,15 @@ wind and coupled sounding, and applies pressure/low coupling. The live `weather.
 
 ### 5.3 Atmosphere-grid knobs (`weather.grid`)
 
-M6.2c adds an opt-in bounded multi-level atmosphere grid (default `Enable Atmosphere Grid=false`). Pure defaults
-and clamps live in `AtmosphereGridConfig`; all defaults are legacy-compatible, and `ClimateMode.SIMPLE` bypasses the
-grid even when enabled. The grid is limited to at most 64x64x8 points (hard caps) and clamps every field to finite
+M6.2c adds a bounded multi-level atmosphere grid; since M6.3b it is **enabled by default / opt-out**
+(`Enable Atmosphere Grid=true`; set `false` for the legacy analytic M2–M6.2b path). Pure defaults and clamps live in
+`AtmosphereGridConfig`; `ClimateMode.SIMPLE` bypasses the grid even when enabled. Grid initialization guards height/block
+queries to loaded chunks so default-on startup does not generate distant terrain. The grid is limited to at most 64x64x8 points (hard caps) and clamps every field to finite
 bounds. See `docs/subsystems/atmosphere-grid.md` for formulas, base state, sampling bounds and known gaps.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Atmosphere Grid` | `false` | boolean | Opt in to the multi-level grid; false keeps the legacy analytic M2–M6.2b path. |
+| `Enable Atmosphere Grid` | `true` | boolean | Enable the multi-level grid (opt-out since M6.3b); false keeps the legacy analytic M2–M6.2b path. |
 | `Width Cells` | `32` | 8..64 | Grid columns along X; capped at 64 for bounded memory/step cost. |
 | `Height Cells` | `32` | 8..64 | Grid columns along Z; capped at 64. |
 | `Cell Size Meters` | `128` | 32..512 | Horizontal cell spacing in blocks/meters. |
@@ -571,14 +572,15 @@ warm humid column raise the factor.
 
 ### 5.5 Surface radiation, heat-capacity and snow knobs (`weather.surface`)
 
-M6.2d adds opt-in surface radiation/energy-balance physics on top of the M6.2c grid. Pure defaults/clamps live in
-`SurfaceConfig`; `Enable Surface Physics=false` by default preserves M6.2c boundary-layer behavior. Requires
-`weather.grid.Enable Atmosphere Grid=true` (the grid must be active). `ClimateMode.SIMPLE` bypasses both.
+M6.2d adds surface radiation/energy-balance physics on top of the M6.2c grid. Pure defaults/clamps live in
+`SurfaceConfig`; since M6.3d validation the Forge default is `Enable Surface Physics=true` (opt-out; set `false` to
+preserve M6.2c boundary-layer behavior). Requires `weather.grid.Enable Atmosphere Grid=true` (the grid must be active).
+`ClimateMode.SIMPLE` bypasses both.
 See `docs/subsystems/surface-terrain.md` for formulas and simplifications.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Surface Physics` | `false` | boolean | Enables radiation/energy balance, land/water/ice heat capacity, evapotranspiration, snow/albedo and breeze coupling. |
+| `Enable Surface Physics` | `true` | boolean | Enables radiation/energy balance, land/water/ice heat capacity, evapotranspiration, snow/albedo and breeze coupling (opt-out since M6.3d validation). |
 | `Latitude Degrees` | `35` | -90..90 | Latitude used for solar declination/altitude. |
 | `Axial Tilt Degrees` | `23.44` | 0..45 | Axial tilt for seasonal declination. |
 | `Solar Constant Wm2` | `1361` | 0..2000 | Top-of-atmosphere solar constant. |
@@ -607,13 +609,13 @@ See `docs/subsystems/surface-terrain.md` for formulas and simplifications.
 
 ### 5.6 Terrain and orography knobs (`weather.terrain`)
 
-Pure defaults/clamps live in `TerrainConfig`; `Enable Terrain Physics=false` by default preserves M6.2c behavior.
-Terrain properties come from the pure `GridSurfaceProvider` seam; `WorldSurfaceProvider` supplies read-only world
-height and coarse land-cover classification without block/gameplay changes.
+Pure defaults/clamps live in `TerrainConfig`; `Enable Terrain Physics=true` by default since validation (opt-out:
+explicit `false` preserves M6.2c behavior). Terrain properties come from the pure `GridSurfaceProvider` seam;
+`WorldSurfaceProvider` supplies read-only world height and coarse land-cover classification without block/gameplay changes.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Terrain Physics` | `false` | boolean | Enables elevation lapse/pressure, orographic lift/cloud/rain shadow and low-level blocking/steering. |
+| `Enable Terrain Physics` | `true` | boolean | Enables elevation lapse/pressure, orographic lift/cloud/rain shadow and low-level blocking/steering (opt-out since validation). |
 | `Orographic Lift Gain` | `1` | 0..3 | Gain on upslope orographic lift proxy. |
 | `Orographic Cloud Gain` | `1` | 0..3 | Gain on orographic cloud contribution. |
 | `Rain Shadow Drying Gain` | `0.5` | 0..2 | Gain on downslope lee-side drying/rain shadow. |
@@ -625,13 +627,14 @@ height and coarse land-cover classification without block/gameplay changes.
 
 ### 5.7 Cloud/moisture microphysics knobs (`weather.microphysics`)
 
-M6.2e adds opt-in bulk microphysics for the M6.2c/M6.2d grid. Pure defaults/clamps live in `MicrophysicsConfig`;
-`Enable Microphysics=false` by default preserves M6.2d behavior exactly. Requires `weather.grid.Enable Atmosphere
-Grid=true`; `ClimateMode.SIMPLE` bypasses both. See `docs/subsystems/microphysics-precipitation.md`.
+M6.2e adds bulk microphysics for the M6.2c/M6.2d grid. Pure defaults/clamps live in `MicrophysicsConfig`; after
+validation `Enable Microphysics=true` is the default (opt-out: explicit `false` preserves M6.2d behavior exactly).
+Requires `weather.grid.Enable Atmosphere Grid=true`; `ClimateMode.SIMPLE` bypasses both. See
+`docs/subsystems/microphysics-precipitation.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Microphysics` | `false` | boolean | Opt in to M6.2e bounded cloud/condensate microphysics and precipitation coupling; false preserves M6.2d behavior. |
+| `Enable Microphysics` | `true` | boolean | Enables M6.2e bounded cloud/condensate microphysics and precipitation coupling (opt-out since validation; false preserves M6.2d behavior). |
 | `Autoconversion Per Second` | `0.02` | 0..0.2 | Cloud-to-rain/snow autoconversion rate. |
 | `Autoconversion Threshold` | `0.05` | 0..0.8 | Cloud condensate threshold before autoconversion starts. |
 | `Accretion Per Second` | `0.03` | 0..0.5 | Collection/accretion of cloud by existing precipitation. |
@@ -662,7 +665,7 @@ Grid=true`; `ClimateMode.SIMPLE` bypasses both. See `docs/subsystems/microphysic
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Microphysics Fidelity` | `false` | boolean | Opt in to bounded hail-size/two-moment-like, environment-coupled precipitation efficiency, anvil/outflow detrainment and storm↔grid↔cold-pool feedback; false preserves M6.2e/M6.3b outputs. |
+| `Enable Microphysics Fidelity` | `true` | boolean | Enables bounded hail-size/two-moment-like, environment-coupled precipitation efficiency, anvil/outflow detrainment and storm↔grid↔cold-pool feedback (opt-out since validation; false preserves M6.2e/M6.3b outputs). |
 | `Max Hail Diameter Mm` | `80` | 5..200 | Hard cap on hail diameter proxy (mm). |
 | `Hail Size Gain` | `1` | 0..4 | Multiplier on hail diameter proxy. |
 | `Mass Number Coupling` | `0.5` | 0..1 | Strength of mass↔number/diameter coupling in the two-moment-like proxy. |
@@ -676,11 +679,11 @@ Grid=true`; `ClimateMode.SIMPLE` bypasses both. See `docs/subsystems/microphysic
 
 ### 5.8 Observed hazards, warnings and verification/uncertainty knobs (`weather.hazards`, `weather.warnings`, `weather.verification`)
 
-M6.2f adds opt-in pure-core observed hazard footprints/swaths, an observed-hazard-only warning lifecycle, storm-only
-forecast uncertainty windows and forecast/warning verification. Pure defaults/clamps live in `HazardConfig`,
-`WarningConfig` and `VerificationConfig`; all three categories default to `enabled=false`, preserving M2–M6.2e
-behavior. Config mapping catches invalid values and falls back to defaults with a warning; private builders clamp to
-finite ranges/hard caps. See `docs/subsystems/hazards-warnings-verification.md`.
+M6.2f adds observed hazard footprints/swaths, an observed-hazard-only warning lifecycle, storm-only forecast
+uncertainty windows and forecast/warning verification. Pure defaults/clamps live in `HazardConfig`, `WarningConfig`
+and `VerificationConfig`. After manual validation all three Forge switches default to `true` (opt-out; explicit `false`
+preserves legacy/M2–M6.2e behavior). Config mapping catches invalid values and falls back to defaults with a warning;
+private builders clamp to finite ranges/hard caps. See `docs/subsystems/hazards-warnings-verification.md`.
 
 M6.3 wires these categories into the Minecraft server runtime, world saves, sirens, `/fw` commands and client
 warning/hazard sync without adding new Forge keys: hazards and warnings are observed on server ticks (enabled flags),
@@ -690,11 +693,11 @@ versioned warning/hazard snapshots for the HUD/debug view. Network caps are fixe
 points, 256-byte summary); see `docs/subsystems/minecraft-integration.md` and
 `docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md`.
 
-**`weather.hazards` (`Enable Hazard Observations` default `false`)**
+**`weather.hazards` (`Enable Hazard Observations` default `true` / opt-out)**
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Hazard Observations` | `false` | bool | boolean | Opt in to M6.2f observed/current hazard footprints; false preserves legacy behavior. |
+| `Enable Hazard Observations` | `true` | bool | boolean | Enables M6.2f observed/current hazard footprints (opt-out since manual validation; false preserves legacy behavior). |
 | `Max Hazards` | `64` | count | 8..256 | Hard cap on retained hazard rows (inactive evicted first). |
 | `Tornado Duration Seconds` | `180` | s | 10..3600 | Observed tornado track/swath retention time. |
 | `Downburst Duration Seconds` | `120` | s | 10..3600 | Observed downburst/straight-line wind swath retention. |
@@ -716,11 +719,11 @@ points, 256-byte summary); see `docs/subsystems/minecraft-integration.md` and
 | `Max Hazard Radius Meters` | `4096` | m | 100..20000 | Hard cap on hazard radius. |
 | `Max Hazard Length Meters` | `16384` | m | 100..50000 | Hard cap on hazard swath length. |
 
-**`weather.warnings` (`Enable Warning Alerts` default `false`)**
+**`weather.warnings` (`Enable Warning Alerts` default `true` / opt-out)**
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Warning Alerts` | `false` | bool | boolean | Opt in to observed-hazard warning lifecycle; false preserves legacy behavior. |
+| `Enable Warning Alerts` | `true` | bool | boolean | Enables observed-hazard warning lifecycle (opt-out since manual validation; false preserves legacy behavior). |
 | `Max Warnings` | `64` | count | 8..256 | Hard cap on retained warning rows. |
 | `Issue Cooldown Seconds` | `30` | s | 0..3600 | Minimum time between new warnings for one source/type. |
 | `Update Cooldown Seconds` | `10` | s | 0..3600 | Minimum time between updates for one active warning. |
@@ -732,11 +735,11 @@ points, 256-byte summary); see `docs/subsystems/minecraft-integration.md` and
 | `Intensity Confidence Weight` | `0.40` | fraction | 0..1 | Hazard intensity weight in confidence. |
 | `Severity Confidence Weight` | `0.20` | fraction | 0..1 | Hazard severity weight in confidence. |
 
-**`weather.verification` (`Enable Verification` default `false`)**
+**`weather.verification` (`Enable Verification` default `true` / opt-out)**
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Verification` | `false` | bool | boolean | Opt in to storm-only uncertainty windows and forecast/warning verification; false preserves legacy behavior. |
+| `Enable Verification` | `true` | bool | boolean | Enables storm-only uncertainty windows and forecast/warning verification (opt-out since manual validation; false preserves legacy behavior). |
 | `Forecast Record Interval Seconds` | `15` | s | 1..3600 | Interval between recorded verification forecasts in weatherApp. |
 | `Max Forecast Records` | `256` | count | 16..2048 | Hard cap on retained forecast verification records. |
 | `Max Warning Records` | `128` | count | 16..1024 | Hard cap on retained warning verification records. |
@@ -785,12 +788,13 @@ M6.3a adds deterministic storm electrification/lightning tuning. The existing `w
 
 ### 5.10 Coupled synoptic/baroclinic dynamics knobs (`weather.synoptic`)
 
-M6.3b adds an opt-in bounded coupled baroclinic lifecycle. Disabled by default; legacy analytic synoptic behavior is
-preserved. Pure defaults/clamps live in `SynopticDynamicsConfig`. See `docs/subsystems/baroclinic-conservation.md`.
+M6.3b adds a bounded coupled baroclinic lifecycle, **enabled by default / opt-out** since the M6.3b defaults pass;
+set `Enable Synoptic Dynamics=false` to restore legacy analytic synoptic behavior. Pure defaults/clamps live in
+`SynopticDynamicsConfig`. See `docs/subsystems/baroclinic-conservation.md`.
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Synoptic Dynamics` | `false` | bool | boolean | Enables coupled baroclinic wave/cyclone lifecycle (restart required). |
+| `Enable Synoptic Dynamics` | `true` | bool | boolean | Enables coupled baroclinic wave/cyclone lifecycle (default true/opt-out; restart required). |
 | `Pressure Tendency Hpa Per Second` | `0.0025` | hPa/s | 0..0.05 | Baroclinic pressure tendency magnitude. |
 | `Max Pressure Change Hpa Per Step` | `1.5` | hPa | 0..20 | Per-step pressure anomaly change cap. |
 | `Max Peak Delta Magnitude Hpa` | `140` | hPa | 10..300 | Cap on pressure-system peak anomaly magnitude. |
@@ -813,13 +817,14 @@ preserved. Pure defaults/clamps live in `SynopticDynamicsConfig`. See `docs/subs
 
 ### 5.11 Conservative grid transport and budget ledger knobs (`weather.conservation`)
 
-M6.3b adds opt-in mass-conserving flux-form grid transport and an auditable normalized mass/moisture/thermal-energy
-ledger. Disabled by default; requires the atmosphere grid. Inventories are normalized mean-column grid-model units,
-not calibrated SI mass/joules. See `docs/subsystems/baroclinic-conservation.md`.
+M6.3b adds mass-conserving flux-form grid transport and an auditable normalized mass/moisture/thermal-energy ledger,
+**enabled by default / opt-out** (`Enable Conservative Transport=true`; set false for legacy semi-Lagrangian behavior).
+Requires the atmosphere grid. Inventories are normalized mean-column grid-model units, not calibrated SI
+mass/joules. See `docs/subsystems/baroclinic-conservation.md`.
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Conservative Transport` | `false` | bool | boolean | Enables flux-form transport and the budget ledger (restart required). |
+| `Enable Conservative Transport` | `true` | bool | boolean | Enables flux-form transport and budget ledger (default true/opt-out; restart required). |
 | `Min Normalized Density` | `0.25` | factor | 0.05..0.9 | Lower density bound before explicit dissipation is recorded. |
 | `Max Normalized Density` | `1.75` | factor | 0.26..5 | Upper density bound before explicit dissipation is recorded. |
 | `Closure Tolerance` | `1e-6` | normalized | 1e-12..1e-2 | Absolute normalized closure tolerance. |
@@ -827,13 +832,13 @@ not calibrated SI mass/joules. See `docs/subsystems/baroclinic-conservation.md`.
 
 ### 5.12 Resolved-convection initiation knobs (`weather.convection`)
 
-M6.3b adds opt-in resolved-convection spawning from grid CAPE/CIN, low-level convergence/lift and moisture-flux
-convergence. Disabled by default; requires the atmosphere grid. See
-`docs/subsystems/baroclinic-conservation.md`.
+M6.3b adds resolved-convection spawning from grid CAPE/CIN, low-level convergence/lift and moisture-flux convergence,
+**enabled by default / opt-out** (`Enable Resolved Convection=true`; set false for legacy timer/random spawning).
+Requires the atmosphere grid. See `docs/subsystems/baroclinic-conservation.md`.
 
 | Forge key | Default | Unit | Range | What it does |
 |---|---:|---|---|---|
-| `Enable Resolved Convection` | `false` | bool | boolean | Replaces legacy timer/random spawning with resolved grid candidates (restart required). |
+| `Enable Resolved Convection` | `true` | bool | boolean | Resolved grid-candidate spawning instead of legacy timer/random spawns (default true/opt-out; restart required). |
 | `Min Cape J Per Kg` | `600` | J/kg | 0..6000 | Minimum grid CAPE for trigger. |
 | `Max Cin J Per Kg` | `100` | J/kg | 0..2000 | Maximum inhibition magnitude. |
 | `Min Convergence 01` | `0.15` | fraction | 0..1 | Minimum low-level convergence. |
@@ -850,14 +855,14 @@ convergence. Disabled by default; requires the atmosphere grid. See
 
 ### 5.13 Storm morphology/subtype and cyclic-tornado fidelity knobs (`weather.fidelity`)
 
-M6.3c adds opt-in bounded LP/HP/classic supercell morphology, anvil/outflow/cold-pool/organization coupling and
-cyclic tornado fidelity/kinematics proxies. Disabled by default (`Enable Storm Fidelity=false`) preserving
-legacy/M6.3b behavior. Pure defaults/clamps live in `StormFidelityConfig`. See
+M6.3c adds bounded LP/HP/classic supercell morphology, anvil/outflow/cold-pool/organization coupling and cyclic
+tornado fidelity/kinematics proxies. Enabled by default since validation (opt-out: explicit `false` preserves
+legacy/M6.3b behavior). Pure defaults/clamps live in `StormFidelityConfig`. See
 `docs/subsystems/convection-microphysics-climatology.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Storm Fidelity` | `false` | boolean | Opt in to M6.3c convective morphology and cyclic tornado proxies (restart required). |
+| `Enable Storm Fidelity` | `true` | boolean | Enables M6.3c convective morphology and cyclic tornado proxies (opt-out since validation; restart required). |
 | `Enable Cyclic Tornadogenesis` | `true` | boolean | Enables bounded occlusion→new-cycle handoff when storm fidelity is enabled. |
 | `Max Cycles Per Supercell` | `4` | 1..8 | Maximum tornado cycles per supercell. |
 | `Tornado Funnel Segments` | `5` | 3..9 | Multi-segment fidelity funnel geometry segments. |
@@ -880,14 +885,15 @@ legacy/M6.3b behavior. Pure defaults/clamps live in `StormFidelityConfig`. See
 
 ### 5.14 Deterministic storm-track climatology knobs (`weather.climatology`)
 
-M6.3c adds opt-in bounded deterministic seasonal/regime climatology envelopes (storm-type mix, initiation interval,
-intensity/hail/tornado propensities, preferred motion/track statistics and long-run diagnostics). Disabled by default;
-this is a reproducible design-level proxy without observational storm-track data or operational skill. Pure
-defaults/clamps live in `StormClimatologyConfig`. See `docs/subsystems/convection-microphysics-climatology.md`.
+M6.3c adds bounded deterministic seasonal/regime climatology envelopes (storm-type mix, initiation interval,
+intensity/hail/tornado propensities, preferred motion/track statistics and long-run diagnostics). Enabled by default
+since validation (opt-out: explicit `false` preserves legacy spawning/tracks); this is a reproducible design-level
+proxy without observational storm-track data or operational skill. Pure defaults/clamps live in
+`StormClimatologyConfig`. See `docs/subsystems/convection-microphysics-climatology.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Storm Climatology` | `false` | boolean | Opt in to climatology envelope spawning/motion and long-run stats (restart required). |
+| `Enable Storm Climatology` | `true` | boolean | Enables climatology envelope spawning/motion and long-run stats (opt-out since validation; restart required). |
 | `Season Period Days` | `90` | 7..365 | Seasonal envelope cycle period. |
 | `Regime Period Days` | `14` | 1..120 | Regime envelope cycle period. |
 | `Base Spawn Interval Seconds` | `300` | 30..3600 | Nominal initiation interval before envelope modulation. |
@@ -905,14 +911,14 @@ defaults/clamps live in `StormClimatologyConfig`. See `docs/subsystems/convectio
 
 ### 5.15 Multi-day climate-regime knobs (`weather.regimes`)
 
-M6.3d adds opt-in bounded deterministic multi-day/seasonal regime envelopes and wet/dry spell memory. Disabled by
-default; pure defaults/clamps live in `ClimateRegimeConfig`. These are design-level deterministic proxies — no
-observational ENSO/NAO/monsoon datasets, assimilation or NWP/operational skill. See
-`docs/subsystems/climate-regimes-ocean-hydrology.md`.
+M6.3d adds bounded deterministic multi-day/seasonal regime envelopes and wet/dry spell memory. Enabled by default
+since M6.3d validation (opt-out; set `Enable Climate Regimes=false` to preserve legacy/M6.3c behavior); pure
+defaults/clamps live in `ClimateRegimeConfig`. These are design-level deterministic proxies — no observational
+ENSO/NAO/monsoon datasets, assimilation or NWP/operational skill. See `docs/subsystems/climate-regimes-ocean-hydrology.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Climate Regimes` | `false` | boolean | Opt in to M6.3d multi-day regime envelopes, wet/dry spell memory and storm frequency/motion coupling (restart required). |
+| `Enable Climate Regimes` | `true` | boolean | Enables M6.3d multi-day regime envelopes, wet/dry spell memory and storm frequency/motion coupling (opt-out since M6.3d validation; restart required). |
 | `Enso Period Days` / `Nao Period Days` | `1400 / 28` | 180..3650 / 3..180 | ENSO-like / NAO-like mode periods. |
 | `Monsoon Period Days` / `Blocking Period Days` | `180 / 20` | 30..365 / 3..90 | Monsoon seasonal cycle and blocking persistence periods. |
 | `Jet Regime Period Days` / `Storm Track Shift Period Days` | `12 / 45` | 2..60 / 7..180 | Jet-regime persistence and storm-track shift periods. |
@@ -927,13 +933,14 @@ observational ENSO/NAO/monsoon datasets, assimilation or NWP/operational skill. 
 
 ### 5.16 Ocean-memory and land-ocean coupling knobs (`weather.ocean`)
 
-M6.3d adds opt-in bounded per-column SST anomalies, current/heat-transport and land-ocean moisture recycling proxies
-with the atmosphere grid enabled. Disabled by default; coarse proxy only, not a full ocean PDE/GCM. See
+M6.3d adds bounded per-column SST anomalies, current/heat-transport and land-ocean moisture recycling proxies with
+the atmosphere grid enabled. Enabled by default since M6.3d validation (opt-out; set `Enable Ocean Memory=false` to
+preserve legacy/M6.3c behavior); coarse proxy only, not a full ocean PDE/GCM. See
 `docs/subsystems/climate-regimes-ocean-hydrology.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Ocean Memory` | `false` | boolean | Opt in to ocean memory/coupling proxies (restart required). |
+| `Enable Ocean Memory` | `true` | boolean | Enables ocean memory/coupling proxies (opt-out since M6.3d validation; restart required). |
 | `Mixed Layer Depth Meters` | `50` | 5..500 | Mixed-layer depth proxy. |
 | `Sst Relax Per Hour` | `0.02` | 0..0.5 | SST anomaly relaxation rate per hour. |
 | `Max Sst Anomaly C` / `Sst Seed Amplitude C` | `4 / 1.5` | 0.05..12 / 0..8 | SST anomaly hard cap and seeded spatial amplitude. |
@@ -945,13 +952,14 @@ with the atmosphere grid enabled. Disabled by default; coarse proxy only, not a 
 
 ### 5.17 Land-memory/surface-hydrology knobs (`weather.hydrology`)
 
-M6.3d adds opt-in bounded runoff generation, lateral soil-water transport, deterministic river routing, flood
-storage/spill and local wet/dry spell memory to the surface hydrology proxy. Disabled by default; requires surface
-physics; no Minecraft block/fluid/damage/crop/soil gameplay. See `docs/subsystems/climate-regimes-ocean-hydrology.md`.
+M6.3d adds bounded runoff generation, lateral soil-water transport, deterministic river routing, flood storage/spill
+and local wet/dry spell memory to the surface hydrology proxy. Enabled by default since M6.3d validation (opt-out;
+set `Enable Hydrology=false` to preserve legacy/M6.3c behavior); requires surface physics (also default on); no
+Minecraft block/fluid/damage/crop/soil gameplay. See `docs/subsystems/climate-regimes-ocean-hydrology.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Hydrology` | `false` | boolean | Opt in to M6.3d bounded hydrology/land-memory proxies (restart required). |
+| `Enable Hydrology` | `true` | boolean | Enables M6.3d bounded hydrology/land-memory proxies (opt-out since M6.3d validation; restart required). |
 | `Runoff Fraction` | `0.35` | 0..1 | Runoff generation fraction. |
 | `Lateral Transport Per Hour` | `0.15` | 0..2 | Lateral soil-water transport rate. |
 | `River Routing Gain` | `0.40` | 0..2 | River routing gain. |
@@ -963,13 +971,13 @@ physics; no Minecraft block/fluid/damage/crop/soil gameplay. See `docs/subsystem
 
 ### 5.18 Bounded ensemble forecasting knobs (`weather.ensemble`)
 
-M6.3e adds opt-in deterministic bounded ensemble forecasts; default off preserves legacy/M6.3d ForecastEngine outputs.
-Pure defaults/clamps live in `EnsembleForecastConfig`; not NWP/PDE and no future tornado prediction. See
-`docs/subsystems/forecast-verification-assimilation.md`.
+M6.3e adds deterministic bounded ensemble forecasts; enabled by default since validation (opt-out false preserves
+legacy/M6.3d ForecastEngine outputs). Pure defaults/clamps live in `EnsembleForecastConfig`; not NWP/PDE and no future
+tornado prediction. See `docs/subsystems/forecast-verification-assimilation.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Ensemble Forecast` | `false` | boolean | Opt in to bounded deterministic ensemble forecasting. |
+| `Enable Ensemble Forecast` | `true` | boolean | Enables bounded deterministic ensemble forecasting (opt-out since M6.3e validation). |
 | `Member Count` / `Horizon Seconds` | `12 / 1800` | 2..32 / 60..7200 | Member count and forecast horizon. |
 | `Perturbation Scale 01` | `0.15` | 0..1 | Bounded perturbation scale. |
 | `Speed Perturbation Fraction` / `Radius Perturbation Fraction` | `0.20 / 0.15` | 0..1 each | Member speed/radius perturbations. |
@@ -981,12 +989,12 @@ Pure defaults/clamps live in `EnsembleForecastConfig`; not NWP/PDE and no future
 
 ### 5.19 Assimilation cycle knobs (`weather.assimilation`)
 
-M6.3e adds an opt-in bounded EK-like assimilation cycle with an observation-provider seam; no real observational,
-reanalysis or NWP data is bundled. Default off.
+M6.3e adds a bounded EK-like assimilation cycle with an observation-provider seam; no real observational, reanalysis
+or NWP data is bundled. Enabled by default since validation (opt-out).
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Assimilation` | `false` | boolean | Opt in to bounded assimilation cycle. |
+| `Enable Assimilation` | `true` | boolean | Enables bounded assimilation cycle (opt-out since M6.3e validation). |
 | `Observation Weight` | `0.35` | 0..1 | Observation update weight. |
 | `Max Innovation Meters` / `Max Velocity Innovation Mps` | `250 / 8` | 1..5000 / 0..100 | Innovation gate and correction caps. |
 | `Max Environment Innovation` | `0.5` | 0..5 | Bounded environment innovation cap. |
@@ -1001,7 +1009,7 @@ calibrated and self-consistency unless an observation provider is supplied.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Self Calibration` | `false` | boolean | Opt in to self-climatology and probabilistic verification. |
+| `Enable Self Calibration` | `true` | boolean | Enables self-climatology and probabilistic verification (opt-out since M6.3e validation). |
 | `Min Samples` / `Max Samples` | `8 / 256` | 2..1000 / 8..5000 | Climatology sample bounds. |
 | `Min Return Period Years` / `Max Return Period Years` | `2 / 100` | 1..100 / 1..10000 | Shown return-period range. |
 | `Record Interval Seconds` | `10` | 1..3600 | Probabilistic verification record cadence. |
@@ -1014,7 +1022,7 @@ Minecraft siren/HUD/command wiring and no future tornado prediction.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Predictive Warnings` | `false` | boolean | Opt in to predictive warning lifecycle. |
+| `Enable Predictive Warnings` | `true` | boolean | Enables predictive warning lifecycle (opt-out since M6.3e validation). |
 | `Min Probability 01` / `Min Confidence 01` | `0.35 / 0.35` | 0..1 each | Issue/update thresholds. |
 | `Issue Cooldown Seconds` / `Update Cooldown Seconds` | `30 / 10` | 0..3600 each | Per-source cooldowns. |
 | `Warning Duration Seconds` / `Max Lead Seconds` | `180 / 1800` | 10..3600 / 30..7200 | Warning validity and lead/expiry caps. |
@@ -1078,8 +1086,8 @@ weather
   grid                      opt-in bounded multi-level grid dimensions/cadence/advection/diffusion, frontogenesis/jet/thermal-wind/pressure steering and storm-feedback tuning
   boundary                  PBL depth, diurnal heating/cooling, moisture flux, friction, mixing, CIN/cap suppression and initiation threshold
   surface                   opt-in radiation/solar/cloud shading/longwave, heat-capacity factors, sensible/latent flux, evapotranspiration, snow/albedo and breeze coupling
-  terrain                   opt-in elevation lapse, orographic lift/cloud/rain shadow, blocking/steering and elevation cap
-  microphysics              opt-in cloud liquid/ice, rain/snow/graupel proxies, autoconversion/accretion/riming/melting/freezing, evaporation, fallout, reflectivity and freezing/snow levels
+  terrain                   elevation lapse, orographic lift/cloud/rain shadow, blocking/steering and elevation cap (default on, opt-out)
+  microphysics              cloud liquid/ice, rain/snow/graupel proxies, autoconversion/accretion/riming/melting/freezing, evaporation, fallout, reflectivity and freezing/snow levels (default on, opt-out)
   hazards                   opt-in observed/current hazard footprints/swaths: tornado, downburst wind, hail, flood index and lightning risk durations/factors/caps
   warnings                  opt-in observed-hazard warning lifecycle: issue/update cooldowns, duration, intensity/confidence thresholds, polygon padding and confidence weights
   verification              opt-in storm-only uncertainty windows and forecast/warning verification intervals/caps/tolerances/perturbations
@@ -1310,6 +1318,11 @@ Legacy/default runs without the flag preserve existing report fields and file co
 fuzz/conservation/multi-day/all-systems test coverage and fixes unbounded `Front` lifetime NBT persistence (finite `0`
 sentinel, legacy positive infinity accepted). No new Forge knobs. See `docs/M6.3g_TESTING_GAPS_CHECKLIST.md`.
 
+M6.3h is a manual-validation follow-up: HUD warning lines are concise/right-half/ellipsis-fitted with friendly type labels,
+`/fw verification` pending records render `resolved=n/a`, and `/fw weather spawn TORNADO MATURE|STRONG` adds an explicit
+strong mature debug tornado for manual funnel/fidelity/hazard testing (plain `TORNADO` remains the nascent debug spawn).
+No new Forge knobs or WeatherApp schema changes. See `docs/M6.3h_MANUAL_VALIDATION_FIXES_CHECKLIST.md`.
+
 M6.3 does not change the headless app schema, presets, CSV counts or overrides. Its Minecraft integration surface
 uses the same `weather.hazards`/`weather.warnings`/`weather.verification` knobs and existing siren/awareness settings;
 see `docs/subsystems/minecraft-integration.md`, `docs/M6.3_MINECRAFT_INTEGRATION_CHECKLIST.md` and
@@ -1318,12 +1331,13 @@ see `docs/subsystems/minecraft-integration.md`, `docs/M6.3_MINECRAFT_INTEGRATION
 
 ### 5.22 Grid-cell sync knobs (`weather.gridsync`)
 
-M6.3f adds opt-in bounded versioned ROI/throttled FULL/SPARSE/DELTA full grid-cell client sync. Disabled by default
-preserves legacy summary-only sync. See `docs/subsystems/world-scale-grid-sync.md`.
+M6.3f adds bounded versioned ROI/throttled FULL/SPARSE/DELTA full grid-cell client sync. Enabled by default since
+in-game profile validation (opt-out; explicit `false` preserves legacy summary-only sync). See
+`docs/subsystems/world-scale-grid-sync.md`.
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Grid Sync` | `false` | boolean | Opt in to bounded grid-cell client sync (restart required). |
+| `Enable Grid Sync` | `true` | boolean | Enables bounded grid-cell client sync (opt-out since M6.3f validation; restart required). |
 | `Interval Ticks` | `20` | 10..1200 | Sync throttle interval ticks. |
 | `Range Blocks` | `512` | 64..8192 | ROI range from observer blocks. |
 | `Max Columns` | `256` | 1..1024 | Hard cell/column cap per payload. |
@@ -1332,12 +1346,13 @@ preserves legacy summary-only sync. See `docs/subsystems/world-scale-grid-sync.m
 
 ### 5.23 Chunk-aware climate domain knobs (`weather.domains`)
 
-M6.3f adds opt-in bounded multi-dimension/chunk-aware climate domains with lazy regions, blending, analytic edge
-fallback and chunk/border/budget guards; disabled preserves legacy local fixed-grid behavior.
+M6.3f adds bounded multi-dimension/chunk-aware climate domains with lazy regions, blending, analytic edge fallback
+and chunk/border/budget guards; enabled by default since validation (opt-out; explicit `false` preserves legacy local
+fixed-grid behavior).
 
 | Forge key | Default | Range | What it does |
 |---|---:|---|---|
-| `Enable Climate Domains` | `false` | boolean | Opt in to chunk-aware multi-dimension domains (restart required). |
+| `Enable Climate Domains` | `true` | boolean | Enables chunk-aware multi-dimension domains (opt-out since M6.3f validation; restart required). |
 | `Max Domains` / `Max Active Regions` | `8 / 16` | 1..64 / 1..128 | Bounded lazy domain/active-region caps. |
 | `Blend Distance Meters` | `256` | 0..4096 | Bounded blending distance outside region radii. |
 | `Max Chunk Samples Per Step` | `64` | 1..1024 | Bounded chunk-aware sampling budget per step. |

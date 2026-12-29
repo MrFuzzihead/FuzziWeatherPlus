@@ -651,6 +651,18 @@ public final class WeatherRenderer {
         tessellator.addVertex(x + half, top, z + half);
     }
 
+    private static boolean hasVanillaBoltNear(WorldClient world, double x, double z) {
+        if (world == null || world.weatherEffects == null) return false;
+        for (Object candidate : world.weatherEffects) {
+            if (!(candidate instanceof net.minecraft.entity.effect.EntityLightningBolt)) continue;
+            net.minecraft.entity.Entity bolt = (net.minecraft.entity.Entity) candidate;
+            double dx = bolt.posX - x;
+            double dz = bolt.posZ - z;
+            if (dx * dx + dz * dz <= 4.0D) return true;
+        }
+        return false;
+    }
+
     private void renderLightning(WorldClient world, double viewX, double viewY, double viewZ) {
         List<SyncedLightning> strikes = ClientWeatherState.lightning();
         float flash = ClientWeatherState.lightningFlash();
@@ -665,6 +677,7 @@ public final class WeatherRenderer {
             double dx = strike.x - viewX;
             double dz = strike.z - viewZ;
             if (dx * dx + dz * dz > 700.0D * 700.0D) continue;
+            if (strike.isCloudToGround() && hasVanillaBoltNear(world, strike.endX, strike.endZ)) continue;
             double cloudBase = Config.cloudBaseY;
             double ground = world.getHeightValue((int) Math.floor(strike.endX), (int) Math.floor(strike.endZ)) + 1.0D;
             float alpha = Math.min(0.85F, flash * 1.2F);

@@ -13,9 +13,13 @@ import org.junit.Test;
 import com.mrfuzzihead.fuzziweatherplus.climate.ClimateConfig;
 import com.mrfuzzihead.fuzziweatherplus.climate.ConstantClimateSource;
 import com.mrfuzzihead.fuzziweatherplus.climate.WindSource;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.AssimilationConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.EnsembleForecastConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.HazardType;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ObservedHazard;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.PredictiveWarningConfig;
+import com.mrfuzzihead.fuzziweatherplus.weather.hazard.ReturnPeriodConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationConfig;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.VerificationMonitor;
 import com.mrfuzzihead.fuzziweatherplus.weather.hazard.WarningAlert;
@@ -201,6 +205,44 @@ public class WeatherMonitorRuntimeTest {
             "warnings-disabled configuration must not report unconfigured warning misses",
             0,
             monitors.verificationSummary().warningMisses);
+    }
+
+    @Test
+    public void m63ePredictiveWarningsUseObserverPositionNotWorldOrigin() {
+        AtmosphericRuntime runtime = runtime();
+        runtime.spawnMatureStorm(StormMode.SUPERCELL, 4000.0D, 4000.0D);
+        List<WeatherObserver> observers = Collections.singletonList(new WeatherObserver(4000.0D, 4000.0D));
+        WeatherMonitorRuntime monitors = new WeatherMonitorRuntime(
+            HazardConfig.defaults(),
+            WarningConfig.defaults(),
+            VerificationConfig.defaults(),
+            EnsembleForecastConfig.builder()
+                .enabled(true)
+                .forecastRecordIntervalSeconds(5.0D)
+                .horizonSeconds(600.0D)
+                .build(),
+            AssimilationConfig.builder()
+                .enabled(true)
+                .assimilationIntervalSeconds(5.0D)
+                .build(),
+            ReturnPeriodConfig.builder()
+                .enabled(true)
+                .minSamples(4)
+                .calibrationRecordIntervalSeconds(5.0D)
+                .build(),
+            PredictiveWarningConfig.builder()
+                .enabled(true)
+                .minProbability01(0.2D)
+                .minConfidence01(0.2D)
+                .build(),
+            42L);
+        runtime.advance(1.0D, observers);
+        monitors.tick(runtime, observers, 600.0D);
+        assertTrue(
+            "predictive warnings should use the actual observer position",
+            monitors.m63eRuntime()
+                .predictiveMonitor()
+                .issueCount() >= 1);
     }
 
     @Test

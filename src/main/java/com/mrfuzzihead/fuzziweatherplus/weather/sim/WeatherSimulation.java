@@ -1136,6 +1136,15 @@ public final class WeatherSimulation {
      * Returns null when not permitted.
      */
     public synchronized Tornado spawnTestTornado(Storm parent) {
+        return spawnDebugTestTornado(parent, false);
+    }
+
+    /** Debug/manual-validation helper: spawn a strong mature funnel-proxy tornado with stable forcing. */
+    public synchronized Tornado spawnMatureTestTornado(Storm parent) {
+        return spawnDebugTestTornado(parent, true);
+    }
+
+    private Tornado spawnDebugTestTornado(Storm parent, boolean mature) {
         if (parent == null || !parent.active() || parent.mode() != StormMode.SUPERCELL) return null;
         if (!config.tornadoesEnabled() || config.tornadoMaxActivePerSupercell() <= 0) return null;
         if (!field.storms()
@@ -1147,7 +1156,7 @@ public final class WeatherSimulation {
         if (tornados.size() >= globalTornadoCap()) return null;
         if (activeTornadoCount(parent.id()) >= config.tornadoMaxActivePerSupercell()) return null;
         TornadoForcing.Result forcing = forcingFor(parent);
-        Tornado tornado = spawnGenesisTornado(parent, forcing);
+        Tornado tornado = mature ? spawnMatureDebugTornado(parent) : spawnGenesisTornado(parent, forcing);
         if (tornado == null) return null;
         tornado.setCycleIndex(genesis.spawnedCount() + 1);
         if (climatologyConfig.enabled) climatologyStats.recordTornado();
@@ -1161,15 +1170,76 @@ public final class WeatherSimulation {
                 tornado.id(),
                 tornado.x(),
                 tornado.z(),
-                (parent.moverHand() == null ? MoverHand.NONE : parent.moverHand()).name() + ", test, stage="
+                (parent.moverHand() == null ? MoverHand.NONE : parent.moverHand()).name()
+                    + (mature ? ", test-mature, stage=" : ", test, stage=")
                     + tornado.stage()
                         .name()
                     + ", forcing="
-                    + round(forcing == null ? 0.0D : forcing.forcing01)
+                    + round(tornado.forcing01())
                     + ", ef="
                     + tornado.intensity()
                         .label()));
         return tornado;
+    }
+
+    private Tornado spawnMatureDebugTornado(Storm parent) {
+        long id = nextTornadoId++;
+        StormRotation rotation = parent.rotation();
+        double maxRadius = Math.max(Tornado.MIN_RADIUS, config.tornadoMaxRadiusMeters());
+        double minDebugRadius = Math.min(maxRadius, Math.max(Tornado.MIN_RADIUS, 24.0D));
+        double radius = clamp(0.28D * maxRadius, minDebugRadius, maxRadius);
+        double tiltX = rotation == null ? 0.0D : rotation.tiltX();
+        double tiltZ = rotation == null ? 0.0D : rotation.tiltZ();
+        double strength = 0.85D;
+        double condensation = 0.78D;
+        double height = clamp(12.0D + 60.0D * strength + 20.0D, Tornado.MIN_HEIGHT, Tornado.MAX_HEIGHT);
+        double wind = 20.0D + 72.0D * Math.pow(strength, 1.25D);
+        double forcing = 0.80D;
+        double vortexRadius = clamp(radius * (0.50D + 0.30D * condensation + 0.10D), 0.0D, 1000.0D);
+        double debrisRadius = clamp(radius * (1.10D + 1.20D * strength * condensation), 0.0D, 1000.0D);
+        Tornado.Snapshot snapshot = new Tornado.Snapshot(
+            id,
+            parent.id(),
+            parent.x(),
+            parent.z(),
+            parent.vxBlocksPerSecond(),
+            parent.vzBlocksPerSecond(),
+            0.0D,
+            TornadoStage.MATURE,
+            0.0D,
+            0.0D,
+            0.0D,
+            strength,
+            radius,
+            height,
+            tiltX,
+            tiltZ,
+            condensation,
+            wind,
+            wind,
+            forcing,
+            0.0D,
+            0.0D,
+            0,
+            0.0D,
+            config.tornadoMaxLifetimeSeconds(),
+            "debug-mature",
+            false,
+            "",
+            1,
+            0.0D,
+            vortexRadius,
+            debrisRadius);
+        Tornado tornado = Tornado.fromSnapshot(snapshot);
+        tornado.setDebugForcingOverride(forcing);
+        return tornado;
+    }
+
+    private static double clamp(double value, double min, double max) {
+        if (!Double.isFinite(value)) return min;
+        if (value < min) return min;
+        if (value > max) return max;
+        return value;
     }
 
     /** Alias for {@link #spawnTestTornado(Storm)}. */

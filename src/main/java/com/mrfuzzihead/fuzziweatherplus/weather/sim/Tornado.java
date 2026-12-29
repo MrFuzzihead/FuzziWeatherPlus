@@ -91,6 +91,8 @@ public final class Tornado {
     private volatile double windMps;
     private volatile double peakWindMps;
     private volatile double forcing01;
+    /** Debug-only forcing override used by manual validation helpers; NaN means use the simulated forcing. */
+    private volatile double debugForcingOverride = Double.NaN;
     private volatile double pathDistanceMeters;
     private volatile double pathPhase;
     private volatile int transitionCount;
@@ -168,6 +170,9 @@ public final class Tornado {
         this.lastReason = snapshot.lastReason == null ? "" : snapshot.lastReason;
         this.finished = snapshot.finished;
         this.finishReason = snapshot.finishReason == null ? "" : snapshot.finishReason;
+        this.debugForcingOverride = Double.isFinite(snapshot.debugForcingOverride)
+            ? clamp01(snapshot.debugForcingOverride)
+            : Double.NaN;
         this.cycleIndex = Math.max(1, snapshot.cycleIndex);
         this.occlusion01 = clamp01(snapshot.occlusion01);
         this.vortexCoreRadiusMeters = clamp(snapshot.vortexCoreRadiusMeters, 0.0D, 1000.0D);
@@ -202,6 +207,7 @@ public final class Tornado {
         windMps = 0.0D;
         peakWindMps = 0.0D;
         forcing01 = 0.0D;
+        debugForcingOverride = Double.NaN;
         pathDistanceMeters = 0.0D;
         pathPhase = 0.0D;
         transitionCount = 0;
@@ -238,7 +244,8 @@ public final class Tornado {
             maxLifetimeSeconds = input.maxLifetimeSeconds();
         }
 
-        double forcing = clamp01(input.forcing01());
+        double forced = debugForcingOverride;
+        double forcing = clamp01(Double.isFinite(forced) ? forced : input.forcing01());
         forcing01 = forcing;
 
         ageSeconds = Math.max(0.0D, finiteOrZero(ageSeconds + dt));
@@ -791,6 +798,11 @@ public final class Tornado {
     }
 
     /** Immutable portable snapshot of all tornado state, sanitized into bounds. */
+    /** Debug/manual-validation helper: keep forcing above threshold for a spawned mature test tornado. */
+    public void setDebugForcingOverride(double forcing01) {
+        this.debugForcingOverride = Double.isFinite(forcing01) ? clamp01(forcing01) : Double.NaN;
+    }
+
     public Snapshot snapshot() {
         return new Snapshot(
             id,
@@ -824,7 +836,8 @@ public final class Tornado {
             cycleIndex,
             occlusion01,
             vortexCoreRadiusMeters,
-            debrisCloudRadiusMeters);
+            debrisCloudRadiusMeters,
+            debugForcingOverride);
     }
 
     /** Immutable portable snapshot of all tornado state. */
@@ -862,6 +875,8 @@ public final class Tornado {
         public final double occlusion01;
         public final double vortexCoreRadiusMeters;
         public final double debrisCloudRadiusMeters;
+        /** Test/debug forcing override; NaN means use live simulated forcing. */
+        public final double debugForcingOverride;
 
         public Snapshot(long id, long parentStormId, double x, double z, double vxBlocksPerSecond,
             double vzBlocksPerSecond, double ageSeconds, TornadoStage stage, double stageSeconds,
@@ -911,6 +926,50 @@ public final class Tornado {
             double forcing01, double pathDistanceMeters, double pathPhase, int transitionCount, double offscreenSeconds,
             double maxLifetimeSeconds, String lastReason, boolean finished, String finishReason, int cycleIndex,
             double occlusion01, double vortexCoreRadiusMeters, double debrisCloudRadiusMeters) {
+            this(
+                id,
+                parentStormId,
+                x,
+                z,
+                vxBlocksPerSecond,
+                vzBlocksPerSecond,
+                ageSeconds,
+                stage,
+                stageSeconds,
+                conditionSeconds,
+                parentLostSeconds,
+                strength,
+                radiusMeters,
+                heightMeters,
+                tiltX,
+                tiltZ,
+                condensation01,
+                windMps,
+                peakWindMps,
+                forcing01,
+                pathDistanceMeters,
+                pathPhase,
+                transitionCount,
+                offscreenSeconds,
+                maxLifetimeSeconds,
+                lastReason,
+                finished,
+                finishReason,
+                cycleIndex,
+                occlusion01,
+                vortexCoreRadiusMeters,
+                debrisCloudRadiusMeters,
+                Double.NaN);
+        }
+
+        public Snapshot(long id, long parentStormId, double x, double z, double vxBlocksPerSecond,
+            double vzBlocksPerSecond, double ageSeconds, TornadoStage stage, double stageSeconds,
+            double conditionSeconds, double parentLostSeconds, double strength, double radiusMeters,
+            double heightMeters, double tiltX, double tiltZ, double condensation01, double windMps, double peakWindMps,
+            double forcing01, double pathDistanceMeters, double pathPhase, int transitionCount, double offscreenSeconds,
+            double maxLifetimeSeconds, String lastReason, boolean finished, String finishReason, int cycleIndex,
+            double occlusion01, double vortexCoreRadiusMeters, double debrisCloudRadiusMeters,
+            double debugForcingOverride) {
             this.id = id;
             this.parentStormId = parentStormId;
             this.x = finiteOrZero(x);
@@ -944,6 +1003,8 @@ public final class Tornado {
             this.occlusion01 = clamp01(occlusion01);
             this.vortexCoreRadiusMeters = Math.max(0.0D, Math.min(1000.0D, finiteOrZero(vortexCoreRadiusMeters)));
             this.debrisCloudRadiusMeters = Math.max(0.0D, Math.min(1000.0D, finiteOrZero(debrisCloudRadiusMeters)));
+            this.debugForcingOverride = Double.isFinite(debugForcingOverride) ? clamp01(debugForcingOverride)
+                : Double.NaN;
         }
 
         public static Snapshot fresh() {

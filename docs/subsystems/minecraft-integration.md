@@ -5,9 +5,9 @@ Forge server runtime, world saves, sirens, `/fw` commands, network sync and clie
 non-destructive: no block/entity damage, block grief, crop/soil/hunger/fire gameplay, barometer/siren redesign,
 final art or future tornado prediction is added.
 
-All new behavior remains opt-in through the existing `weather.hazards`, `weather.warnings` and
-`weather.verification` Forge categories (all disabled by default). Legacy runtime, report, siren and game behavior is
-preserved when the M6.2f switches are off.
+The existing `weather.hazards`, `weather.warnings` and `weather.verification` Forge categories are enabled by default
+(opt-out) after manual validation. Legacy runtime, report, siren and game behavior is preserved when the M6.2f
+switches are explicitly set `false`.
 
 ## Server runtime integration (`weather.server`)
 
@@ -68,7 +68,7 @@ version 4 through `WeatherNbtCodec`:
 per-siren-block cooldown (`weather.awareness` siren cooldown) and sound effect. Behavior splits on existing M6.2f
 config:
 
-- **`weather.warnings` disabled (default):** legacy path is unchanged — nearest active storm within
+- **`weather.warnings` disabled (explicit opt-out):** legacy path is unchanged — nearest active storm within
   `sirenRadiusBlocks`, same sound/chat message/range/cooldown.
 - **`weather.warnings` enabled:** the siren consumes active M6.2f observed warning alerts instead of predicting from
   storms. It selects the nearest active observed warning whose footprint reaches `sirenRadiusBlocks`
@@ -127,7 +127,7 @@ config:
 ## Configuration and defaults
 
 No new Forge categories or keys are required by M6.3; it consumes the existing M6.2f `weather.hazards`,
-`weather.warnings`, `weather.verification` settings (all disabled by default) plus existing `weather.awareness`
+`weather.warnings`, `weather.verification` settings (enabled by default/opt-out) plus existing `weather.awareness`
 siren/range/cooldown knobs (`enableSirenBlock=true`, `sirenRadiusBlocks=256`, `sirenCooldownTicks=1200`) and
 `awarenessRangeBlocks` for sync/command ranges. Pure monitor defaults, finite clamps, caps and Forge tables remain
 documented in `docs/CONFIGURATION.md` §5.8. Network caps are fixed protocol constants (32 warnings, 32 hazards, 16
@@ -147,13 +147,13 @@ polygon points, 256-byte summary) and persistence is bounded by existing monitor
 - **Deferred / out of scope:** block/entity damage, block grief, crop/soil/hunger/fire gameplay, barometer/siren
   redesign, final art/GUI/web frontend, full 3D CFD/bin microphysics/cloud-resolving solver, calibrated
   NWP/operational radar, future tornado genesis/path/intensity/EF/ETA prediction and M6.2g climate regimes.
-- **Manual in-game validation** remains unrecorded and is not claimed complete; automated unit, headless app, server
-  and client game tests cover the implementation.
+- **Manual in-game validation** is recorded in the M6.3h passes; automated unit, headless app, server and client game
+  tests cover the implementation.
 
 ## Tests
 
 Unit/integration suites: `WeatherMonitorRuntimeTest`, `WeatherRuntimePersistenceTest`, `WeatherSavedDataTest`,
 `SirenWarningServiceTest`, `CommandFuzziWeatherTest`, `MessageWarningSyncTest`, `ClientWeatherStateTest` plus existing
-M6.2f hazard/warning/verification/config/app suites. Game tests: `ServerRuntimeGameTests` (default-disabled legacy
+M6.2f hazard/warning/verification/config/app suites. Game tests: `ServerRuntimeGameTests` (explicit opt-out legacy
 check, active hazards/warnings/verification, status/commands, siren trigger, full runtime NBT round-trip, paused
 no-observer behavior) and `ClientWorldGameTests` (client warning/hazard sync, debug lines, clear packet).

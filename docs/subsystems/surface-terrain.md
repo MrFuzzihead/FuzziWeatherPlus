@@ -1,9 +1,9 @@
 # Surface, terrain and radiation coupling (M6.2d)
 
-`climate.grid` now includes an opt-in M6.2d surface/terrain layer on top of the M6.2c multi-level atmosphere grid.
-It is bounded and deterministic, with `SurfaceConfig.enabled=false` and `TerrainConfig.enabled=false` defaults so
-M2–M6.2c behavior remains unchanged. It is not a full land-surface model, radiative-transfer solver, CFD terrain
-solver or crop/soil gameplay feature.
+`climate.grid` includes the M6.2d surface/terrain layer on top of the M6.2c multi-level atmosphere grid. It is bounded
+and deterministic, with Forge `Enable Surface Physics=true` and `Enable Terrain Physics=true` defaults after validation
+(opt-out: explicit `false` preserves M2–M6.2c behavior). It is not a full land-surface model, radiative-transfer
+solver, CFD terrain solver or crop/soil gameplay feature.
 
 ## Surface and terrain state
 
@@ -133,5 +133,5 @@ Grid NBT persistence/client sync remain pending integration.
 M6.3d adds opt-in bounded grid proxies beyond single-column surface balance: `OceanMemoryConfig` supplies per-column
 SST anomalies, currents/heat transport and land-ocean moisture recycling; `HydrologyConfig` adds bounded runoff,
 lateral soil-water transport, deterministic downhill river routing, flood storage/spill and local wet/dry spell memory.
-Both are disabled by default, finite/bounded/persisted in optional grid snapshot/NBT (`m63d`), and perform no Minecraft
-block/fluid/damage/crop/soil gameplay. See `docs/subsystems/climate-regimes-ocean-hydrology.md`.
+Both are enabled by default/opt-out after validation, finite/bounded/persisted in optional grid snapshot/NBT (`m63d`),
+and perform no Minecraft block/fluid/damage/crop/soil gameplay. See `docs/subsystems/climate-regimes-ocean-hydrology.md`.

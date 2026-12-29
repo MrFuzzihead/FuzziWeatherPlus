@@ -12,16 +12,27 @@ import com.mrfuzzihead.fuzziweatherplus.climate.grid.TerrainConfig;
 public class ConfigSurfaceTerrainMappingTest {
 
     @Test
-    public void defaultsAreDisabledLegacyCompatibleConfigs() {
+    public void defaultsEnableSurfaceAndTerrainOptOut() {
         SurfaceConfig surface = Config.surfaceConfig();
         TerrainConfig terrain = Config.terrainConfig();
-        assertFalse(surface.enabled);
-        assertFalse(terrain.enabled);
+        assertTrue(surface.enabled);
+        assertTrue(terrain.enabled);
         assertEquals(35.0D, surface.latitudeDegrees, 0.0D);
         assertEquals(1361.0D, surface.solarConstantWm2, 0.0D);
         assertEquals(4.0D, surface.waterHeatCapacityFactor, 0.0D);
         assertEquals(1.0D, terrain.orographicLiftGain, 0.0D);
         assertEquals(4096.0D, terrain.maxElevationMeters, 0.0D);
+        boolean oldSurface = Config.surfaceEnabled;
+        boolean oldTerrain = Config.terrainEnabled;
+        try {
+            Config.surfaceEnabled = false;
+            Config.terrainEnabled = false;
+            assertFalse(Config.surfaceConfig().enabled);
+            assertFalse(Config.terrainConfig().enabled);
+        } finally {
+            Config.surfaceEnabled = oldSurface;
+            Config.terrainEnabled = oldTerrain;
+        }
     }
 
     @Test

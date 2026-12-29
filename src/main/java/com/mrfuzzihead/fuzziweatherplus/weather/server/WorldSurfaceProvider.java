@@ -31,6 +31,9 @@ public final class WorldSurfaceProvider implements GridSurfaceProvider {
         int blockX = MathHelper.floor_double(x);
         int blockZ = MathHelper.floor_double(z);
         try {
+            if (!world.blockExists(blockX, 0, blockZ)) {
+                return GridSurfaceProperties.simple(fallbackElevation);
+            }
             int height = world.getHeightValue(blockX, blockZ);
             double elevation = height > 0 ? height : fallbackElevation;
             int blockY = Math.max(0, Math.min(255, height - 1));

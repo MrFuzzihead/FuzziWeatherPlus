@@ -219,8 +219,8 @@ GUI/web frontend, full 3D CFD and final art. See `docs/subsystems/atmosphere-gri
 
 ## M6.2d land surface, terrain and radiation
 
-M6.2d extends the opt-in M6.2c grid with a bounded surface/terrain layer (`weather.surface`, `weather.terrain`,
-disabled by default). `SurfaceConfig` covers solar/cloud radiation, longwave cooling, land/water/ice heat-capacity
+M6.2d extends the M6.2c grid with a bounded surface/terrain layer (`weather.surface`, `weather.terrain`, enabled by
+default/opt-out after validation). `SurfaceConfig` covers solar/cloud radiation, longwave cooling, land/water/ice heat-capacity
 factors, sensible/latent flux, evapotranspiration, snow/albedo and low-level breeze response; `TerrainConfig` covers
 elevation lapse/pressure, slope, orographic lift/cloud, rain shadow/drying and near-surface blocking/steering from
 terrain gradients. `GridSurfaceProvider` is the pure terrain/land-cover seam (`WorldSurfaceProvider` supplies
@@ -236,7 +236,8 @@ future tornado prediction. See `docs/subsystems/surface-terrain.md` and
 
 ## M6.2e bounded cloud/moisture microphysics and precipitation coupling
 
-M6.2e extends the opt-in grid with a bounded bulk microphysics layer (`weather.microphysics`, disabled by default).
+M6.2e extends the grid with a bounded bulk microphysics layer (`weather.microphysics`, enabled by default/opt-out after
+validation).
 `MicrophysicsConfig` controls cloud liquid/ice partition, autoconversion/accretion/riming/graupel-hail, melting/
 freezing, sub-cloud evaporation cooling/moistening, fallout/surface routing, freezing/snow levels, reflectivity and
 precipitation-efficiency proxies. Storm feedback seeds rain/snow hydrometeors when enabled; surface rain/snow
@@ -269,7 +270,7 @@ Prototype 3 then proves the client snapshot/interpolation/column-render contract
 
 ## M6.2f observed hazards, warnings, uncertainty and verification
 
-M6.2f adds a pure-core M6.3-preparation layer in `weather.hazard`, disabled by default: deterministic observed/current
+M6.2f adds a pure-core M6.3-preparation layer in `weather.hazard`, enabled by default/opt-out after validation: deterministic observed/current
 hazard footprints/swaths (tornado track, downburst/straight-line wind, hail, heavy-rain/flash-flood index and lightning
 risk) derived from existing storm/tornado/lightning/grid state without duplicate physics; observed-hazard-only
 warning/alert lifecycle with severity/confidence, polygon/radius geometry, issue/update/expire and per-source cooldowns;

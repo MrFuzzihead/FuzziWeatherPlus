@@ -182,7 +182,7 @@ the thermal/downdraft-cold-pool/evaporation differences disappear.
 
 Manual M6.2c validation is **not done**.
 
-### 11. M6.2d surface, terrain and radiation smoke checks (headless; manual in-game not done)
+### 11. M6.2d surface, terrain and radiation smoke checks (headless; profile/visual validation recorded; defaults opt-out)
 
 1. Run `./gradlew weatherApp --args="--preset=terrain --format=all --output=build/reports/weather-app/terrain"`.
    Confirm terrain/surface enabled, finite elevation/slope/orographic lift/rain shadow/blocking/precipitation proxy,
@@ -198,13 +198,13 @@ Manual M6.2c validation is **not done**.
 5. Pause a surface/terrain scenario (`--pause-at=0 --resume-at=60`): confirm `simulated=false`, unavailable timeline
    fields, `OUTLOOK` with no ETA/NOWCAST, no tornado forecast/genesis/path fields and no NaN/Infinity. Legacy
    `./gradlew weatherApp` still writes 7 files; M6.2c grid presets still write 10.
-6. Invalid `surface.*`/`terrain.*` overrides must exit 2. Optional in-game: set `weather.grid` and `weather.surface`/
-   `weather.terrain` enabled flags in a disposable world and restart; observe diagnostics only; no new warnings,
+6. Invalid `surface.*`/`terrain.*` overrides must exit 2. In-game: grid/surface/terrain are enabled by default
+   (set explicit `false` to test legacy); observe diagnostics only; no new warnings,
    hazards, damage, crop/soil or block/entity gameplay; M6.3 later adds v4 grid NBT persistence and bounded warning/hazard client sync.
 
-Manual M6.2d validation is **not done**.
+The M6.2d manual profile/visual pass and WeatherApp/terrain checks are recorded; defaults are opt-out true.
 
-### 12. M6.2e microphysics and precipitation smoke checks (headless; manual in-game not done)
+### 12. M6.2e microphysics and precipitation smoke checks (headless; profile/visual validation recorded; defaults opt-out)
 
 1. Run `./gradlew weatherApp --args="--preset=warmrain --format=all --output=build/reports/weather-app/warmrain"`.
    Confirm microphysics enabled, rain/cloud liquid/reflectivity/surface rain and precipitation efficiency present,
@@ -219,13 +219,13 @@ Manual M6.2d validation is **not done**.
 5. Pause a microphysics scenario (`--pause-at=0 --resume-at=60`): confirm `simulated=false`, unavailable timeline
    fields, `OUTLOOK` with no ETA/NOWCAST, no tornado forecast/genesis/path fields and no NaN/Infinity. Invalid
    `microphysics.*` overrides exit 2.
-6. Optional in-game: enable grid/surface/microphysics configs in a disposable world and restart; observe diagnostics
+6. In-game: grid/surface/microphysics are enabled by default (set explicit `false` to test legacy); observe diagnostics
    only; no damage, crop/soil or block/entity gameplay. M6.3 later adds full v4 grid persistence, observed-warning
    sirens/commands and bounded client warning/hazard sync (see section 14); destructive gameplay remains deferred.
 
-Manual M6.2e validation is **not done**; destructive M6.3+ gameplay/damage remains deferred.
+The M6.2e manual profile/visual pass and WeatherApp/microphysics checks are recorded; defaults are opt-out true. Destructive M6.3+ gameplay/damage remains deferred.
 
-### 13. M6.2f observed hazards, warnings and verification smoke checks (headless; manual in-game not done)
+### 13. M6.2f observed hazards, warnings and verification smoke checks (headless; in-game lifecycle recorded in M6.3h)
 
 1. Run `./gradlew weatherApp --args="--preset=hazards --format=all --output=build/reports/weather-app/hazards"`;
    confirm observed hazard rows/swaths, warning issue/update/expire states with polygon vertices and cooldowns,
@@ -270,9 +270,9 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 - Manual M6.1/M6.2a/M6.2b/M6.2c/M6.2d/M6.2e/M6.2f/M6.3 in-game validation is not yet recorded; do not claim it complete until observations are
   recorded in the milestone checklists.
 
-### 14. M6.3 Minecraft integration smoke checks (server/client/sirens/commands/persistence; manual in-game not done)
+### 14. M6.3 Minecraft integration smoke checks (server/client/sirens/commands/persistence; in-game profile PASS recorded in M6.3h; defaults opt-out)
 
-1. Enable `weather.hazards`, `weather.warnings` and `weather.verification` (all default off), spawn a storm and tick
+1. With `weather.hazards`, `weather.warnings` and `weather.verification` enabled by default (set explicit `false` to test legacy/off), spawn a storm and tick
    the server runtime; run `/fw hazards`, `/fw warnings`, `/fw verification`, `/fw status` and `/fw weather status`.
    Confirm finite observed hazard/warning polygons/radii, verification summary/records, monitor counts in status and
    no future tornado prediction.
@@ -317,7 +317,7 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 
 ### 16. M6.3b coupled synoptic/baroclinic dynamics, conservation and resolved convection (headless/server/client; manual in-game not done)
 
-1. Enable `weather.synoptic.Enable Synoptic Dynamics=true` in a disposable world/server; seed an interacting
+1. Since M6.3b opt-out defaults, synoptic/conservation/resolved and grid are enabled by default; verify `/fw weather status` reports `synoptic=on`/`conservation=on`/`resolved=on`, then set each switch `false` to verify opt-out restores legacy behavior. With `weather.synoptic.Enable Synoptic Dynamics=true` in a disposable world/server, seed an interacting
    low/high/front system and confirm `/fw weather status` reports synoptic on, wave/occluded counts and evolving
    pressure change; verify lifecycle progression/occlusion over time and no NaN/unbounded pressure/front values.
 2. Enable `weather.grid.Enable Atmosphere Grid=true` and `weather.conservation.Enable Conservative Transport=true`;
@@ -334,17 +334,17 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
    sequential `gameTestClientWorld`). Manual M6.3b in-game validation is **not done** and must not be claimed until
    recorded.
 
-### 17. M6.3c convective/microphysics fidelity and storm climatology (headless/server/client; manual in-game not done)
+### 17. M6.3c convective/microphysics fidelity and storm climatology (headless/server/client; profile validation PASS; defaults opt-out)
 
-1. In a disposable world/server enable `weather.fidelity.Enable Storm Fidelity=true` and spawn LP/classic/HP
+1. With `weather.fidelity.Enable Storm Fidelity=true` (default/opt-out) spawn LP/classic/HP
    supercells (`/fw weather spawn SUPERCELL`) in different moisture regimes; confirm `/fw weather status` shows
    distinct subtype + anvil/outflow/cold-pool/precip-efficiency/hail-size diagnostics within bounds, MCS/bow
    organization coupling is stronger than single-cell coupling, and legacy behavior returns when disabled.
-2. Enable `weather.grid.Enable Atmosphere Grid=true`, `weather.microphysics.Enable Microphysics=true` and
-   `weather.microphysics.Enable Microphysics Fidelity=true`; confirm grid hail mass/number/diameter, anvil/outflow
+2. With `weather.grid.Enable Atmosphere Grid=true`, `weather.microphysics.Enable Microphysics=true` and
+   `weather.microphysics.Enable Microphysics Fidelity=true` (defaults/opt-out) confirm grid hail mass/number/diameter, anvil/outflow
    detrainment and cold-pool downdraft feedback evolve deterministically/boundedly and restore after save/reload with
    legacy saves without new keys loading zero/disabled defaults.
-3. Enable `weather.climatology.Enable Storm Climatology=true`; confirm auto-spawn/boundary initiation follows
+3. With `weather.climatology.Enable Storm Climatology=true` (default/opt-out) confirm auto-spawn/boundary initiation follows
    seasonal/regime storm-type and LP/classic/HP mixes, preferred track motion is bounded, `/fw weather status` shows
    climatology on/spawns/tornadoes/season/regime, and save/reload restores long-run stats. Confirm reports contain no
    claims of historical storm-track data, NWP or operational forecast skill.
@@ -355,58 +355,68 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
    `m63c` text/JSON summary, 14 files including `fidelity.csv`/`climatology.csv`, deterministic repeat output,
    `fidelity.*`/`climatology.*`/`microphysics.*` overrides and unchanged legacy/smoke file counts (7 files).
 6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant new/existing presets,
-   `gameTestServer`, sequential `gameTestClientWorld`). Manual M6.3c in-game validation is **not done** and must not
-   be claimed until recorded.
+   `gameTestServer`, sequential `gameTestClientWorld`). The M6.3c in-game profile and WeatherApp/headless validation
+   are recorded; defaults are opt-out true.
 
-### 18. M6.3d multi-day climate regimes, ocean/land memory and backend seasons (headless/server/client; manual in-game not done)
+### 18. M6.3d multi-day climate regimes, ocean/land memory and backend seasons (headless/server/client; manual M6.3d profile PASS; defaults opt-out)
 
-1. With default configs confirm legacy/M6.3c behavior, WeatherApp preset file counts and gameplay are unchanged;
-   confirm core `SeasonTracker` values follow world time/hemisphere in diagnostics without affecting crops, blocks,
-   HUD, commands or Serene Seasons.
-2. Enable `weather.regimes.Enable Climate Regimes=true`; confirm `/fw weather status` reports seasons/regimes
+1. With default configs confirm surface physics, regimes, ocean memory and hydrology are on (opt-out), WeatherApp
+   preset file counts and gameplay are unchanged, and explicit `false` restores legacy/M6.3c behavior; confirm core
+   `SeasonTracker` values follow world time/hemisphere in diagnostics without affecting crops, blocks, HUD, commands
+   or Serene Seasons.
+2. With `weather.regimes.Enable Climate Regimes=true` (default; set `false` to opt out); confirm `/fw weather status` reports seasons/regimes
    indices (ENSO/NAO/monsoon/blocking/jet/wet-dry/storm-frequency), save/reload restores regime memory, and legacy
    saves without optional keys decode to neutral/off defaults.
-3. Enable grid+surface+`weather.ocean.Enable Ocean Memory=true` in a disposable coastal world; confirm bounded
+3. With grid+surface+`weather.ocean.Enable Ocean Memory=true` (default; opt-out) in a disposable coastal world; confirm bounded
    SST/current/heat-transport/land-ocean recycling diagnostics, coastal land moisture effects, persistence and no
    full-ocean/block/gameplay claims.
-4. Enable grid+surface+`weather.hydrology.Enable Hydrology=true`; confirm bounded runoff/lateral/river/flood and
+4. With grid+surface+`weather.hydrology.Enable Hydrology=true` (default; opt-out); confirm bounded runoff/lateral/river/flood and
    local wet/dry spell diagnostics, deterministic repeats, persistence, and no Minecraft block/fluid/damage/crop/soil
    gameplay effects.
 5. Run `./gradlew weatherApp --args="--preset=regimes --format=all"`; confirm schema `m6.3d-weather-app-1`, `m63d`
    text/JSON summary/notes, 15 files including `regimes.csv`/`ocean.csv`/`hydrology.csv`, deterministic repeat
    output, overrides and preserved legacy/other preset file counts.
 6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
-   sequential `gameTestClientWorld`). Manual M6.3d in-game validation is **not done** and must not be claimed until
-   recorded.
+   sequential `gameTestClientWorld`). The M6.3d manual profile pass is recorded in
+   `docs/M6.3d_CLIMATE_REGIMES_OCEAN_LAND_MEMORY_CHECKLIST.md`; surface physics, regimes, ocean memory and hydrology
+   are enabled by default (opt-out) since that validation.
 
-### 19. M6.3e ensemble forecasting, assimilation, self-calibration and predictive warnings (pure backend/server; manual in-game not done)
+### 19. M6.3e ensemble forecasting, assimilation, self-calibration and predictive warnings (pure backend/server; post-fix retest PASS; defaults opt-out)
 
-1. With default configs confirm M6.3d/legacy behavior and WeatherApp file counts are unchanged; confirm `/fw weather
-   status` shows ensemble/assimilation/calibration/predictive off/neutral diagnostics.
-2. Enable `weather.ensemble.Enable Ensemble Forecast=true` and observe ensemble members/spread/covariance and
-   arrival/hazard/impact/severe probabilities in `/fw weather status` and WeatherApp (`ensemble.csv`); confirm
-   deterministic repeats and no future tornado prediction fields.
-3. Enable `weather.assimilation.Enable Assimilation=true`; confirm synthetic provider source is explicit, bounded
-   updates/accepts/rejects/covariance/innovation diagnostics evolve and persist, and legacy saves without `m63e` load
-   neutral defaults; note no real observational/reanalysis/NWP data is bundled.
-4. Enable `weather.calibration.Enable Self Calibration=true`; confirm self-climatology sample counts/return levels and
-   Brier/CRPS/reliability entries stay bounded and documented as model-output self-consistency, not real-world
-   calibration; enable `weather.predictive.Enable Predictive Warnings=true` and confirm separate predictive warning
-   issue/update/expire/cooldown diagnostics with no tornado prediction and no Minecraft siren/HUD wiring.
+1. With default configs confirm ensemble/assimilation/calibration/predictive report `on` (opt-out defaults), WeatherApp
+   file counts and gameplay are unchanged; with explicit `false` values confirm neutral/off M6.3e diagnostics and
+   legacy/M6.3d behavior.
+2. With `weather.ensemble.Enable Ensemble Forecast=true` (default; set `false` to opt out) observe ensemble
+   members/spread/covariance and arrival/hazard/impact/severe probabilities in `/fw weather status` and WeatherApp
+   (`ensemble.csv`); confirm deterministic repeats and no future tornado prediction fields.
+3. With `weather.assimilation.Enable Assimilation=true` (default; opt-out); confirm synthetic provider source is
+   explicit, bounded updates/accepts/rejects/covariance/innovation diagnostics evolve and persist, and legacy saves
+   without `m63e` load neutral defaults; note no real observational/reanalysis/NWP data is bundled.
+4. With `weather.calibration.Enable Self Calibration=true` and `weather.predictive.Enable Predictive Warnings=true`
+   (defaults; opt-out), confirm self-climatology sample counts/return levels and Brier/CRPS/reliability entries stay
+   bounded and documented as model-output self-consistency, not real-world calibration; confirm separate predictive
+   warning issue/update/expire/cooldown diagnostics with no tornado prediction and no Minecraft siren/HUD wiring.
 5. Run `./gradlew weatherApp --args="--preset=ensemble --format=all"`; confirm schema `m6.3e-weather-app-1`, `m63e`
    text/JSON summary/notes, 15 files including `ensemble.csv`/`assimilation.csv`/`calibration.csv`/
    `predictive_warnings.csv`, deterministic repeat, overrides and preserved legacy/other preset file counts.
 6. Run all automated gates (`check`, `weatherReport`, `weatherApp` legacy + relevant presets, `gameTestServer`,
-   sequential `gameTestClientWorld`). Manual M6.3e in-game validation is **not done** and must not be claimed until
-   recorded.
+   sequential `gameTestClientWorld`). The M63E-1 observer-position fix, post-fix retest and default flip are recorded
+   in `docs/M6.3e_FORECAST_VERIFICATION_ASSIMILATION_CHECKLIST.md`.
 
-### 20. M6.3f grid-cell sync, chunk-aware climate domains and grid persistence scale (server/client; manual in-game not done)
+### 20. M6.3f grid-cell sync, chunk-aware climate domains and grid persistence scale (server/client; in-game profile PASS; defaults opt-out)
 
-1. Defaults: confirm `/fw weather status` shows `gridSync=off` and `domains=off`, legacy behaviors and WeatherApp preset counts unchanged.
-2. Enable grid + `weather.gridsync.Enable Grid Sync=true`; verify bounded ROI grid-cell sync in client debug state, FULL/SPARSE/DELTA updates under caps, stale-sequence/dimension/clear/disconnect cleanup and no unbounded payloads.
-3. Enable `weather.domains.Enable Climate Domains=true`; verify status `domains=on` summary, lazy activation/blending/edge fallback with loaded chunks/world border/budget and legacy fixed-grid behavior with it off.
-4. Save/reload large grids; verify `gridPersist=` byte/timing telemetry bounded, dense v4 saves remain readable and sparse round-trips have no data loss.
-5. Run WeatherApp with `--set gridsync.enabled=true --set domains.enabled=true`; verify schema `m6.3f-weather-app-1`, `m63f` summary/notes, `world_scale.csv` and preserved legacy preset counts. Run all gates. Manual M6.3f in-game validation is **not done**.
+1. Defaults: confirm `/fw weather status` shows `gridSync=on` and `domains=on`; with explicit `false` values confirm
+   legacy behavior, no grid packets and unchanged WeatherApp preset counts.
+2. With `weather.gridsync.Enable Grid Sync=true` (default; set `false` to opt out) verify bounded ROI grid-cell sync
+   counters/cells, FULL/SPARSE/DELTA updates under caps, stale-sequence/dimension/clear/disconnect cleanup and no
+   unbounded payloads. Client cache internals are covered by automated tests; no client HUD/renderer overlay is added.
+3. With `weather.domains.Enable Climate Domains=true` (default; opt-out) verify status `domains=on` summary, lazy
+   activation/blending/edge fallback with loaded chunks/world border/budget and legacy fixed-grid behavior when false.
+4. Save/reload large grids; verify `gridPersist=` byte/timing telemetry bounded, dense v4 saves remain readable and sparse
+   round-trips have no data loss.
+5. Run WeatherApp with `--set gridsync.enabled=true --set domains.enabled=true`; verify schema `m6.3f-weather-app-1`,
+   `m63f` summary/notes, `world_scale.csv` and preserved legacy preset counts. Run all gates. In-game profile validation
+   PASS and the opt-out default flip are recorded in `docs/M6.3f_INTEGRATION_SCALE_GAPS_CHECKLIST.md`.
 
 ### 21. M6.3g testing gaps, long-horizon stress and spatial snapshots (headless/server; manual in-game not done)
 
@@ -426,3 +436,14 @@ Barometer/siren redesign, crop/soil, hunger/damage/fire/block grief, full 3D CFD
 4. Automated coverage: run `check` (includes M6.3g seed/fuzz/conservation/climatology/long-horizon/HUD/all-systems tests),
    `weatherReport`, WeatherApp legacy/ensemble/gridsync+domains/spatial runs, `gameTestServer` and sequential
    `gameTestClientWorld`. Manual M6.3g in-game validation remains **not done** and must not be claimed until recorded.
+
+### 22. M6.3h manual validation fixes (HUD/verification/debug tornado; manual Phase 1 recorded)
+
+Phase 1 manual observations are recorded in `docs/M6.3h_MANUAL_VALIDATION_FIXES_CHECKLIST.md`: baseline/off flags,
+hazards/warnings/verification lifecycle and records, siren sound/chat/cooldown, and reload persistence (including
+lightning counters) passed in `FWP Manual 1`; no NBT restore errors. Findings fixed here: warning HUD collision/clipping/raw
+summary (now concise right-half warning lines with ellipsis and friendly type labels; full summary remains in `/fw warnings`),
+`/fw verification` pending records now print `resolved=n/a`, and `/fw weather spawn TORNADO MATURE` (alias `STRONG`) adds a
+strong mature debug tornado for focused funnel/fidelity/hazard testing while plain `TORNADO` is unchanged. The transient CI
+failure on run 52187373982 (Blowdryer spotless URL HTTP 503) is logged as an external infrastructure failure. Manual
+Phase 2/later tornado and opt-in manual passes remain **not done** until recorded.
